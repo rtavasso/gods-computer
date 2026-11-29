@@ -137,7 +137,8 @@
     border: 1px solid transparent;
     border-radius: var(--radius);
     color: var(--dim);
-    min-height: 36px;
+    min-height: 44px;
+    min-width: 44px;
     padding: 0 10px;
     cursor: pointer;
     font-family: var(--mono);

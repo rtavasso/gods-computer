@@ -37,7 +37,8 @@ test('developer tools: add cycles, warp, time away, load a sample', async ({ pag
   await startFresh(page);
   await page.goto('./?dev=1');
   const dev = page.getByRole('complementary', { name: 'Developer tools' });
-  await dev.getByRole('button', { name: /dev/ }).click();
+  // Opens expanded; the toggle folds it away.
+  await expect(dev.getByRole('button', { name: /dev/ })).toHaveAttribute('aria-expanded', 'true');
   const before = await cycles(page);
   await dev.getByRole('button', { name: '+1K' }).click();
   await expect.poll(() => cycles(page)).toBeGreaterThanOrEqual(before + 1000);

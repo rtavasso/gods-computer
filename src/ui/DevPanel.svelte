@@ -25,7 +25,7 @@
 </script>
 
 <aside class="dev" class:closed={!open} aria-label="Developer tools">
-  <button class="toggle mono" type="button" onclick={() => (open = !open)}>{open ? 'dev ▾' : 'dev ▸'}</button>
+  <button class="toggle mono" type="button" aria-expanded={open} onclick={() => (open = !open)}>{open ? 'dev ▾' : 'dev ▸'}</button>
   {#if open}
     <div class="grid">
       <span class="lbl">warp (open)</span>

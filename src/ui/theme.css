@@ -111,6 +111,9 @@ button {
   border-color: var(--line);
   color: var(--faint);
 }
+.buy.primary:disabled .cost {
+  color: var(--faint);
+}
 
 .panel {
   background: var(--panel);

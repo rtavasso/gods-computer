@@ -59,16 +59,22 @@ export function format(value: DecimalSource, opts: FormatOptions = {}): string {
       return Math.floor(n).toLocaleString('en-US');
     }
   }
-  const exp = d.log10().floor();
-  if (exp.lt(36)) {
-    const e = exp.toNumber();
-    const tier = Math.floor(e / 3);
-    const mantissa = d.div(Decimal.pow(10, tier * 3)).toNumber();
-    return toSig(mantissa, digits) + SUFFIXES[tier];
-  }
-  if (exp.lt(1e9)) {
-    const e = exp.toNumber();
-    const mantissa = d.div(Decimal.pow(10, e)).toNumber();
+  // Nudge up by a hair so 1.5e400 (stored as 1.4999…) shows as 1.5, then
+  // renormalise in case the nudge (or log10 rounding) crossed a power of ten.
+  let e = d.log10().floor().toNumber();
+  if (e < 1e9) {
+    let mantissa = d.div(Decimal.pow(10, e)).toNumber() * (1 + 1e-12);
+    if (mantissa >= 10) {
+      mantissa /= 10;
+      e += 1;
+    } else if (mantissa < 1) {
+      mantissa *= 10;
+      e -= 1;
+    }
+    if (e < 36) {
+      const tier = Math.floor(e / 3);
+      return toSig(mantissa * 10 ** (e - tier * 3), digits) + SUFFIXES[tier];
+    }
     return toSig(mantissa, digits) + 'e' + e.toLocaleString('en-US');
   }
   // Tower: the exponent itself is huge, so show e<exponent>: "e10B", "ee1.2M".

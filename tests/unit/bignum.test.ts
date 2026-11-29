@@ -25,6 +25,14 @@ describe('format', () => {
     expect(format(999_950)).toBe('999,950');
   });
 
+  it('is not fooled by float error in the mantissa', () => {
+    expect(format(new Decimal('1.5e400'))).toBe('1.5e400');
+    expect(format(new Decimal('1e45'))).toBe('1e45');
+    expect(format(new Decimal('1e36'))).toBe('1e36');
+    expect(format(new Decimal('1e33'))).toBe('1Dc');
+    expect(format(Decimal.pow(10, 18))).toBe('1Qi');
+  });
+
   it('shows fractions for small rates when asked', () => {
     expect(format(1.25, { fraction: true })).toBe('1.25');
     expect(format(12.34, { fraction: true })).toBe('12.3');

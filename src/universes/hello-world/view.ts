@@ -248,7 +248,7 @@ export default function createHelloView(): UniverseView {
       const maxed = level >= def.maxLevel;
       const cost = def.cost(level);
       btn.disabled = maxed || s.bytes.lt(cost) || s.crashed;
-      const html = `<strong>${def.name} <span style="font-weight:400">lv ${level}</span></strong>${def.description}<span class="hw-cost">${
+      const html = `<strong>${def.name} <span style="font-weight:400;white-space:nowrap">lv ${level}</span></strong>${def.description}<span class="hw-cost">${
         maxed ? 'max level' : `${format(cost)} bytes`
       }</span>`;
       if (btn.dataset.html !== html) {

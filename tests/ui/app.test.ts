@@ -152,4 +152,17 @@ describe('App', () => {
     expect(game.state.computer.compute.toString()).toBe(before);
     expect(game.importText('garbage')).toMatch(/damaged|save/i);
   });
+
+  it('menu wipe needs a second tap, then starts over', () => {
+    const game = setup('early', 1366, { frozen: false });
+    button('Menu').click();
+    flushSync();
+    button('Wipe save').click();
+    flushSync();
+    expect(game.state.universes['hello-world']!.unlocked).toBe(true);
+    button('Tap again to wipe everything').click();
+    flushSync();
+    expect(game.state.universes['hello-world']!.unlocked).toBe(false);
+    expect(document.body.textContent).toContain('Nothing exists yet.');
+  });
 });

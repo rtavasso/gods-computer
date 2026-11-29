@@ -1,12 +1,30 @@
 {
   "_doc": "Milestones and features with acceptance checks. Sessions change only `passes` and `verifiedBy` (how it was verified, with the commit or CI run). A feature passes only when every one of its checks was verified. Add features as milestones are planned; don't rewrite checks to make them pass.",
   "milestones": [
-    { "id": "M1", "title": "Foundations: repo, simulation core, checks, preview deploys, gallery page" },
-    { "id": "M2", "title": "The computer with a first universe, saves and offline progress" },
-    { "id": "M3", "title": "A second universe and the first shared constant, with simulated players" },
-    { "id": "M4", "title": "Refactor and versions" },
-    { "id": "M5", "title": "More universes and libraries" },
-    { "id": "M6", "title": "Reflection, balance and polish for the beta" }
+    {
+      "id": "M1",
+      "title": "Foundations: repo, simulation core, checks, preview deploys, gallery page"
+    },
+    {
+      "id": "M2",
+      "title": "The computer with a first universe, saves and offline progress"
+    },
+    {
+      "id": "M3",
+      "title": "A second universe and the first shared constant, with simulated players"
+    },
+    {
+      "id": "M4",
+      "title": "Refactor and versions"
+    },
+    {
+      "id": "M5",
+      "title": "More universes and libraries"
+    },
+    {
+      "id": "M6",
+      "title": "Reflection, balance and polish for the beta"
+    }
   ],
   "features": [
     {
@@ -79,8 +97,8 @@
         "Component tests mount the real app against sample states",
         "Playwright end-to-end tests run in CI and report results"
       ],
-      "passes": false,
-      "verifiedBy": "Vitest, fast-check and happy-dom pass locally; Playwright waits on the first CI run"
+      "passes": true,
+      "verifiedBy": "Vitest, fast-check and happy-dom locally; Playwright 25/25 on desktop and phone in CI run 46324471796 (74a04c6)"
     },
     {
       "id": "M1-balance",
@@ -104,8 +122,8 @@
         "CI screenshots every frame with no overflow, NaN or console errors",
         "Duet reviewed the screenshots against taste.md"
       ],
-      "passes": false,
-      "verifiedBy": "Page builds; screenshots wait on CI"
+      "passes": true,
+      "verifiedBy": "30 frames screenshotted in CI run 46324471796 (74a04c6), no overflow/NaN/console errors; reviewed by Duet, fixes in 3 commits (button labels, segfault line, number format, disabled cost colour)"
     },
     {
       "id": "M1-preview",
@@ -116,7 +134,7 @@
         "The review report is published at /_ci/"
       ],
       "passes": false,
-      "verifiedBy": "Workflow written; needs Pages source set to GitHub Actions"
+      "verifiedBy": "Workflow builds and packages the site (CI run 46324471796 (74a04c6)); deploy step fails until Pages source is set to GitHub Actions"
     },
     {
       "id": "M1-orientation",
@@ -138,8 +156,8 @@
         "First launch shows one thing to do",
         "Reviewed from CI screenshots at three widths"
       ],
-      "passes": false,
-      "verifiedBy": "Component tests pass (tests/ui/app.test.ts); screenshot review waits on CI"
+      "passes": true,
+      "verifiedBy": "Component tests; e2e buy flows on desktop and phone; three-width screenshots reviewed (CI run 46324471796 (74a04c6))"
     },
     {
       "id": "M2-hello",
@@ -151,8 +169,8 @@
         "PRINT_SPEED, OUTPUT_RATE and LINE_LENGTH bought and dialled from config.h",
         "Works in a real browser on desktop and phone (e2e)"
       ],
-      "passes": false,
-      "verifiedBy": "Sim and component tests pass; e2e waits on CI"
+      "passes": true,
+      "verifiedBy": "Sim and component tests; e2e typing by key and tap, upgrades, constants on desktop and phone (CI run 46324471796 (74a04c6))"
     },
     {
       "id": "M2-finetuning",
@@ -163,8 +181,8 @@
         "Crash time is exact under big steps and offline",
         "The gauge and crash state are visible before and after"
       ],
-      "passes": false,
-      "verifiedBy": "Sim and component tests pass; visual check waits on CI screenshots (fragile, crashed samples)"
+      "passes": true,
+      "verifiedBy": "Sim tests (exact crash time, restart); fragile and crashed screenshots reviewed (CI run 46324471796 (74a04c6))"
     },
     {
       "id": "M2-saves",
@@ -175,8 +193,8 @@
         "Reload restores progress (e2e)",
         "Menu: save now, export, import, wipe with a second tap"
       ],
-      "passes": false,
-      "verifiedBy": "Component test covers export/import; reload e2e waits on CI"
+      "passes": true,
+      "verifiedBy": "e2e reload, autosave timer, pagehide save, damaged save; component tests for export/import and two-tap wipe (CI run 46324471796 (74a04c6))"
     },
     {
       "id": "M2-offline",
@@ -187,8 +205,8 @@
         "Only background universes and the CPU earn while away; cap 8 h",
         "Coming back after 2 h shows what was earned and what crashed (e2e)"
       ],
-      "passes": false,
-      "verifiedBy": "Property and component tests pass; e2e waits on CI"
+      "passes": true,
+      "verifiedBy": "Property test (catch-up equals unwatched play); e2e 2 h away report on desktop and phone (CI run 46324471796 (74a04c6))"
     },
     {
       "id": "M2-pacing",
@@ -208,8 +226,8 @@
         "?dev=1: time warp, simulate time away, add cycles, load any sample state",
         "Usable on a phone"
       ],
-      "passes": false,
-      "verifiedBy": "Built; not yet checked in a real browser"
+      "passes": true,
+      "verifiedBy": "e2e on desktop and phone: +1K, warp, 8h away, load sample (CI run 46324471796 (74a04c6))"
     },
     {
       "id": "M2-a11y",
@@ -220,8 +238,8 @@
         "Touch targets at least 44 px on phone",
         "Every action works from the keyboard"
       ],
-      "passes": false,
-      "verifiedBy": "axe e2e waits on CI"
+      "passes": true,
+      "verifiedBy": "axe: no serious/critical issues on 4 states, desktop and phone; e2e: all controls are buttons/fields, phone targets ≥44px (CI run 46324471796 (74a04c6))"
     }
   ]
 }

@@ -134,7 +134,7 @@ export const SAMPLES: readonly Sample[] = [
       h.chars = new Decimal('9.87e24');
       h.lines = new Decimal('1.2e24');
       setConst(s, 'PRINT_SPEED', 14, 6);
-      setConst(s, 'OUTPUT_RATE', 55);
+      setConst(s, 'OUTPUT_RATE', 38);
       setConst(s, 'LINE_LENGTH', 12);
       s.universes['hello-world']!.background = true;
       s.computer.upgrades.cpu = 180;

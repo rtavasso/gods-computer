@@ -34,7 +34,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     id: 'compiler',
     name: 'Compiler optimizations',
     description: 'More cycles compiled from every line of stdout.',
-    cost: geometricCost(40, 2.1),
+    cost: geometricCost(60, 2),
     maxLevel: 200,
     effect: (level) => `${format1(compileYield(level))} cycles per line`,
   },
@@ -46,7 +46,7 @@ export function cpuRate(level: number): number {
 
 /** Cycles compiled from one unit of universe output. */
 export function compileYield(level: number): number {
-  return 2 * 1.35 ** level;
+  return 2 * (1 + 0.25 * level);
 }
 
 /** Cost to write (unlock) a universe. */
@@ -56,7 +56,7 @@ export const WRITE_COST: Record<string, number> = {
 
 /** Cost to let a universe keep running when it isn't open, and offline. */
 export const BACKGROUND_COST: Record<string, number> = {
-  'hello-world': 250,
+  'hello-world': 15000,
 };
 
 /** Offline time is capped (provisional) so a long absence doesn't skip the game. */

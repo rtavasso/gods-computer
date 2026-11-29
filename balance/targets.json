@@ -1,0 +1,22 @@
+{
+  "_doc": "Pacing targets checked by `npm run balance` (scripts/balance.ts). Seconds unless named otherwise. A failed target fails scripts/check.sh and CI. Change a target only with a decisions.md entry.",
+  "strategies": {
+    "greedy": {
+      "writeHelloSec": { "max": 15 },
+      "firstConstantSec": { "max": 90 },
+      "backgroundSec": { "min": 120, "max": 900 },
+      "decisionsFirst30Min": { "min": 30 },
+      "maxDecisionGapFirst30MinSec": { "max": 180 }
+    },
+    "casual": {
+      "firstConstantSec": { "max": 180 },
+      "maxDecisionGapFirst30MinSec": { "max": 300 }
+    },
+    "idle": {
+      "backgroundSec": { "max": 14400 }
+    }
+  },
+  "pending": {
+    "firstRefactorSec": { "min": 1800, "max": 3600, "note": "Milestone 4: first Refactor of Hello, World within 30–60 min of play (idle-game convention for a first prestige)." }
+  }
+}

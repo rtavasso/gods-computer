@@ -1,0 +1,153 @@
+/* The computer's interface. Provisional identity (see docs/decisions.md D-007):
+   a dark workstation where everything God edits reads like source code.
+   One warm accent for cycles; no gradients, glass, glow or emoji. */
+:root {
+  --bg: #121417;
+  --panel: #1a1d21;
+  --panel-2: #22262b;
+  --line: #2f343b;
+  --text: #e9e6df;
+  --dim: #a3a9b1;
+  --faint: #6f767f;
+  --cycles: #ffb547;
+  --good: #7fd18b;
+  --warn: #ff9f43;
+  --bad: #ff6b5e;
+  --kw: #8fb8ff;
+  --num: #f2c879;
+  --str: #9fd79f;
+  --comment: #6f7a86;
+  --focus: #8fb8ff;
+  --radius: 6px;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+#app {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Buttons that spend something. The cost is always visible. */
+.buy {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.buy:hover:not(:disabled) {
+  border-color: var(--cycles);
+}
+.buy:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.buy .cost {
+  color: var(--cycles);
+}
+.buy:disabled .cost {
+  color: var(--faint);
+}
+.buy.primary {
+  background: var(--cycles);
+  border-color: var(--cycles);
+  color: #1b1408;
+  font-weight: 700;
+}
+.buy.primary .cost {
+  color: #1b1408;
+}
+.buy.primary:disabled {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--faint);
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.panel > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--dim);
+}
+.panel > header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.panel .body {
+  padding: 10px 12px 12px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

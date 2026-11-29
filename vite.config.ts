@@ -1,12 +1,26 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
+
+function buildId(): string {
+  const sha = process.env.GITHUB_SHA?.slice(0, 7);
+  if (sha) return sha;
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'dev';
+  }
+}
 
 // base './' so the same build works on GitHub Pages (a sub-path), a claude.ai
 // artifact, or wrapped later in Capacitor/Electron/Tauri.
 export default defineConfig({
   base: './',
   plugins: [svelte()],
+  define: {
+    __BUILD__: JSON.stringify(buildId()),
+  },
   build: {
     target: 'es2022',
     rollupOptions: {
@@ -16,8 +30,10 @@ export default defineConfig({
       },
     },
   },
+  // Component tests mount Svelte in happy-dom, which needs Svelte's browser build.
+  resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: {
-    include: ['tests/unit/**/*.test.ts', 'tests/property/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'tests/property/**/*.test.ts', 'tests/ui/**/*.test.ts'],
     environment: 'node',
   },
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
-import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
+import { BACKGROUND_COST, COMPUTER_UPGRADES } from '../../src/core/computer.ts';
 import { advance, cyclesPerSec, dispatch, newGame, parseAction } from '../../src/core/engine.ts';
 import { hello, setConstant, startedGame, typeKeys } from '../helpers.ts';
 
@@ -47,9 +47,10 @@ describe('the computer', () => {
     expect(s.log.filter((e) => e.kind === 'commit').length).toBe(4);
   });
 
-  it('background running costs 250 cycles, once', () => {
+  it('background running costs its listed price, once', () => {
     const s = startedGame();
-    s.computer.compute = new Decimal(300);
+    const price = BACKGROUND_COST['hello-world']!;
+    s.computer.compute = new Decimal(price + 50);
     expect(dispatch(s, { type: 'buyBackground', universe: 'hello-world' }).ok).toBe(true);
     expect(s.computer.compute.toNumber()).toBe(50);
     expect(dispatch(s, { type: 'buyBackground', universe: 'hello-world' }).ok).toBe(false);

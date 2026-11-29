@@ -31,6 +31,17 @@ function button(text: string | RegExp): HTMLButtonElement {
 
 const hello = (g: Game) => g.state.universes['hello-world']!.state as HelloState;
 const settle = () => new Promise((r) => setTimeout(r, 20));
+/** The universe view is a lazy import; wait for it to mount. */
+async function waitFor(selector: string, ms = 3000): Promise<Element> {
+  const end = Date.now() + ms;
+  for (;;) {
+    flushSync();
+    const el = document.querySelector(selector);
+    if (el) return el;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${selector}`);
+    await settle();
+  }
+}
 
 afterEach(() => {
   if (app) unmount(app);
@@ -55,9 +66,7 @@ describe('App', () => {
 
   it('hello.c opens a teletype that types on press', async () => {
     const game = setup('first-program');
-    await settle();
-    flushSync();
-    const key = document.querySelector('.hw-key') as HTMLButtonElement;
+    const key = (await waitFor('.hw-key')) as HTMLButtonElement;
     expect(key).toBeTruthy();
     const before = hello(game).chars.toNumber();
     key.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
@@ -98,10 +107,8 @@ describe('App', () => {
     expect(document.body.textContent).toContain('past the stable range');
     unmount(app!);
     game = setup('crashed');
-    await settle();
-    flushSync();
+    const key = (await waitFor('.hw-key')) as HTMLButtonElement;
     expect(document.body.textContent).toContain('crashed');
-    const key = document.querySelector('.hw-key') as HTMLButtonElement;
     expect(key.textContent).toBe('RESTART');
     key.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
     expect(hello(game).crashed).toBe(false);

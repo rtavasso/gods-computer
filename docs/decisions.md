@@ -68,4 +68,4 @@ This sandbox can't install Playwright's browsers. Locally: unit, property and ha
 
 ## D-012 Hosting: GitHub Pages from Actions (2026-11-29, Riley approved Pages; Duet chose the setup)
 
-Every push to main deploys `dist/` to GitHub Pages with the report under `_ci/`. It deploys even when a check fails, so the report shows what broke; `npm run check` gates commits locally. Needs Pages' source set to "GitHub Actions" once in the repo settings. Rejected: Netlify/Vercel previews (new accounts, which need Riley's yes).
+Every push to main deploys `dist/` to GitHub Pages with the report under `_ci/`. It deploys even when a check fails, so the report shows what broke; `npm run check` gates commits locally. Needs Pages' source set to "GitHub Actions" once in the repo settings. CI also force-pushes the report (screenshots included) as a single commit to the `ci-report` branch, so a session that can't open the site or download artifacts can read it with `git fetch`. Rejected: Netlify/Vercel previews (new accounts, which need Riley's yes).

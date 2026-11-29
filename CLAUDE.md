@@ -18,6 +18,8 @@ npm run report     # reports/out/index.html: tests, balance chart, screenshots
 
 This sandbox has no Playwright browser and can't download one, so end-to-end tests and screenshots run in GitHub Actions on every push to main (`.github/workflows/ci.yml`). CI deploys the game to GitHub Pages with the review report at `<site>/_ci/` (`_ci/summary.json` for a quick read). Site: https://rtavasso.github.io/gods-computer/
 
+The same report, screenshots included, is force-pushed to the `ci-report` branch on every push to main: `git fetch origin ci-report && git worktree add /tmp/ci-report origin/ci-report` (or `git show origin/ci-report:summary.json`). `gh run view <id> --log` shows test output; artifact downloads are blocked in this sandbox.
+
 ## Code map
 
 - `src/core/` headless, deterministic simulation: no DOM, no clock, no `Math.random` (a test enforces this). Fixed 0.1 s tick, seeded RNG in the state, big numbers via break_eternity (`bignum.ts`). `engine.ts` holds the actions, `save.ts` the versioned save, `offline.ts` the catch-up, `samples.ts` the gallery states.

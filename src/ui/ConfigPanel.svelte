@@ -76,7 +76,7 @@
             {#if r.level > 0}
               <div class="dial" role="group" aria-label={`Set ${r.name}`}>
                 <button type="button" class="buy step" disabled={!r.canDown} aria-label={`Lower ${r.name}`} onclick={() => set(r.id, r.setting - 1)}>−</button>
-                <span class="num pos">{r.setting}/{r.level}</span>
+                <span class="num pos" title="setting / levels bought">lv {r.setting}/{r.level}</span>
                 <button type="button" class="buy step" disabled={!r.canUp} aria-label={`Raise ${r.name}`} onclick={() => set(r.id, r.setting + 1)}>+</button>
               </div>
             {/if}
@@ -86,7 +86,7 @@
               disabled={!r.can}
               onclick={() => game.act({ type: 'buyConstant', universe: view.id, constant: r.id })}
             >
-              {#if r.maxed}max{:else}Edit to <span class="num" class:warnv={!r.nextStable}>{r.next}</span> <span class="cost">{r.cost} cycles</span>{/if}
+              {#if r.maxed}max{:else}Edit to <span class="num" class:warnv={!r.nextStable}>{r.next}</span> <span class="cost">for {r.cost} cycles</span>{/if}
             </button>
           </div>
           {#if r.edge}<div class="edge comment">// {r.edge}</div>{/if}

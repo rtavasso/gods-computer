@@ -94,6 +94,8 @@ export const SAMPLES: readonly Sample[] = [
       h.keyboard = 9;
       h.loop = 12;
       h.bytes = new Decimal(820);
+      h.chars = new Decimal(410_000);
+      h.lines = new Decimal(51_250);
       setConst(s, 'PRINT_SPEED', 7);
       setConst(s, 'OUTPUT_RATE', 4);
       setConst(s, 'LINE_LENGTH', 5);
@@ -113,6 +115,8 @@ export const SAMPLES: readonly Sample[] = [
       const s = written();
       const h = hello(s);
       h.loop = 8;
+      h.chars = new Decimal(40_300);
+      h.lines = new Decimal(3_100);
       setConst(s, 'PRINT_SPEED', 9);
       s.computer.compute = new Decimal(2048);
       h.instability = 99.9;

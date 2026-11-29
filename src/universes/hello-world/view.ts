@@ -164,7 +164,8 @@ export default function createHelloView(): UniverseView {
       }
       if (!api.running()) {
         g.fillStyle = '#8b8170';
-        g.fillText('(not running: open it, or run it in the background)', x0 + typed.length * charW + 8, y);
+        const nx = x0 + typed.length * charW + 8;
+        g.fillText(fit(g, w - 28 - nx, '(not running: open it, or run it in the background)', '(not running)'), nx, y);
       }
       y -= LINE_H;
     }
@@ -177,9 +178,18 @@ export default function createHelloView(): UniverseView {
         g.fillText(p.label, 36 + labelW - 10, y);
         g.textAlign = 'left';
       }
-      drawText(g, p.text, x0, y, isErr ? '#b3261e' : '#1d2a3a', jitter, row);
+      // Unnumbered lines (shell output) start at the margin and shorten to fit narrow paper.
+      const tx = p.label ? x0 : 36;
+      const text = isErr ? fit(g, w - 28 - tx, p.text, 'Segmentation fault', 'segfault') : p.text;
+      drawText(g, text, tx, y, isErr ? '#b3261e' : '#1d2a3a', jitter, row);
       y -= LINE_H;
     }
+  }
+
+  /** The first of `options` that fits in `maxW` pixels (the last one if none does). */
+  function fit(g: CanvasRenderingContext2D, maxW: number, ...options: string[]): string {
+    for (const o of options) if (g.measureText(o).width <= maxW) return o;
+    return options[options.length - 1]!;
   }
 
   function drawText(

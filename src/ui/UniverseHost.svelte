@@ -82,7 +82,7 @@
       <p class="mono prompt">$ ls ~/universes<br /><span class="dim">(empty)</span></p>
       <h1>Nothing exists yet.</h1>
       <p class="dim">God's computer is on and idling. Every second it earns a cycle. Spend five to write your first program.</p>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(boot.pct)}>
+      <div class="bar" role="progressbar" aria-label="Cycles toward hello.c" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(boot.pct)}>
         <i style:width={`${boot.pct}%`}></i>
       </div>
       <p class="num dim small">{boot.have} / {boot.cost} cycles</p>

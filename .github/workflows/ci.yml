@@ -21,6 +21,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: write # to force-push the report to the ci-report branch
     steps:
       - uses: actions/checkout@v4
 
@@ -65,6 +67,21 @@ jobs:
           name: report-${{ github.sha }}
           path: reports/out
           retention-days: 30
+
+      # The same report as a one-commit branch, readable with plain git
+      # (screenshots included), for sessions that can't open the site.
+      - name: Publish the report branch
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd reports/out
+          git init -q -b ci-report
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "CI report for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-report
 
       - name: Package the site
         if: github.event_name != 'pull_request'

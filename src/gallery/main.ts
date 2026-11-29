@@ -19,7 +19,7 @@ style.textContent = `
   p.checks { margin: 0 0 10px; color:#a3a9b1; }
   .frames { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
   figure { margin:0; }
-  figcaption { font: 12px ui-monospace, Menlo, monospace; color:#6f767f; margin-bottom:4px; }
+  figcaption { font: 12px ui-monospace, Menlo, monospace; color:#8a919a; margin-bottom:4px; }
   iframe { border:1px solid #2f343b; background:#121417; display:block; }
 `;
 document.head.appendChild(style);
@@ -33,7 +33,7 @@ for (const sample of SAMPLES) {
   if (mine.length === 0) continue;
   const section = document.createElement('section');
   section.dataset.sample = sample.id;
-  section.innerHTML = `<h2>${sample.title} <span style="color:#6f767f">(${sample.id})</span></h2><p class="checks">${sample.checks}</p>`;
+  section.innerHTML = `<h2>${sample.title} <span style="color:#8a919a">(${sample.id})</span></h2><p class="checks">${sample.checks}</p>`;
   const frames = document.createElement('div');
   frames.className = 'frames';
   for (const shot of mine) {

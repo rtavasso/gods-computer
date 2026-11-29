@@ -8,7 +8,7 @@
   --line: #2f343b;
   --text: #e9e6df;
   --dim: #a3a9b1;
-  --faint: #6f767f;
+  --faint: #8a919a;
   --cycles: #ffb547;
   --good: #7fd18b;
   --warn: #ff9f43;
@@ -16,7 +16,7 @@
   --kw: #8fb8ff;
   --num: #f2c879;
   --str: #9fd79f;
-  --comment: #6f7a86;
+  --comment: #8a95a1;
   --focus: #8fb8ff;
   --radius: 6px;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;

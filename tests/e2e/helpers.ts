@@ -61,3 +61,15 @@ export async function startFresh(page: Page): Promise<void> {
   await page.reload();
   await expect(page.getByText('Nothing exists yet.')).toBeVisible();
 }
+
+/** The first-boot button in the universe area (desktop also lists it under ~/universes). */
+export function writeButton(page: Page) {
+  return page.getByRole('region', { name: 'Universe', exact: true }).getByRole('button', { name: /Write hello\.c/ });
+}
+
+/** Write hello.c (with 5 cycles added) and wait for its view to mount. */
+export async function writeHello(page: Page): Promise<void> {
+  await addCycles(page, 5);
+  await writeButton(page).click();
+  await expect(page.getByTestId('universe-viewport').locator('canvas')).toBeVisible();
+}

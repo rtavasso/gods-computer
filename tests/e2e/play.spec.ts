@@ -2,12 +2,12 @@
 // boot, write hello.c, type, buy, save, reload, come back after time away.
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { addCycles, cycles, helloChars, openTab, readSave, startFresh, watchErrors, writeSave } from './helpers.ts';
+import { addCycles, cycles, helloChars, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
 
 test('first launch to first program, with keyboard and taps', async ({ page }) => {
   const errors = watchErrors(page);
   await startFresh(page);
-  const write = page.getByRole('button', { name: /Write hello\.c/ });
+  const write = writeButton(page);
   await expect(write).toBeDisabled();
   // The computer idles at 1 cycle/s; hello.c costs 5.
   await expect(write).toBeEnabled({ timeout: 9_000 });
@@ -30,8 +30,7 @@ test('first launch to first program, with keyboard and taps', async ({ page }) =
 test('buying hardware and a constant spends cycles and shows up in git log', async ({ page }) => {
   const errors = watchErrors(page);
   await startFresh(page);
-  await addCycles(page, 5);
-  await page.getByRole('button', { name: /Write hello\.c/ }).click();
+  await writeHello(page);
   await addCycles(page, 10_000);
 
   await openTab(page, 'Computer');
@@ -55,8 +54,7 @@ test('buying hardware and a constant spends cycles and shows up in git log', asy
 
 test('progress survives a reload', async ({ page }) => {
   await startFresh(page);
-  await addCycles(page, 5);
-  await page.getByRole('button', { name: /Write hello\.c/ }).click();
+  await writeHello(page);
   for (let i = 0; i < 5; i++) await page.keyboard.press('h');
   await expect.poll(() => helloChars(page)).toBeGreaterThanOrEqual(5);
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -69,8 +67,7 @@ test('progress survives a reload', async ({ page }) => {
 
 test('coming back after two hours shows what was earned', async ({ page }) => {
   await startFresh(page);
-  await addCycles(page, 5);
-  await page.getByRole('button', { name: /Write hello\.c/ }).click();
+  await writeHello(page);
   await addCycles(page, 1e6);
   await page.evaluate(() => {
     const g = (window as any).__game;
@@ -107,6 +104,17 @@ for (const sample of ['first-launch', 'early', 'fragile', 'late']) {
     await page.waitForTimeout(300);
     const results = await new AxeBuilder({ page }).analyze();
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+    const detail = serious.map(
+      (v) =>
+        `${v.id}: ${v.help} (${v.nodes.length}): ` +
+        v.nodes
+          .slice(0, 6)
+          .map((n) => {
+            const d = n.any[0]?.data as { fgColor?: string; bgColor?: string; contrastRatio?: number } | undefined;
+            return `${n.target.join(' ')}${d?.fgColor ? ` [${d.fgColor} on ${d.bgColor} = ${d.contrastRatio}]` : ''}`;
+          })
+          .join(' | '),
+    );
+    expect(detail).toEqual([]);
   });
 }

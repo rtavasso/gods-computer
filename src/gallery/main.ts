@@ -1,22 +1,10 @@
 // Gallery: every screen in every important state, at phone, tablet and
 // desktop widths, each in an iframe of the real game page frozen on a sample
-// state. Reviewed by screenshot every build (scripts/gallery-shots.ts).
+// state. Screenshotted on every CI build (tests/e2e/gallery.spec.ts).
 //   ?only=<sample id>   one sample
 //   ?width=<px>         one width
 import { SAMPLES } from '../core/samples.ts';
-
-export const WIDTHS = [
-  { id: 'phone', w: 360, h: 760 },
-  { id: 'tablet', w: 820, h: 1000 },
-  { id: 'desktop', w: 1366, h: 820 },
-] as const;
-
-/** Extra phone frames for panels that are tabs on a phone. */
-const PHONE_TABS: Record<string, string[]> = {
-  early: ['config', 'computer', 'log'],
-  fragile: ['config'],
-  late: ['config', 'computer'],
-};
+import { allShots } from './shots.ts';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only');
@@ -39,30 +27,20 @@ document.head.appendChild(style);
 const root = document.getElementById('gallery')!;
 root.innerHTML = `<h1>God's Computer · screen gallery (${__BUILD__})</h1>`;
 
+const shots = allShots({ only, width: onlyWidth });
 for (const sample of SAMPLES) {
-  if (only && sample.id !== only) continue;
+  const mine = shots.filter((s) => s.sample === sample.id);
+  if (mine.length === 0) continue;
   const section = document.createElement('section');
   section.dataset.sample = sample.id;
   section.innerHTML = `<h2>${sample.title} <span style="color:#6f767f">(${sample.id})</span></h2><p class="checks">${sample.checks}</p>`;
   const frames = document.createElement('div');
   frames.className = 'frames';
-  const shots: { label: string; w: number; h: number; tab?: string }[] = [];
-  for (const size of WIDTHS) {
-    if (onlyWidth && String(size.w) !== onlyWidth) continue;
-    shots.push({ label: `${size.id} ${size.w}px`, w: size.w, h: size.h });
-    if (size.id === 'phone') {
-      for (const tab of PHONE_TABS[sample.id] ?? []) shots.push({ label: `phone · ${tab}`, w: size.w, h: size.h, tab });
-    }
-  }
-  for (const shot of shots) {
+  for (const shot of mine) {
     const fig = document.createElement('figure');
-    const url = new URL('./index.html', location.href);
-    url.searchParams.set('sample', sample.id);
-    url.searchParams.set('freeze', '1');
-    if (shot.tab) url.searchParams.set('tab', shot.tab);
     fig.innerHTML = `<figcaption>${shot.label}</figcaption>`;
     const iframe = document.createElement('iframe');
-    iframe.src = url.toString();
+    iframe.src = new URL(shot.url, location.href).toString();
     iframe.width = String(shot.w);
     iframe.height = String(shot.h);
     iframe.loading = 'lazy';

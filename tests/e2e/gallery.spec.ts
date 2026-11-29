@@ -1,0 +1,43 @@
+// Screenshots every gallery frame (each sample state at phone, tablet and
+// desktop widths) into reports/out/screenshots, with a manifest the CI report
+// page reads. Also checks each frame for horizontal overflow and errors.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { allShots } from '../../src/gallery/shots.ts';
+
+const OUT = 'reports/out/screenshots';
+
+test.describe.configure({ mode: 'serial' });
+
+test('gallery frames', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'screenshots are taken once, with explicit viewports');
+  test.setTimeout(180_000);
+  mkdirSync(OUT, { recursive: true });
+  const manifest: Record<string, unknown>[] = [];
+  const problems: string[] = [];
+  for (const shot of allShots()) {
+    const errors: string[] = [];
+    const onConsole = (m: { type(): string; text(): string }) => {
+      if (m.type() === 'error') errors.push(m.text());
+    };
+    const onError = (e: Error) => errors.push(String(e));
+    page.on('console', onConsole);
+    page.on('pageerror', onError);
+    await page.setViewportSize({ width: shot.w, height: shot.h });
+    await page.goto(`./${shot.url}`);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(250);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const text = await page.evaluate(() => document.body.innerText);
+    const bad = /NaN|Infinity|undefined/.exec(text)?.[0];
+    await page.screenshot({ path: `${OUT}/${shot.name}.png` });
+    page.off('console', onConsole);
+    page.off('pageerror', onError);
+    if (overflow > 1) problems.push(`${shot.name}: page is ${overflow}px wider than the screen`);
+    if (bad) problems.push(`${shot.name}: shows "${bad}"`);
+    for (const e of errors) problems.push(`${shot.name}: ${e}`);
+    manifest.push({ ...shot, file: `screenshots/${shot.name}.png`, overflow, bad: bad ?? null, errors });
+  }
+  writeFileSync(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 2));
+  expect(problems).toEqual([]);
+});

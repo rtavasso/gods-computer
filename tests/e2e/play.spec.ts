@@ -1,0 +1,112 @@
+// The first minutes of play in a real browser, against the production build:
+// boot, write hello.c, type, buy, save, reload, come back after time away.
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { addCycles, cycles, helloChars, openTab, readSave, startFresh, watchErrors, writeSave } from './helpers.ts';
+
+test('first launch to first program, with keyboard and taps', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startFresh(page);
+  const write = page.getByRole('button', { name: /Write hello\.c/ });
+  await expect(write).toBeDisabled();
+  // The computer idles at 1 cycle/s; hello.c costs 5.
+  await expect(write).toBeEnabled({ timeout: 9_000 });
+  await write.click();
+  const viewport = page.getByTestId('universe-viewport');
+  await expect(viewport).toBeVisible();
+  await expect(viewport.locator('canvas')).toBeVisible();
+
+  const before = await helloChars(page);
+  for (let i = 0; i < 13; i++) await page.keyboard.press('h');
+  await expect.poll(() => helloChars(page)).toBeGreaterThanOrEqual(before + 13);
+
+  // Tapping the on-screen key types too.
+  const key = viewport.locator('.hw-key').first();
+  await key.click();
+  await expect.poll(() => helloChars(page)).toBeGreaterThanOrEqual(before + 14);
+  expect(errors).toEqual([]);
+});
+
+test('buying hardware and a constant spends cycles and shows up in git log', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startFresh(page);
+  await addCycles(page, 5);
+  await page.getByRole('button', { name: /Write hello\.c/ }).click();
+  await addCycles(page, 10_000);
+
+  await openTab(page, 'Computer');
+  const cpu = page.locator('article', { hasText: 'Overclock CPU' });
+  const start = await cycles(page);
+  await cpu.getByRole('button', { name: /Upgrade/ }).click();
+  await expect.poll(() => cycles(page)).toBeLessThan(start);
+
+  await openTab(page, 'Config');
+  const row = page.getByTestId('const-PRINT_SPEED');
+  await expect(row).toContainText('#define');
+  await row.locator('button.buy:not(.step)').click();
+  await expect.poll(() =>
+    page.evaluate(() => (window as any).__game.state.universes['hello-world'].constants.PRINT_SPEED.level),
+  ).toBe(1);
+
+  await openTab(page, 'Log');
+  await expect(page.getByText(/PRINT_SPEED 1 → 2/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('progress survives a reload', async ({ page }) => {
+  await startFresh(page);
+  await addCycles(page, 5);
+  await page.getByRole('button', { name: /Write hello\.c/ }).click();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('h');
+  await expect.poll(() => helloChars(page)).toBeGreaterThanOrEqual(5);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Save now' }).click();
+  const chars = await helloChars(page);
+  await page.reload();
+  await expect.poll(() => helloChars(page)).toBeGreaterThanOrEqual(chars);
+  await expect(page.getByText('Nothing exists yet.')).toHaveCount(0);
+});
+
+test('coming back after two hours shows what was earned', async ({ page }) => {
+  await startFresh(page);
+  await addCycles(page, 5);
+  await page.getByRole('button', { name: /Write hello\.c/ }).click();
+  await addCycles(page, 1e6);
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.state.universes['hello-world'].state.loop = 5; // something to run while away
+    g.act({ type: 'buyBackground', universe: 'hello-world' });
+  });
+  await page.evaluate(() => (window as any).__game.save());
+  const save = (await readSave(page))!;
+  expect(save.game.universes['hello-world'].background).toBe(true);
+  save.savedAt = Date.now() - 2 * 3600 * 1000;
+  // Stop the running page from saving over the edited copy, then reload.
+  await page.evaluate(() => (window as any).__game.stop());
+  await writeSave(page, save);
+  await page.reload();
+  const report = page.getByTestId('offline-report');
+  await expect(report).toBeVisible();
+  await expect(report).toContainText(/2h|2 h|1h 59/);
+  await report.getByRole('button', { name: 'Back to work' }).click();
+  await expect(report).toHaveCount(0);
+});
+
+test('a damaged save does not break the game', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./');
+  await page.evaluate(() => localStorage.setItem('gods-computer.save', 'GC1:not-a-save'));
+  await page.reload();
+  await expect(page.getByText('Nothing exists yet.')).toBeVisible();
+  expect(errors.filter((e) => !/Could not load save/.test(e))).toEqual([]);
+});
+
+for (const sample of ['first-launch', 'early', 'fragile', 'late']) {
+  test(`no serious accessibility problems: ${sample}`, async ({ page }) => {
+    await page.goto(`./?sample=${sample}&freeze=1`);
+    await page.waitForTimeout(300);
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+  });
+}

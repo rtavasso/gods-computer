@@ -1,0 +1,227 @@
+{
+  "_doc": "Milestones and features with acceptance checks. Sessions change only `passes` and `verifiedBy` (how it was verified, with the commit or CI run). A feature passes only when every one of its checks was verified. Add features as milestones are planned; don't rewrite checks to make them pass.",
+  "milestones": [
+    { "id": "M1", "title": "Foundations: repo, simulation core, checks, preview deploys, gallery page" },
+    { "id": "M2", "title": "The computer with a first universe, saves and offline progress" },
+    { "id": "M3", "title": "A second universe and the first shared constant, with simulated players" },
+    { "id": "M4", "title": "Refactor and versions" },
+    { "id": "M5", "title": "More universes and libraries" },
+    { "id": "M6", "title": "Reflection, balance and polish for the beta" }
+  ],
+  "features": [
+    {
+      "id": "M1-repo",
+      "milestone": "M1",
+      "title": "Repo and stack with one command to run every check",
+      "checks": [
+        "npm ci then npm run check passes on a clean clone",
+        "npm run dev serves the game",
+        "CLAUDE.md says how to run and verify"
+      ],
+      "passes": true,
+      "verifiedBy": "npm run check passes locally (commit e1649db and later)"
+    },
+    {
+      "id": "M1-core",
+      "milestone": "M1",
+      "title": "Deterministic headless simulation core",
+      "checks": [
+        "No DOM, clock or Math.random in src/core or any sim.ts (source scan test)",
+        "Same seed and actions give the same state hash",
+        "One big step equals many small steps",
+        "Resources never go negative or NaN under random play (property test)"
+      ],
+      "passes": true,
+      "verifiedBy": "tests/unit/headless.test.ts, tests/property/invariants.test.ts"
+    },
+    {
+      "id": "M1-bignum",
+      "milestone": "M1",
+      "title": "Big numbers past 1e308 with readable formatting",
+      "checks": [
+        "Values to ee12 and beyond compute without NaN or Infinity",
+        "Format: grouped below 1e6, suffixes to 1e36, scientific to e1e9, tower beyond",
+        "Saved as strings and read back exactly"
+      ],
+      "passes": true,
+      "verifiedBy": "tests/unit/bignum.test.ts"
+    },
+    {
+      "id": "M1-contract",
+      "milestone": "M1",
+      "title": "Universe contract and registry",
+      "checks": [
+        "A universe is a UniverseSim: create, simulate, act, status, save, load, constants, shared-constant responses",
+        "The engine runs any registered universe without universe-specific code"
+      ],
+      "passes": true,
+      "verifiedBy": "src/core/universe.ts; engine tests run Hello, World through the contract only"
+    },
+    {
+      "id": "M1-save",
+      "milestone": "M1",
+      "title": "Versioned save format",
+      "checks": [
+        "Save then load changes nothing (property test over random play)",
+        "Newer-schema saves are refused with a message; damaged saves start fresh without crashing",
+        "Export and import text round-trips",
+        "Per-universe stateVersion with a load-time migration hook"
+      ],
+      "passes": true,
+      "verifiedBy": "tests/unit/save.test.ts, tests/property/invariants.test.ts"
+    },
+    {
+      "id": "M1-harness",
+      "milestone": "M1",
+      "title": "Test harness: Vitest, fast-check, component tests, Playwright",
+      "checks": [
+        "Vitest unit and fast-check property tests run in npm run check",
+        "Component tests mount the real app against sample states",
+        "Playwright end-to-end tests run in CI and report results"
+      ],
+      "passes": false,
+      "verifiedBy": "Vitest, fast-check and happy-dom pass locally; Playwright waits on the first CI run"
+    },
+    {
+      "id": "M1-balance",
+      "milestone": "M1",
+      "title": "Balance script with simulated players",
+      "checks": [
+        "Greedy, casual, idle and returning players run through the real core",
+        "Metrics are checked against balance/targets.json and fail the build when broken",
+        "A cycles-over-time chart is written to reports/out"
+      ],
+      "passes": true,
+      "verifiedBy": "npm run balance (all targets pass, reports/out/balance-cycles.svg)"
+    },
+    {
+      "id": "M1-gallery",
+      "milestone": "M1",
+      "title": "Gallery page of every screen in key states",
+      "checks": [
+        "gallery.html shows each sample state at phone, tablet and desktop widths",
+        "Samples cover first launch, early, fragile, crashed, late, numbers past 1e308, offline return",
+        "CI screenshots every frame with no overflow, NaN or console errors",
+        "Duet reviewed the screenshots against taste.md"
+      ],
+      "passes": false,
+      "verifiedBy": "Page builds; screenshots wait on CI"
+    },
+    {
+      "id": "M1-preview",
+      "milestone": "M1",
+      "title": "Preview deploys on every push",
+      "checks": [
+        "Push to main deploys the game to GitHub Pages",
+        "The review report is published at /_ci/"
+      ],
+      "passes": false,
+      "verifiedBy": "Workflow written; needs Pages source set to GitHub Actions"
+    },
+    {
+      "id": "M1-orientation",
+      "milestone": "M1",
+      "title": "Orientation kit",
+      "checks": [
+        "CLAUDE.md, docs/brief.md, decisions.md, progress.md, features.json, taste.md, universes/hello-world.md, balance/targets.json, scripts/ exist and are current"
+      ],
+      "passes": true,
+      "verifiedBy": "Files written in this session"
+    },
+    {
+      "id": "M2-computer",
+      "milestone": "M2",
+      "title": "The computer's interface",
+      "checks": [
+        "Programs, hardware, config.h and git log panels show the state and their buttons send the right actions",
+        "Desktop, tablet and phone layouts; phone panels are tabs with a dot when something is affordable",
+        "First launch shows one thing to do",
+        "Reviewed from CI screenshots at three widths"
+      ],
+      "passes": false,
+      "verifiedBy": "Component tests pass (tests/ui/app.test.ts); screenshot review waits on CI"
+    },
+    {
+      "id": "M2-hello",
+      "milestone": "M2",
+      "title": "Hello, World v1 playable",
+      "checks": [
+        "Typing by key or tap prints characters and finished lines make cycles",
+        "Keyboard and loop upgrades bought with bytes",
+        "PRINT_SPEED, OUTPUT_RATE and LINE_LENGTH bought and dialled from config.h",
+        "Works in a real browser on desktop and phone (e2e)"
+      ],
+      "passes": false,
+      "verifiedBy": "Sim and component tests pass; e2e waits on CI"
+    },
+    {
+      "id": "M2-finetuning",
+      "milestone": "M2",
+      "title": "Fine-tuning pushback",
+      "checks": [
+        "PRINT_SPEED past 6 builds instability and segfaults at 100; restart by hand",
+        "Crash time is exact under big steps and offline",
+        "The gauge and crash state are visible before and after"
+      ],
+      "passes": false,
+      "verifiedBy": "Sim and component tests pass; visual check waits on CI screenshots (fragile, crashed samples)"
+    },
+    {
+      "id": "M2-saves",
+      "milestone": "M2",
+      "title": "Saves in the browser",
+      "checks": [
+        "Autosave every 10 s and when the tab hides",
+        "Reload restores progress (e2e)",
+        "Menu: save now, export, import, wipe with a second tap"
+      ],
+      "passes": false,
+      "verifiedBy": "Component test covers export/import; reload e2e waits on CI"
+    },
+    {
+      "id": "M2-offline",
+      "milestone": "M2",
+      "title": "Offline progress and the welcome-back report",
+      "checks": [
+        "Catch-up equals unwatched play over the same time (property test)",
+        "Only background universes and the CPU earn while away; cap 8 h",
+        "Coming back after 2 h shows what was earned and what crashed (e2e)"
+      ],
+      "passes": false,
+      "verifiedBy": "Property and component tests pass; e2e waits on CI"
+    },
+    {
+      "id": "M2-pacing",
+      "milestone": "M2",
+      "title": "First 30 minutes paced by targets",
+      "checks": [
+        "balance/targets.json passes for greedy, casual and idle players"
+      ],
+      "passes": true,
+      "verifiedBy": "npm run balance, all targets pass (D-010)"
+    },
+    {
+      "id": "M2-devtools",
+      "milestone": "M2",
+      "title": "Developer tools",
+      "checks": [
+        "?dev=1: time warp, simulate time away, add cycles, load any sample state",
+        "Usable on a phone"
+      ],
+      "passes": false,
+      "verifiedBy": "Built; not yet checked in a real browser"
+    },
+    {
+      "id": "M2-a11y",
+      "milestone": "M2",
+      "title": "Basic accessibility",
+      "checks": [
+        "axe-core finds no serious or critical issues on key states",
+        "Touch targets at least 44 px on phone",
+        "Every action works from the keyboard"
+      ],
+      "passes": false,
+      "verifiedBy": "axe e2e waits on CI"
+    }
+  ]
+}

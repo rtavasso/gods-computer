@@ -1,0 +1,7 @@
+# Review the UI from screenshots
+
+1. After CI, open https://rtavasso.github.io/gods-computer/_ci/ (Screens section) or the `report-<sha>` artifact (`screenshots/`).
+2. Each frame is a sample state from `src/core/samples.ts` at phone (360), tablet (820) or desktop (1366), listed in `src/gallery/shots.ts`. The report flags overflow, NaN/Infinity text and console errors automatically.
+3. For each frame check: what the player should decide is the most prominent thing; text is legible at phone size; numbers are formatted and don't overflow their boxes; touch targets are large enough; nothing on `docs/taste.md`'s avoid list.
+4. Write findings as fixes, not notes. Re-check in the next CI run.
+5. Locally, `npm run dev` then `/gallery.html` shows the same frames live (`?only=<sample>`, `?width=360`).

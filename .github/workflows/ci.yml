@@ -1,0 +1,94 @@
+# Every push to main: typecheck, unit/property/component tests, balance
+# targets, production build, end-to-end tests and screenshots in Chromium,
+# then publish the game to GitHub Pages with the review report at /_ci/.
+# Needs the repository's Pages source set to "GitHub Actions" (one-time).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        id: typecheck
+        continue-on-error: true
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # End-to-end failures are reported, not blocking, while the suite is new.
+      - name: End-to-end tests and screenshots
+        id: e2e
+        continue-on-error: true
+        run: npx playwright test
+
+      - name: Unit tests, balance and report page
+        id: report
+        continue-on-error: true
+        run: bash scripts/report.sh
+
+      - name: Add the report to the site
+        run: |
+          mkdir -p dist/_ci
+          cp -r reports/out/. dist/_ci/
+          touch dist/.nojekyll
+
+      - name: Keep the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ github.sha }}
+          path: reports/out
+          retention-days: 30
+
+      - name: Package the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Fail if a blocking check failed
+        if: steps.typecheck.outcome == 'failure' || steps.report.outcome == 'failure'
+        run: |
+          echo "typecheck: ${{ steps.typecheck.outcome }}, tests and balance: ${{ steps.report.outcome }}"
+          exit 1
+
+  deploy:
+    # Deploys even when a check failed, so the report page shows what broke.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

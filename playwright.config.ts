@@ -1,0 +1,26 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// End-to-end flows run against the production build served by `vite preview`.
+// This machine has no browser binaries, so these run in GitHub Actions (see
+// .github/workflows/ci.yml); screenshots land in reports/out/screenshots.
+export default defineConfig({
+  testDir: 'tests/e2e',
+  outputDir: 'test-results',
+  fullyParallel: false,
+  retries: 0,
+  reporter: [['list'], ['json', { outputFile: 'reports/out/e2e-results.json' }]],
+  use: {
+    baseURL: 'http://127.0.0.1:4173/',
+    trace: 'off',
+  },
+  webServer: {
+    command: 'npx vite preview --port 4173 --host 127.0.0.1 --strictPort',
+    url: 'http://127.0.0.1:4173/',
+    reuseExistingServer: true,
+    timeout: 60_000,
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    { name: 'phone', use: { ...devices['Pixel 7'] } },
+  ],
+});

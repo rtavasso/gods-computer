@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { Decimal } from '../../src/core/bignum.ts';
+import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
+import { advance, cyclesPerSec, dispatch, newGame, parseAction } from '../../src/core/engine.ts';
+import { hello, setConstant, startedGame, typeKeys } from '../helpers.ts';
+
+describe('the computer', () => {
+  it('boots with nothing written and idles at 1 cycle/s', () => {
+    const s = newGame(1);
+    expect(s.universes['hello-world']!.unlocked).toBe(false);
+    advance(s, 10);
+    expect(s.computer.compute.toNumber()).toBeCloseTo(10, 9);
+    expect(cyclesPerSec(s).toNumber()).toBe(1);
+  });
+
+  it('writing hello.c costs 5 cycles and opens it', () => {
+    const s = newGame(1);
+    advance(s, 4.9);
+    expect(dispatch(s, { type: 'write', universe: 'hello-world' }).ok).toBe(false);
+    advance(s, 0.2);
+    expect(dispatch(s, { type: 'write', universe: 'hello-world' }).ok).toBe(true);
+    expect(s.focus).toBe('hello-world');
+    expect(s.computer.compute.toNumber()).toBeCloseTo(0.1, 6);
+    expect(s.log.at(-1)!.kind).toBe('commit');
+  });
+
+  it('CPU upgrades raise the idle rate and cost cycles', () => {
+    const s = newGame(1);
+    const cpu = COMPUTER_UPGRADES.find((u) => u.id === 'cpu')!;
+    s.computer.compute = cpu.cost(0);
+    expect(dispatch(s, { type: 'buyUpgrade', id: 'cpu' }).ok).toBe(true);
+    expect(s.computer.compute.toNumber()).toBe(0);
+    expect(cyclesPerSec(s).toNumber()).toBe(2);
+    expect(dispatch(s, { type: 'buyUpgrade', id: 'cpu' }).ok).toBe(false);
+  });
+
+  it('buying a constant raises its level and setting; it can be dialled back down', () => {
+    const s = startedGame();
+    s.computer.compute = new Decimal(1e6);
+    expect(dispatch(s, { type: 'buyConstant', universe: 'hello-world', constant: 'PRINT_SPEED' }).ok).toBe(true);
+    expect(dispatch(s, { type: 'buyConstant', universe: 'hello-world', constant: 'PRINT_SPEED' }).ok).toBe(true);
+    const c = s.universes['hello-world']!.constants.PRINT_SPEED!;
+    expect(c).toEqual({ level: 2, setting: 2 });
+    expect(dispatch(s, { type: 'setConstant', universe: 'hello-world', constant: 'PRINT_SPEED', setting: 0 }).ok).toBe(true);
+    expect(c.setting).toBe(0);
+    expect(dispatch(s, { type: 'setConstant', universe: 'hello-world', constant: 'PRINT_SPEED', setting: 3 }).ok).toBe(false);
+    expect(s.log.filter((e) => e.kind === 'commit').length).toBe(4);
+  });
+
+  it('background running costs 250 cycles, once', () => {
+    const s = startedGame();
+    s.computer.compute = new Decimal(300);
+    expect(dispatch(s, { type: 'buyBackground', universe: 'hello-world' }).ok).toBe(true);
+    expect(s.computer.compute.toNumber()).toBe(50);
+    expect(dispatch(s, { type: 'buyBackground', universe: 'hello-world' }).ok).toBe(false);
+  });
+
+  it('cannot act in a universe that is not written', () => {
+    const s = newGame(1);
+    s.computer.compute = new Decimal(1e9);
+    expect(dispatch(s, { type: 'buyConstant', universe: 'hello-world', constant: 'PRINT_SPEED' }).ok).toBe(false);
+    expect(dispatch(s, { type: 'focus', universe: 'hello-world' }).ok).toBe(false);
+    expect(dispatch(s, { type: 'universe', universe: 'hello-world', action: { type: 'type', count: 1 } }).ok).toBe(false);
+  });
+
+  it('cycles per second counts running universes', () => {
+    const s = startedGame();
+    hello(s).loop = 13; // 13 chars/s → 1 line/s → 2 cycles/s
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(3, 9);
+    dispatch(s, { type: 'focus', universe: null });
+    expect(cyclesPerSec(s).toNumber()).toBe(1);
+  });
+
+  it('a scenario: type, upgrade, earn', () => {
+    const s = startedGame();
+    typeKeys(s, 26); // 2 lines → 4 cycles
+    expect(s.computer.compute.toNumber()).toBeCloseTo(4, 9);
+    setConstant(s, 'OUTPUT_RATE', 1);
+    typeKeys(s, 13);
+    expect(s.computer.compute.toNumber()).toBeCloseTo(8, 9);
+  });
+
+  it('parseAction accepts valid actions and rejects junk', () => {
+    expect(parseAction({ type: 'buyUpgrade', id: 'cpu' })).toEqual({ type: 'buyUpgrade', id: 'cpu' });
+    expect(parseAction({ type: 'focus', universe: null })).toEqual({ type: 'focus', universe: null });
+    expect(parseAction({ type: 'setConstant', universe: 'hello-world', constant: 'X', setting: NaN })).toBeNull();
+    expect(parseAction({ type: 'nuke' })).toBeNull();
+    expect(parseAction('buy')).toBeNull();
+  });
+});

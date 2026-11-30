@@ -308,10 +308,17 @@ export const strata: UniverseSim<StrataState, StrataAction> = {
   realtime: { hz: 60 },
   bots: STRATA_BOTS,
   constants: CONSTANTS,
-  sharedResponses: {
-    GRAVITY: { ideal: 1, width: 0.4, cliff: { at: 1.4, side: 'above', mult: 0.5 } },
-    ENTROPY: { ideal: 0.45, width: 0.3 },
-    TIME: { ideal: 0.75, width: 0.75 },
+  // D-025: physics God sets once; what each does here comes out of play.
+  sharedEffects: {
+    GRAVITY: {
+      effect: 'How hard sand and you fall, and how high you jump. Past 1.5 cave roofs give way; under 0.5 sand floats.',
+      stable: { min: 0.5, max: 1.5 },
+    },
+    ENTROPY: {
+      effect: 'How wild new worlds are: hills, caves and tunnels. Past 0.8 caves riddle the ground.',
+      stable: { min: 0, max: 0.8 },
+    },
+    TIME: { effect: 'How fast the day turns and furnaces smelt.' },
   },
   create,
   simulate(state, dt, ctx) {

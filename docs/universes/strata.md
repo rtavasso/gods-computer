@@ -127,7 +127,13 @@ Output: blocks moved, one for every tile mined or placed and every item smelted.
 | REACH | 4 + level tiles; stable 4 to 8, past 8 crawlers bite from REACH − 8 | 0–12 | 8000 × 2.4^level |
 | DAY_LENGTH | 10 + 5 × level minutes | 0–10 | 3000 × 2.2^level |
 
-Shared constants: GRAVITY (ideal 1, width 0.4, ×0.5 past 1.4, and it changes what falls), ENTROPY (ideal 0.45, width 0.3, and it shapes the next world), TIME (ideal 0.75, width 0.75, and it speeds the day and the furnaces).
+Shared constants act only through the rules (D-025), declared in `sharedEffects`:
+
+| Constant | What it does in Strata | Stable |
+|---|---|---|
+| GRAVITY | What falls (table above), the player's fall speed, jump height and fall damage | 0.5 to 1.5: under it sand floats, over it cave roofs give way |
+| ENTROPY | Roughness of the next world: hills, cave openness, tunnel count | 0 to 0.8: past it caves riddle the ground |
+| TIME | Day clock and furnaces run at 2^TIME | no edge |
 
 PROVISIONAL (Duet, until balance runs inside the computer): tier 2, unlock 40 000 cycles and 25 complexity, background cost 200 000 cycles, memory 2.
 

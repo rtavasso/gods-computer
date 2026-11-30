@@ -46,10 +46,16 @@
   let cw = $state(0);
   let ch = $state(0);
 
+  /** Art pixels the desktop room needs from top to bottom, desk included. */
+  const DESK_HEIGHT = 540;
+
   /** CSS pixels per art pixel: whole device pixels where that is close, so the art stays crisp. */
   const u = $derived.by(() => {
     const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-    const raw = layout === 'desktop' ? (width >= 1800 ? 2.5 : width >= 1400 ? 2 : 1.5) : layout === 'tablet' ? 1.5 : Math.min(2, Math.max(1.2, width / 290));
+    // Desktop also fits the height: the desk and the tallest console need about 540 art pixels.
+    const byWidth = width >= 1800 ? 2.5 : width >= 1400 ? 2 : 1.5;
+    const desk = ch > 0 ? Math.min(byWidth, Math.max(1, ch / DESK_HEIGHT)) : byWidth;
+    const raw = layout === 'desktop' ? desk : layout === 'tablet' ? 1.5 : Math.min(2, Math.max(1.2, width / 290));
     const snapped = Math.floor(raw * dpr) / dpr;
     return snapped >= raw * 0.9 ? snapped : raw;
   });

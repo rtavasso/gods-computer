@@ -460,6 +460,39 @@
       844
     ]
   },
+  "px2-desktop.dc.html": {
+    "width": 1440,
+    "height": 900,
+    "fonts": [],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      1440,
+      900
+    ]
+  },
+  "px2-phone-unlocks.dc.html": {
+    "width": 390,
+    "height": 844,
+    "fonts": [],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      390,
+      844
+    ]
+  },
+  "px2-phone.dc.html": {
+    "width": 390,
+    "height": 844,
+    "fonts": [],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      390,
+      844
+    ]
+  },
   "scripture-desktop.dc.html": {
     "width": 1440,
     "height": 900,

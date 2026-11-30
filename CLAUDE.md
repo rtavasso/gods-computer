@@ -32,8 +32,8 @@ The same report, screenshots included, is force-pushed to the `ci-report` branch
 
 Several sessions work in this repo at once. The universe games are specced in the Claude Doc "God's Computer: universe specs" (one tab per game; its Overview tab has the rules for every builder).
 
-- **The core session** (the "Build God's Computer beta" thread) owns `src/core/`, `src/ui/`, `src/gallery/`, the universe contract (`src/core/universe.ts`, `src/universes/view.ts`, `src/core/bot.ts`), Hello, World, the shared tests (`tests/unit`, `tests/property`, `tests/universes/contract.test.ts`, `tests/e2e` outside a game's own spec file), `scripts/`, CI, docs outside `docs/universes/`, and `main`. It reviews and merges every PR and keeps `main` green.
-- **A universe builder** owns one game: it works only in `src/universes/<id>/`, `tests/universes/<id>*.test.ts` (and `tests/e2e/<id>*.spec.ts` if it needs one), `docs/universes/<id>.md`, plus one line in `src/core/registry.ts`. Views, samples and the single-universe page find a universe by its folder, so nothing else needs editing. It works on its own branch, `universe/<id>`, rebases on `main`, and opens a PR to `main` when its checks pass (`npm run check` green, including the contract test).
+- **The core session** (the "Build God's Computer beta" thread) owns `src/core/`, `src/ui/`, `src/gallery/`, the universe contract (`src/core/universe.ts`, `src/universes/view.ts`, `src/core/bot.ts`), Hello, World, the shared tests (`tests/unit`, `tests/property`, `tests/fixtures`, `tests/universes/contract.ts` and `contract.test.ts`, `tests/e2e` outside a game's own spec file), `scripts/`, CI, docs outside `docs/universes/`, and `main`. It reviews and merges every PR and keeps `main` green.
+- **A universe builder** owns one game: it works only in `src/universes/<id>/`, `tests/universes/<id>*.test.ts` (and `tests/e2e/<id>*.spec.ts` if it needs one), `docs/universes/<id>.md`, plus its own two reserved lines in `src/core/registry.ts` (one import, one list entry, already there as comments: uncomment them). Views, samples and the single-universe page find a universe by its folder, so nothing else needs editing. It works on its own branch, `universe/<id>`, rebases on `main`, and opens a PR to `main` when its checks pass (`npm run check` green, including the contract test).
 - **Contract changes** go through the core session: a builder who needs one asks through the coordinator, never edits a shared file in its PR. The core session changes the contract on `main`, and builders rebase.
 - The stand-ins (D-017) retire as the specced games land; the Number Line builder replaces `src/universes/number-line/` wholesale.
 
@@ -51,6 +51,8 @@ Runbooks for repeated procedures: `docs/runbooks/`.
 ## What needs Riley
 
 Duet decides architecture, tools, tests, task order and numbers within a design Riley approved. Bring to Riley: new universe concepts and which get built, the core loop and what God wants, connections between universes, story/tone and the computer's identity, sound, monetization, the name. Until he answers, use a placeholder marked PROVISIONAL in `decisions.md` and keep building what doesn't depend on it.
+
+Installing packages: any session can install whatever packages it needs, whenever, on its own cloud machine, from the lockfile or new ones (Riley, 2026-11-30: "they can install whenever and whatever they need"). Don't ask again. A new dependency in `package.json` still goes through the core session, since it lands on `main` for everyone.
 
 Ask Riley first before anything public, paid or irreversible: making the repo public, buying assets or services, creating accounts, publishing to a store. GitHub Pages deploys of the preview are approved (Riley, 2026-11-29).
 

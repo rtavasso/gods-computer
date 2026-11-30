@@ -73,8 +73,8 @@ if (!isMainThread) {
     groups.push({ name, jobs });
   };
   eachWay('t3 v t3', n(400), [3, 3], DEFAULT_RULES, 100_000);
-  eachWay('t2 v t2', n(100), [2, 2], DEFAULT_RULES, 200_000);
-  eachWay('t1 v t1', n(100), [1, 1], DEFAULT_RULES, 300_000);
+  eachWay('t2 v t2', n(400), [2, 2], DEFAULT_RULES, 200_000);
+  eachWay('t1 v t1', n(400), [1, 1], DEFAULT_RULES, 300_000);
   ladder('t2 v t1', n(200), 2, 400_000);
   ladder('t3 v t2', n(200), 3, 500_000);
   eachWay('t3 v t3, COOLDOWN 20%', n(150), [3, 3], { ...DEFAULT_RULES, cd: 0.2 }, 600_000);

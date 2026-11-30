@@ -394,12 +394,13 @@ export function moveSpeed(u: Unit): number {
 export function abilityCooldown(m: Match, u: Unit, slot: Slot, rank = u.h!.ranks[slot]): number {
   const def = HEROES[u.h!.def].abilities[slot];
   const base = def.cd[Math.max(0, rank - 1)] ?? def.cd[0]!;
-  return (base * m.rules.cd * 100) / (100 + heroStats(u).haste);
+  return Math.max(def.floor ?? 0, (base * m.rules.cd * 100) / (100 + heroStats(u).haste));
 }
 
+/** Mana for a cast. COOLDOWN scales it with the cooldown, so faster spells don't run a hero dry sooner. */
 export function abilityCost(m: Match, u: Unit, slot: Slot, rank = u.h!.ranks[slot]): number {
   const def = HEROES[u.h!.def].abilities[slot];
-  return (def.mana[Math.max(0, rank - 1)] ?? 0) * m.rules.mana;
+  return (def.mana[Math.max(0, rank - 1)] ?? 0) * m.rules.mana * m.rules.cd;
 }
 
 /** Raw damage (or shield) an ability does now, before resistances. */
@@ -1179,11 +1180,17 @@ function decideOnStructures(m: Match): Team {
 function overtime(m: Match): void {
   const min = minutes(m);
   if (min < OVERTIME.decayFrom) return;
-  for (const team of [0, 1] as Team[]) {
-    // Only the front structure decays, so towers still fall in order.
-    const front = m.units.find((u) => u.team === team && u.alive && isStructure(u) && structureOpen(m, u));
-    if (front) dealDamage(m, null, front, OVERTIME.decay * front.maxHp * DT, 'true', { source: 'decay' });
+  // Only the front structure decays, so towers still fall in order.
+  const fronts = ([0, 1] as Team[]).map((team) => m.units.find((u) => u.team === team && u.alive && isStructure(u) && structureOpen(m, u)));
+  const bite = (u: Unit) => OVERTIME.decay * u.maxHp * DT;
+  const [a, b] = fronts;
+  // Both cores would fall this tick: the one with less left goes first, a dead heat is a coin
+  // toss, and the other lasts the tick. Otherwise blue, decaying first, would lose every tie.
+  if (a && b && a.kind === 'core' && b.kind === 'core' && a.hp <= bite(a) && b.hp <= bite(b)) {
+    const first = a.hp / a.maxHp < b.hp / b.maxHp ? 0 : b.hp / b.maxHp < a.hp / a.maxHp ? 1 : rand(m) < 0.5 ? 0 : 1;
+    fronts[1 - first] = undefined;
   }
+  for (const front of fronts) if (front) dealDamage(m, null, front, bite(front), 'true', { source: 'decay' });
 }
 
 function tickTimers(u: Unit): void {

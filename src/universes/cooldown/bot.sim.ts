@@ -454,11 +454,13 @@ function decide(m: Match, me: Unit, foe: Unit, cfg: TierDef, mem: BotMem, rng: R
   // Fight.
   const brave = cfg.aggression * (cfg.smart ? 1 : 0.9 + 0.3 * rnd(rng));
   // A dive is worth it only if they drop before the tower's ramping shots drop me.
-  const diveRisk = !!foeUnderTheirTower && !towerTanked(m, foeUnderTheirTower, me.team) && (cfg.smart || rnd(rng) < 0.5) &&
+  // How often it remembers the tower at all: Seniors always, Juniors mostly, Interns now and then.
+  const sense = cfg.smart ? 1 : cfg.lastHit > 0 ? 0.8 : 0.4;
+  const diveRisk = !!foeUnderTheirTower && !towerTanked(m, foeUnderTheirTower, me.team) && rnd(rng) < sense &&
     foeBurst + towerTake(m, foeUnderTheirTower, me, foeEhp / Math.max(1, myDps) + 1.5) > myEhp * 0.9;
   if (kill && (!lose || (brave > 1.05 && !foeUnderTheirTower)) && !diveRisk) mem.allIn = m.tick + 3 * HZ;
   // Smart bots call it off when the target slips under its tower or out of reach.
-  if (m.tick < mem.allIn && cfg.smart && (diveRisk || !reachable)) mem.allIn = 0;
+  if (m.tick < mem.allIn && (diveRisk || (cfg.smart && !reachable))) mem.allIn = 0;
   // Being jumped under their tower is a reason to leave, not to stand and trade.
   const stand = !meUnderFoeTower || edge > (cfg.smart ? 1.6 : 1.2);
   if (jumped && stand && m.tick >= mem.allIn && (edge > 0.75 || hpPct > 0.5 || !cfg.smart)) mem.allIn = m.tick + 2 * HZ;
@@ -543,7 +545,8 @@ function siege(m: Match, me: Unit, cfg: TierDef, lane: Lane, mem: BotMem, rng: R
       attack(me, mem, out, t);
       return;
     }
-    if (soon && !(tanked && wave.length > 0)) {
+    // A Senior holds its swing for a minion about to drop rather than spend it on the tower.
+    if (soon && (cfg.lastHit >= 0.9 || !(tanked && wave.length > 0))) {
       const cur = h.cmd.kind === 'attack' ? h.cmd.target : 0;
       if (cur !== soon.id) moveTo(me, mem, out, soon.x - lane.dir * (st.range * 0.8 + soon.r + me.r), soon.y);
       return;
@@ -693,8 +696,12 @@ function allIn(m: Match, me: Unit, foe: Unit, cfg: TierDef, mem: BotMem, rng: Rn
     // Blink out of a melee hero's face when hurt.
     const melee = HEROES[foe.h!.def].projSpeed === 0;
     if (melee && canCast(m, me, 2) && g < 200 && me.hp < me.maxHp * 0.55) {
+      // Halfway between straight away from them and straight home (as vectors: averaging the angles sent blue's blink the wrong way).
       const home = MAP.fountain[me.team];
-      const away = Math.atan2(me.y - foe.y, me.x - foe.x) * 0.5 + (home > me.x ? 0 : Math.PI) * 0.5;
+      const fromFoe = Math.atan2(me.y - foe.y, me.x - foe.x);
+      const vx = Math.cos(fromFoe) + (home > me.x ? 1 : -1);
+      const vy = Math.sin(fromFoe);
+      const away = Math.atan2(vy, vx);
       out.push({ type: 'cast', slot: 2, x: me.x + Math.cos(away) * 600, y: me.y + Math.sin(away) * 600 });
       return;
     }
@@ -775,7 +782,7 @@ function lastHits(m: Match, me: Unit, cfg: TierDef, near: Unit[], rng: RngState)
   const st = heroStats(me);
   const ranged = HEROES[h.def].projSpeed > 0;
   const windTime = 0.3 / st.as;
-  const margin = 1 - 0.25 * m.rules.entropy - 0.02;
+  const margin = 1 - 0.12 * m.rules.entropy - 0.01;
   let now: Unit | null = null;
   let best = Infinity;
   let soon: Unit | null = null;

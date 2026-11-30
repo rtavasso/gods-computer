@@ -166,6 +166,12 @@ export interface AbilityDef {
   aim: 'line' | 'circle' | 'cone' | 'self' | 'dash';
   /** Width (half) for lines, radius for circles, length for cones. */
   size: number;
+  /**
+   * The shortest this cooldown gets, however low COOLDOWN and haste take it.
+   * Stuns, shields, blinks and ultimates have one, so a fast build makes more
+   * fights, never a stun-lock or a hero who can't be caught.
+   */
+  floor?: number;
 }
 
 export const MAX_LEVEL = 9;
@@ -221,10 +227,10 @@ export const HEROES: Record<HeroId, HeroDef> = {
     projSpeed: 2200,
     passive: { name: 'Afterglow', text: 'Abilities mark enemy heroes for 4 s. Her next basic attack on a marked hero deals 20 + 6 per level (+25% AP) extra magic damage.' },
     abilities: [
-      { name: 'Starbolt', text: 'A bolt that stops at the first enemy it hits.', cd: [5, 4.5, 4], mana: [55, 60, 65], base: [90, 135, 180], ratio: 0.65, windup: 0.2, range: 1050, aim: 'line', size: 60 },
+      { name: 'Starbolt', text: 'A bolt that stops at the first enemy it hits.', cd: [5, 4.5, 4], mana: [55, 60, 65], base: [90, 135, 180], ratio: 0.65, windup: 0.2, range: 1050, aim: 'line', size: 75 },
       { name: 'Gravity Well', text: 'A well opens at a point and bursts after 0.65 s, slowing by 35% for 1.5 s.', cd: [9, 8, 7], mana: [70, 75, 80], base: [90, 140, 190], ratio: 0.5, windup: 0.15, range: 850, aim: 'circle', size: 210 },
-      { name: 'Phase Step', text: 'Blink a short distance toward the cursor.', cd: [16, 14, 12], mana: [60, 60, 60], base: [0, 0, 0], ratio: 0, windup: 0, range: 420, aim: 'dash', size: 52 },
-      { name: 'Supernova', text: 'Rooted for 0.7 s, then a beam burns everything in a long line.', cd: [60, 45], mana: [100, 100], base: [230, 360], ratio: 0.9, windup: 0.7, range: 1400, aim: 'line', size: 120 },
+      { name: 'Phase Step', text: 'Blink a short distance toward the cursor.', cd: [16, 14, 12], mana: [60, 60, 60], base: [0, 0, 0], ratio: 0, windup: 0, range: 420, aim: 'dash', size: 52, floor: 4 },
+      { name: 'Supernova', text: 'Rooted for 0.7 s, then a beam burns everything in a long line.', cd: [60, 45], mana: [100, 100], base: [230, 360], ratio: 0.9, windup: 0.7, range: 1400, aim: 'line', size: 120, floor: 20 },
     ],
     skillOrder: [0, 1, 0, 3, 0, 1, 3, 1, 2],
     build: ['focus', 'boots', 'prism', 'charm', 'buckler', 'bulwark'],
@@ -238,7 +244,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     hpRegen: { base: 2, per: 0.2 },
     mana: { base: 280, per: 35 },
     manaRegen: { base: 4, per: 0.3 },
-    ad: { base: 62, per: 3.6 },
+    ad: { base: 58, per: 3.4 },
     as: 0.7,
     asPer: 0.025,
     range: 165,
@@ -250,9 +256,9 @@ export const HEROES: Record<HeroId, HeroDef> = {
     passive: { name: 'Grit', text: 'Below 40% health, gains 25 armor and 25 magic resist.' },
     abilities: [
       { name: 'Cleave', text: 'Swing in an arc in front. Heals for 30% of damage dealt to heroes (10% to minions).', cd: [6, 5.5, 5], mana: [30, 30, 30], base: [60, 95, 130], ratio: 0.7, windup: 0.25, range: 320, aim: 'cone', size: 320 },
-      { name: 'Brace', text: 'A shield of 10% max health plus a flat amount for 3 s, and 25% move speed for 2 s.', cd: [15, 13, 11], mana: [50, 50, 50], base: [90, 140, 190], ratio: 0.1, windup: 0, range: 0, aim: 'self', size: 0 },
-      { name: 'Charge', text: 'Dash forward; stop at the first enemy hit. A hero hit is stunned for 0.75 s.', cd: [13, 12, 11], mana: [45, 45, 45], base: [50, 85, 120], ratio: 0.5, windup: 0, range: 480, aim: 'dash', size: 60 },
-      { name: 'Shatter', text: 'Leap to a point. Landing deals damage in a circle and stuns for 1 s.', cd: [65, 50], mana: [100, 100], base: [160, 260], ratio: 0.8, windup: 0.15, range: 650, aim: 'circle', size: 300 },
+      { name: 'Brace', text: 'A shield of 10% max health plus a flat amount for 3 s, and 25% move speed for 2 s.', cd: [15, 13, 11], mana: [50, 50, 50], base: [90, 140, 190], ratio: 0.1, windup: 0, range: 0, aim: 'self', size: 0, floor: 6 },
+      { name: 'Charge', text: 'Dash forward; stop at the first enemy hit. A hero hit is stunned for 0.75 s.', cd: [13, 12, 11], mana: [45, 45, 45], base: [50, 85, 120], ratio: 0.5, windup: 0, range: 480, aim: 'dash', size: 60, floor: 4 },
+      { name: 'Shatter', text: 'Leap to a point. Landing deals damage in a circle and stuns for 1 s.', cd: [65, 50], mana: [100, 100], base: [160, 260], ratio: 0.8, windup: 0.15, range: 650, aim: 'circle', size: 300, floor: 20 },
     ],
     skillOrder: [0, 2, 1, 3, 0, 0, 3, 2, 2],
     build: ['whetstone', 'boots', 'cleaver', 'buckler', 'charm', 'bulwark'],

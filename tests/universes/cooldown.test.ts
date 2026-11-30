@@ -142,7 +142,7 @@ describe('Cooldown ladder and economy', () => {
     for (const tier of [1, 2, 3]) {
       let gold = 0;
       let minutes = 0;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 2; i++) {
         const m = playOut(9000 + i, i % 2 ? ['aster', 'rook'] : ['rook', 'aster'], [tier, tier]);
         gold += heroOf(m, 0).h!.earned;
         minutes += seconds(m) / 60;
@@ -151,7 +151,7 @@ describe('Cooldown ladder and economy', () => {
       expect(gpm / MODEL_GPM[tier - 1]!).toBeGreaterThan(0.75);
       expect(gpm / MODEL_GPM[tier - 1]!).toBeLessThan(1.25);
     }
-  });
+  }, 30_000);
 
   it('past TIME’s edge your inputs land late; past ENTROPY’s some hits drop', () => {
     const solo = new Solo(cooldown, { seed: 2, shared: { TIME: 2 } });

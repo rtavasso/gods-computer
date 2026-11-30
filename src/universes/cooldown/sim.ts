@@ -53,7 +53,7 @@ export const CONSTANTS: readonly LocalConstantDef[] = [
   {
     id: 'COOLDOWN',
     name: 'COOLDOWN',
-    description: 'Ability cooldowns, as a share of how God first wrote them. Lower means more spells, more fights.',
+    description: 'Ability cooldowns, and their mana costs with them, as a share of how God first wrote them. Lower means more spells, more fights. Stuns, shields, blinks and ultimates stop at a floor.',
     value: (l) => Math.round((1 - 0.1 * l) * 100) / 100,
     cost: geometricCost(400, 2.4),
     maxLevel: 8,
@@ -549,7 +549,7 @@ export const cooldown: UniverseSim<CooldownState, CooldownAction> = {
   id: ID,
   name: 'Cooldown',
   file: 'cooldown.c',
-  tagline: 'One lane, two heroes, and a bot that wants your core.',
+  tagline: 'One lane, two heroes, a bot after your core.',
   tier: 2,
   unlock: { cycles: 25_000, complexity: 30 },
   backgroundCost: 150_000,

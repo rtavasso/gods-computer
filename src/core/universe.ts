@@ -7,6 +7,7 @@
 import type { Decimal } from './bignum.ts';
 import type { LocalConstantDef, ResponseSpec } from './constants.ts';
 import type { RngState } from './rng.ts';
+import type { UniverseBot } from './bot.ts';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -27,6 +28,13 @@ export interface UniverseContext {
   readonly proficiencies: readonly string[];
   /** Another universe's stdout piped into this one, if any. */
   readonly stdin: { from: string; perSec: number } | null;
+  /**
+   * In `act` only: real seconds between this universe's last `simulate` step
+   * and the moment the input happened (the shell stamps every input). A
+   * rhythm game judges a press at its own clock plus this; a replay is the
+   * seed, constants and each input with its time. 0 outside `act`.
+   */
+  readonly sinceStep: number;
   /** This universe's own random stream. */
   readonly rng: RngState;
   /** Add a line to the computer's log (commit messages, bug reports). */
@@ -78,7 +86,11 @@ export interface UniverseSim<S = unknown, A = unknown> {
   tagline: string;
   /** A stand-in for wrapper work, not one of Riley's chosen games (D-017). */
   draft?: boolean;
-  /** Simple (1) to complex (3+): later tiers unlock at higher complexity (D-014). */
+  /**
+   * Simple to complex (D-014): 0 is the tutorial, then 1, 2, 3. Later tiers
+   * unlock at higher complexity, and a tier sets how much complexity a fully
+   * grown universe adds to God's (see COMPLEXITY_POINTS in engine.ts).
+   */
   tier: number;
   /** What writing it takes: cycles, and God's complexity. */
   unlock: { cycles: number; complexity: number };
@@ -94,23 +106,48 @@ export interface UniverseSim<S = unknown, A = unknown> {
   versions: readonly VersionDef[];
   /** Shape version of S, for save migrations. */
   stateVersion: number;
+  /**
+   * Fast games (D-023): while the universe is open, `simulate` is called
+   * with dt = 1/hz exactly and the computer steps at that rate. Unattended
+   * (in the background, offline) it gets any dt, as usual. A universe with
+   * this or `onFocusChange` pauses when the window loses focus. Leave out
+   * for 0.1 s steps.
+   */
+  realtime?: { hz: number };
+  /**
+   * Bot players, playing only through `act` (balance scripts, CI, e2e,
+   * ratings). Their runs must replay exactly; the contract test checks.
+   */
+  bots?: readonly UniverseBot<S, A>[];
   constants: readonly LocalConstantDef[];
   /** Response to each shared constant this universe reads. */
   sharedResponses: Readonly<Record<string, ResponseSpec>>;
 
   create(seed: number, version: number): S;
   /**
-   * Advance by dt seconds. Must give the same result for one large step as for
-   * many small ones (up to float error), so offline catch-up can take big steps.
+   * Advance by dt seconds. Unattended (`ctx.focused` false), one large step
+   * must give the same result as many small ones (up to float error), so
+   * offline catch-up can take big steps. Open, a realtime universe only ever
+   * gets its own fine step.
    */
   simulate(state: S, dt: number, ctx: UniverseContext): StepResult;
   act(state: S, action: A, ctx: UniverseContext): ActResult;
+  /**
+   * The player opened or left this universe (closing it, switching away, or
+   * the window losing focus). A song, race or match pauses here. Called
+   * after the change; `ctx.focused` is the new value.
+   */
+  onFocusChange?(state: S, focused: boolean, ctx: UniverseContext): void;
   /** Optional flavour hook: the computer just changed one of this universe's constants. */
   onConstantChange?(state: S, constantId: string, value: number, ctx: UniverseContext): void;
+  /** Called every step: keep it cheap. */
   status(state: S, ctx: UniverseContext): UniverseStatus;
   /**
-   * How much structure has emerged in this universe (D-013), on a shared
-   * rough scale. Capped by version, so growing it takes new rules, not grinding.
+   * How much structure has emerged in this universe (D-013), in the game's
+   * own unit (stars, skill levels, ...), at most the version's `cap`. Capped
+   * by version, so growing it takes new rules, not grinding. The computer
+   * scales it to God's complexity by tier and the last version's cap. Called
+   * every step: keep it cheap.
    */
   complexity(state: S, ctx: UniverseContext): number;
   /** Validate an untrusted action payload (from UI or a replay file). */

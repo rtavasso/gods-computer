@@ -5,6 +5,7 @@
 import { Decimal, advance, dispatch, newGame, runInBackground, withUniverses, type Sample } from './sample-kit.ts';
 import { RECOMPILE_SECONDS } from './computer.ts';
 import type { GameState } from './state.ts';
+import { UNIVERSES } from './registry.ts';
 import type { HelloState } from '../universes/hello-world/sim.ts';
 
 export type { Sample } from './sample-kit.ts';
@@ -13,9 +14,15 @@ function hello(state: GameState): HelloState {
   return state.universes['hello-world']!.state as HelloState;
 }
 
-/** hello.c and line.c written, plenty of cycles, the build unlocked. */
+/** The second universe on the ladder, whichever it is. These screens are
+ * about the computer, so they touch nothing inside it: they only write it,
+ * open it and run it. */
+const SECOND = (UNIVERSES.find((u) => u.id !== 'hello-world') ?? UNIVERSES[0]!).id;
+const SECOND_FINAL = (UNIVERSES.find((u) => u.id === SECOND)!).versions.length;
+
+/** hello.c and a second program written, plenty of cycles, the build unlocked. */
 function twoUniverses(): GameState {
-  const s = withUniverses(['hello-world', 'number-line']);
+  const s = withUniverses(['hello-world', SECOND]);
   s.time = 2400;
   const h = hello(s);
   h.keyboard = 12;
@@ -27,7 +34,7 @@ function twoUniverses(): GameState {
   s.computer.upgrades.compiler = 8;
   s.computer.compute = new Decimal(3.4e6);
   s.computer.totalCompute = new Decimal(9.1e6);
-  s.focus = 'number-line';
+  s.focus = SECOND;
   advance(s, 0.1);
   return s;
 }
@@ -64,18 +71,17 @@ const COMPUTER_SAMPLES: Sample[] = [
   },
   {
     id: 'piped',
-    title: 'hello.c piped into line.c, memory full',
-    checks: 'The pipe reads as hello | line; memory shows full; the piped universe shows it no longer earns cycles.',
+    title: 'hello.c piped into the second program, memory full',
+    checks: 'The pipe reads as hello | the second program; memory shows full; the piped universe shows it no longer earns cycles.',
     build: () => {
       const s = twoUniverses();
       s.computer.upgrades.shell = 1;
       s.computer.upgrades.ram = 1;
       runInBackground(s, 'hello-world');
-      runInBackground(s, 'number-line');
-      (s.universes['number-line']!.state as { metronome: number }).metronome = 5;
-      dispatch(s, { type: 'pipe', from: 'hello-world', to: 'number-line' });
+      runInBackground(s, SECOND);
+      dispatch(s, { type: 'pipe', from: 'hello-world', to: SECOND });
       s.focus = null;
-      advance(s, 1);
+      advance(s, 30);
       return { state: s };
     },
   },
@@ -103,8 +109,8 @@ const COMPUTER_SAMPLES: Sample[] = [
       const s = twoUniverses();
       s.universes['hello-world']!.peak = 160;
       s.universes['hello-world']!.version = 3;
-      s.universes['number-line']!.peak = 110;
-      s.universes['number-line']!.version = 3;
+      s.universes[SECOND]!.peak = 110;
+      s.universes[SECOND]!.version = SECOND_FINAL;
       s.focus = null;
       return { state: s };
     },
@@ -117,7 +123,7 @@ const COMPUTER_SAMPLES: Sample[] = [
       const s = newGame(7);
       s.counters.reflections = 1;
       s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290 };
-      s.drift = { 'hello-world': { TIME: -0.5, ENTROPY: 0.1 }, 'number-line': { TIME: 0.25, ENTROPY: -0.1 } };
+      s.drift = { 'hello-world': { TIME: -0.5, ENTROPY: 0.1 }, [SECOND]: { TIME: 0.25, ENTROPY: -0.1 } };
       advance(s, 3.2);
       return { state: s };
     },

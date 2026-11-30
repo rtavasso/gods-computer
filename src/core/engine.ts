@@ -21,8 +21,17 @@ import { createRng, deriveSeed, nextFloat, nextU32 } from './rng.ts';
 import { LOG_CAP, PRESET_SLOTS, type GameState, type UniverseSlot } from './state.ts';
 import type { ActResult, LogKind, UniverseContext, UniverseSim, UniverseStatus } from './universe.ts';
 
-/** Fixed timestep for real-time play, in seconds. */
-export const TICK = 0.1;
+import { TICK, simulateUniverse, sinceStepFor, stepSizeFor } from './stepping.ts';
+
+/** Fixed timestep for real-time play, in seconds (realtime universes step finer while open). */
+export { TICK };
+/**
+ * God's complexity from a fully grown universe of each tier (tier 0 is the
+ * tutorial). A universe's own complexity, in its own unit, is scaled by its
+ * last version's cap, so builders choose units and the computer stays fair.
+ * PROVISIONAL (D-022).
+ */
+export const COMPLEXITY_POINTS = [100, 150, 250, 400] as const;
 /** Seconds a crash's corruption lasts downstream. */
 export const CORRUPTION_SECONDS = 30;
 /** Output multiplier while corrupted. */
@@ -47,6 +56,7 @@ function freshSlot(sim: UniverseSim, seed: number, label: string): UniverseSlot 
     rng: createRng(uSeed),
     state: sim.create(uSeed, 1),
     totalOutput: new Decimal(0),
+    lag: 0,
   };
 }
 
@@ -75,6 +85,7 @@ export function newGame(seed = 1): GameState {
     pipes: [],
     proficiencies: [],
     focus: null,
+    paused: false,
     rng: createRng(deriveSeed(seed, 'computer')),
     log: [{ t: 0, kind: 'system', text: 'God’s Computer booted. Nothing is running yet.' }],
     commits: 0,
@@ -175,9 +186,27 @@ function commit(state: GameState, message: string): void {
   log(state, `[${hash}] ${message}`, 'commit');
 }
 
-/** A universe runs when it is open, or in the background once earned and in memory. */
+/** The universe the player is looking at: open, and the window has focus. */
+export function focusedId(state: GameState): string | null {
+  return state.paused ? null : state.focus;
+}
+
+/** A universe runs when it is open and watched, or in the background once earned and in memory. */
 export function isRunning(state: GameState, slot: UniverseSlot): boolean {
-  return slot.unlocked && (state.focus === slot.id || (slot.background && slot.resident));
+  return slot.unlocked && (focusedId(state) === slot.id || (slot.background && slot.resident));
+}
+
+/** Real seconds per step right now: finer while a realtime universe is open and watched. */
+/** Fast games (fine steps, or a focus hook) pause when the window loses focus. */
+export function pausesOnBlur(sim: Pick<UniverseSim, 'realtime' | 'onFocusChange'>): boolean {
+  return !!(sim.realtime || sim.onFocusChange);
+}
+
+/** The step the computer should take now: the open universe's own, or 0.1 s. */
+export function stepSize(state: GameState): number {
+  const id = focusedId(state);
+  const sim = id ? universeById(id) : undefined;
+  return sim ? stepSizeFor(sim) : TICK;
 }
 
 export function pipeFrom(state: GameState, id: string) {
@@ -198,14 +227,15 @@ export function contextFor(state: GameState, slot: UniverseSlot): UniverseContex
   return baseContext(state, slot, stdin);
 }
 
-function baseContext(state: GameState, slot: UniverseSlot, stdin: UniverseContext['stdin']): UniverseContext {
+function baseContext(state: GameState, slot: UniverseSlot, stdin: UniverseContext['stdin'], sinceStep = 0): UniverseContext {
   return {
     constants: constantValues(state, slot.id),
     shared: state.shared,
-    focused: state.focus === slot.id,
+    focused: focusedId(state) === slot.id,
     version: slot.version,
     proficiencies: state.proficiencies,
     stdin,
+    sinceStep,
     rng: slot.rng,
     log: (text, kind = 'universe') => log(state, text, kind),
   };
@@ -252,12 +282,27 @@ function compile(state: GameState, sim: UniverseSim, output: Decimal): void {
 
 // ---------------------------------------------------------------- complexity
 
-export function universeComplexity(state: GameState, id: string): number {
+/** A universe's complexity in its own unit, within its version's cap. */
+export function rawComplexity(state: GameState, id: string): number {
   const sim = universeById(id);
   const slot = state.universes[id];
   if (!sim || !slot || !slot.unlocked) return 0;
   const c = sim.complexity(slot.state, baseContext(state, slot, null));
-  return Number.isFinite(c) && c > 0 ? c : 0;
+  const cap = sim.versions[Math.min(sim.versions.length, slot.version) - 1]?.cap ?? 0;
+  return Number.isFinite(c) && c > 0 ? Math.min(c, cap) : 0;
+}
+
+/** How much of God's complexity one unit of a universe's own complexity is worth. */
+export function complexityScale(sim: UniverseSim): number {
+  const tier = Math.max(0, Math.min(COMPLEXITY_POINTS.length - 1, Math.floor(sim.tier) || 0));
+  const finalCap = sim.versions[sim.versions.length - 1]?.cap ?? 0;
+  return finalCap > 0 ? COMPLEXITY_POINTS[tier]! / finalCap : 0;
+}
+
+/** A universe's complexity now, scaled to God's (D-022). */
+export function universeComplexity(state: GameState, id: string): number {
+  const sim = universeById(id);
+  return sim ? rawComplexity(state, id) * complexityScale(sim) : 0;
 }
 
 /** God's complexity: the best each universe has reached since the last Reflection. */
@@ -312,7 +357,7 @@ export function step(state: GameState, dt: number): void {
       return [{ sim, slot, mult: outputMult(state, slot), ctx: contextFor(state, slot), health }];
     });
     for (const { sim, slot, mult, ctx } of plan) {
-      const output = sim.simulate(slot.state, runDt, ctx).output.mul(mult);
+      const output = simulateUniverse(sim, slot, runDt, ctx).mul(mult);
       if (output.gt(0)) slot.totalOutput = slot.totalOutput.add(output);
       if (!pipeFrom(state, sim.id)) compile(state, sim, output);
     }
@@ -404,7 +449,7 @@ export function refactorThreshold(state: GameState, id: string): number {
 
 export function canRefactor(state: GameState, id: string): boolean {
   const slot = state.universes[id];
-  return !!slot?.unlocked && universeComplexity(state, id) >= refactorThreshold(state, id);
+  return !!slot?.unlocked && rawComplexity(state, id) >= refactorThreshold(state, id);
 }
 
 export function canReflect(state: GameState): boolean {
@@ -445,12 +490,40 @@ export type Action =
   | { type: 'refactor'; universe: string }
   | { type: 'reflect' }
   | { type: 'buyMeta'; id: string }
-  | { type: 'universe'; universe: string; action: unknown };
+  | { type: 'pause'; on: boolean }
+  /** `at`: real seconds since the computer's last step when the input happened (the shell stamps it). */
+  | { type: 'universe'; universe: string; action: unknown; at?: number };
 
 function spend(state: GameState, cost: Decimal): boolean {
   if (state.computer.compute.lt(cost)) return false;
   state.computer.compute = clampNonNegative(state.computer.compute.sub(cost));
   return true;
+}
+
+/** Open a universe (or none), telling the universes whose focus changed. */
+function setFocus(state: GameState, id: string | null): void {
+  const before = focusedId(state);
+  state.focus = id;
+  notifyFocus(state, before);
+}
+
+/** The window gained or lost focus (or the player went away and came back). */
+export function setPaused(state: GameState, paused: boolean): void {
+  const before = focusedId(state);
+  state.paused = paused;
+  notifyFocus(state, before);
+}
+
+function notifyFocus(state: GameState, before: string | null): void {
+  const after = focusedId(state);
+  if (before === after) return;
+  for (const [id, on] of [[before, false], [after, true]] as const) {
+    if (!id) continue;
+    const sim = universeById(id);
+    const slot = state.universes[id];
+    if (!sim?.onFocusChange || !slot?.unlocked) continue;
+    sim.onFocusChange(slot.state, on, contextFor(state, slot));
+  }
 }
 
 function bin(sim: UniverseSim): string {
@@ -473,7 +546,7 @@ function apply(state: GameState, action: Action): ActResult {
       if (!check.ok) return { ok: false, reason: check.missing ?? 'cannot write' };
       spend(state, check.cycles);
       slot.unlocked = true;
-      state.focus = sim.id;
+      setFocus(state, sim.id);
       commit(state, `add ${sim.file}: ${sim.tagline.toLowerCase()}`);
       for (const def of SHARED_CONSTANTS) {
         if (writtenCount(state) === def.unlockAt) log(state, `/etc/god.conf: ${def.name} is now yours to set. Every universe reads it.`, 'system');
@@ -482,12 +555,17 @@ function apply(state: GameState, action: Action): ActResult {
     }
     case 'focus': {
       if (action.universe === null) {
-        state.focus = null;
+        setFocus(state, null);
         return { ok: true };
       }
       const slot = state.universes[action.universe];
       if (!slot || !slot.unlocked) return { ok: false, reason: 'not written yet' };
-      state.focus = slot.id;
+      setFocus(state, slot.id);
+      return { ok: true };
+    }
+    case 'pause': {
+      if (state.paused === action.on) return { ok: false, reason: 'unchanged' };
+      setPaused(state, action.on);
       return { ok: true };
     }
     case 'buyUpgrade': {
@@ -654,7 +732,8 @@ function apply(state: GameState, action: Action): ActResult {
       if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
       const parsed = sim.parseAction(action.action);
       if (parsed === null) return { ok: false, reason: 'bad action' };
-      const ctx = contextFor(state, slot);
+      const focused = focusedId(state) === slot.id;
+      const ctx = { ...contextFor(state, slot), sinceStep: sinceStepFor(sim, slot, focused, action.at ?? 0) };
       const mult = outputMult(state, slot);
       const result = sim.act(slot.state, parsed, ctx);
       if (result.output && result.output.gt(0)) {
@@ -748,8 +827,11 @@ export function parseAction(raw: unknown): Action | null {
       return { type: 'reflect' };
     case 'buyMeta':
       return str(a.id) ? { type: 'buyMeta', id: a.id } : null;
+    case 'pause':
+      return typeof a.on === 'boolean' ? { type: 'pause', on: a.on } : null;
     case 'universe':
-      return str(a.universe) ? { type: 'universe', universe: a.universe, action: a.action } : null;
+      if (!str(a.universe)) return null;
+      return num(a.at) ? { type: 'universe', universe: a.universe, action: a.action, at: a.at } : { type: 'universe', universe: a.universe, action: a.action };
     default:
       return null;
   }

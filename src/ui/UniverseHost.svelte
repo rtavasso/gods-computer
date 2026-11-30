@@ -63,9 +63,14 @@
             const slot = game.state.universes[id];
             return !!slot && isRunning(game.state, slot);
           },
-          paused: () => (game.state.recompile > 0 ? 'recompiling' : null),
-          sinceTick: () => (game.state.recompile > 0 ? 0 : game.sinceTick()),
-          dispatch: (action) => game.act({ type: 'universe', universe: id, action }),
+          paused: () => (game.state.recompile > 0 ? 'recompiling' : game.state.paused ? 'paused' : null),
+          sinceTick: () => {
+            const s = game.state;
+            if (s.recompile > 0 || s.paused) return 0;
+            return game.sinceTick() + (s.universes[id]?.lag ?? 0);
+          },
+          // Stamped with when it happened, so the universe sees the exact moment.
+          dispatch: (action) => game.act({ type: 'universe', universe: id, action, at: game.sinceTick() }),
           frozen: game.frozen,
         });
       })
@@ -79,6 +84,10 @@
   });
 
   const sim = $derived(focus ? universeById(focus) : undefined);
+  const paused = $derived.by(() => {
+    void game.frame;
+    return game.state.paused;
+  });
 </script>
 
 <section class="universe" aria-label={sim ? `${sim.name} universe` : 'Universe'}>
@@ -105,6 +114,7 @@
     <div class="titlebar mono">
       <span class="file">{sim?.file}</span>
       <span class="dim">{sim?.name} · v{game.state.universes[focus]?.version ?? 1}</span>
+      {#if paused}<span class="paused" role="status">paused while you're away</span>{/if}
       <button class="close" type="button" aria-label="Close this universe" onclick={() => game.act({ type: 'focus', universe: null })}>close</button>
     </div>
     {#if error}<p class="err">{error}</p>{/if}
@@ -134,6 +144,10 @@
   }
   .file {
     color: var(--kw);
+  }
+  .paused {
+    color: var(--warn);
+    font-size: 12px;
   }
   .close {
     margin-left: auto;

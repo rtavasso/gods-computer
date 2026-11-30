@@ -9,7 +9,7 @@
     outputRate,
     pipeFrom,
     refactorThreshold,
-    universeComplexity,
+    rawComplexity,
     universeStatus,
     writeCheck,
   } from '../core/engine.ts';
@@ -61,7 +61,7 @@
         piped: piped ? piped.to : null,
         version: slot.version,
         versionName: version.name,
-        complexity: format(universeComplexity(s, sim.id), { fraction: true }),
+        complexity: format(rawComplexity(s, sim.id), { fraction: true }),
         cap: version.cap,
         refactorAt: refactorThreshold(s, sim.id),
         canRefactor: slot.unlocked && canRefactor(s, sim.id),

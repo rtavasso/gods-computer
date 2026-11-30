@@ -137,3 +137,21 @@ Riley asked the main chat to answer Duet's open questions for him. From what he'
 - **What God wants:** complexity (D-013). The main chat suggested complexity could replace cycles as what universes produce, "if that's cleaner". Duet keeps two numbers: cycles are what the computer spends (means), complexity is what God wants and keeps (the end, never spent). A score you spend from would fall every time you used it, which reads wrong for "what God has made".
 - **Sound:** not a goal to build around. Riley's own words were "I don't need my audio ML work to show". Universes still get whatever sound their game needs; a rhythm game needs music.
 - **The computer's look** stays Duet's stand-in (D-007) until Riley weighs in.
+
+## D-022 The five specced games, and complexity in each game's own unit (2026-11-30, the roster from the specs thread; the numbers are Duet's, provisional)
+
+The specs thread wrote five universe games for builders, in "God's Computer: universe specs" (a Claude Doc): Number Line (tier 1, rhythm), Momentum (tier 1, momentum runner), Strata (tier 2, mining and crafting), Cooldown (tier 2, lane battler) and Tickworld (tier 3, a world that keeps ticking). Each is built by its own session on its own branch (CLAUDE.md, "Who owns what"). Hello, World stays as the tier 0 tutorial; the Number Line stand-in is replaced wholesale by its builder.
+
+Complexity: each game measures complexity in its own unit, whatever suits it, capped per version. The computer scales it to God's complexity by tier: a universe at its final cap is worth COMPLEXITY_POINTS[tier] = 100, 150, 250 or 400 (tiers 0 to 3). So a builder never has to balance against another game, and harder games are worth more to God. Refactor thresholds compare the raw number; God's complexity and Reflection use the scaled one. The points are provisional until the balance harness runs each game's bots.
+
+## D-023 Fast games: fine steps, stamped inputs, pause on blur, bots, solo runs (2026-11-30, the specs' asks for the wrapper)
+
+- **Fine steps:** a universe with `realtime: { hz }` gets `simulate` with dt = 1/hz exactly while it's open, whatever the computer's step; what's left over carries in the slot's `lag`. Unattended (background, offline), it gets any dt, and one big step must match many small ones, as for every universe. The screen steps the whole computer at the open universe's rate.
+- **Stamped inputs:** every action from the screen carries `at`, the real seconds since the last step; the universe reads it as `ctx.sinceStep` (plus any lag), clamped to one step. A replay is the seed, the setup and each input with its time.
+- **Pause on blur:** a universe with fine steps or an `onFocusChange` hook pauses when the window loses focus, and is told; idle universes keep running. A pause is runtime only, never saved. Time away counts as looking away.
+- **Bots:** `sim.bots`, each `decide(state, ctx, rng, view) → inputs`. They play only through `act`, so the same bot drives the balance script, CI and e2e (`runBot` alone, `playInComputer` inside the computer). The contract test checks every bot's run replays exactly from JSON.
+- **Solo:** one universe without the computer (src/core/solo.ts), stepping by the same rules, for the single-universe page, bot runs and replays.
+
+## D-024 An open universe gets the whole screen (2026-11-30, Riley)
+
+Riley, on the mockups with a game framed by the computer's panels: "the subgames are full games in their own right, and they deserve the full screen, not to be cluttered with idle game chatter around it." So the shell has two modes. The computer is its own screen, for managing programs, the build and God's progress. Opening a universe gives it the whole window; the computer reduces to one small, quiet control to go back, and its panels open only on request, as an overlay over a paused-looking game. No idle-layer chatter (ticking cycles, log lines, upgrade prompts) sits around a game while it's played. The single-universe page is the same game with no computer at all.

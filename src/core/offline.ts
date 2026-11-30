@@ -3,7 +3,7 @@
 // universes that earned background running make progress.
 import { Decimal } from './bignum.ts';
 import { OFFLINE_CAP_SECONDS } from './computer.ts';
-import { advance, universeStatus } from './engine.ts';
+import { advance, setPaused, universeStatus } from './engine.ts';
 import { UNIVERSES } from './registry.ts';
 import type { GameState } from './state.ts';
 
@@ -32,10 +32,12 @@ export function catchUp(state: GameState, awaySeconds: number, cap = OFFLINE_CAP
     outputsBefore.set(sim.id, slot.totalOutput);
     healthBefore.set(sim.id, universeStatus(state, sim.id)?.health ?? 'ok');
   }
-  const focus = state.focus;
-  state.focus = null;
+  // Nobody was looking: the open universe counts as left (a song pauses),
+  // and comes back when the player does.
+  const paused = state.paused;
+  setPaused(state, true);
   advance(state, simulated, Math.max(1, simulated / MAX_STEPS));
-  state.focus = focus;
+  setPaused(state, paused);
 
   const outputs: OfflineReport['outputs'] = [];
   const crashed: string[] = [];

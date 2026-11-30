@@ -66,6 +66,7 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       stateVersion: sim.stateVersion,
       state: sim.save(slot.state),
       totalOutput: toSaved(slot.totalOutput),
+      lag: slot.lag,
     };
   }
   return {
@@ -152,6 +153,7 @@ function loadGame(g: Record<string, unknown>): GameState {
     const fromVersion = typeof saved.stateVersion === 'number' ? saved.stateVersion : 1;
     slot.state = sim.load((saved.state ?? null) as Json, fromVersion);
     slot.totalOutput = nonNeg(fromSaved(saved.totalOutput));
+    slot.lag = Math.min(1, nonNegNum(saved.lag));
   }
   if (isObj(g.shared)) {
     for (const def of SHARED_CONSTANTS) {

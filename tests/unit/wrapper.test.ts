@@ -5,7 +5,10 @@ import { Decimal } from '../../src/core/bignum.ts';
 import { RECOMPILE_SECONDS } from '../../src/core/computer.ts';
 import { responseAt } from '../../src/core/constants.ts';
 import {
+  COMPLEXITY_POINTS,
   CORRUPTION_SECONDS,
+  complexityScale,
+  rawComplexity,
   advance,
   buildMult,
   canRefactor,
@@ -22,11 +25,13 @@ import { insightFor, REFLECT_AT } from '../../src/core/meta.ts';
 import { fromSaveFile, SAVE_SCHEMA, stateHash } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { helloWorld, PRINTF_CHARS } from '../../src/universes/hello-world/sim.ts';
-import { numberLine, type NoteState } from '../../src/universes/number-line/sim.ts';
+import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
 import { hello, startedGame, typeKeys } from '../helpers.ts';
 
 const HW = 'hello-world';
-const NL = 'number-line';
+// A test universe stands in for a second game, so this file never depends on one.
+useFixtures();
+const NL = 'pulse';
 
 /** hello.c written with enough lines for complexity `c`. */
 function withComplexity(c: number, seed = 1): GameState {
@@ -47,19 +52,23 @@ function twoUniverses(seed = 1): GameState {
 describe('complexity: what God wants (D-013)', () => {
   it('grows with what a universe has made, capped by its version', () => {
     const s = startedGame();
-    expect(universeComplexity(s, HW)).toBe(0);
+    expect(rawComplexity(s, HW)).toBe(0);
     hello(s).lines = new Decimal(1023);
-    expect(universeComplexity(s, HW)).toBeCloseTo(10, 9);
+    expect(rawComplexity(s, HW)).toBeCloseTo(10, 9);
     hello(s).lines = new Decimal(1e30);
-    expect(universeComplexity(s, HW)).toBe(16);
+    expect(rawComplexity(s, HW)).toBe(16);
+    // God's complexity scales a universe's own unit by its tier and last cap.
+    expect(universeComplexity(s, HW)).toBeCloseTo(16 * complexityScale(helloWorld), 9);
+    expect(complexityScale(helloWorld) * helloWorld.versions.at(-1)!.cap).toBeCloseTo(COMPLEXITY_POINTS[0], 9);
   });
 
   it('God keeps the best each universe reached, through crashes and refactors', () => {
     const s = withComplexity(16);
-    expect(godComplexity(s)).toBeCloseTo(16, 9);
+    const best = 16 * complexityScale(helloWorld);
+    expect(godComplexity(s)).toBeCloseTo(best, 9);
     expect(dispatch(s, { type: 'refactor', universe: HW }).ok).toBe(true);
     expect(universeComplexity(s, HW)).toBe(0);
-    expect(godComplexity(s)).toBeCloseTo(16, 9);
+    expect(godComplexity(s)).toBeCloseTo(best, 9);
   });
 
   it('later universes need complexity as well as cycles', () => {
@@ -143,7 +152,7 @@ describe('the build: shared constants (brief: Shared constants)', () => {
     const fast = { ...s.shared, TIME: 1 };
     const slow = { ...s.shared, TIME: -0.5 };
     expect(buildMult(s, helloWorld, fast)).toBeGreaterThan(buildMult(s, helloWorld, slow));
-    expect(buildMult(s, numberLine, slow)).toBeGreaterThan(buildMult(s, numberLine, fast));
+    expect(buildMult(s, pulse, slow)).toBeGreaterThan(buildMult(s, pulse, fast));
   });
 
   it('response curves peak at the ideal and fall off a cliff', () => {
@@ -177,7 +186,7 @@ describe('pipes and interference (brief: How universes connect)', () => {
     dispatch(s, { type: 'buyBackground', universe: NL });
     dispatch(s, { type: 'focus', universe: null });
     hello(s).loop = 100;
-    (s.universes[NL]!.state as NoteState).metronome = 6;
+    (s.universes[NL]!.state as PulseState).rate = 6;
     return s;
   }
 

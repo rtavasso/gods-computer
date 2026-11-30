@@ -177,7 +177,7 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
   name: 'Hello, World',
   file: 'hello.c',
   tagline: "God's first program. Almost nothing in it.",
-  tier: 1,
+  tier: 0,
   unlock: { cycles: 5, complexity: 0 },
   backgroundCost: 15000,
   memory: 1,

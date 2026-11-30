@@ -43,6 +43,14 @@ What it changed:
 - The bar for every universe is a standalone game someone would pay for: its own progression, depth, look and versions. A minigame is a failure, even a polished one.
 - Build the whole wrapper now (computer, shared constants, connections, Refactor, versions, libraries, Reflection, saves, balance, gallery). Universes are scaffolds behind the contract, designed so each can grow into a full game without changing the wrapper. Their real designs are worked out with Riley.
 
+**2026-11-30**, on the computer-look mockups, where a game sat framed by the computer's panels:
+> "Don't like these. Remember the the subgames are full games int heir own right, and they deserve the full screen, not to be cluttered with idle game chatter around it."
+
+What it changed:
+- **An open universe takes the whole screen** (D-024). The computer shrinks to one small, quiet way back, and its panels come only when summoned, as an overlay the player opens and closes. Nothing from the idle layer (cycles ticking, log lines, upgrade prompts) sits around a game while it's being played.
+- **The computer is its own screen.** You go to it to optimize the build and manage programs, then go back into a game. The two don't share the screen.
+- The single-universe page (`play.html`) is the same game with no computer at all.
+
 ## From the brief (Riley, 2026-11-29)
 
 - The computer's interface is the brand: it appears in every screenshot, trailer and store page, so it needs a real identity even though its job is menus and numbers.

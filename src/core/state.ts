@@ -33,6 +33,8 @@ export interface UniverseSlot {
   /** Universe-specific state, owned by its UniverseSim. */
   state: unknown;
   totalOutput: Decimal;
+  /** Realtime universes: seconds not yet simulated, less than one fine step. */
+  lag: number;
 }
 
 export interface LogEntry {
@@ -87,6 +89,11 @@ export interface GameState {
   proficiencies: string[];
   /** Universe currently open on screen, if any. */
   focus: string | null;
+  /**
+   * The player isn't looking (window blurred or hidden, or away): the open
+   * universe counts as not focused. Not saved; a loaded game starts unpaused.
+   */
+  paused: boolean;
   rng: RngState;
   /** Newest last, capped. */
   log: LogEntry[];

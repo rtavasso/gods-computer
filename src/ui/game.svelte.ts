@@ -1,9 +1,11 @@
 // The bridge between the headless simulation and the screen. It owns the
-// real-time loop (fixed 0.1 s ticks from requestAnimationFrame), autosave,
-// offline catch-up on return, and export/import. Components read
-// `game.state` and re-render when `game.frame` changes; they never mutate
-// state, they call `game.act`.
-import { advance, dispatch, newGame, TICK, type Action } from '../core/engine.ts';
+// real-time loop (fixed steps from requestAnimationFrame: 0.1 s, or the open
+// universe's own finer step), autosave, pausing the open universe when the
+// window loses focus, offline catch-up on return, and export/import.
+// Components read `game.state` and re-render when `game.frame` changes; they
+// never mutate state, they call `game.act`.
+import { advance, dispatch, focusedId, newGame, pausesOnBlur, stepSize, TICK, type Action } from '../core/engine.ts';
+import { universeById } from '../core/registry.ts';
 import { catchUp, type OfflineReport } from '../core/offline.ts';
 import { SaveError, decodeSave, encodeSave, fromSaveFile, toSaveFile } from '../core/save.ts';
 import type { GameState } from '../core/state.ts';
@@ -83,6 +85,8 @@ export class Game {
     this.raf = requestAnimationFrame(this.loop);
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.onHide);
+    window.addEventListener('blur', this.onBlur);
+    window.addEventListener('focus', this.onFocus);
   }
 
   stop(): void {
@@ -90,6 +94,8 @@ export class Game {
     this.raf = 0;
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('pagehide', this.onHide);
+    window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('focus', this.onFocus);
   }
 
   private loop = (t: number): void => {
@@ -103,11 +109,14 @@ export class Game {
       this.acc = 0;
       this.bump();
     } else {
+      // Fixed steps, so the open universe sees exactly the step it asked
+      // for (D-023) and a replay of the same inputs plays out the same.
       this.acc += dt;
-      const ticks = Math.floor(this.acc / TICK);
-      if (ticks > 0) {
-        advance(this.state, ticks * TICK, TICK);
-        this.acc -= ticks * TICK;
+      const h = stepSize(this.state);
+      const steps = Math.floor(this.acc / h + 1e-9);
+      if (steps > 0) {
+        advance(this.state, steps * h, h);
+        this.acc = Math.max(0, this.acc - steps * h);
       }
       if (t - this.lastUi >= 1000 / UI_HZ) {
         this.lastUi = t;
@@ -122,8 +131,29 @@ export class Game {
   };
 
   private onVisibility = (): void => {
-    if (document.visibilityState === 'hidden') this.save();
+    if (document.visibilityState === 'hidden') {
+      this.setWindowFocus(false);
+      this.save();
+    } else if (document.hasFocus()) this.setWindowFocus(true);
   };
+
+  private onBlur = (): void => this.setWindowFocus(false);
+  private onFocus = (): void => this.setWindowFocus(true);
+
+  /**
+   * A fast game (a song, a race, a match) pauses when the player looks away,
+   * and picks up where it was when they come back. Idle universes keep
+   * running while the window is merely unfocused.
+   */
+  private setWindowFocus(on: boolean): void {
+    if (on) {
+      if (this.state.paused) this.act({ type: 'pause', on: false });
+      return;
+    }
+    const id = focusedId(this.state);
+    const sim = id ? universeById(id) : undefined;
+    if (sim && pausesOnBlur(sim)) this.act({ type: 'pause', on: true });
+  }
 
   private onHide = (): void => {
     this.save();
@@ -133,10 +163,15 @@ export class Game {
     this.frame++;
   }
 
-  /** Real seconds since the last simulation tick (for drawing between ticks). */
+  /**
+   * Real seconds since the simulation last stepped: for drawing between
+   * steps, and stamped on the open universe's actions so each lands at the
+   * moment it was made, not at the next step.
+   */
   sinceTick(): number {
     if (this.frozen || !this.raf) return 0;
-    return Math.min(TICK * 2, this.acc + Math.max(0, (performance.now() - this.lastFrame) / 1000));
+    const h = stepSize(this.state);
+    return Math.min(h * 2, this.acc + Math.max(0, (performance.now() - this.lastFrame) / 1000));
   }
 
   act(action: Action): ActResult {

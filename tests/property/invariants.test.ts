@@ -1,11 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { advance } from '../../src/core/engine.ts';
+import { advance, setPaused } from '../../src/core/engine.ts';
 import { catchUp } from '../../src/core/offline.ts';
 import { stateHash } from '../../src/core/save.ts';
 import { clone, hello, isFiniteDecimal } from '../helpers.ts';
 import { play, playArb, playNoPipesArb } from './arbitraries.ts';
-import type { NoteState } from '../../src/universes/number-line/sim.ts';
 
 const RUNS = { numRuns: 150 };
 
@@ -30,9 +29,11 @@ describe('invariants under random play', () => {
           expect(Number.isFinite(slot.peak) && slot.peak >= 0).toBe(true);
           expect(slot.corrupted).toBeGreaterThanOrEqual(0);
         }
-        const n = s.universes['number-line']!.state as NoteState;
-        for (const d of [n.beats, n.totalBeats]) expect(isFiniteDecimal(d) && d.gte(0)).toBe(true);
-        expect(n.combo).toBeLessThanOrEqual(n.bestCombo);
+        for (const slot of Object.values(s.universes)) {
+          expect(isFiniteDecimal(slot.totalOutput) && slot.totalOutput.gte(0)).toBe(true);
+          expect(slot.lag).toBeGreaterThanOrEqual(0);
+          expect(slot.lag).toBeLessThan(1);
+        }
         expect(s.recompile).toBeGreaterThanOrEqual(0);
         expect(s.meta.insight).toBeGreaterThanOrEqual(0);
         // Pipes never loop and each universe has at most one stdin.
@@ -93,10 +94,10 @@ describe('invariants under random play', () => {
         const offline = clone(base);
         const live = clone(base);
         catchUp(offline, away);
-        const focus = live.focus;
-        live.focus = null;
+        const paused = live.paused;
+        setPaused(live, true);
         advance(live, away, 0.5);
-        live.focus = focus;
+        setPaused(live, paused);
         const x = offline.computer.compute.toNumber();
         const y = live.computer.compute.toNumber();
         expect(Math.abs(x - y) / Math.max(1, x, y)).toBeLessThan(1e-6);

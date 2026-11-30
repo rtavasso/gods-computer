@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day Zero, the computer, desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&amp;family=VT323&amp;family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#000}a:hover{color:#000}
+.dz{position:relative;width:1440px;height:900px;overflow:hidden;background:#fff;color:#000;font-family:'Pixelify Sans',ui-monospace,monospace;font-size:15px;line-height:1.25;-webkit-font-smoothing:none}
+.dz *{box-sizing:border-box}
+.dz button{font:inherit;color:#000;background:#fff;border:1px solid #000;border-radius:0;padding:0 10px;height:30px;cursor:pointer;white-space:nowrap}
+.dz .num{font-family:'VT323',ui-monospace,monospace;font-size:21px;line-height:1;font-variant-numeric:tabular-nums}
+.dz .mb{position:absolute;left:0;top:0;right:0;height:32px;border-bottom:1px solid #000;display:flex;align-items:center;gap:22px;padding:0 14px;background:#fff;font-size:16px}
+.dz .mb .menus{display:flex;gap:20px}
+.dz .mb .stat{margin-left:auto;display:flex;align-items:center;gap:22px}
+.dz .mb .stat span.k{font-size:14px}
+.dz .desk{position:absolute;left:0;right:0;top:33px;bottom:0;background-color:#fff;background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px}
+.dz .win{position:absolute;background:#fff;border:1px solid #000;box-shadow:2px 2px 0 #000;display:flex;flex-direction:column}
+.dz .tb{height:26px;flex:none;border-bottom:1px solid #000;display:flex;align-items:center;gap:8px;padding:0 8px;font-weight:700;font-size:15px}
+.dz .tb .box{width:13px;height:13px;border:1px solid #000;background:#fff;flex:none}
+.dz .tb .side{margin-left:auto;font-weight:400;font-size:14px}
+.dz .win.on .tb{background:#000;color:#fff}
+.dz .win.on .tb .box{border-color:#fff;background:#000}
+.dz .body{padding:10px 12px;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+.dz .foot{border-top:1px solid #000;padding:6px 12px;font-size:14px;display:flex;justify-content:space-between}
+.dz .prog{display:grid;grid-template-columns:26px 1fr auto;gap:2px 10px;align-items:center;padding:7px 8px;border:1px solid transparent}
+.dz .prog .ic{grid-row:1/3}
+.dz .prog .nm{font-weight:700;font-size:16px}
+.dz .prog .sub{font-size:14px}
+.dz .prog .r{text-align:right}
+.dz .prog.sel{background:#000;color:#fff}
+.dz .prog.sel svg *{stroke:#fff}
+.dz .prog.off{background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px}
+.dz .prog.off .lbl{background:#fff;padding:1px 4px;border:1px solid #000}
+.dz .tag{display:inline-block;border:1px solid currentColor;padding:0 4px;font-size:13px;line-height:16px}
+.dz .tag.inv{background:#000;color:#fff;border-color:#000}
+.dz .hw{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:8px 0;border-bottom:1px solid #000}
+.dz .hw:last-child{border-bottom:0}
+.dz .hw .nm{font-weight:700;font-size:16px}
+.dz .hw .ef{font-size:14px}
+.dz .hw .ef .num{font-size:19px}
+.dz button.go{box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #000;border-width:1px}
+.dz button.no{border-style:dotted}
+.dz .cost{font-family:'VT323',monospace;font-size:20px;margin-left:6px}
+.dz .row{display:flex;align-items:center;gap:10px}
+.dz .grow{flex:1}
+.dz .meter{display:flex;gap:3px}
+.dz .meter i{display:block;width:22px;height:12px;border:1px solid #000}
+.dz .meter i.f{background:#000}
+.dz .meter i.g{border-style:dotted}
+.dz .bar{height:12px;border:1px solid #000;position:relative;flex:1}
+.dz .bar b{position:absolute;left:0;top:0;bottom:0;background:#000}
+.dz .const{display:grid;grid-template-columns:150px 1fr auto;gap:4px 14px;align-items:center;padding:8px 0;border-bottom:1px solid #000}
+.dz .const:last-child{border-bottom:0}
+.dz .const .nm{font-weight:700;font-size:16px}
+.dz .const .note{grid-column:1/-1;font-size:13px}
+.dz .step{display:flex;align-items:center;gap:0}
+.dz .step button{width:32px;padding:0;font-size:18px}
+.dz .step .v{height:30px;min-width:96px;border-top:1px solid #000;border-bottom:1px solid #000;display:flex;align-items:center;justify-content:center}
+.dz .blk{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid #000}
+.dz .blk .hd{display:flex;align-items:baseline;gap:10px}
+.dz .blk .hd .nm{font-weight:700;font-size:17px}
+.dz input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
+.dz input[type=range]::-webkit-slider-runnable-track{height:8px;border:1px solid #000;background:linear-gradient(90deg,#000 var(--v),#fff var(--v))}
+.dz input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:20px;margin-top:-7px;background:#fff;border:1px solid #000;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 4px #000}
+.dz input[type=range]::-moz-range-track{height:6px;border:1px solid #000;background:linear-gradient(90deg,#000 var(--v),#fff var(--v))}
+.dz input[type=range]::-moz-range-thumb{width:10px;height:18px;border-radius:0;background:#fff;border:1px solid #000}
+.dz .scale{display:flex;justify-content:space-between;font-size:13px}
+.dz .lg{display:grid;grid-template-columns:34px 1fr auto;gap:2px 8px;align-items:center;font-size:14px}
+.dz .lg .num{font-size:19px}
+.dz .lock{padding:8px;background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px}
+.dz .lock span{background:#fff;border:1px solid #000;padding:2px 6px;display:inline-block}
+.dz .log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.dz .log li{display:grid;grid-template-columns:64px 1fr;gap:8px}
+.dz .log .num{font-size:18px}
+.dz .uni{display:block;width:100%;height:auto;border-bottom:1px solid #000}
+.dz .prog{grid-template-columns:26px 1fr auto auto;gap:2px 10px;padding:8px}
+.dz .prog .ic{grid-row:1/3}
+.dz .prog .run{grid-row:1/3;grid-column:4}
+.dz .prog .cx{grid-column:2/4;display:flex;align-items:center;gap:8px;font-size:14px;margin-top:4px}
+.dz .prog .cx .bar{height:10px}
+.dz .hw>button,.dz .hw>.tag{grid-row:1/3;grid-column:2}
+.dz .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid #000}
+.dz .facts div{padding:6px 10px;border-right:1px solid #000;display:flex;flex-direction:column;gap:2px}
+.dz .facts div:last-child{border-right:0}
+.dz .facts .k{font-size:13px}
+.dz .facts .num{font-size:26px}
+</style>
+</helmet>
+<div class="dz">
+  <header class="mb">
+    <svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="God's Computer" shape-rendering="crispEdges"><ellipse cx="9" cy="3" rx="6" ry="2" fill="none" stroke="#000" stroke-width="1.5"></ellipse><rect x="2.5" y="7.5" width="13" height="8" fill="#fff" stroke="#000"></rect><rect x="6" y="16" width="6" height="1.5" fill="#000"></rect></svg>
+    <nav class="menus" aria-label="Menus"><strong>God</strong><span>File</span><span>Edit</span><span>Universe</span><span>Build</span><span>Window</span><span>Pray</span></nav>
+    <div class="stat">
+      <span><span class="k">complexity </span><span class="num">187</span><span class="k"> / 250 to Reflect</span></span>
+      <span><span class="num">2.76M</span><span class="k"> cycles </span><span class="num">+3.5K/s</span></span>
+      <span class="k">Day 0, 2:05</span>
+    </div>
+  </header>
+
+  <div class="desk">
+    <section class="win" style="left:16px;top:14px;width:440px;height:478px" aria-label="Universes">
+      <div class="tb"><span class="box"></span><span>~/universes</span><span class="side">5 programs</span></div>
+      <div class="body" style="gap:4px;padding:8px">
+        <div class="prog">
+          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="4.5" y="2.5" width="15" height="19" fill="none" stroke="#000"></rect><path d="M7 7h10M7 10h10M7 13h6" stroke="#000"></path></svg>
+          <span class="nm">hello.c</span><span class="r num">+412/s</span>
+          <span class="sub">Hello, World · v2 printf · in the background</span><span></span>
+          <button class="run" type="button">Run</button>
+        </div>
+        <div class="prog sel">
+          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 12h20M4 9v6M12 7v10M20 9v6" stroke="#000" fill="none"></path></svg>
+          <span class="nm">numberline.c</span><span class="r num">+3.1K/s</span>
+          <span class="sub">Number Line · v1 · drum machine keeps time</span><span></span>
+          <button class="run go" type="button" style="border-color:#fff">Run</button>
+          <span class="cx"><span class="num" style="font-size:18px">64/100</span><span class="bar" style="border-color:#fff"><b style="width:64%;background:#fff"></b></span><span>to v2</span></span>
+        </div>
+        <div class="prog">
+          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="9" y="3" width="5" height="5" fill="#000"></rect><rect x="14" y="9" width="5" height="5" fill="#000"></rect><rect x="4" y="15" width="5" height="5" fill="#000"></rect><rect x="9" y="15" width="5" height="5" fill="#000"></rect><rect x="14" y="15" width="5" height="5" fill="#000"></rect></svg>
+          <span class="nm">life.c</span><span class="r num">0/s</span>
+          <span class="sub">Automaton · v1 · stopped, no free memory</span><span></span>
+          <button class="run" type="button">Run</button>
+        </div>
+        <div class="prog" style="border:1px dotted #000">
+          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3.5" y="4.5" width="17" height="11" fill="none" stroke="#000" stroke-dasharray="2 2"></rect><path d="M8 19h8" stroke="#000"></path></svg>
+          <span class="nm">little.c</span><span></span>
+          <span class="sub">Little Computer · unwritten</span><span></span>
+          <button class="run no" type="button" disabled>Write<span class="cost">2.50M</span></button>
+        </div>
+        <div class="prog off">
+          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="5.5" y="10.5" width="13" height="10" fill="#fff" stroke="#000"></rect><path d="M8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="#000"></path></svg>
+          <span class="nm"><span class="lbl">world.c</span></span><span></span>
+          <span class="sub"><span class="lbl">Open World · needs complexity 1,000</span></span><span></span>
+        </div>
+      </div>
+      <div class="foot"><span>memory</span><span class="meter" aria-label="memory 2 of 2 in use"><i class="f"></i><i class="f"></i><i class="g"></i><i class="g"></i></span><span>2 of 2 in use</span></div>
+    </section>
+
+    <section class="win" style="left:16px;top:508px;width:440px;height:345px" aria-label="Hardware">
+      <div class="tb"><span class="box"></span><span>/dev/hardware</span><span class="side">the computer</span></div>
+      <div class="body" style="gap:0;padding:2px 12px">
+        <div class="hw"><span class="nm">Overclock CPU <span class="num">lv 23</span></span><button class="go" type="button">Upgrade<span class="cost">358K</span></button><span class="ef"><span class="num">24 → 25</span> cycles/s</span></div>
+        <div class="hw"><span class="nm">Compiler optimizations <span class="num">lv 11</span></span><button class="go" type="button">Upgrade<span class="cost">123K</span></button><span class="ef"><span class="num">×3.75 → ×4</span> from output</span></div>
+        <div class="hw"><span class="nm">Install RAM <span class="num">lv 1</span></span><button class="go" type="button">Upgrade<span class="cost">1.00M</span></button><span class="ef"><span class="num">2 → 3</span> universes in memory</span></div>
+        <div class="hw"><span class="nm">Profiler</span><span class="tag inv">installed</span><span class="ef">shows how each universe takes the build</span></div>
+        <div class="hw"><span class="nm">/bin/sh</span><button class="go" type="button">Install<span class="cost">1.00M</span></button><span class="ef">pipes one universe's stdout into another's stdin</span></div>
+      </div>
+    </section>
+
+    <section class="win on" style="left:472px;top:14px;width:540px;height:196px" aria-label="Last run">
+      <div class="tb"><span class="box"></span><span>numberline.c exited (code 0)</span><span class="side">just now</span></div>
+      <div class="body">
+        <div class="facts">
+          <div><span class="k">played</span><span class="num">12:40</span></div>
+          <div><span class="k">cycles</span><span class="num">+1.92M</span></div>
+          <div><span class="k">complexity</span><span class="num">61 → 64</span></div>
+          <div><span class="k">best combo</span><span class="num">112</span></div>
+        </div>
+        <div class="row"><span class="grow" style="font-size:14px">Inhabitants filed bug #13: "the 4 keeps arriving early".</span><button class="go" type="button">Run again</button></div>
+      </div>
+    </section>
+
+    <section class="win" style="left:472px;top:226px;width:540px;height:627px" aria-label="Build">
+      <div class="tb"><span class="box"></span><span>build.h — global constants</span><span class="side">every universe reads these</span></div>
+      <div class="body" style="gap:12px">
+        <div class="blk">
+          <div class="hd"><span class="nm">TIME</span><span class="num">−0.5</span><span style="font-size:14px;margin-left:auto">time runs ×0.71</span></div>
+          <input type="range" min="-2" max="2" step="0.25" value="-0.5" style="--v:37.5%" aria-label="TIME">
+          <div class="scale"><span>−2 slow</span><span>0</span><span>+2 fast</span></div>
+          <svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="How each universe responds to TIME" style="border:1px solid #000;display:block;width:100%;height:150px">
+            <path d="M0 36H300" stroke="#000" stroke-dasharray="1 3" vector-effect="non-scaling-stroke"></path>
+            <path d="M0 36 L15 27 L30 19 L45 13 L60 8 L75 6 L90 8 L105 13 L120 19 L135 27 L150 36 L165 44 L180 50 L195 55 L210 59 L225 62 L240 64 L255 65 L270 66 L285 66 L300 66" fill="none" stroke="#000" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
+            <path d="M0 65 L15 65 L30 65 L45 64 L60 62 L75 61 L90 59 L105 57 L120 54 L135 51 L150 47 L165 44 L180 40 L195 35 L210 31 L225 26 L240 22 L255 17 L270 13 L285 10 L300 8" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"></path>
+            <path d="M0 66 L15 66 L30 66 L45 66 L60 66 L75 66 L90 65 L105 63 L120 58 L135 51 L150 41 L165 28 L180 17 L195 8 L210 6 L225 11 L240 22 L255 35 L270 46 L285 55 L300 61" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"></path>
+            <path d="M112.5 0V72" stroke="#000" stroke-width="3" vector-effect="non-scaling-stroke"></path>
+          </svg>
+          <div class="lg" style="grid-template-columns:34px 1fr auto">
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2.5"></path></svg><span>Number Line</span><span class="num">×1.34</span>
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2" stroke-dasharray="7 4"></path></svg><span>Hello, World</span><span class="num">×0.68</span>
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2" stroke-dasharray="2 3"></path></svg><span>Automaton (stopped)</span><span class="num">×0.59</span>
+          </div>
+        </div>
+        <div class="blk">
+          <div class="hd"><span class="nm">ENTROPY</span><span class="num">0.35</span><span style="font-size:14px;margin-left:auto">how much disorder creeps in</span></div>
+          <input type="range" min="0" max="1" step="0.05" value="0.35" style="--v:35%" aria-label="ENTROPY">
+          <div class="lg" style="grid-template-columns:34px 1fr auto">
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2.5"></path></svg><span>Number Line</span><span class="num">×0.87</span>
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2" stroke-dasharray="2 3"></path></svg><span>Automaton (stopped)</span><span class="num">×1.43</span>
+          </div>
+        </div>
+        <div class="lock"><span><strong>GRAVITY</strong> unlocks with the 4th universe</span></div>
+        <div class="row" style="margin-top:auto"><button class="go" type="button" disabled>Recompile</button><span style="font-size:14px">no changes. A recompile pauses running universes for 8 s.</span></div>
+      </div>
+    </section>
+
+    <section class="win" style="left:1028px;top:14px;width:396px;height:300px" aria-label="Number Line constants">
+      <div class="tb"><span class="box"></span><span>numberline.c</span><span class="side">this universe only</span></div>
+      <div class="body" style="gap:0;padding:2px 12px">
+        <div class="const" style="grid-template-columns:1fr auto"><span class="nm">HIT_WINDOW <span class="num">90 ms</span></span><button class="go" type="button">Edit to 110 ms<span class="cost">412K</span></button><span class="note">How late a tap still counts. Stable up to 140 ms.</span></div>
+        <div class="const" style="grid-template-columns:1fr auto"><span class="nm">BPM <span class="num">128</span></span><button class="go" type="button">Edit to 136<span class="cost">96.0K</span></button><span class="note">More beats, more output, less time to react.</span></div>
+        <div class="const" style="grid-template-columns:1fr auto"><span class="nm">LANES <span class="num">1</span></span><span class="tag">fixed in v1</span><span class="note">v2 adds a second lane.</span></div>
+      </div>
+    </section>
+
+    <section class="win" style="left:1028px;top:330px;width:396px;height:523px" aria-label="Change log">
+      <div class="tb"><span class="box"></span><span>git log</span><span class="side">newest first</span></div>
+      <div class="body">
+        <ul class="log">
+          <li><span class="num">2:05:31</span><span>numberline.c exited. 12:40 played, +1.92M cycles, complexity 61 → 64.</span></li>
+          <li><span class="num">2:01:12</span><span>bug #13 from Number Line's inhabitants: "the 4 keeps arriving early".</span></li>
+          <li><span class="num">1:52:10</span><span>recompile: TIME 0 → −0.5. Number Line's inhabitants say the beat feels roomier.</span></li>
+          <li><span class="num">1:47:33</span><span>refactor hello.c to v2 printf. Kept all 38 complexity.</span></li>
+          <li><span class="num">1:31:02</span><span>segfault in hello.c at PRINT_SPEED 9. Bug #12: "the H keeps happening".</span></li>
+          <li><span class="num">1:12:45</span><span>add life.c: a grid that decides for itself.</span></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

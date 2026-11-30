@@ -2,232 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Day Zero, desktop</title>
+<title>Number Line, full screen, desktop</title>
 <script src="./support.js"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&amp;family=VT323&amp;family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#fff}
-a{color:#000}a:hover{color:#000}
-.dz{position:relative;width:1440px;height:900px;overflow:hidden;background:#fff;color:#000;font-family:'Pixelify Sans',ui-monospace,monospace;font-size:15px;line-height:1.25;-webkit-font-smoothing:none}
-.dz *{box-sizing:border-box}
-.dz button{font:inherit;color:#000;background:#fff;border:1px solid #000;border-radius:0;padding:0 10px;height:30px;cursor:pointer;white-space:nowrap}
-.dz .num{font-family:'VT323',ui-monospace,monospace;font-size:21px;line-height:1;font-variant-numeric:tabular-nums}
-.dz .mb{position:absolute;left:0;top:0;right:0;height:32px;border-bottom:1px solid #000;display:flex;align-items:center;gap:22px;padding:0 14px;background:#fff;font-size:16px}
-.dz .mb .menus{display:flex;gap:20px}
-.dz .mb .stat{margin-left:auto;display:flex;align-items:center;gap:22px}
-.dz .mb .stat span.k{font-size:14px}
-.dz .desk{position:absolute;left:0;right:0;top:33px;bottom:0;background-color:#fff;background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px}
-.dz .win{position:absolute;background:#fff;border:1px solid #000;box-shadow:2px 2px 0 #000;display:flex;flex-direction:column}
-.dz .tb{height:26px;flex:none;border-bottom:1px solid #000;display:flex;align-items:center;gap:8px;padding:0 8px;font-weight:700;font-size:15px}
-.dz .tb .box{width:13px;height:13px;border:1px solid #000;background:#fff;flex:none}
-.dz .tb .side{margin-left:auto;font-weight:400;font-size:14px}
-.dz .win.on .tb{background:#000;color:#fff}
-.dz .win.on .tb .box{border-color:#fff;background:#000}
-.dz .body{padding:10px 12px;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
-.dz .foot{border-top:1px solid #000;padding:6px 12px;font-size:14px;display:flex;justify-content:space-between}
-.dz .prog{display:grid;grid-template-columns:26px 1fr auto;gap:2px 10px;align-items:center;padding:7px 8px;border:1px solid transparent}
-.dz .prog .ic{grid-row:1/3}
-.dz .prog .nm{font-weight:700;font-size:16px}
-.dz .prog .sub{font-size:14px}
-.dz .prog .r{text-align:right}
-.dz .prog.sel{background:#000;color:#fff}
-.dz .prog.sel svg *{stroke:#fff}
-.dz .prog.off{background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px}
-.dz .prog.off .lbl{background:#fff;padding:1px 4px;border:1px solid #000}
-.dz .tag{display:inline-block;border:1px solid currentColor;padding:0 4px;font-size:13px;line-height:16px}
-.dz .tag.inv{background:#000;color:#fff;border-color:#000}
-.dz .hw{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:8px 0;border-bottom:1px solid #000}
-.dz .hw:last-child{border-bottom:0}
-.dz .hw .nm{font-weight:700;font-size:16px}
-.dz .hw .ef{font-size:14px}
-.dz .hw .ef .num{font-size:19px}
-.dz button.go{box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #000;border-width:1px}
-.dz button.no{border-style:dotted}
-.dz .cost{font-family:'VT323',monospace;font-size:20px;margin-left:6px}
-.dz .row{display:flex;align-items:center;gap:10px}
-.dz .grow{flex:1}
-.dz .meter{display:flex;gap:3px}
-.dz .meter i{display:block;width:22px;height:12px;border:1px solid #000}
-.dz .meter i.f{background:#000}
-.dz .meter i.g{border-style:dotted}
-.dz .bar{height:12px;border:1px solid #000;position:relative;flex:1}
-.dz .bar b{position:absolute;left:0;top:0;bottom:0;background:#000}
-.dz .const{display:grid;grid-template-columns:150px 1fr auto;gap:4px 14px;align-items:center;padding:8px 0;border-bottom:1px solid #000}
-.dz .const:last-child{border-bottom:0}
-.dz .const .nm{font-weight:700;font-size:16px}
-.dz .const .note{grid-column:1/-1;font-size:13px}
-.dz .step{display:flex;align-items:center;gap:0}
-.dz .step button{width:32px;padding:0;font-size:18px}
-.dz .step .v{height:30px;min-width:96px;border-top:1px solid #000;border-bottom:1px solid #000;display:flex;align-items:center;justify-content:center}
-.dz .blk{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid #000}
-.dz .blk .hd{display:flex;align-items:baseline;gap:10px}
-.dz .blk .hd .nm{font-weight:700;font-size:17px}
-.dz input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
-.dz input[type=range]::-webkit-slider-runnable-track{height:8px;border:1px solid #000;background:linear-gradient(90deg,#000 var(--v),#fff var(--v))}
-.dz input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:20px;margin-top:-7px;background:#fff;border:1px solid #000;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 4px #000}
-.dz input[type=range]::-moz-range-track{height:6px;border:1px solid #000;background:linear-gradient(90deg,#000 var(--v),#fff var(--v))}
-.dz input[type=range]::-moz-range-thumb{width:10px;height:18px;border-radius:0;background:#fff;border:1px solid #000}
-.dz .scale{display:flex;justify-content:space-between;font-size:13px}
-.dz .lg{display:grid;grid-template-columns:34px 1fr auto;gap:2px 8px;align-items:center;font-size:14px}
-.dz .lg .num{font-size:19px}
-.dz .lock{padding:8px;background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px}
-.dz .lock span{background:#fff;border:1px solid #000;padding:2px 6px;display:inline-block}
-.dz .log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
-.dz .log li{display:grid;grid-template-columns:64px 1fr;gap:8px}
-.dz .log .num{font-size:18px}
-.dz .uni{display:block;width:100%;height:auto;border-bottom:1px solid #000}
+body{margin:0;background:#0e1621}
+a{color:#f4f1e8}a:hover{color:#fff}
+.nl{position:relative;overflow:hidden;background:#0e1621;color:#f4f1e8;font-family:'Geist Mono',ui-monospace,monospace}
+.nl *{box-sizing:border-box}
+.nl svg.scene{position:absolute;inset:0;display:block}
+.nl .pause{position:absolute;width:44px;height:44px;border:2px solid #5b6b7d;background:transparent;border-radius:0;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:0}
+.nl .pause i{display:block;width:4px;height:14px;background:#8fa0b3}
+.nl .veil{position:absolute;inset:0;background:rgba(14,22,33,.86)}
+.nl .menu{position:absolute;display:flex;flex-direction:column;gap:12px}
+.nl .menu h2{margin:0 0 6px;font-size:14px;letter-spacing:.3em;color:#8fa0b3;font-weight:400}
+.nl .menu button{font:inherit;font-size:17px;height:52px;border:2px solid #5b6b7d;background:transparent;color:#f4f1e8;border-radius:0;display:flex;align-items:center;justify-content:space-between;padding:0 16px;cursor:pointer}
+.nl .menu button.go{background:#f4f1e8;color:#0e1621;border-color:#f4f1e8;font-weight:600}
+.nl .menu kbd{font:inherit;font-size:13px;color:#8fa0b3;border:1px solid #5b6b7d;padding:1px 6px}
+.nl .menu .stat{font-size:14px;color:#8fa0b3;line-height:1.5}
+.nl .menu hr{border:0;border-top:1px solid #2a3a4c;margin:6px 0}
 </style>
 </helmet>
-<div class="dz">
-  <header class="mb">
-    <svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="God's Computer" shape-rendering="crispEdges"><ellipse cx="9" cy="3" rx="6" ry="2" fill="none" stroke="#000" stroke-width="1.5"></ellipse><rect x="2.5" y="7.5" width="13" height="8" fill="#fff" stroke="#000"></rect><rect x="6" y="16" width="6" height="1.5" fill="#000"></rect></svg>
-    <nav class="menus" aria-label="Menus"><strong>God</strong><span>File</span><span>Edit</span><span>Universe</span><span>Build</span><span>Window</span><span>Pray</span></nav>
-    <div class="stat">
-      <span><span class="k">complexity </span><span class="num">184</span><span class="k"> / 250 to Reflect</span></span>
-      <span><span class="num">842K</span><span class="k"> cycles </span><span class="num">+31.5K/s</span></span>
-      <span class="k">Day 0, 1:52</span>
-    </div>
-  </header>
-
-  <div class="desk">
-    <section class="win" style="left:16px;top:14px;width:362px;height:404px" aria-label="Universes">
-      <div class="tb"><span class="box"></span><span>~/universes</span><span class="side">5 programs</span></div>
-      <div class="body" style="gap:4px;padding:8px">
-        <div class="prog">
-          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="4.5" y="2.5" width="15" height="19" fill="none" stroke="#000"></rect><path d="M7 7h10M7 10h10M7 13h6" stroke="#000"></path></svg>
-          <span class="nm">hello.c</span><span class="r"><span class="tag">background</span></span>
-          <span class="sub">Hello, World · v2 printf</span><span class="r num">+412/s</span>
-        </div>
-        <div class="prog sel">
-          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 12h20M4 9v6M12 7v10M20 9v6" stroke="#000" fill="none"></path></svg>
-          <span class="nm">numberline.c</span><span class="r"><span class="tag">open</span></span>
-          <span class="sub">Number Line · v1</span><span class="r num">+31.1K/s</span>
-        </div>
-        <div class="prog">
-          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="9" y="3" width="5" height="5" fill="#000"></rect><rect x="14" y="9" width="5" height="5" fill="#000"></rect><rect x="4" y="15" width="5" height="5" fill="#000"></rect><rect x="9" y="15" width="5" height="5" fill="#000"></rect><rect x="14" y="15" width="5" height="5" fill="#000"></rect></svg>
-          <span class="nm">life.c</span><span class="r"><span class="tag">stopped</span></span>
-          <span class="sub">Automaton · v1 · no free memory</span><span class="r num">0/s</span>
-        </div>
-        <div class="prog" style="border:1px dotted #000">
-          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3.5" y="4.5" width="17" height="11" fill="none" stroke="#000" stroke-dasharray="2 2"></rect><path d="M8 19h8" stroke="#000"></path></svg>
-          <span class="nm">little.c</span><span class="r"><button class="no" type="button" disabled>Write<span class="cost">2.50M</span></button></span>
-          <span class="sub">Little Computer · unwritten</span><span></span>
-        </div>
-        <div class="prog off">
-          <svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><rect x="5.5" y="10.5" width="13" height="10" fill="#fff" stroke="#000"></rect><path d="M8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="#000"></path></svg>
-          <span class="nm"><span class="lbl">world.c</span></span><span></span>
-          <span class="sub"><span class="lbl">Open World · needs complexity 1,000</span></span><span></span>
-        </div>
-      </div>
-      <div class="foot"><span>memory</span><span class="meter" aria-label="memory 2 of 2 in use"><i class="f"></i><i class="f"></i><i class="g"></i><i class="g"></i></span><span>2 of 2 in use</span></div>
-    </section>
-
-    <section class="win" style="left:16px;top:434px;width:362px;height:419px" aria-label="Hardware">
-      <div class="tb"><span class="box"></span><span>/dev/hardware</span><span class="side">the computer</span></div>
-      <div class="body" style="gap:0;padding:2px 12px">
-        <div class="hw"><span class="nm">Overclock CPU</span><span class="num">lv 23</span><span class="ef"><span class="num">24 → 25</span> cycles/s</span><button class="go" type="button">Upgrade<span class="cost">358K</span></button></div>
-        <div class="hw"><span class="nm">Compiler optimizations</span><span class="num">lv 11</span><span class="ef"><span class="num">×3.75 → ×4</span> from output</span><button class="go" type="button">Upgrade<span class="cost">123K</span></button></div>
-        <div class="hw"><span class="nm">Install RAM</span><span class="num">lv 1</span><span class="ef"><span class="num">2 → 3</span> universes in memory</span><button class="no" type="button" disabled>Upgrade<span class="cost">1.00M</span></button></div>
-        <div class="hw"><span class="nm">Profiler</span><span class="tag inv">installed</span><span class="ef">shows how each universe responds to the build</span><span></span></div>
-        <div class="hw"><span class="nm">/bin/sh</span><span></span><span class="ef">pipes: one universe's stdout into another's stdin</span><button class="no" type="button" disabled>Install<span class="cost">1.00M</span></button></div>
-      </div>
-    </section>
-
-    <section class="win on" style="left:394px;top:14px;width:654px;height:560px" aria-label="Number Line">
-      <div class="tb"><span class="box"></span><span>numberline.c — Number Line v1</span><span class="side">+31.1K cycles/s</span></div>
-      <svg class="uni" viewBox="0 0 640 440" role="img" aria-label="Number Line: notes travel along a line toward zero; combo 37, accuracy 96.2%">
-        <rect width="640" height="440" fill="#0e1621"></rect>
-          <g font-family="'Geist Mono',monospace">
-            <text x="28" y="48" fill="#8fa0b3" font-size="12" letter-spacing="2">COMBO</text>
-            <text x="28" y="90" fill="#f4f1e8" font-size="40" font-weight="600">37</text>
-            <text x="612" y="48" fill="#8fa0b3" font-size="12" letter-spacing="2" text-anchor="end">ACCURACY</text>
-            <text x="612" y="82" fill="#f4f1e8" font-size="26" font-weight="600" text-anchor="end">96.2%</text>
-            <text x="320" y="196" fill="#ffd23f" font-size="13" letter-spacing="3" text-anchor="middle">PERFECT</text>
-            <text x="32" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">−8</text>
-            <text x="176" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">−4</text>
-            <text x="320" y="288" fill="#f4f1e8" font-size="13" text-anchor="middle">0</text>
-            <text x="464" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">4</text>
-            <text x="608" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">8</text>
-            <text x="320" y="400" fill="#8fa0b3" font-size="12" letter-spacing="1" text-anchor="middle">tap on the beat</text>
-          </g>
-          <g fill="#f4f1e8"><rect x="290" y="38" width="12" height="12"></rect></g>
-          <g fill="none" stroke="#5b6b7d" stroke-width="1.5"><rect x="306" y="38" width="12" height="12"></rect><rect x="322" y="38" width="12" height="12"></rect><rect x="338" y="38" width="12" height="12"></rect></g>
-          <path d="M32 250H608" stroke="#f4f1e8" stroke-width="2"></path>
-          <path d="M32 243v14M68 246v8M104 246v8M140 246v8M176 243v14M212 246v8M248 246v8M284 246v8M356 246v8M392 246v8M428 246v8M464 243v14M500 246v8M536 246v8M572 246v8M608 243v14" stroke="#f4f1e8" stroke-width="1.5"></path>
-          <circle cx="320" cy="250" r="17" fill="none" stroke="#f4f1e8" stroke-width="2"></circle>
-          <path d="M320 222v-8M320 278v8M292 250h-8M348 250h8M300 230l-6-6M340 230l6-6M300 270l-6 6M340 270l6 6" stroke="#ffd23f" stroke-width="2"></path>
-          <circle cx="392" cy="250" r="7" fill="#ff6b3d"></circle>
-          <circle cx="464" cy="250" r="7" fill="#ff6b3d"></circle>
-          <circle cx="572" cy="250" r="7" fill="#ff6b3d"></circle>
-          <rect x="205" y="243" width="14" height="14" transform="rotate(45 212 250)" fill="#4cc9f0"></rect>
-          <rect x="97" y="243" width="14" height="14" transform="rotate(45 104 250)" fill="#4cc9f0"></rect>
+<div class="nl" style="width:1440px;height:900px">
+      <svg class="scene" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-label="Number Line, full screen: notes travel along a line toward zero; combo 37, accuracy 96.2%">
+        <rect width="1440" height="900" fill="#0e1621"></rect>
+        <path d="M0 3H1440" stroke="#1f2c3b" stroke-width="6"></path><path d="M0 3H547" stroke="#5b6b7d" stroke-width="6"></path>
+        <g font-family="'Geist Mono',monospace">
+        <text x="64" y="96" fill="#8fa0b3" font-size="14" letter-spacing="3">COMBO</text>
+        <text x="64" y="178" fill="#f4f1e8" font-size="84" font-weight="600">37</text>
+        <text x="64" y="214" fill="#8fa0b3" font-size="16">best 112</text>
+        <text x="1300" y="96" fill="#8fa0b3" font-size="14" letter-spacing="3" text-anchor="end">ACCURACY</text>
+        <text x="1300" y="152" fill="#f4f1e8" font-size="48" font-weight="600" text-anchor="end">96.2%</text>
+        <text x="1300" y="186" fill="#8fa0b3" font-size="16" text-anchor="end">section 3 of 8</text>
+        <text x="720.0" y="382" fill="#ffd23f" font-size="26" letter-spacing="6" text-anchor="middle">PERFECT</text>
+        <text x="120.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">−8</text>
+        <text x="420.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">−4</text>
+        <text x="720.0" y="580" fill="#f4f1e8" font-size="18" text-anchor="middle">0</text>
+        <text x="1020.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">4</text>
+        <text x="1320.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">8</text>
+        <text x="720.0" y="820" fill="#8fa0b3" font-size="16" letter-spacing="1" text-anchor="middle">space, any key or a click, on the beat</text>
+        </g>
+        <rect x="675" y="88" width="18" height="18" fill="#f4f1e8"></rect>
+        <rect x="699" y="88" width="18" height="18" fill="none" stroke="#5b6b7d" stroke-width="2"></rect>
+        <rect x="723" y="88" width="18" height="18" fill="none" stroke="#5b6b7d" stroke-width="2"></rect>
+        <rect x="747" y="88" width="18" height="18" fill="none" stroke="#5b6b7d" stroke-width="2"></rect>
+        <path d="M120 500H1320" stroke="#f4f1e8" stroke-width="3"></path>
+        <path d="M120.0 484.6v30.8M195.0 491.6v16.8M270.0 491.6v16.8M345.0 491.6v16.8M420.0 484.6v30.8M495.0 491.6v16.8M570.0 491.6v16.8M645.0 491.6v16.8M795.0 491.6v16.8M870.0 491.6v16.8M945.0 491.6v16.8M1020.0 484.6v30.8M1095.0 491.6v16.8M1170.0 491.6v16.8M1245.0 491.6v16.8M1320.0 484.6v30.8" stroke="#f4f1e8" stroke-width="2.5"></path>
+        <circle cx="720.0" cy="500" r="28" fill="none" stroke="#f4f1e8" stroke-width="3"></circle>
+        <path d="M764.8 500.0L778.8 500.0M751.7 531.7L761.6 541.6M720.0 544.8L720.0 558.8M688.3 531.7L678.4 541.6M675.2 500.0L661.2 500.0M688.3 468.3L678.4 458.4M720.0 455.2L720.0 441.2M751.7 468.3L761.6 458.4" stroke="#ffd23f" stroke-width="3"></path>
+        <circle cx="840.0" cy="500" r="12" fill="#ff6b3d"></circle>
+        <circle cx="960.0" cy="500" r="12" fill="#ff6b3d"></circle>
+        <circle cx="1177.5" cy="500" r="12" fill="#ff6b3d"></circle>
+        <rect x="529.0" y="489.0" width="22" height="22" transform="rotate(45 540.0 500)" fill="#4cc9f0"></rect>
+        <rect x="334.0" y="489.0" width="22" height="22" transform="rotate(45 345.0 500)" fill="#4cc9f0"></rect>
       </svg>
-      <div class="body" style="gap:10px">
-        <div class="row"><span>complexity</span><span class="num">61 / 100</span><div class="bar" role="img" aria-label="61 of 100"><b style="width:61%"></b></div><button class="no" type="button" disabled>Refactor to v2</button></div>
-        <div class="row" style="font-size:14px"><span class="grow">v2 adds polyrhythms: two lanes at once. God needs 39 more complexity here to know how.</span></div>
-      </div>
-    </section>
-
-    <section class="win" style="left:394px;top:590px;width:654px;height:263px" aria-label="Number Line constants">
-      <div class="tb"><span class="box"></span><span>numberline.c — constants</span><span class="side">this universe only</span></div>
-      <div class="body" style="gap:0;padding:2px 12px">
-        <div class="const"><span class="nm">HIT_WINDOW</span><span class="step"><button type="button" aria-label="Lower HIT_WINDOW">−</button><span class="v num">90 ms</span><button type="button" aria-label="Raise HIT_WINDOW">+</button></span><button class="go" type="button">Edit to 110 ms<span class="cost">412K</span></button><span class="note">How early or late a tap still counts. Stable up to 140 ms; wider and the inhabitants stop trying.</span></div>
-        <div class="const"><span class="nm">BPM</span><span class="step"><button type="button" aria-label="Lower BPM">−</button><span class="v num">128</span><button type="button" aria-label="Raise BPM">+</button></span><button class="go" type="button">Edit to 136<span class="cost">96.0K</span></button><span class="note">Beats per minute. More beats, more output, less time to react.</span></div>
-        <div class="const"><span class="nm">LANES</span><span class="step"><span class="v num" style="border:1px solid #000">1</span></span><span class="tag">fixed in v1</span></div>
-      </div>
-    </section>
-
-    <section class="win" style="left:1064px;top:14px;width:360px;height:546px" aria-label="Build">
-      <div class="tb"><span class="box"></span><span>build.h — global constants</span></div>
-      <div class="body">
-        <p style="margin:0;font-size:14px">Every running universe reads these. Saving is a recompile: running universes pause for 8 s.</p>
-        <div class="blk">
-          <div class="hd"><span class="nm">TIME</span><span class="num">−0.5</span><span style="font-size:14px">time runs ×0.71</span></div>
-          <input type="range" min="-2" max="2" step="0.25" value="-0.5" style="--v:37.5%" aria-label="TIME">
-          <div class="scale"><span>−2 slow</span><span>0</span><span>+2 fast</span></div>
-          <svg width="334" height="58" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="How each universe responds to TIME" style="border:1px solid #000;display:block;width:100%">
-            <path d="M0 28H300" stroke="#000" stroke-dasharray="1 3"></path>
-            <path d="M0 28 L15 21 L30 15 L45 10 L60 6 L75 5 L90 6 L105 10 L120 15 L135 21 L150 28 L165 34 L180 39 L195 43 L210 46 L225 48 L240 50 L255 50 L270 51 L285 51 L300 51" fill="none" stroke="#000" stroke-width="2"></path>
-            <path d="M0 50 L15 50 L30 50 L45 49 L60 48 L75 47 L90 46 L105 44 L120 42 L135 40 L150 37 L165 34 L180 31 L195 27 L210 24 L225 20 L240 17 L255 13 L270 10 L285 8 L300 6" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 3"></path>
-            <path d="M0 51 L15 51 L30 51 L45 51 L60 51 L75 51 L90 50 L105 49 L120 45 L135 40 L150 32 L165 22 L180 13 L195 6 L210 5 L225 9 L240 17 L255 27 L270 36 L285 43 L300 47" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="1.5 2.5"></path>
-            <path d="M112.5 0V56" stroke="#000" stroke-width="2"></path>
-          </svg>
-          <div class="lg">
-            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2"></path></svg><span>Number Line</span><span class="num">×1.34</span>
-            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="1.5" stroke-dasharray="6 3"></path></svg><span>Hello, World</span><span class="num">×0.68</span>
-            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="1.5" stroke-dasharray="1.5 2.5"></path></svg><span>Automaton (stopped)</span><span class="num">×0.59</span>
-          </div>
-        </div>
-        <div class="blk">
-          <div class="hd"><span class="nm">ENTROPY</span><span class="num">0.35</span></div>
-          <input type="range" min="0" max="1" step="0.05" value="0.35" style="--v:35%" aria-label="ENTROPY">
-          <div class="lg">
-            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2"></path></svg><span>Number Line</span><span class="num">×0.87</span>
-            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="1.5" stroke-dasharray="1.5 2.5"></path></svg><span>Automaton (stopped)</span><span class="num">×1.43</span>
-          </div>
-        </div>
-        <div class="lock"><span><strong>GRAVITY</strong> unlocks with the 4th universe</span></div>
-        <div class="row" style="margin-top:auto"><button class="go" type="button" disabled>Recompile</button><span style="font-size:14px">no changes to save</span></div>
-      </div>
-    </section>
-
-    <section class="win" style="left:1064px;top:576px;width:360px;height:277px" aria-label="Change log">
-      <div class="tb"><span class="box"></span><span>git log</span><span class="side">newest first</span></div>
-      <div class="body">
-        <ol class="log">
-          <li><span class="num">1:52:10</span><span>recompile: TIME 0 → −0.5. Number Line's inhabitants say the beat feels roomier.</span></li>
-          <li><span class="num">1:47:33</span><span>refactor hello.c to v2 printf. Kept all 38 complexity.</span></li>
-          <li><span class="num">1:31:02</span><span>segfault in hello.c at PRINT_SPEED 9. Bug #12 from inhabitants: "the H keeps happening".</span></li>
-          <li><span class="num">1:12:45</span><span>add life.c: a grid that decides for itself.</span></li>
-        </ol>
-      </div>
-    </section>
-  </div>
+      <button class="pause" type="button" aria-label="Pause" style="right:40px;top:58px"><i></i><i></i></button>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>

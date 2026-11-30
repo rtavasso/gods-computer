@@ -240,12 +240,14 @@ export class Hud {
     const L = this.tall ? this.phoneLayout(s) : this.wideLayout();
     this.open = this.tall ? { x: 0, y: 0, w: this.w, h: L.panel ? L.panel.y : L.tabs.y } : { x: 0, y: 0, w: L.tabs.x, h: this.h };
     this.mapAndOrbs(s, L.mini, L.orbs);
-    // Chat sits under the panels; dialog takes its place.
-    if (!s.dialog) this.chat(s, L.chat);
+    // Chat sits under the panels; a dialog takes its place, and on a tall
+    // screen so does a bank, store, furnace, anvil or the away letter.
+    const sheet = !!s.report || s.ui === 'bank' || s.ui === 'store' || s.ui === 'smelt' || s.ui === 'smith';
+    if (!s.dialog && !(this.tall && sheet)) this.chat(s, L.chat);
     if (L.panel) this.panel(s, L.panel, L.tabs);
     else this.tabBar(s, L.tabs);
     if (x.striking) this.strike(s, L.strike);
-    const modal = this.modalArea(L);
+    const modal = this.tall && sheet ? { ...L.free, h: (L.panel ? L.panel.y : L.tabs.y) - 2 - L.free.y } : L.free;
     if (s.report) this.report(s, modal);
     else if (s.ui === 'bank') this.bank(s, modal);
     else if (s.ui === 'store') this.store(s, modal);
@@ -299,10 +301,6 @@ export class Hud {
     const dialog = { x: 2, y: above - 102, w: W - 4, h: 100 };
     const free = { x: 2, y: mini.y + d + 6, w: W - 4, h: chat.y - (mini.y + d + 6) - 2 };
     return { mini, orbs, chat, panel, tabs, strike, dialog, free };
-  }
-
-  private modalArea(L: ReturnType<Hud['wideLayout']>): Rect {
-    return L.free;
   }
 
   // ---------------------------------------------------------------- map, orbs, xp
@@ -681,7 +679,8 @@ export class Hud {
   private bank(s: TwState, r: Rect): void {
     const x = this.ctx!;
     const cols = this.tall ? 7 : 8;
-    const rows = this.tall ? 3 : 5;
+    // As many rows as fit, up to 3 (tall) or 5 (wide); more pages if not.
+    const rows = Math.max(1, Math.min(this.tall ? 3 : 5, Math.floor((r.h - 50) / PITCH)));
     const b = this.sheet(r, cols * PITCH + 16, rows * PITCH + 50, 'Bank of Cadence');
     const ids = Object.keys(s.bank)
       .filter((id) => (s.bank[id] ?? 0) > 0)

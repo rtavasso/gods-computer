@@ -12,8 +12,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_RULES } from '../physics.sim.ts';
-import { secretLedge, type TrackData } from '../track.sim.ts';
+import { DEFAULT_RULES, RIGHT } from '../physics.sim.ts';
+import { isOver, newRun, press, stepRun } from '../race.sim.ts';
+import { ROUTE_SEED } from '../route.sim.ts';
+import { compileTrack, secretLedge, type TrackData } from '../track.sim.ts';
 import { SAFE_ACTIONS, search } from './expert.ts';
 import { allTracks } from './tracks.ts';
 
@@ -23,6 +25,8 @@ const out = join(here, '..', 'tracks', 'data.ts');
 /** Search settings, chosen on Bubble Sort (beam 120: 33.4 s, 400: 30.1 s, 1600: 28.8 s). */
 const EXPERT = { beam: 1600, every: 3, speedWeight: 0.4 };
 const SAFE = { beam: 160, every: 4, speedWeight: 0.3, actions: SAFE_ACTIONS, airCost: 0.03 };
+/** The secret: search until the runner is this far onto the skyway, then run it. */
+const SECRET = { beam: 400, maxSeconds: 40, onto: 5 };
 
 /** The secret's guide: the normal guide, but along the ledge where it overhangs. */
 function secretGuide(data: TrackData): [number, number][] {
@@ -46,16 +50,30 @@ function routesFor(data: TrackData): NonNullable<TrackData['routes']> & { times:
   if (data.secret) {
     // The secret's line ends once the runner is across the skyway.
     const ledge = secretLedge(data);
-    const secret = search(data, {
-      ...EXPERT,
-      beam: 400,
-      maxSeconds: 40,
-      rules: { ...DEFAULT_RULES, gravity: data.secret.gravity },
-      guide: secretGuide(data),
-      goal: (r) => r.runner.seg >= 0 && Math.abs(r.runner.y - (ledge.y + 0.4)) < 0.05 && r.runner.x >= ledge.x1 - 3,
-    });
-    routes.secret = secret.inputs;
-    routes.times.secret = secret.time;
+    const rules = { ...DEFAULT_RULES, gravity: data.secret.gravity };
+    const guide = secretGuide(data);
+    const onLedge = (r: { runner: { seg: number; x: number; y: number } }, x: number) => r.runner.seg >= 0 && Math.abs(r.runner.y - (ledge.y + 0.4)) < 0.05 && r.runner.x >= x;
+    // The search finds the way up; along the skyway it would rank the faster
+    // course below higher, so from there the line just runs across.
+    const up = search(data, { ...EXPERT, beam: SECRET.beam, maxSeconds: SECRET.maxSeconds, rules, guide, goal: (r) => onLedge(r, ledge.x0 + SECRET.onto) });
+    if (!up.reached) throw new Error(`${data.id}: the secret search found no way onto the skyway`);
+    const track = compileTrack({ ...data, guide });
+    const r = newRun(track, 0, ROUTE_SEED, rules, 0);
+    const inputs = [...up.inputs];
+    let j = 0;
+    while (!isOver(r) && !onLedge(r, ledge.x0 + SECRET.onto)) {
+      while (j < inputs.length && inputs[j]! <= r.tick) {
+        press(r, inputs[j + 1]!);
+        j += 2;
+      }
+      stepRun(r, track);
+    }
+    if (r.held !== RIGHT) inputs.push(r.tick, RIGHT);
+    press(r, RIGHT);
+    while (!isOver(r) && !onLedge(r, ledge.x1 - 3)) stepRun(r, track);
+    if (!onLedge(r, ledge.x1 - 3)) throw new Error(`${data.id}: the secret line falls off the skyway`);
+    routes.secret = inputs;
+    routes.times.secret = r.tick / 120;
   }
   return routes;
 }
@@ -67,7 +85,7 @@ async function main(): Promise<void> {
     const data = allTracks().find((t) => t.id === id)!;
     // Cached by the track and the physics source, so an unchanged track isn't searched again.
     const physics = ['physics.sim.ts', 'race.sim.ts', 'track.sim.ts'].map((f) => readFileSync(join(here, '..', f), 'utf8')).join('');
-    const key = createHash('sha256').update(JSON.stringify([data, physics, EXPERT, SAFE])).digest('hex').slice(0, 16);
+    const key = createHash('sha256').update(JSON.stringify([data, physics, EXPERT, SAFE, data.secret ? SECRET : null])).digest('hex').slice(0, 16);
     const dir = join(tmpdir(), 'momentum-routes');
     const file = join(dir, `${id}-${key}.json`);
     if (existsSync(file)) {

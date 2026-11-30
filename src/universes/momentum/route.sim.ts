@@ -280,7 +280,10 @@ export class Follower {
       return this.letGo(m, r);
     }
     if (since < Math.floor(m.gap / 2) + Math.max(0, lateTicks)) return false;
-    if (r.progress >= m.s + CATCH_UP) return true;
+    // Well past the spot (by distance along the course): press now, but never
+    // sooner after the last press than the expert did (progress can jump
+    // where the course doubles back).
+    if (r.progress >= m.s + CATCH_UP && since >= m.gap) return true;
     if (m.d === 0) return since >= m.gap + lateTicks;
     const ru = r.runner;
     // The spot moves along the line by how far the expert went in the lateness.

@@ -2,8 +2,9 @@
 //
 // Medal times come from the bots: the perfect follower of the expert's line
 // sets the developer time under the rules a run is raced with, and Gold,
-// Silver and Bronze are the good, mid and novice bots' typical times as a
-// share of it (measured offline per track, tracks/par.ts). So when God
+// Silver and Bronze are shares of it measured offline per track
+// (tools/build-par.ts): Gold the mid bot's one-in-five time, Silver its
+// median, Bronze the novice's median. So when God
 // changes the physics, the medals move with it and stay as hard to earn.
 // Pure and cached.
 import { DEFAULT_RULES, type Rules } from './physics.sim.ts';
@@ -31,7 +32,7 @@ export interface Par {
 /** Until tools/build-par.ts has measured a track. */
 const DEFAULT_PAR: Par = { gold: 1.4, silver: 1.7, bronze: 2.3, safeIn: {} };
 
-/** Medal times over the developer's for a track (the good, mid and novice bots' typical times). */
+/** Medal times over the developer's for a track (from the mid and novice bots' times). */
 export function parOf(index: number): Par {
   return PAR[Math.max(0, Math.min(TRACK_COUNT - 1, Math.floor(index)))] ?? DEFAULT_PAR;
 }

@@ -37,6 +37,9 @@
 
 <style>
   .boot {
+    /* Never squeezed by the list of universes below it: a shrunk card spilled
+       its button under the next panel, where taps couldn't reach it. */
+    flex-shrink: 0;
     margin: auto;
     padding: 28px;
     max-width: 460px;

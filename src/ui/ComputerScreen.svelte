@@ -201,6 +201,11 @@
     overflow: auto;
     padding: 8px;
   }
+  /* One scroll on a phone: panels keep their full height and the page
+     scrolls, so a long list of universes never squeezes the card above it. */
+  .phone-main > :global(.panel) {
+    flex-shrink: 0;
+  }
   .bottom {
     display: flex;
     gap: 6px;

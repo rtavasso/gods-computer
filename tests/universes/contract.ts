@@ -81,9 +81,16 @@ function finiteNonNeg(d: Decimal): boolean {
   return !Number.isNaN(d.mag) && Number.isFinite(d.mag) && d.gte(0);
 }
 
+/**
+ * Property runs over a whole game: a big world (Strata) takes a few seconds
+ * here and more on a busy CI runner, which is the game's real cost, not a
+ * hang. Generous, so a heavy game never makes the shared suite flaky.
+ */
+const CONTRACT_TIMEOUT = 60_000;
+
 /** Every rule a universe must keep to drop into the computer. */
 export function contractSuite(sim: AnySim): void {
-  describe('metadata', () => {
+  describe('metadata', { timeout: CONTRACT_TIMEOUT }, () => {
     it('has the fields the computer shows', () => {
       for (const k of ['name', 'file', 'tagline', 'outputUnit'] as const) expect(sim[k].length).toBeGreaterThan(0);
       expect(Number.isInteger(sim.tier) && sim.tier >= 0).toBe(true);
@@ -123,8 +130,7 @@ export function contractSuite(sim: AnySim): void {
 
     // Undeclared constants must change nothing, so god.conf never hides an
     // effect from the player. Played by the first bot where there is one.
-    const legacy = !sim.sharedEffects && 'sharedResponses' in sim;
-    it.skipIf(legacy)('an undeclared shared constant changes nothing in play', () => {
+    it('an undeclared shared constant changes nothing in play', () => {
       const declared = new Set(Object.keys(sim.sharedEffects ?? {}));
       const bot = sim.bots?.[0];
       const final = sim.versions.length;
@@ -167,7 +173,7 @@ export function contractSuite(sim: AnySim): void {
     });
   });
 
-  describe('state', () => {
+  describe('state', { timeout: CONTRACT_TIMEOUT }, () => {
     it.each(sim.versions.map((v) => v.version))('v%i: create, save and load round-trip, as plain JSON', (version) => {
       const s = sim.create(5, version);
       const saved = sim.save(s);
@@ -212,7 +218,7 @@ export function contractSuite(sim: AnySim): void {
     });
   });
 
-  describe('running', () => {
+  describe('running', { timeout: CONTRACT_TIMEOUT }, () => {
     it('a step of zero seconds does nothing', () => {
       const { ctx } = ctxFor(sim);
       const s = sim.create(1, 1);
@@ -295,7 +301,7 @@ export function contractSuite(sim: AnySim): void {
     });
   });
 
-  describe('bots', () => {
+  describe('bots', { timeout: CONTRACT_TIMEOUT }, () => {
     const bots = sim.bots ?? [];
     it('bot ids are unique and labelled', () => {
       const ids = bots.map((b) => b.id);

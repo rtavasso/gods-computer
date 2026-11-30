@@ -20,6 +20,9 @@ test('gallery frames', async ({ page }, info) => {
   await page.goto('./gallery.html?list=1');
   const shots = await page.evaluate(() => (window as unknown as { __shots: Shot[] }).__shots);
   expect(shots.length).toBeGreaterThan(10);
+  // Each universe adds its samples at three widths, so the limit grows with
+  // the gallery (about a second a frame in CI, with room to spare).
+  test.setTimeout(60_000 + shots.length * 3_000);
   for (const shot of shots) {
     const errors: string[] = [];
     const onConsole = (m: { type(): string; text(): string }) => {

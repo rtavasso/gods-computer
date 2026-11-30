@@ -2,19 +2,14 @@
 // Part of the engine (src/core/engine.ts re-exports every module).
 import { Decimal } from '../bignum.ts';
 import type { LocalConstantDef } from '../constants.ts';
-import { KNOWLEDGE_MULT } from '../meta.ts';
-import { backgroundMult } from '../parts.ts';
+import { OUTPUT_MULT } from '../economy/defs.ts';
+import { evaluate } from '../economy/kernel.ts';
 import { universeById } from '../registry.ts';
 import type { GameState, UniverseSlot } from '../state.ts';
 import type { UniverseContext, UniverseStatus } from '../universe.ts';
-import { focusedId, isRunning, log, partLevel, pipeInto } from './read.ts';
-import { knowledge } from './stats.ts';
+import { focusedId, isRunning, log, pipeInto } from './read.ts';
 
-/** Seconds a crash's corruption lasts downstream. */
-export const CORRUPTION_SECONDS = 30;
-
-/** Output multiplier while corrupted. */
-export const CORRUPTION_MULT = 0.5;
+export { CORRUPTION_MULT, CORRUPTION_SECONDS } from '../economy/defs.ts';
 
 /**
  * The level a local constant runs at: its setting, plus whatever a pipe into
@@ -69,12 +64,8 @@ export function baseContext(state: GameState, slot: UniverseSlot, stdin: Univers
  * too (D-032 §3).
  */
 export function outputMult(state: GameState, slot: UniverseSlot): number {
-  const sim = universeById(slot.id);
-  if (!sim) return 0;
-  let m = KNOWLEDGE_MULT ** knowledge(state, slot);
-  if (slot.corrupted > 0) m *= CORRUPTION_MULT;
-  if (focusedId(state) !== slot.id) m *= backgroundMult(partLevel(state, 'scheduler'));
-  return m;
+  if (!universeById(slot.id)) return 0;
+  return evaluate(OUTPUT_MULT, state, { slot });
 }
 
 /** A universe's output per second, after every multiplier, while running. */

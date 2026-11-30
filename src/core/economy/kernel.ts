@@ -31,7 +31,8 @@ export interface Source<A = unknown> {
   read(s: GameState, a: A): number;
 }
 
-export type StepOp = 'mul' | 'add' | 'max' | 'min' | 'ceil' | 'floor';
+/** `base` starts a stat (it sets the running value); the rest act on it in order. */
+export type StepOp = 'base' | 'mul' | 'add' | 'max' | 'min' | 'ceil' | 'floor';
 
 /** One step of a stat: an operation with a value, optionally only when something holds. */
 export interface Step<A = unknown> {
@@ -54,7 +55,7 @@ export interface Stat<A = unknown> extends Source<A> {
 /** One term of an explained number, for tooltips and the debug map. */
 export interface Term {
   label: string;
-  op: StepOp | 'base';
+  op: StepOp;
   value: number;
   /** The running result after this term. */
   result: number;
@@ -62,6 +63,8 @@ export interface Term {
 
 function applyOp(op: StepOp, v: number, x: number): number {
   switch (op) {
+    case 'base':
+      return x;
     case 'mul':
       return v * x;
     case 'add':
@@ -180,6 +183,21 @@ export function cost<A>(currency: NodeId, label: string, reads: readonly NodeId[
   return { currency, label, reads, base, steps };
 }
 
+/** A cost step that multiplies by a source through a curve, optionally only when something holds. */
+export function costBy<A>(label: string, src: Source<A>, curve: Curve = same, when?: (s: GameState, a: A) => boolean): CostStep<A> {
+  return { label, op: 'mul', reads: [src.id], value: (s, a) => curve(src.read(s, a)), ...(when ? { when } : {}) };
+}
+
+/** A fixed cost multiplier, optionally only when something holds. */
+export function costTimes<A>(label: string, value: number, reads: readonly NodeId[] = [], when?: (s: GameState, a: A) => boolean): CostStep<A> {
+  return { label, op: 'mul', reads, value: () => value, ...(when ? { when } : {}) };
+}
+
+/** Round a cost, optionally only when something holds. */
+export function costRound<A>(op: 'ceil' | 'floor', when?: (s: GameState, a: A) => boolean): CostStep<A> {
+  return { label: op === 'ceil' ? 'rounded up' : 'rounded down', op, reads: [], value: () => 0, ...(when ? { when } : {}) };
+}
+
 export function priceOf<A>(c: Cost<A>, s: GameState, a: A): Decimal {
   let v = c.base(s, a);
   for (const step of c.steps) {
@@ -253,8 +271,8 @@ export interface Purchasable<A = unknown> {
   readonly costs: readonly Cost<A & { level: number }>[];
   level(s: GameState, a: A): number;
   maxLevel(a: A): number;
-  /** Nodes its levels feed (stats it raises, things it opens), for the map. */
-  readonly feeds: readonly NodeId[];
+  /** What to say at the max level, if not "max level". */
+  readonly maxed?: string;
 }
 
 export type BuyResult = { ok: true; level: number; paid: { currency: NodeId; amount: Decimal }[] } | { ok: false; reason: string };
@@ -272,7 +290,7 @@ export function quote<A>(p: Purchasable<A>, s: GameState, a: A, have: (currency:
   const gated = firstMissing(p.shows, s, a) ?? firstMissing(p.gates, s, a);
   if (gated) return { ok: false, reason: gated };
   const level = p.level(s, a);
-  if (level >= p.maxLevel(a)) return { ok: false, reason: 'max level' };
+  if (level >= p.maxLevel(a)) return { ok: false, reason: p.maxed ?? 'max level' };
   const capped = firstMissing(p.caps, s, a);
   if (capped) return { ok: false, reason: capped };
   const paid: { currency: NodeId; amount: Decimal }[] = [];

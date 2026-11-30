@@ -1,5 +1,6 @@
 // Complexity: a universe’s own, scaled to God’s, and the wiring’s (D-013, D-022).
 // Part of the engine (src/core/engine.ts re-exports every module).
+import { COMPLEXITY_POINTS, tierPointsOf } from '../economy/defs.ts';
 import { PARTS } from '../parts.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import type { GameState } from '../state.ts';
@@ -8,12 +9,11 @@ import { partLevel } from './read.ts';
 import { baseContext } from './universes.ts';
 
 /**
- * God's complexity from a fully grown universe of each tier (tier 0 is the
- * tutorial). A universe's own complexity, in its own unit, is scaled by its
- * last version's cap, so builders choose units and the computer stays fair.
- * PROVISIONAL (D-022).
+ * COMPLEXITY_POINTS: God's complexity from a fully grown universe of each
+ * tier. A universe's own complexity, in its own unit, is scaled by its last
+ * version's cap, so builders choose units and the computer stays fair.
  */
-export const COMPLEXITY_POINTS = [100, 150, 250, 400] as const;
+export { COMPLEXITY_POINTS } from '../economy/defs.ts';
 
 /** A universe's complexity in its own unit, within its version's cap. */
 export function rawComplexity(state: GameState, id: string): number {
@@ -79,6 +79,5 @@ export function updatePeaks(state: GameState): void {
 
 /** God's complexity from a fully grown universe of this one's tier. */
 export function tierPoints(sim: UniverseSim): number {
-  const tier = Math.max(0, Math.min(COMPLEXITY_POINTS.length - 1, Math.floor(sim.tier) || 0));
-  return COMPLEXITY_POINTS[tier]!;
+  return tierPointsOf(sim);
 }

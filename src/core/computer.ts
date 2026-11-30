@@ -10,15 +10,12 @@ import { Decimal } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
 import { geometricCost } from './constants.ts';
 
-/** What an upgrade can see to decide whether to show itself. */
-export interface ComputerView {
-  /** Universes written so far. */
-  written: number;
-  /** An upgrade's or install's level now. */
-  level(id: string): number;
-  /** Does a written universe read this shared constant? */
-  reads(shared: string): boolean;
-}
+/**
+ * One thing an upgrade waits for before it shows (D-033), as data so the
+ * economy map can draw the chain: a number of games written, an install,
+ * or a shared constant some written game reads.
+ */
+export type Unlock = { written: number } | { installed: string } | { reads: string };
 
 export interface ComputerUpgradeDef {
   id: string;
@@ -31,9 +28,9 @@ export interface ComputerUpgradeDef {
   effect(level: number): string;
   /**
    * Hidden until it can matter: each install shows once the step before it
-   * is done (D-033), so the computer grows a piece at a time.
+   * is done (D-033), so the computer grows a piece at a time. All must hold.
    */
-  visible?(view: ComputerView): boolean;
+  shows?: readonly Unlock[];
 }
 
 export const CPU_BASE = 1;
@@ -79,7 +76,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     cost: geometricCost(60, 2),
     maxLevel: 200,
     effect: (level) => `×${format1(compileMult(level))} cycles from output`,
-    visible: (v) => v.written >= 1,
+    shows: [{ written: 1 }],
   },
   install({
     id: 'bin',
@@ -88,7 +85,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     price: 3_000,
     on: 'bins open',
     off: 'no bins',
-    visible: (v) => v.written >= 2,
+    shows: [{ written: 2 }],
   }),
   install({
     id: 'workbench',
@@ -97,7 +94,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     price: 8_000,
     on: 'parts can be built',
     off: 'case closed',
-    visible: (v) => v.level('bin') > 0,
+    shows: [{ installed: 'bin' }],
   }),
   install({
     id: 'godconf',
@@ -106,7 +103,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     price: 5_000,
     on: 'god.conf written',
     off: 'no god.conf',
-    visible: (v) => v.written >= 2,
+    shows: [{ written: 2 }],
   }),
   ...SHARED_CONSTANTS.map((def) =>
     install({
@@ -116,7 +113,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
       price: def.cost,
       on: `${def.name} is yours to set`,
       off: `${def.name} fixed at its default`,
-      visible: (v) => v.level('godconf') > 0 && v.reads(def.id),
+      shows: [{ installed: 'godconf' }, { reads: def.id }],
     }),
   ),
   install({
@@ -126,7 +123,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     price: 60_000,
     on: 'curves shown',
     off: 'curves hidden',
-    visible: (v) => v.level('godconf') > 0,
+    shows: [{ installed: 'godconf' }],
   }),
   install({
     id: 'shell',
@@ -135,7 +132,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     price: 120_000,
     on: 'pipes enabled',
     off: 'no pipes',
-    visible: (v) => v.level('bin') > 0 && v.written >= 3,
+    shows: [{ installed: 'bin' }, { written: 3 }],
   }),
 ];
 

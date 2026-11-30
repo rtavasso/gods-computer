@@ -1,19 +1,16 @@
 // Pipes (D-032 §3): one universe’s stdout tunes another’s constant.
 // Part of the engine (src/core/engine.ts re-exports every module).
-import { busMult } from '../parts.ts';
+import { GRANT, PIPE_GATE } from '../economy/defs.ts';
+import { evaluate, firstMissing } from '../economy/kernel.ts';
 import { universeById } from '../registry.ts';
 import type { GameState, Pipe } from '../state.ts';
 import type { UniverseContext } from '../universe.ts';
-import { partLevel, pipeFrom, pipeInto, pipesEnabled } from './read.ts';
+import { pipeFrom } from './read.ts';
 import { defaultShared } from './setup.ts';
-import { cyclesPerOutput, pipeLimit } from './stats.ts';
+import { cyclesPerOutput } from './stats.ts';
 import { baseContext, contextFor, effectiveLevel, outputRate } from './universes.ts';
 
-/**
- * Strength of a pipe (D-032 §3): it tunes its port by
- * floor(GRANT_K · Bus · log10(1 + cycles/s piped in)) levels.
- */
-export const GRANT_K = 0.5;
+export { GRANT_K } from '../economy/defs.ts';
 
 /** A pipe's flow: the cycles its source would have compiled each second. */
 export function pipeFlow(state: GameState, pipe: Pick<Pipe, 'from'>): number {
@@ -26,7 +23,7 @@ export function pipeFlow(state: GameState, pipe: Pick<Pipe, 'from'>): number {
 
 /** Levels a flow tunes its port by, before the port's own maximum: floor of {@link grantValue}. */
 export function grantValue(state: GameState, flow: number): number {
-  return GRANT_K * busMult(partLevel(state, 'bus')) * Math.log10(1 + Math.max(0, flow));
+  return evaluate(GRANT, state, { flow });
 }
 
 /**
@@ -109,21 +106,7 @@ export function tuneFit(state: GameState, id: string, port: string, grant: numbe
 
 /** Why piping `from` into `to` isn't allowed, or null if it is. */
 export function pipeProblem(state: GameState, from: string, to: string): string | null {
-  if (!pipesEnabled(state)) return 'install /bin/sh first';
-  if (from === to) return 'a universe can’t be piped into itself';
-  if (!state.universes[from]?.unlocked || !state.universes[to]?.unlocked) return 'both universes must be written';
-  const into = pipeInto(state, to);
-  if (into && into.from !== from) return `${universeById(to)?.name ?? to} already has a stdin`;
-  // No loops: following stdout from `to` must never reach `from`.
-  let cur: string | undefined = to;
-  for (let i = 0; cur && i < 16; i++) {
-    if (cur === from) return 'that would make a loop';
-    cur = pipeFrom(state, cur)?.to;
-  }
-  if (!pipeFrom(state, from) && state.pipes.length >= pipeLimit(state)) {
-    return state.pipes.length === 1 ? 'the Bus carries one pipe: build it up for more' : `the Bus carries ${state.pipes.length} pipes: build it up for more`;
-  }
-  return null;
+  return firstMissing(PIPE_GATE.requires, state, { from, to });
 }
 
 /** Take a universe's pipe out, if any; its target's constant drops back to the setting. */

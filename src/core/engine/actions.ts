@@ -4,20 +4,22 @@ import { Decimal, clampNonNegative, format } from '../bignum.ts';
 import { SHARED_CONSTANTS } from '../build.ts';
 import { COMPUTER_UPGRADES, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP, isInstall } from '../computer.ts';
 import { clampShared, isStable } from '../constants.ts';
-import { META_CONSTANTS, REFLECT_AT, insightFor } from '../meta.ts';
+import { META_CONSTANTS, insightFor } from '../meta.ts';
 import { PARTS, coolingMult, partById } from '../parts.ts';
 import { knownConstant, knownInstall } from '../progression.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { deriveSeed } from '../rng.ts';
+import { BACKGROUND, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECT_GATE, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
+import { firstMissing, quote, type Purchasable } from '../economy/kernel.ts';
 import { type GameState, PRESET_SLOTS, type Pipe, type Route } from '../state.ts';
 import { sinceStepFor } from '../stepping.ts';
 import type { ActResult, UniverseSim } from '../universe.ts';
 import { godComplexity, updatePeaks } from './complexity.ts';
 import { grantValue, pipeFlow, pipeProblem, setGrant, unpipe } from './pipes.ts';
-import { canRefactor, canReflect, exposeCheck, exposedConstants, isExposed, partCap, partCost, refactorThreshold, writeCheck } from './progress.ts';
-import { commit, focusedId, log, materialOf, memoryUsed, metaLevel, partLevel, patchBayOpen, pipeFrom, pipeInto, routeOf, sharedUnlocked, upgradeLevel, workbenchOpen } from './read.ts';
+import { exposeCheck, exposedConstants, isExposed, refactorProblem, writeCheck } from './progress.ts';
+import { commit, focusedId, log, materialOf, memoryUsed, metaLevel, partLevel, pipeFrom, pipeInto, routeOf, upgradeLevel } from './read.ts';
 import { defaultShared, freshSlot, freshUpgrades } from './setup.ts';
-import { constantCost, memoryTotal, recompileSeconds, upgradeCost, visibleUpgrades } from './stats.ts';
+import { memoryTotal, recompileSeconds } from './stats.ts';
 import { cyclesPerSec, deliver } from './time.ts';
 import { contextFor, effectiveLevel, outputMult } from './universes.ts';
 
@@ -31,7 +33,7 @@ export function respecPlan(state: GameState, values: Readonly<Record<string, num
   let steps = 0;
   for (const def of SHARED_CONSTANTS) {
     const raw = values[def.id];
-    if (raw === undefined || !Number.isFinite(raw) || !sharedUnlocked(state, def.id)) continue;
+    if (raw === undefined || !Number.isFinite(raw) || firstMissing(BUILD_GATE.requires, state, { id: def.id }) !== null) continue;
     const value = clampShared(def, raw);
     const was = next[def.id] ?? def.default;
     if (value !== was) {
@@ -73,6 +75,24 @@ function spend(state: GameState, cost: Decimal): boolean {
   if (state.computer.compute.lt(cost)) return false;
   state.computer.compute = clampNonNegative(state.computer.compute.sub(cost));
   return true;
+}
+
+/** Pay for a purchasable if it can be bought now (the kernel decides), or say why not. */
+function buy<A>(state: GameState, p: Purchasable<A>, a: A): { ok: true; level: number } | { ok: false; reason: string } {
+  const q = quote(p, state, a, (c) => amountOf(state, c), notEnough);
+  if (!q.ok) return q;
+  for (const { currency, amount } of q.paid) pay(state, currency, amount);
+  return { ok: true, level: q.level };
+}
+
+/** Take an amount of a currency. */
+function pay(state: GameState, currency: string, amount: Decimal): void {
+  if (currency === CYCLES) spend(state, amount);
+  else if (currency === INSIGHT) state.meta.insight -= amount.toNumber();
+  else if (currency.startsWith(`${MATERIAL}:`)) {
+    const id = currency.slice(MATERIAL.length + 1);
+    state.materials[id] = clampNonNegative(materialOf(state, id).sub(amount));
+  }
 }
 
 /** Open a universe (or none), telling the universes whose focus changed. */
@@ -149,10 +169,9 @@ function apply(state: GameState, action: Action): ActResult {
     case 'buyUpgrade': {
       const def = COMPUTER_UPGRADES.find((u) => u.id === action.id);
       if (!def) return { ok: false, reason: 'unknown upgrade' };
-      if (!visibleUpgrades(state).includes(def)) return { ok: false, reason: 'not available yet' };
-      const level = upgradeLevel(state, def.id);
-      if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
-      if (!spend(state, upgradeCost(state, def, level))) return { ok: false, reason: 'not enough cycles' };
+      const q = buy(state, UPGRADES.get(def.id)!, undefined);
+      if (!q.ok) return q;
+      const level = q.level;
       state.computer.upgrades[def.id] = level + 1;
       commit(state, isInstall(def) ? `${def.name}  (${def.effect(1)})` : `${def.name.toLowerCase()}: level ${level + 1}`);
       return { ok: true };
@@ -163,10 +182,8 @@ function apply(state: GameState, action: Action): ActResult {
       const def = sim?.constants.find((c) => c.id === action.constant);
       const cslot = slot?.constants[action.constant];
       if (!sim || !slot || !def || !cslot) return { ok: false, reason: 'unknown constant' };
-      if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
-      if (!isExposed(state, sim.id, def.id)) return { ok: false, reason: 'still hidden in its source' };
-      if (cslot.level >= def.maxLevel) return { ok: false, reason: 'max level' };
-      if (!spend(state, constantCost(state, def, cslot.level))) return { ok: false, reason: 'not enough cycles' };
+      const q = buy(state, CONSTANT, { sim, slot, def });
+      if (!q.ok) return q;
       const before = def.value(effectiveLevel(state, sim.id, def));
       cslot.level += 1;
       cslot.setting = cslot.level;
@@ -207,9 +224,8 @@ function apply(state: GameState, action: Action): ActResult {
       const sim = universeById(action.universe);
       const slot = state.universes[action.universe];
       if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
-      if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
-      if (slot.background) return { ok: false, reason: 'already running in background' };
-      if (!spend(state, new Decimal(sim.backgroundCost))) return { ok: false, reason: 'not enough cycles' };
+      const q = buy(state, BACKGROUND, { sim, slot });
+      if (!q.ok) return q;
       slot.background = true;
       slot.resident = memoryUsed(state) + sim.memory <= memoryTotal(state);
       commit(state, `nohup ./${bin(sim)} &  (${sim.name} can run in the background)`);
@@ -279,7 +295,8 @@ function apply(state: GameState, action: Action): ActResult {
       const slot = state.universes[action.universe];
       if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
       if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
-      if (!patchBayOpen(state)) return { ok: false, reason: 'install mkdir /bin first' };
+      const closed = firstMissing(BIN_GATE.requires, state, undefined);
+      if (closed) return { ok: false, reason: closed };
       if (routeOf(state, sim.id) === action.to) return { ok: false, reason: 'unchanged' };
       unpipe(state, sim.id);
       state.bins = state.bins.filter((id) => id !== sim.id);
@@ -296,17 +313,10 @@ function apply(state: GameState, action: Action): ActResult {
     case 'buyPart': {
       const def = partById(action.id);
       if (!def) return { ok: false, reason: 'unknown part' };
-      const sim = universeById(def.universe);
-      if (!workbenchOpen(state)) return { ok: false, reason: 'open the case first' };
-      if (!sim || !state.universes[def.universe]?.unlocked) return { ok: false, reason: `write ${sim?.file ?? def.universe} first` };
-      const level = partLevel(state, def.id);
-      if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
-      if (level >= partCap(state, def)) return { ok: false, reason: `${sim.name} must grow more first` };
-      const { cycles, material } = partCost(state, def, level);
-      if (state.computer.compute.lt(cycles)) return { ok: false, reason: 'not enough cycles' };
-      if (materialOf(state, def.universe).lt(material)) return { ok: false, reason: `not enough ${sim.outputUnit}` };
-      spend(state, cycles);
-      state.materials[def.universe] = clampNonNegative(materialOf(state, def.universe).sub(material));
+      const sim = universeById(def.universe)!;
+      const q = buy(state, PART_BUYS.get(def.id)!, undefined);
+      if (!q.ok) return q;
+      const level = q.level;
       state.parts[def.id] = level + 1;
       commit(state, `install ${def.name.toLowerCase()}: level ${level + 1}, built from ${sim.name}'s ${sim.outputUnit}`);
       return { ok: true };
@@ -315,8 +325,8 @@ function apply(state: GameState, action: Action): ActResult {
       const sim = universeById(action.universe);
       const slot = state.universes[action.universe];
       if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
-      if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
-      if (!canRefactor(state, sim.id)) return { ok: false, reason: `needs complexity ${refactorThreshold(state, sim.id)}` };
+      const problem = refactorProblem(state, sim.id);
+      if (problem) return { ok: false, reason: problem };
       const latest = sim.versions.length;
       const from = slot.version;
       const to = Math.min(latest, from + 1);
@@ -335,18 +345,17 @@ function apply(state: GameState, action: Action): ActResult {
       return { ok: true };
     }
     case 'reflect': {
-      if (!canReflect(state)) return { ok: false, reason: `needs complexity ${REFLECT_AT}` };
+      const problem = firstMissing(REFLECT_GATE.requires, state, { god: godComplexity(state) });
+      if (problem) return { ok: false, reason: problem };
       reflect(state);
       return { ok: true };
     }
     case 'buyMeta': {
       const def = META_CONSTANTS.find((m) => m.id === action.id);
       if (!def) return { ok: false, reason: 'unknown meta-constant' };
-      const level = metaLevel(state, def.id);
-      if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
-      const cost = def.cost(level);
-      if (state.meta.insight < cost) return { ok: false, reason: 'not enough insight' };
-      state.meta.insight -= cost;
+      const q = buy(state, META_BUYS.get(def.id)!, undefined);
+      if (!q.ok) return q;
+      const level = q.level;
       state.meta.levels[def.id] = level + 1;
       if (def.id === 'FORESIGHT') state.computer.upgrades.profiler = Math.max(1, upgradeLevel(state, 'profiler'));
       log(state, `~/.god/self: ${def.name} → ${level + 1}`, 'system');

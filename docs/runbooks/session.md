@@ -3,7 +3,7 @@
 Start
 1. `git pull`, `npm ci` if package-lock changed.
 2. Read the top entry of `docs/progress.md`, the failing features in `docs/features.json`, and `docs/taste.md` if the work touches what players see.
-3. Read the last CI run's report: `git fetch -q origin ci-report && git show origin/ci-report:summary.json` (same report as https://rtavasso.github.io/gods-computer/_ci/).
+3. Read the last CI run's report: `git fetch -q origin +ci-report:refs/remotes/origin/ci-report && git show origin/ci-report:summary.json` (same report as https://rtavasso.github.io/gods-computer/_ci/).
 4. `npm run check`. Fix anything broken before new work.
 
 End

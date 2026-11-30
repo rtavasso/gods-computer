@@ -44,7 +44,8 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      # End-to-end failures are reported, not blocking, while the suite is new.
+      # End-to-end failures block the build (checked at the end, after the
+      # report and screenshots are published, so they show what broke).
       - name: End-to-end tests and screenshots
         id: e2e
         continue-on-error: true
@@ -90,9 +91,9 @@ jobs:
           path: dist
 
       - name: Fail if a blocking check failed
-        if: steps.typecheck.outcome == 'failure' || steps.report.outcome == 'failure'
+        if: steps.typecheck.outcome == 'failure' || steps.report.outcome == 'failure' || steps.e2e.outcome == 'failure'
         run: |
-          echo "typecheck: ${{ steps.typecheck.outcome }}, tests and balance: ${{ steps.report.outcome }}"
+          echo "typecheck: ${{ steps.typecheck.outcome }}, tests and balance: ${{ steps.report.outcome }}, end-to-end: ${{ steps.e2e.outcome }}"
           exit 1
 
   deploy:

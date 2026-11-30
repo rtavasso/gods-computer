@@ -80,12 +80,12 @@ Proposal for the measure, until Riley says otherwise:
 - God's complexity is the sum of the best complexity each universe reached since the last Reflection, so a Refactor or a crash doesn't erase what he made.
 - Complexity thresholds unlock new universes and computer features (D-014). Reflection's insight comes from the complexity reached, not from lifetime cycles.
 
-## D-014 Universes grow from simple to complex, through God's library (2026-11-30, Riley's idea; the mechanism is Duet's PROVISIONAL proposal)
+## D-014 Universes grow from simple to complex (2026-11-30, Riley; revised the same day)
 
-Riley: games go "more simple ones to more complex ones", as lore: "God gets better at creating or borrows on ideas, or maybe as the library of code that he writes gets larger". He added "I don't know exactly", so this is a proposal.
-- Universes have tiers. Writing one needs cycles, a complexity threshold and particular libraries.
-- Libraries are the rules God extracts by Refactoring a universe. Importing one into another universe changes how that universe plays, as a rule where possible and as a number otherwise, and a later universe can't be written until God's library has what it's built from.
-- So the arc is: play simple universes, refactor them into libraries, and those libraries let God write more complex universes.
+Riley: games go "more simple ones to more complex ones", as lore: "God gets better at creating or borrows on ideas". Then, the same evening: "We really want to focus on creating compelling games themselves, not on the idea of like each universe has to be built from the code of the one before it."
+- The arc is God getting better: more complex universes unlock as God's complexity grows (D-013), not by requiring another universe's code.
+- Universes are not built from each other's code, in the game's rules or in how we write them. Shared engine code is fine where it helps, never a constraint on a game's design.
+- Superseded: the first version of this decision, which gated universes on libraries extracted from earlier ones.
 
 ## D-015 Active play lives inside the universes; the computer is the quick optimizing layer (2026-11-30, Riley)
 
@@ -104,6 +104,12 @@ The roster isn't chosen, and concepts are being worked out with Riley. So the wr
 - **Number Line** (tier 1): a rhythm stand-in.
 - **Automaton** (tier 2): a cellular automaton where God edits the birth and survival rules, the premise itself.
 - **Little Computer** (tier 2): an idle game inside the idle game.
-- **Open World** (tier 3): a locked placeholder that needs libraries from the others, to exercise dependencies.
+- **Open World** (tier 3): a locked placeholder that unlocks at a high complexity, to exercise the simple-to-complex arc.
 
 Each stand-in is minimal: enough play to exercise output, complexity, constants, Refactor, libraries and pipes. None is the standalone game Riley's bar asks for, and none should be mistaken for one.
+
+## D-018 Borrowing between universes: "proficiencies" (2026-11-30, Riley spitballing; undecided)
+
+Riley: "you unlock these sort of code proficiencies in one game, maybe about a mechanic within that sub game, and you can integrate that mechanic in another game [...] Maybe that's a mechanic of the idol of God's computer, but maybe it's not". And: "if one game has like rhythm to it, another game can like have a rhythm system that you unlock because of something in another".
+- Not built yet. The universe contract leaves room: a universe can declare proficiencies it grants, and read which ones God holds, to switch on a system it knows how to integrate.
+- This replaces the brief's "libraries" as the working name for cross-universe borrowing, and keeps it optional: no universe depends on another to be written or to be fun.

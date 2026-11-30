@@ -167,3 +167,17 @@ Riley, on the mockups: "The constants having random different multipliers per un
 - Balance and the profiler measure builds by playing (each game's bots and background rates), instead of reading declared curves. What moves a universe's best setting over time (the brief's "Refactor versions, libraries, Reflection") now has to be a change in its rules, such as a version that handles fast time better; Reflection no longer moves anything at random.
 - Hello, World: TIME runs its for loop at 2^TIME (your own keystrokes don't change), stable up to +1; ENTROPY above the default 0.3 garbles characters, which don't count toward the line, stable up to 0.7.
 
+## D-026 In and out of games constantly; unlocks both ways (2026-11-30, Riley; how the shell does it is Duet's)
+
+Riley: "You should ocnstantly be able to go in and out of games to the main idle game, and set a configuration of constants and jump back into any game with the game affected. Doing things in main game feedbacks unlocks in idle, and vice versa"
+
+How the shell meets it now (D-024's two screens):
+- The computer is one tap away from inside any universe at any moment: the corner button, or Escape (or a game's own pause menu, `api.toComputer()`). "Back to <file>" returns. A fast game is paused while the computer is over it; its state is never reset by the hop.
+- Any written universe opens from the computer's program list, and its state is as it was left.
+- A changed build applies the moment you're back: every universe reads `ctx.shared` in its rules (D-025). Changing the build is a short recompile (a few seconds where running universes pause); whether that pause should fall while you're on the computer instead of after you jump back is a question for the idle-layer design pass.
+
+Unlocks both ways, as the systems stand:
+- Games to idle: each game's output compiles into cycles, and its complexity adds to God's, which unlocks new universes and computer features (D-013, D-014).
+- Idle to games: cycles buy each game's local constants, the build changes its physics, and Refactor opens its next version (new rules and content).
+- Open: richer links (a game milestone unlocking a computer feature, a computer feature unlocking content inside one game) belong to the idle-layer design pass Riley has asked for; the contract will grow a channel for them then rather than guessing now.
+

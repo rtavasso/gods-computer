@@ -65,6 +65,14 @@ What it changed (D-025):
 What it changed:
 - **The idle layer's design isn't settled**, in look or in what the player actually does there. A design pass on what the idle layer is comes later. Until then the core systems stay flexible, and the computer's panels and their layout get no polish beyond working and passing their checks.
 
+**2026-11-30**, on the shapes the idle layer could take:
+> "You should ocnstantly be able to go in and out of games to the main idle game, and set a configuration of constants and jump back into any game with the game affected. Doing things in main game feedbacks unlocks in idle, and vice versa"
+
+What it changed (D-026):
+- **The hop is constant and cheap.** From inside any game, at any moment, God's Computer is one tap (or Escape) away, and back again; the game waits as it was.
+- **The build is felt straight away.** Set the constants on the computer, jump back into any game, and it plays differently.
+- **Unlocks flow both ways** between the games and the idle layer.
+
 ## From the brief (Riley, 2026-11-29)
 
 - The computer's interface is the brand: it appears in every screenshot, trailer and store page, so it needs a real identity even though its job is menus and numbers.

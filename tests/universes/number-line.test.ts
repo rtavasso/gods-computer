@@ -29,11 +29,12 @@ import {
   instabilityRate,
   noteTime,
   press,
+  runLength,
   startRun,
   type Rules,
   type Run,
 } from '../../src/universes/number-line/play.sim.ts';
-import { TARGET_RULES, TARGET_STARS, TRACK_COUNT, bandOf, chartFor, starsUnder, track } from '../../src/universes/number-line/setlist.sim.ts';
+import { TARGET_RULES, TARGET_STARS, TRACK_COUNT, bandOf, chartFor, notesPerSecond, starsUnder, track } from '../../src/universes/number-line/setlist.sim.ts';
 import type { Chart } from '../../src/universes/number-line/chart.sim.ts';
 
 const SEEDS = [1, 2, 3];
@@ -421,6 +422,16 @@ describe('the setlist', () => {
     expect(numberLine.parseAction({ type: 'start', track: 0, lagMs: 'x' })).toBeNull();
     expect(numberLine.parseAction({ type: 'start', track: 0, practice: true, lagMs: 12 })).toEqual({ type: 'start', track: 0, practice: true, lagMs: 12 });
     expect(numberLine.parseAction({ type: 'calTap', ms: 12.5 })).toEqual({ type: 'calTap', ms: 12.5 });
+  });
+
+  it("the browser frame-rate run plays the densest track, long enough to measure (seed 2, track 12)", () => {
+    // tests/e2e/number-line.spec.ts opens play.html?u=number-line&seed=2 and
+    // plays track 12 for 60 s; this keeps that choice honest.
+    const s = new Solo<NLState, NLAction>(numberLine, { seed: 2 });
+    const rules = rulesFrom(s.context());
+    const nps = Array.from({ length: TRACK_COUNT }, (_, i) => notesPerSecond(s.state.seed, i, rules));
+    expect(nps.indexOf(Math.max(...nps))).toBe(TRACK_COUNT - 1);
+    expect(runLength(chartFor(s.state.seed, TRACK_COUNT - 1, rules.entropy), rules)).toBeGreaterThan(65);
   });
 
   it('openAll helper opens every band (used by the balance runs)', () => {

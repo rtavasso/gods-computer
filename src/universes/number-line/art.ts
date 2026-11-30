@@ -10,6 +10,8 @@ import type { Song } from './song.sim.ts';
 export const PAPER = '#f2eee4';
 export const INK = '#121212';
 export const RED = '#e4002b';
+/** Red for small text and for fills under paper-coloured text: 5.2:1 on paper (RED is 4.2:1, fine for big numerals and marks). */
+export const RED_TEXT = '#c8001f';
 export const GREY = '#8a857a';
 
 const f = (n: number) => (Math.round(n * 10) / 10).toString();

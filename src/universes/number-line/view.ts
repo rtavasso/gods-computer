@@ -20,7 +20,7 @@ import { BANDS, CLEARS_TO_OPEN, TRACKS_PER_BAND, TRACK_COUNT, chartFor, starsUnd
 import { CAL_MIN_TAPS, CAL_TAPS, bandOpen, calibratedOffset, clearedIn, complexityOf, idleRate, rulesFrom, type NLState } from './sim.ts';
 import type { SongEvent } from './song.sim.ts';
 import type { Chart } from './chart.sim.ts';
-import { GREY, INK, PAPER, RED, backArrow, calibrationLedger, histogramLine, paperGrain, pressMarks, scoreStrip, setlistRuler, starMark, starSticks } from './art.ts';
+import { GREY, INK, PAPER, RED, RED_TEXT, backArrow, calibrationLedger, histogramLine, paperGrain, pressMarks, scoreStrip, setlistRuler, starMark, starSticks } from './art.ts';
 import { drawGlyphs, glyphSvg } from './glyphs.ts';
 
 const FAINT = 'rgba(18,18,18,0.12)';
@@ -56,7 +56,7 @@ const CSS = `
 .nl-marks .bl { left:2px; bottom:2px; transform:scaleY(-1); } .nl-marks .br { right:2px; bottom:2px; transform:scale(-1,-1); }
 .nl[data-screen="play"] .nl-colo { display:none; }
 .nl-colo { position:absolute; right:7px; top:50%; transform:translateY(-50%) rotate(180deg); writing-mode:vertical-rl; font:700 9px ${SANS};
-  letter-spacing:.22em; text-transform:uppercase; opacity:.45; white-space:nowrap; }
+  letter-spacing:.22em; text-transform:uppercase; opacity:.65; white-space:nowrap; }
 .nl-wrap { max-width:1180px; margin:0 auto; }
 /* Setlist: a masthead and the twelve songs. */
 .nl-back { appearance:none; background:none; border:none; padding:12px 0; min-height:44px; display:inline-flex; align-items:center; gap:8px;
@@ -73,7 +73,7 @@ const CSS = `
 .nl-specs > div { padding:8px 8px 9px 0; border-bottom:1px solid ${INK}; min-height:58px; }
 .nl-specs dt { font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
 .nl-specs dd { margin:7px 0 0; display:flex; align-items:flex-end; gap:5px; font-size:11px; font-weight:700; }
-.nl-specs .warn { color:${RED}; }
+.nl-specs .warn { color:${RED_TEXT}; }
 .nl-tools { display:flex; flex-wrap:wrap; gap:0 18px; margin-top:4px; }
 .nl-link { appearance:none; background:none; border:none; padding:10px 0; min-height:40px; font-size:13px; font-weight:800; text-decoration:underline;
   text-decoration-thickness:2px; text-underline-offset:4px; }
@@ -115,7 +115,7 @@ const CSS = `
 /* Results, calibration and the crash. */
 .nl-sheet { padding-top:52px; }
 .nl-kicker { margin:0; font-size:12px; letter-spacing:.16em; text-transform:uppercase; font-weight:800; }
-.nl-kicker.bad { color:${RED}; }
+.nl-kicker.bad { color:${RED_TEXT}; }
 .nl-hero { display:flex; align-items:flex-end; gap:14px; margin:14px 0 8px; }
 .nl-hero .nl-gl { height:clamp(120px, 34vw, 260px); width:auto; }
 .nl-hero.small .nl-gl { height:clamp(84px, 20vw, 150px); }
@@ -130,7 +130,8 @@ const CSS = `
 .nl-counts { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); list-style:none; margin:0; padding:0; }
 .nl-counts li { padding:9px 8px 12px 0; border-bottom:1px solid ${INK}; font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
 .nl-counts li .nl-gl { margin-bottom:7px; }
-.nl-counts .p { color:${RED}; }
+.nl-counts .p { color:${RED_TEXT}; }
+.nl-counts .p .nl-gl { color:${RED}; }
 .nl-holds { margin:8px 0 0; font-size:13px; }
 .nl-hist { margin:22px 0 0; }
 .nl-hist svg { display:block; width:100%; height:auto; }
@@ -139,7 +140,7 @@ const CSS = `
 .nl-btn { appearance:none; border:3px solid ${INK}; background:${INK}; color:${PAPER} !important; font-weight:800; font-size:15px; letter-spacing:.02em;
   padding:0 18px; min-height:50px; border-radius:0; display:inline-flex; align-items:center; justify-content:space-between; gap:12px; }
 .nl-btn.alt { background:transparent; color:${INK} !important; }
-.nl-btn:not(:disabled):hover { background:${RED}; border-color:${RED}; color:${PAPER} !important; }
+.nl-btn:not(:disabled):hover { background:${RED_TEXT}; border-color:${RED_TEXT}; color:${PAPER} !important; }
 .nl-btn:disabled { opacity:.35; cursor:default; }
 @media (min-width: 980px) {
   .nl-setgrid { display:grid; grid-template-columns:minmax(300px, 400px) minmax(0,1fr); gap:0 64px; align-items:start; }
@@ -156,7 +157,7 @@ const CSS = `
 .nl-pband p { margin:12px 0 0; font-size:14px; }
 .nl-pband .nl-btn { background:${PAPER}; border-color:${PAPER}; color:${INK} !important; }
 .nl-pband .nl-btn.alt { background:transparent; color:${PAPER} !important; }
-.nl-pband .nl-btn:hover { background:${RED}; border-color:${RED}; color:${PAPER} !important; }
+.nl-pband .nl-btn:hover { background:${RED_TEXT}; border-color:${RED_TEXT}; color:${PAPER} !important; }
 .nl-pausebtn { position:absolute; z-index:4; top:8px; right:10px; width:44px; height:44px; appearance:none; border:none; background:none; padding:0; }
 .nl-pausebtn::before, .nl-pausebtn::after { content:""; position:absolute; top:12px; width:6px; height:20px; background:${INK}; }
 .nl-pausebtn::before { left:14px; } .nl-pausebtn::after { right:14px; }

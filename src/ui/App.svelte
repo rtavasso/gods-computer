@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import type { Tab } from './tabs.ts';
-  import { COMPUTER_UPGRADES, BACKGROUND_COST, WRITE_COST } from '../core/computer.ts';
-  import { upgradeLevel } from '../core/engine.ts';
+  import { upgradeLevel, visibleUpgrades, writeCheck } from '../core/engine.ts';
   import { UNIVERSES } from '../core/registry.ts';
   import ConfigPanel from './ConfigPanel.svelte';
   import DevPanel from './DevPanel.svelte';
@@ -38,15 +37,15 @@
     void game.frame;
     const s = game.state;
     const c = s.computer.compute;
-    let computer = COMPUTER_UPGRADES.some((u) => c.gte(u.cost(upgradeLevel(s, u.id))));
+    let computer = visibleUpgrades(s).some((u) => upgradeLevel(s, u.id) < u.maxLevel && c.gte(u.cost(upgradeLevel(s, u.id))));
     let config = false;
     for (const sim of UNIVERSES) {
       const slot = s.universes[sim.id]!;
       if (!slot.unlocked) {
-        if (c.gte(WRITE_COST[sim.id] ?? 0)) computer = true;
+        if (writeCheck(s, sim.id).ok) computer = true;
         continue;
       }
-      if (!slot.background && c.gte(BACKGROUND_COST[sim.id] ?? Infinity)) computer = true;
+      if (!slot.background && c.gte(sim.backgroundCost)) computer = true;
       for (const def of sim.constants) {
         const cs = slot.constants[def.id]!;
         if (cs.level < def.maxLevel && c.gte(def.cost(cs.level))) config = true;

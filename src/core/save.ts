@@ -205,7 +205,10 @@ function loadGame(g: Record<string, unknown>): GameState {
   state.meta.insightTotal = Math.max(state.meta.insight, nonNegNum(meta.insightTotal));
   state.meta.bestComplexity = nonNegNum(meta.bestComplexity);
   if (isObj(meta.levels)) {
-    for (const def of META_CONSTANTS) state.meta.levels[def.id] = Math.min(def.maxLevel, level(meta.levels[def.id]));
+    for (const def of META_CONSTANTS) {
+      const l = Math.min(def.maxLevel, level(meta.levels[def.id]));
+      if (l > 0) state.meta.levels[def.id] = l;
+    }
   }
   state.focus = typeof g.focus === 'string' && state.universes[g.focus]?.unlocked ? g.focus : null;
   state.rng = rngFrom(g.rng, state.rng);

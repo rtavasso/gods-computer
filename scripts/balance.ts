@@ -9,8 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Decimal } from '../src/core/bignum.ts';
-import { BACKGROUND_COST, COMPUTER_UPGRADES, WRITE_COST, compileYield, cpuRate } from '../src/core/computer.ts';
-import { advance, constantValues, dispatch, newGame, upgradeLevel, type Action } from '../src/core/engine.ts';
+import { advance, constantValues, cyclesPerOutput, cyclesPerSecFromCpu, dispatch, newGame, outputMult, upgradeLevel, visibleUpgrades, type Action } from '../src/core/engine.ts';
 import { catchUp } from '../src/core/offline.ts';
 import { universeById } from '../src/core/registry.ts';
 import type { GameState } from '../src/core/state.ts';
@@ -60,15 +59,16 @@ function hello(s: GameState): HelloState {
 /** Cycles per second for a player tapping at `taps`/s with hello.c open. */
 function incomeRate(s: GameState, taps: number, focused = true): number {
   const slot = s.universes[U]!;
-  const cpu = cpuRate(upgradeLevel(s, 'cpu'));
-  if (!slot.unlocked || (!focused && !slot.background)) return cpu;
+  const sim = universeById(U)!;
+  const cpu = cyclesPerSecFromCpu(s);
+  if (!slot.unlocked || (!focused && !(slot.background && slot.resident))) return cpu;
   const h = hello(s);
   if (h.crashed) return cpu;
   const c = constantValues(s, U);
   const speed = c.PRINT_SPEED ?? 1;
   const len = c.LINE_LENGTH ?? 13;
   const chars = (focused ? taps * (1 + h.keyboard) * speed : 0) + h.loop * speed;
-  return cpu + (chars / len) * (c.OUTPUT_RATE ?? 1) * compileYield(upgradeLevel(s, 'compiler'));
+  return cpu + (chars / len) * (c.OUTPUT_RATE ?? 1) * cyclesPerOutput(s, sim) * outputMult(s, slot);
 }
 
 interface Option {
@@ -85,10 +85,10 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
   const base = incomeRate(s, st.tapsPerSec);
   const awayShare = st.away / (st.session + st.away);
   if (!slot.unlocked) {
-    opts.push({ label: 'write hello.c', cost: new Decimal(WRITE_COST[U]!), action: { type: 'write', universe: U }, gain: Infinity });
+    opts.push({ label: 'write hello.c', cost: new Decimal(universeById(U)!.unlock.cycles), action: { type: 'write', universe: U }, gain: Infinity });
     return opts;
   }
-  for (const u of COMPUTER_UPGRADES) {
+  for (const u of visibleUpgrades(s)) {
     const lvl = upgradeLevel(s, u.id);
     if (lvl >= u.maxLevel) continue;
     s.computer.upgrades[u.id] = lvl + 1;
@@ -111,8 +111,8 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
     opts.push({ label: `${def.id} ${level + 1}`, cost: def.cost(level), action: { type: 'buyConstant', universe: U, constant: def.id }, gain });
   }
   if (!slot.background) {
-    const cost = new Decimal(BACKGROUND_COST[U]!);
-    const idleGain = incomeRate({ ...s, universes: { ...s.universes, [U]: { ...slot, background: true } } }, 0, false) - cpuRate(upgradeLevel(s, 'cpu'));
+    const cost = new Decimal(universeById(U)!.backgroundCost);
+    const idleGain = incomeRate({ ...s, universes: { ...s.universes, [U]: { ...slot, background: true, resident: true } } }, 0, false) - cyclesPerSecFromCpu(s);
     // Always-on players value background only as insurance: buy once it costs under a minute of income.
     const gain = awayShare > 0 ? idleGain * awayShare : cost.lt(base * 60) ? Infinity : 0;
     opts.push({ label: 'background', cost, action: { type: 'buyBackground', universe: U }, gain });

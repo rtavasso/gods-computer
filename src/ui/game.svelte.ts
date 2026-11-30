@@ -133,6 +133,12 @@ export class Game {
     this.frame++;
   }
 
+  /** Real seconds since the last simulation tick (for drawing between ticks). */
+  sinceTick(): number {
+    if (this.frozen || !this.raf) return 0;
+    return Math.min(TICK * 2, this.acc + Math.max(0, (performance.now() - this.lastFrame) / 1000));
+  }
+
   act(action: Action): ActResult {
     const result = dispatch(this.state, action);
     this.bump();

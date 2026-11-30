@@ -27,7 +27,7 @@ export const SHARED_CONSTANTS: readonly SharedConstantDef[] = [
     max: 1,
     default: 0.3,
     step: 0.05,
-    unlockAt: 3,
+    unlockAt: 2,
   },
   {
     id: 'GRAVITY',
@@ -37,7 +37,7 @@ export const SHARED_CONSTANTS: readonly SharedConstantDef[] = [
     max: 2,
     default: 1,
     step: 0.1,
-    unlockAt: 4,
+    unlockAt: 3,
   },
 ];
 

@@ -100,13 +100,16 @@ Riley: "let's not worry about a deadline right now. Let's just, think about the 
 
 ## D-017 Stand-in universes to build the wrapper against (2026-11-30, Duet; the roster is Riley's)
 
-The roster isn't chosen, and concepts are being worked out with Riley. So the wrapper is built against a few small stand-ins spanning the range he named, each labelled as a draft in the game, and each replaceable without changing the wrapper:
-- **Number Line** (tier 1): a rhythm stand-in.
-- **Automaton** (tier 2): a cellular automaton where God edits the birth and survival rules, the premise itself.
-- **Little Computer** (tier 2): an idle game inside the idle game.
-- **Open World** (tier 3): a locked placeholder that unlocks at a high complexity, to exercise the simple-to-complex arc.
+The roster isn't chosen: specs for about five universe games are being written with Riley in another thread, possibly for builders working in parallel. So the wrapper is built against the smallest set of stand-ins that exercises every part of the contract, each labelled as a draft in the game, and each replaceable without changing the wrapper:
+- **Hello, World** (tier 1): the first program; a clicker with a crash risk.
+- **Number Line** (tier 1): a rhythm stand-in, with notes on one to three lanes and a drum machine for when nobody plays.
+- **A template** (src/universes/_template): the starting point a builder copies for a specced game.
 
-Each stand-in is minimal: enough play to exercise output, complexity, constants, Refactor, libraries and pipes. None is the standalone game Riley's bar asks for, and none should be mistaken for one.
+Revised the same night: the coordinator passed on, for Riley, "don't deepen any stand-in; keep the universe contract and module boundaries clean so games drop in". So the earlier plan for more stand-ins (an automaton, an idle game inside the idle game, a locked open-world placeholder) is dropped: the specced games will cover that range.
+
+Each stand-in is minimal: enough play to exercise output, complexity, constants, the build, Refactor and pipes. Neither is the standalone game Riley's bar asks for, and neither should be mistaken for one.
+
+What "drops in" means, as tests: every universe in the registry passes tests/universes/contract.test.ts unchanged (metadata, save and load at every version, garbage input, determinism, one big unattended step matching many small ones, complexity within its cap). Views and samples are found by folder, so a new universe edits only its own folder and one line of src/core/registry.ts.
 
 ## D-018 Borrowing between universes: "proficiencies" (2026-11-30, Riley spitballing; undecided)
 

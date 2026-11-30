@@ -33,7 +33,7 @@ export default defineConfig({
   // Component tests mount Svelte in happy-dom, which needs Svelte's browser build.
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: {
-    include: ['tests/unit/**/*.test.ts', 'tests/property/**/*.test.ts', 'tests/ui/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'tests/property/**/*.test.ts', 'tests/universes/**/*.test.ts', 'tests/ui/**/*.test.ts'],
     environment: 'node',
   },
 });

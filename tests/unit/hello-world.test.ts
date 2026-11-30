@@ -64,6 +64,7 @@ describe('Hello, World v1', () => {
     advance(s, 20);
     expect(hello(s).chars.toNumber()).toBe(0);
     s.universes['hello-world']!.background = true;
+    s.universes['hello-world']!.resident = true;
     advance(s, 20);
     expect(hello(s).chars.toNumber()).toBeCloseTo(20, 6);
   });

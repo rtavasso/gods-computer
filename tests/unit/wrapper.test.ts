@@ -1,0 +1,396 @@
+// The wrapper systems: complexity, writing more universes, memory, the
+// build, pipes and interference, Refactor and Reflection.
+import { describe, expect, it } from 'vitest';
+import { Decimal } from '../../src/core/bignum.ts';
+import { RECOMPILE_SECONDS } from '../../src/core/computer.ts';
+import { responseAt } from '../../src/core/constants.ts';
+import {
+  CORRUPTION_SECONDS,
+  advance,
+  buildMult,
+  canRefactor,
+  cyclesPerSec,
+  dispatch,
+  godComplexity,
+  memoryTotal,
+  newGame,
+  outputMult,
+  refactorThreshold,
+  universeComplexity,
+} from '../../src/core/engine.ts';
+import { insightFor, REFLECT_AT } from '../../src/core/meta.ts';
+import { fromSaveFile, SAVE_SCHEMA, stateHash } from '../../src/core/save.ts';
+import type { GameState } from '../../src/core/state.ts';
+import { helloWorld, PRINTF_CHARS } from '../../src/universes/hello-world/sim.ts';
+import { numberLine, type NoteState } from '../../src/universes/number-line/sim.ts';
+import { hello, startedGame, typeKeys } from '../helpers.ts';
+
+const HW = 'hello-world';
+const NL = 'number-line';
+
+/** hello.c written with enough lines for complexity `c`. */
+function withComplexity(c: number, seed = 1): GameState {
+  const s = startedGame(seed);
+  hello(s).lines = new Decimal(2 ** c - 1);
+  advance(s, 0.1);
+  return s;
+}
+
+function twoUniverses(seed = 1): GameState {
+  const s = withComplexity(10, seed);
+  s.computer.compute = new Decimal(1e12);
+  const r = dispatch(s, { type: 'write', universe: NL });
+  if (!r.ok) throw new Error(r.reason);
+  return s;
+}
+
+describe('complexity: what God wants (D-013)', () => {
+  it('grows with what a universe has made, capped by its version', () => {
+    const s = startedGame();
+    expect(universeComplexity(s, HW)).toBe(0);
+    hello(s).lines = new Decimal(1023);
+    expect(universeComplexity(s, HW)).toBeCloseTo(10, 9);
+    hello(s).lines = new Decimal(1e30);
+    expect(universeComplexity(s, HW)).toBe(16);
+  });
+
+  it('God keeps the best each universe reached, through crashes and refactors', () => {
+    const s = withComplexity(16);
+    expect(godComplexity(s)).toBeCloseTo(16, 9);
+    expect(dispatch(s, { type: 'refactor', universe: HW }).ok).toBe(true);
+    expect(universeComplexity(s, HW)).toBe(0);
+    expect(godComplexity(s)).toBeCloseTo(16, 9);
+  });
+
+  it('later universes need complexity as well as cycles', () => {
+    const s = startedGame();
+    s.computer.compute = new Decimal(1e9);
+    const r = dispatch(s, { type: 'write', universe: NL });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/complexity 10/);
+    hello(s).lines = new Decimal(1023);
+    advance(s, 0.1);
+    expect(dispatch(s, { type: 'write', universe: NL }).ok).toBe(true);
+    expect(s.focus).toBe(NL);
+  });
+});
+
+describe('memory', () => {
+  it('starts with room for one background universe; RAM adds room', () => {
+    const s = twoUniverses();
+    expect(memoryTotal(s)).toBe(1);
+    expect(dispatch(s, { type: 'buyBackground', universe: HW }).ok).toBe(true);
+    expect(s.universes[HW]!.resident).toBe(true);
+    expect(dispatch(s, { type: 'buyBackground', universe: NL }).ok).toBe(true);
+    expect(s.universes[NL]!.resident).toBe(false);
+    expect(dispatch(s, { type: 'setResident', universe: NL, on: true }).reason).toBe('out of memory');
+    expect(dispatch(s, { type: 'setResident', universe: HW, on: false }).ok).toBe(true);
+    expect(dispatch(s, { type: 'setResident', universe: NL, on: true }).ok).toBe(true);
+    expect(dispatch(s, { type: 'buyUpgrade', id: 'ram' }).ok).toBe(true);
+    expect(memoryTotal(s)).toBe(2);
+    expect(dispatch(s, { type: 'setResident', universe: HW, on: true }).ok).toBe(true);
+  });
+
+  it('a background universe that is not in memory stops when closed', () => {
+    const s = startedGame();
+    s.computer.compute = new Decimal(1e6);
+    hello(s).loop = 10;
+    dispatch(s, { type: 'buyBackground', universe: HW });
+    dispatch(s, { type: 'setResident', universe: HW, on: false });
+    dispatch(s, { type: 'focus', universe: null });
+    const before = hello(s).chars.toNumber();
+    advance(s, 10);
+    expect(hello(s).chars.toNumber()).toBe(before);
+  });
+});
+
+describe('the build: shared constants (brief: Shared constants)', () => {
+  it('stays locked until a second universe is written', () => {
+    const s = startedGame();
+    expect(dispatch(s, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(false);
+    const t = twoUniverses();
+    expect(dispatch(t, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(true);
+    expect(t.shared.TIME).toBe(1);
+  });
+
+  it('clamps to range and step; unchanged builds are refused', () => {
+    const s = twoUniverses();
+    dispatch(s, { type: 'setBuild', values: { TIME: 9, ENTROPY: 0.333 } });
+    expect(s.shared.TIME).toBe(2);
+    expect(s.shared.ENTROPY).toBe(0.35);
+    expect(dispatch(s, { type: 'setBuild', values: { TIME: 2 } }).ok).toBe(false);
+    expect(dispatch(s, { type: 'setBuild', values: { GRAVITY: 1.5 } }).ok).toBe(false); // needs a third universe
+  });
+
+  it('a recompile pauses every universe but not the CPU', () => {
+    const s = twoUniverses();
+    dispatch(s, { type: 'focus', universe: HW });
+    hello(s).loop = 50;
+    dispatch(s, { type: 'setBuild', values: { TIME: 1 } });
+    expect(s.recompile).toBe(RECOMPILE_SECONDS);
+    expect(cyclesPerSec(s).toNumber()).toBe(1);
+    const chars = hello(s).chars.toNumber();
+    advance(s, RECOMPILE_SECONDS - 0.5);
+    expect(hello(s).chars.toNumber()).toBe(chars);
+    advance(s, 1);
+    expect(s.recompile).toBe(0);
+    expect(hello(s).chars.toNumber()).toBeGreaterThan(chars);
+    expect(s.log.some((e) => e.text.startsWith('Recompiled'))).toBe(true);
+  });
+
+  it('each universe responds differently: the build is a tradeoff', () => {
+    const s = twoUniverses();
+    const fast = { ...s.shared, TIME: 1 };
+    const slow = { ...s.shared, TIME: -0.5 };
+    expect(buildMult(s, helloWorld, fast)).toBeGreaterThan(buildMult(s, helloWorld, slow));
+    expect(buildMult(s, numberLine, slow)).toBeGreaterThan(buildMult(s, numberLine, fast));
+  });
+
+  it('response curves peak at the ideal and fall off a cliff', () => {
+    const spec = { ideal: 1, width: 0.5, peak: 2, floor: 0.5, cliff: { at: 1.5, side: 'above' as const, mult: 0.1 } };
+    expect(responseAt(spec, 1)).toBeCloseTo(2, 9);
+    expect(responseAt(spec, 1.4)).toBeLessThan(2);
+    expect(responseAt(spec, 1.6)).toBeLessThan(responseAt(spec, 1.4) * 0.2);
+    expect(responseAt(spec, 100)).toBeCloseTo(0.05, 6);
+  });
+
+  it('saves and loads presets; loading one recompiles', () => {
+    const s = twoUniverses();
+    dispatch(s, { type: 'setBuild', values: { TIME: 1, ENTROPY: 0.1 } });
+    advance(s, RECOMPILE_SECONDS);
+    expect(dispatch(s, { type: 'savePreset', slot: 0 }).ok).toBe(true);
+    dispatch(s, { type: 'setBuild', values: { TIME: -1 } });
+    advance(s, RECOMPILE_SECONDS);
+    expect(dispatch(s, { type: 'loadPreset', slot: 0 }).ok).toBe(true);
+    expect(s.shared.TIME).toBe(1);
+    expect(s.recompile).toBe(RECOMPILE_SECONDS);
+    expect(dispatch(s, { type: 'loadPreset', slot: 2 }).ok).toBe(false);
+  });
+});
+
+describe('pipes and interference (brief: How universes connect)', () => {
+  function piped(): GameState {
+    const s = twoUniverses();
+    dispatch(s, { type: 'buyUpgrade', id: 'shell' });
+    dispatch(s, { type: 'buyUpgrade', id: 'ram' });
+    dispatch(s, { type: 'buyBackground', universe: HW });
+    dispatch(s, { type: 'buyBackground', universe: NL });
+    dispatch(s, { type: 'focus', universe: null });
+    hello(s).loop = 100;
+    (s.universes[NL]!.state as NoteState).metronome = 6;
+    return s;
+  }
+
+  it('need /bin/sh, and refuse self-pipes, loops and a second stdin', () => {
+    const s = twoUniverses();
+    expect(dispatch(s, { type: 'pipe', from: HW, to: NL }).reason).toMatch(/bin\/sh/);
+    dispatch(s, { type: 'buyUpgrade', id: 'shell' });
+    expect(dispatch(s, { type: 'pipe', from: HW, to: HW }).ok).toBe(false);
+    expect(dispatch(s, { type: 'pipe', from: HW, to: NL }).ok).toBe(true);
+    expect(dispatch(s, { type: 'pipe', from: NL, to: HW }).reason).toMatch(/loop/);
+  });
+
+  it('piped stdout stops compiling into cycles and buffs the universe downstream', () => {
+    const s = piped();
+    const nlBefore = outputMult(s, s.universes[NL]!);
+    const rateBefore = cyclesPerSec(s).toNumber();
+    dispatch(s, { type: 'pipe', from: HW, to: NL });
+    expect(outputMult(s, s.universes[NL]!)).toBeGreaterThan(nlBefore * 1.5);
+    // hello.c's own cycles are gone; Number Line's grew.
+    expect(cyclesPerSec(s).toNumber()).not.toBeCloseTo(rateBefore, 3);
+    const cycles = s.computer.totalCompute;
+    const hwOut = s.universes[HW]!.totalOutput;
+    advance(s, 10);
+    expect(s.universes[HW]!.totalOutput.gt(hwOut)).toBe(true);
+    const gained = s.computer.totalCompute.sub(cycles).toNumber();
+    expect(gained).toBeCloseTo(cyclesPerSec(s).toNumber() * 10, 0);
+  });
+
+  it('manual play still pays God directly when stdout is piped', () => {
+    const s = piped();
+    dispatch(s, { type: 'pipe', from: HW, to: NL });
+    dispatch(s, { type: 'focus', universe: HW });
+    const before = s.computer.compute;
+    typeKeys(s, 26);
+    expect(s.computer.compute.gt(before)).toBe(true);
+  });
+
+  it('a crash leaks corruption downstream for a while', () => {
+    const s = piped();
+    dispatch(s, { type: 'pipe', from: HW, to: NL });
+    const c = s.universes[HW]!.constants.PRINT_SPEED!;
+    c.level = 10;
+    c.setting = 10;
+    const clean = outputMult(s, s.universes[NL]!);
+    advance(s, 5, 0.5);
+    expect(hello(s).crashed).toBe(true);
+    expect(s.log.some((e) => e.kind === 'bug' && e.text.includes('leaked'))).toBe(true);
+    const nl = s.universes[NL]!;
+    expect(nl.corrupted).toBeGreaterThan(0);
+    expect(nl.corrupted).toBeLessThanOrEqual(CORRUPTION_SECONDS);
+    advance(s, CORRUPTION_SECONDS);
+    expect(nl.corrupted).toBe(0);
+    // No crashed source, no buff, no corruption: back to its own rate.
+    expect(outputMult(s, nl)).toBeLessThan(clean);
+  });
+
+  it('unpiping restores compiling', () => {
+    const s = piped();
+    dispatch(s, { type: 'pipe', from: HW, to: NL });
+    expect(dispatch(s, { type: 'unpipe', from: HW }).ok).toBe(true);
+    expect(s.pipes).toEqual([]);
+  });
+});
+
+describe('Refactor: prestige a universe into its next version (D-019)', () => {
+  it('needs the version’s complexity, then resets progress and constants', () => {
+    const s = withComplexity(15);
+    expect(canRefactor(s, HW)).toBe(false);
+    hello(s).lines = new Decimal(2 ** 16);
+    s.universes[HW]!.constants.OUTPUT_RATE = { level: 3, setting: 3 };
+    expect(dispatch(s, { type: 'refactor', universe: HW }).ok).toBe(true);
+    const slot = s.universes[HW]!;
+    expect(slot.version).toBe(2);
+    expect(slot.refactors).toBe(1);
+    expect(hello(s).lines.toNumber()).toBe(0);
+    expect(slot.constants.OUTPUT_RATE).toEqual({ level: 0, setting: 0 });
+    expect(s.log.some((e) => e.text.includes('v1 → v2 "printf"'))).toBe(true);
+  });
+
+  it('v2 printf prints a word per keystroke; v3 also runs the loop', () => {
+    const s = startedGame();
+    const slot = s.universes[HW]!;
+    slot.version = 2;
+    slot.state = helloWorld.create(1, 2);
+    typeKeys(s, 1);
+    expect(hello(s).chars.toNumber()).toBe(PRINTF_CHARS);
+    slot.version = 3;
+    slot.state = helloWorld.create(1, 3);
+    hello(s).loop = 5;
+    typeKeys(s, 1);
+    expect(hello(s).chars.toNumber()).toBe(PRINTF_CHARS + 5);
+  });
+
+  it('each refactor is knowledge: more output', () => {
+    const s = startedGame();
+    const before = outputMult(s, s.universes[HW]!);
+    hello(s).lines = new Decimal(2 ** 16);
+    dispatch(s, { type: 'refactor', universe: HW });
+    expect(outputMult(s, s.universes[HW]!)).toBeCloseTo(before * 1.25, 9);
+  });
+
+  it('past the last version, patch refactors keep going at rising thresholds', () => {
+    const s = startedGame();
+    const slot = s.universes[HW]!;
+    slot.version = 3;
+    slot.refactors = 2;
+    slot.state = helloWorld.create(1, 3);
+    const t0 = refactorThreshold(s, HW);
+    expect(t0).toBe(44);
+    hello(s).lines = new Decimal(1e30);
+    expect(dispatch(s, { type: 'refactor', universe: HW }).ok).toBe(true);
+    expect(slot.version).toBe(3);
+    expect(refactorThreshold(s, HW)).toBe(Math.ceil(44 * 1.25));
+    expect(s.log.some((e) => e.text.includes('patch 3.1'))).toBe(true);
+  });
+});
+
+describe('Reflection: God starts over, wiser', () => {
+  it('needs complexity, pays insight, resets the run and moves the ideals', () => {
+    const s = twoUniverses(5);
+    expect(dispatch(s, { type: 'reflect' }).ok).toBe(false);
+    s.universes[HW]!.peak = 200;
+    s.universes[NL]!.peak = 100;
+    const insight = insightFor(godComplexity(s));
+    expect(insight).toBeGreaterThan(0);
+    expect(godComplexity(s)).toBeGreaterThanOrEqual(REFLECT_AT);
+    expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
+    expect(s.meta.insight).toBe(insight);
+    expect(s.counters.reflections).toBe(1);
+    expect(s.universes[HW]!.unlocked).toBe(false);
+    expect(s.computer.compute.toNumber()).toBe(0);
+    expect(godComplexity(s)).toBe(0);
+    expect(s.meta.bestComplexity).toBeGreaterThanOrEqual(300);
+    expect(Object.keys(s.drift[HW] ?? {})).toContain('TIME');
+  });
+
+  it('meta-constants survive and change the next run', () => {
+    const s = newGame(1);
+    s.meta.insight = 100;
+    expect(dispatch(s, { type: 'buyMeta', id: 'THINKING_SPEED' }).ok).toBe(true);
+    expect(cyclesPerSec(s).toNumber()).toBe(1.5);
+    expect(dispatch(s, { type: 'buyMeta', id: 'PARALLELISM' }).ok).toBe(true);
+    expect(memoryTotal(s)).toBe(2);
+    expect(dispatch(s, { type: 'buyMeta', id: 'FORESIGHT' }).ok).toBe(true);
+    expect(s.computer.upgrades.profiler).toBe(1);
+    expect(dispatch(s, { type: 'buyMeta', id: 'FORESIGHT' }).ok).toBe(false);
+    expect(dispatch(s, { type: 'buyMeta', id: 'HABIT' }).ok).toBe(true);
+    expect(refactorThreshold(s, HW)).toBe(Math.ceil(16 * 0.85));
+    expect(dispatch(s, { type: 'buyMeta', id: 'INTUITION' }).ok).toBe(true);
+    s.computer.compute = new Decimal(5);
+    dispatch(s, { type: 'write', universe: HW });
+    expect(outputMult(s, s.universes[HW]!)).toBeCloseTo(1.25, 9);
+    s.meta.insight = 0;
+    expect(dispatch(s, { type: 'buyMeta', id: 'HABIT' }).reason).toBe('not enough insight');
+  });
+});
+
+describe('save schema 2', () => {
+  it('migrates a schema 1 save: background universes keep running', () => {
+    const v1 = {
+      format: 'gods-computer-save',
+      schema: 1,
+      savedAt: 10,
+      game: {
+        seed: 3,
+        time: 100,
+        computer: { compute: '500', totalCompute: '900', upgrades: { cpu: 2, compiler: 1 } },
+        universes: {
+          'hello-world': {
+            unlocked: true,
+            version: 1,
+            constants: { PRINT_SPEED: { level: 1, setting: 1 } },
+            background: true,
+            stateVersion: 1,
+            state: { bytes: '10', chars: '100', lines: '7', progress: 9, keyboard: 1, loop: 2, instability: 0, crashed: false, crashes: 0, keystrokes: 40 },
+            totalOutput: '7',
+          },
+        },
+        shared: {},
+        focus: null,
+        log: [],
+        commits: 2,
+        counters: { refactors: {}, reflections: 0 },
+      },
+    };
+    expect(SAVE_SCHEMA).toBe(2);
+    const { state } = fromSaveFile(v1);
+    const slot = state.universes[HW]!;
+    expect(slot.background).toBe(true);
+    expect(slot.resident).toBe(true);
+    expect(hello(state).version).toBe(1);
+    expect(hello(state).loop).toBe(2);
+    expect(state.pipes).toEqual([]);
+    expect(state.meta.insight).toBe(0);
+    expect(stateHash(state)).toMatch(/^[0-9a-f]{8}$/);
+  });
+
+  it('drops pipes from a hostile save that would loop', () => {
+    const s = twoUniverses();
+    const file = JSON.parse(JSON.stringify({ format: 'gods-computer-save', schema: 2, savedAt: 0, game: {} }));
+    const { toSaveFile } = require_save();
+    file.game = toSaveFile(s, 0).game;
+    file.game.pipes = [
+      { from: HW, to: NL },
+      { from: NL, to: HW },
+      { from: HW, to: HW },
+    ];
+    const { state } = fromSaveFile(file);
+    expect(state.pipes).toEqual([{ from: HW, to: NL }]);
+  });
+});
+
+import * as saveModule from '../../src/core/save.ts';
+function require_save() {
+  return saveModule;
+}

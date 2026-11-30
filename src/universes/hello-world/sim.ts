@@ -172,9 +172,6 @@ function crash(state: HelloState, ctx: UniverseContext): void {
   ctx.log(`Bug #${state.crashes} filed by an inhabitant of hello.c: "${pick(ctx.rng, BUG_REPORTS)}"`, 'bug');
 }
 
-/** Complexity cap per version: a sentence, then a phrase book, then a language. */
-export const COMPLEXITY_CAP = [16, 32, 48];
-
 export const helloWorld: UniverseSim<HelloState, HelloAction> = {
   id: 'hello-world',
   name: 'Hello, World',
@@ -187,9 +184,10 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
   outputUnit: 'lines',
   cyclesPerOutput: 2,
   versions: [
-    { version: 1, name: 'putchar', summary: 'One character at a time.', refactorAt: 16 },
-    { version: 2, name: 'printf', summary: 'A whole word per keystroke.', refactorAt: 28 },
-    { version: 3, name: 'interpreter', summary: 'Every keystroke also runs a second of the loop.', refactorAt: 44 },
+    // Complexity caps: a sentence, then a phrase book, then a tiny language.
+    { version: 1, name: 'putchar', summary: 'One character at a time.', refactorAt: 16, cap: 16 },
+    { version: 2, name: 'printf', summary: 'A whole word per keystroke.', refactorAt: 28, cap: 32 },
+    { version: 3, name: 'interpreter', summary: 'Every keystroke also runs a second of the loop.', refactorAt: 44, cap: 48 },
   ],
   stateVersion: 2,
   constants: CONSTANTS,
@@ -278,7 +276,7 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
   },
 
   complexity(state): number {
-    const cap = COMPLEXITY_CAP[Math.min(COMPLEXITY_CAP.length, state.version) - 1]!;
+    const cap = helloWorld.versions[Math.min(helloWorld.versions.length, state.version) - 1]!.cap;
     return Math.min(cap, Math.log2(1 + state.lines.toNumber()));
   },
 

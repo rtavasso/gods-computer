@@ -13,7 +13,7 @@
 //  6. Each universe's best complexity is recorded: God's complexity (D-013).
 import { Decimal, clampNonNegative } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
-import { COMPUTER_UPGRADES, RECOMPILE_SECONDS, compileMult, cpuRate, memoryFrom } from './computer.ts';
+import { COMPUTER_UPGRADES, RECOMPILE_SECONDS, compileMult, cpuRate, memoryFrom, type ComputerUpgradeDef } from './computer.ts';
 import { clampShared, isStable, responseAt } from './constants.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, insightFor, refactorMult, thinkingMult } from './meta.ts';
 import { UNIVERSES, universeById } from './registry.ts';
@@ -96,6 +96,12 @@ export function metaLevel(state: GameState, id: string): number {
 /** Universes written so far this run. */
 export function writtenCount(state: GameState): number {
   return Object.values(state.universes).filter((s) => s.unlocked).length;
+}
+
+/** Computer upgrades the player can see now (some wait until a second universe exists). */
+export function visibleUpgrades(state: GameState): readonly ComputerUpgradeDef[] {
+  const view = { written: writtenCount(state) };
+  return COMPUTER_UPGRADES.filter((u) => u.visible?.(view) ?? true);
 }
 
 export function cyclesPerSecFromCpu(state: GameState): number {
@@ -487,7 +493,7 @@ function apply(state: GameState, action: Action): ActResult {
     case 'buyUpgrade': {
       const def = COMPUTER_UPGRADES.find((u) => u.id === action.id);
       if (!def) return { ok: false, reason: 'unknown upgrade' };
-      if (def.visible && !def.visible({ written: writtenCount(state) })) return { ok: false, reason: 'not available yet' };
+      if (!visibleUpgrades(state).includes(def)) return { ok: false, reason: 'not available yet' };
       const level = upgradeLevel(state, def.id);
       if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
       if (!spend(state, def.cost(level))) return { ok: false, reason: 'not enough cycles' };

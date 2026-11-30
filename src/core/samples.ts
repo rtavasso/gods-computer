@@ -1,44 +1,38 @@
 // Sample states: the gallery page renders every screen against these, and
-// tests use them as fixtures. Each is built from a fresh game so it stays in
-// step with the real state shape.
-import { Decimal } from './bignum.ts';
-import { advance, dispatch, newGame } from './engine.ts';
-import type { OfflineReport } from './offline.ts';
+// tests use them as fixtures. The computer's own screens are here; each
+// universe keeps its screens in src/universes/<id>/samples.ts, found
+// automatically (no list to edit when a universe is added).
+import { Decimal, advance, dispatch, newGame, runInBackground, withUniverses, type Sample } from './sample-kit.ts';
+import { RECOMPILE_SECONDS } from './computer.ts';
 import type { GameState } from './state.ts';
 import type { HelloState } from '../universes/hello-world/sim.ts';
 
-export interface Sample {
-  id: string;
-  title: string;
-  /** What the gallery reviewer should check on this screen. */
-  checks: string;
-  build(): { state: GameState; offline?: OfflineReport };
-}
+export type { Sample } from './sample-kit.ts';
 
 function hello(state: GameState): HelloState {
   return state.universes['hello-world']!.state as HelloState;
 }
 
-function written(seed = 7): GameState {
-  const s = newGame(seed);
-  s.computer.compute = new Decimal(5);
-  dispatch(s, { type: 'write', universe: 'hello-world' });
+/** hello.c and line.c written, plenty of cycles, the build unlocked. */
+function twoUniverses(): GameState {
+  const s = withUniverses(['hello-world', 'number-line']);
+  s.time = 2400;
+  const h = hello(s);
+  h.keyboard = 12;
+  h.loop = 20;
+  h.lines = new Decimal(30_000);
+  h.chars = new Decimal(390_000);
+  h.bytes = new Decimal(5200);
+  s.computer.upgrades.cpu = 20;
+  s.computer.upgrades.compiler = 8;
+  s.computer.compute = new Decimal(3.4e6);
+  s.computer.totalCompute = new Decimal(9.1e6);
+  s.focus = 'number-line';
+  advance(s, 0.1);
   return s;
 }
 
-function typeLines(s: GameState, keys: number): void {
-  for (let i = 0; i < keys; i += 30) {
-    dispatch(s, { type: 'universe', universe: 'hello-world', action: { type: 'type', count: Math.min(30, keys - i) } });
-  }
-}
-
-function setConst(s: GameState, id: string, level: number, setting = level): void {
-  const c = s.universes['hello-world']!.constants[id]!;
-  c.level = level;
-  c.setting = setting;
-}
-
-export const SAMPLES: readonly Sample[] = [
+const COMPUTER_SAMPLES: Sample[] = [
   {
     id: 'first-launch',
     title: 'First launch',
@@ -50,140 +44,95 @@ export const SAMPLES: readonly Sample[] = [
     },
   },
   {
-    id: 'first-program',
-    title: 'First program written',
-    checks: 'Hello, World is open and invites typing. Bytes and upgrades are readable.',
+    id: 'two-universes',
+    title: 'Second universe written',
+    checks: 'god.conf appears with TIME and ENTROPY; the second program is listed and open.',
+    build: () => ({ state: twoUniverses() }),
+  },
+  {
+    id: 'recompiling',
+    title: 'Recompiling a new build, with the profiler',
+    checks: 'The recompile is obvious and says universes are paused; curves show each universe’s ideal.',
     build: () => {
-      const s = written();
-      advance(s, 4);
-      typeLines(s, 32);
+      const s = twoUniverses();
+      s.computer.upgrades.profiler = 1;
+      dispatch(s, { type: 'setBuild', values: { TIME: 0.75, ENTROPY: 0.25 } });
+      advance(s, RECOMPILE_SECONDS / 2);
+      dispatch(s, { type: 'savePreset', slot: 0 });
       return { state: s };
     },
   },
   {
-    id: 'early',
-    title: 'Five minutes in',
-    checks: 'Several things to buy; costs and effects are clear; config file reads like code.',
+    id: 'piped',
+    title: 'hello.c piped into line.c, memory full',
+    checks: 'The pipe reads as hello | line; memory shows full; the piped universe shows it no longer earns cycles.',
     build: () => {
-      const s = written();
-      s.time = 300;
-      const h = hello(s);
-      h.keyboard = 4;
-      h.loop = 3;
-      h.bytes = new Decimal(64);
-      h.chars = new Decimal(2400);
-      h.lines = new Decimal(184);
-      setConst(s, 'PRINT_SPEED', 2);
-      setConst(s, 'OUTPUT_RATE', 1);
-      s.computer.upgrades.cpu = 4;
-      s.computer.upgrades.compiler = 1;
-      s.computer.compute = new Decimal(137);
-      s.computer.totalCompute = new Decimal(1900);
-      typeLines(s, 7);
-      return { state: s };
-    },
-  },
-  {
-    id: 'fragile',
-    title: 'Past the stable range',
-    checks: 'PRINT_SPEED 8 is past its edge: the instability warning is impossible to miss.',
-    build: () => {
-      const s = written();
-      s.time = 900;
-      const h = hello(s);
-      h.keyboard = 9;
-      h.loop = 12;
-      h.bytes = new Decimal(820);
-      h.chars = new Decimal(410_000);
-      h.lines = new Decimal(51_250);
-      setConst(s, 'PRINT_SPEED', 7);
-      setConst(s, 'OUTPUT_RATE', 4);
-      setConst(s, 'LINE_LENGTH', 5);
-      s.universes['hello-world']!.background = true;
-      s.computer.upgrades.cpu = 12;
-      s.computer.upgrades.compiler = 5;
-      s.computer.compute = new Decimal(4321);
-      h.instability = 72;
-      return { state: s };
-    },
-  },
-  {
-    id: 'crashed',
-    title: 'Segfault',
-    checks: 'Crash is obvious and the Restart action is easy to find.',
-    build: () => {
-      const s = written();
-      const h = hello(s);
-      h.loop = 8;
-      h.chars = new Decimal(40_300);
-      h.lines = new Decimal(3_100);
-      setConst(s, 'PRINT_SPEED', 9);
-      s.computer.compute = new Decimal(2048);
-      h.instability = 99.9;
+      const s = twoUniverses();
+      s.computer.upgrades.shell = 1;
+      s.computer.upgrades.ram = 1;
+      runInBackground(s, 'hello-world');
+      runInBackground(s, 'number-line');
+      (s.universes['number-line']!.state as { metronome: number }).metronome = 5;
+      dispatch(s, { type: 'pipe', from: 'hello-world', to: 'number-line' });
+      s.focus = null;
       advance(s, 1);
       return { state: s };
     },
   },
   {
-    id: 'late',
-    title: 'Late game, big numbers',
-    checks: 'Suffix and scientific formats fit; nothing overflows its box.',
+    id: 'refactor-ready',
+    title: 'hello.c can be refactored',
+    checks: 'Refactor is offered, says what resets and what v2 changes, and needs a confirm.',
     build: () => {
-      const s = written();
-      s.time = 86400 * 3;
+      const s = withUniverses(['hello-world']);
+      s.time = 3000;
       const h = hello(s);
-      h.keyboard = 58;
-      h.loop = 117;
-      h.bytes = new Decimal('4.56e21');
-      h.chars = new Decimal('9.87e24');
-      h.lines = new Decimal('1.2e24');
-      setConst(s, 'PRINT_SPEED', 14, 6);
-      setConst(s, 'OUTPUT_RATE', 38);
-      setConst(s, 'LINE_LENGTH', 12);
-      s.universes['hello-world']!.background = true;
-      s.computer.upgrades.cpu = 180;
-      s.computer.upgrades.compiler = 150;
-      s.computer.compute = new Decimal('1.23e45');
-      s.computer.totalCompute = new Decimal('4.4e47');
+      h.lines = new Decimal(70_000);
+      h.keyboard = 20;
+      h.loop = 30;
+      s.computer.compute = new Decimal(2.2e6);
+      advance(s, 0.1);
       return { state: s };
     },
   },
   {
-    id: 'beyond-doubles',
-    title: 'Numbers past 1e308',
-    checks: 'Tower notation renders; no NaN or Infinity anywhere.',
+    id: 'reflection-ready',
+    title: 'God can reflect',
+    checks: 'The mirror shows complexity, the insight a Reflection pays, and exactly what resets.',
     build: () => {
-      const s = written();
-      s.computer.compute = new Decimal('1e1000000');
-      s.computer.totalCompute = new Decimal('ee12');
-      hello(s).bytes = new Decimal('1.5e400');
+      const s = twoUniverses();
+      s.universes['hello-world']!.peak = 160;
+      s.universes['hello-world']!.version = 3;
+      s.universes['number-line']!.peak = 110;
+      s.universes['number-line']!.version = 3;
+      s.focus = null;
       return { state: s };
     },
   },
   {
-    id: 'offline-return',
-    title: 'Back after 6 hours',
-    checks: 'The welcome-back summary says what was earned and what crashed, then gets out of the way.',
+    id: 'after-reflection',
+    title: 'After a Reflection, insight to spend',
+    checks: 'Meta-constants read as constants of God himself; costs in insight are clear.',
     build: () => {
-      const s = written();
-      s.universes['hello-world']!.background = true;
-      hello(s).loop = 10;
-      s.computer.upgrades.cpu = 8;
-      s.computer.compute = new Decimal(91234);
-      return {
-        state: s,
-        offline: {
-          awaySeconds: 6 * 3600 + 125,
-          simulatedSeconds: 6 * 3600 + 125,
-          capped: false,
-          cycles: new Decimal(88210),
-          outputs: [{ id: 'hello-world', name: 'Hello, World', unit: 'lines', amount: new Decimal(16620) }],
-          crashed: [],
-        },
-      };
+      const s = newGame(7);
+      s.counters.reflections = 1;
+      s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290 };
+      s.drift = { 'hello-world': { TIME: -0.5, ENTROPY: 0.1 }, 'number-line': { TIME: 0.25, ENTROPY: -0.1 } };
+      advance(s, 3.2);
+      return { state: s };
     },
   },
 ];
+
+const found = import.meta.glob<{ samples: readonly Sample[] }>('../universes/*/samples.ts', { eager: true });
+// Every src/universes/<id>/samples.ts is found by itself (folders starting
+// with _ are templates and skipped), so a new universe needs no edit here.
+const UNIVERSE_SAMPLES: Sample[] = Object.keys(found)
+  .filter((k) => !k.split('/')[2]!.startsWith('_'))
+  .sort()
+  .flatMap((k) => [...found[k]!.samples]);
+
+export const SAMPLES: readonly Sample[] = [...COMPUTER_SAMPLES, ...UNIVERSE_SAMPLES];
 
 export function sampleById(id: string): Sample | undefined {
   return SAMPLES.find((s) => s.id === id);

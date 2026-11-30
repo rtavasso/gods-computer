@@ -17,6 +17,7 @@ describe('offline progress', () => {
     const s = startedGame();
     hello(s).loop = 13; // 1 line/s
     s.universes['hello-world']!.background = true;
+    s.universes['hello-world']!.resident = true;
     const r = catchUp(s, 1000);
     expect(r.outputs[0]!.amount.toNumber()).toBeCloseTo(1000, 0);
     expect(r.cycles.toNumber()).toBeCloseTo(1000 + 2000, 0);
@@ -34,6 +35,7 @@ describe('offline progress', () => {
     const s = startedGame();
     hello(s).loop = 1;
     s.universes['hello-world']!.background = true;
+    s.universes['hello-world']!.resident = true;
     setConstant(s, 'PRINT_SPEED', 7);
     const r = catchUp(s, 600);
     expect(r.crashed).toEqual(['Hello, World']);

@@ -4,15 +4,16 @@ import { advance } from '../../src/core/engine.ts';
 import { catchUp } from '../../src/core/offline.ts';
 import { stateHash } from '../../src/core/save.ts';
 import { clone, hello, isFiniteDecimal } from '../helpers.ts';
-import { play, playArb } from './arbitraries.ts';
+import { play, playArb, playNoPipesArb } from './arbitraries.ts';
+import type { NoteState } from '../../src/universes/number-line/sim.ts';
 
 const RUNS = { numRuns: 150 };
 
 describe('invariants under random play', () => {
   it('resources never go negative, NaN or infinite', () => {
     fc.assert(
-      fc.property(playArb, ({ seed, startCycles, moves }) => {
-        const s = play(seed, startCycles, moves);
+      fc.property(playArb, ({ seed, startCycles, startLines, moves }) => {
+        const s = play(seed, startCycles, moves, startLines);
         const h = hello(s);
         for (const d of [s.computer.compute, s.computer.totalCompute, h.bytes, h.chars, h.lines]) {
           expect(isFiniteDecimal(d)).toBe(true);
@@ -21,10 +22,23 @@ describe('invariants under random play', () => {
         expect(h.instability).toBeGreaterThanOrEqual(0);
         expect(h.instability).toBeLessThanOrEqual(100);
         expect(h.progress).toBeGreaterThanOrEqual(0);
-        for (const c of Object.values(s.universes['hello-world']!.constants)) {
-          expect(c.setting).toBeLessThanOrEqual(c.level);
-          expect(c.setting).toBeGreaterThanOrEqual(0);
+        for (const slot of Object.values(s.universes)) {
+          for (const c of Object.values(slot.constants)) {
+            expect(c.setting).toBeLessThanOrEqual(c.level);
+            expect(c.setting).toBeGreaterThanOrEqual(0);
+          }
+          expect(Number.isFinite(slot.peak) && slot.peak >= 0).toBe(true);
+          expect(slot.corrupted).toBeGreaterThanOrEqual(0);
         }
+        const n = s.universes['number-line']!.state as NoteState;
+        for (const d of [n.beats, n.totalBeats]) expect(isFiniteDecimal(d) && d.gte(0)).toBe(true);
+        expect(n.combo).toBeLessThanOrEqual(n.bestCombo);
+        expect(s.recompile).toBeGreaterThanOrEqual(0);
+        expect(s.meta.insight).toBeGreaterThanOrEqual(0);
+        // Pipes never loop and each universe has at most one stdin.
+        const tos = s.pipes.map((p) => p.to);
+        expect(new Set(tos).size).toBe(tos.length);
+        expect(s.pipes.every((p) => p.from !== p.to)).toBe(true);
       }),
       RUNS,
     );
@@ -32,8 +46,8 @@ describe('invariants under random play', () => {
 
   it('the same seed and moves always give the same state (determinism)', () => {
     fc.assert(
-      fc.property(playArb, ({ seed, startCycles, moves }) => {
-        expect(stateHash(play(seed, startCycles, moves))).toBe(stateHash(play(seed, startCycles, moves)));
+      fc.property(playArb, ({ seed, startCycles, startLines, moves }) => {
+        expect(stateHash(play(seed, startCycles, moves, startLines))).toBe(stateHash(play(seed, startCycles, moves, startLines)));
       }),
       { numRuns: 60 },
     );
@@ -41,8 +55,8 @@ describe('invariants under random play', () => {
 
   it('saving and loading changes nothing, and play continues identically', () => {
     fc.assert(
-      fc.property(playArb, fc.double({ min: 0, max: 300, noNaN: true }), ({ seed, startCycles, moves }, more) => {
-        const a = play(seed, startCycles, moves);
+      fc.property(playArb, fc.double({ min: 0, max: 300, noNaN: true }), ({ seed, startCycles, startLines, moves }, more) => {
+        const a = play(seed, startCycles, moves, startLines);
         const b = clone(a);
         expect(stateHash(b)).toBe(stateHash(a));
         advance(a, more);
@@ -55,8 +69,8 @@ describe('invariants under random play', () => {
 
   it('big steps match small steps (offline catch-up = playing through)', () => {
     fc.assert(
-      fc.property(playArb, fc.double({ min: 1, max: 900, noNaN: true }), ({ seed, startCycles, moves }, seconds) => {
-        const base = play(seed, startCycles, moves);
+      fc.property(playNoPipesArb, fc.double({ min: 1, max: 900, noNaN: true }), ({ seed, startCycles, startLines, moves }, seconds) => {
+        const base = play(seed, startCycles, moves, startLines);
         const small = clone(base);
         const big = clone(base);
         advance(small, seconds, 0.1);
@@ -74,8 +88,8 @@ describe('invariants under random play', () => {
 
   it('offline catch-up equals running the same time with nobody watching', () => {
     fc.assert(
-      fc.property(playArb, fc.double({ min: 0, max: 20000, noNaN: true }), ({ seed, startCycles, moves }, away) => {
-        const base = play(seed, startCycles, moves);
+      fc.property(playNoPipesArb, fc.double({ min: 0, max: 20000, noNaN: true }), ({ seed, startCycles, startLines, moves }, away) => {
+        const base = play(seed, startCycles, moves, startLines);
         const offline = clone(base);
         const live = clone(base);
         catchUp(offline, away);

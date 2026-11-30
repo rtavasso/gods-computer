@@ -65,6 +65,8 @@ export interface VersionDef {
   summary: string;
   /** Complexity this universe must reach in this version before God can refactor it. */
   refactorAt: number;
+  /** The most complexity this version can hold. At least `refactorAt`. */
+  cap: number;
 }
 
 export interface UniverseSim<S = unknown, A = unknown> {

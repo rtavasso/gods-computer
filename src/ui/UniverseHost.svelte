@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Decimal, format } from '../core/bignum.ts';
-  import { WRITE_COST } from '../core/computer.ts';
   import { constantValues, isRunning } from '../core/engine.ts';
-  import { universeById } from '../core/registry.ts';
+  import { UNIVERSES, universeById } from '../core/registry.ts';
   import { VIEWS, type UniverseView } from '../universes/view.ts';
   import type { Game } from './game.svelte.ts';
 
@@ -24,15 +23,18 @@
   const boot = $derived.by(() => {
     void game.frame;
     const s = game.state;
-    const slot = s.universes['hello-world'];
-    if (slot?.unlocked) return null;
-    const cost = new Decimal(WRITE_COST['hello-world'] ?? 0);
+    // The first universe is written from here; the rest from ~/universes.
+    const first = UNIVERSES[0]!;
+    if (Object.values(s.universes).some((u) => u.unlocked)) return null;
+    const cost = new Decimal(first.unlock.cycles);
     const have = s.computer.compute;
     return {
       cost: format(cost),
       have: format(have.min(cost)),
       pct: Math.min(100, cost.gt(0) ? have.div(cost).toNumber() * 100 : 100),
       can: have.gte(cost),
+      id: first.id,
+      file: first.file,
     };
   });
 
@@ -56,10 +58,13 @@
         view.mount(el, {
           slot: () => game.state.universes[id]!,
           constants: () => constantValues(game.state, id),
+          shared: () => game.state.shared,
           running: () => {
             const slot = game.state.universes[id];
             return !!slot && isRunning(game.state, slot);
           },
+          paused: () => (game.state.recompile > 0 ? 'recompiling' : null),
+          sinceTick: () => (game.state.recompile > 0 ? 0 : game.sinceTick()),
           dispatch: (action) => game.act({ type: 'universe', universe: id, action }),
           frozen: game.frozen,
         });
@@ -82,12 +87,12 @@
       <p class="mono prompt">$ ls ~/universes<br /><span class="dim">(empty)</span></p>
       <h1>Nothing exists yet.</h1>
       <p class="dim">God's computer is on and idling. Every second it earns a cycle. Spend five to write your first program.</p>
-      <div class="bar" role="progressbar" aria-label="Cycles toward hello.c" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(boot.pct)}>
+      <div class="bar" role="progressbar" aria-label={`Cycles toward ${boot.file}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(boot.pct)}>
         <i style:width={`${boot.pct}%`}></i>
       </div>
       <p class="num dim small">{boot.have} / {boot.cost} cycles</p>
-      <button class="buy primary big" type="button" disabled={!boot.can} onclick={() => game.act({ type: 'write', universe: 'hello-world' })}>
-        Write hello.c <span class="cost">{boot.cost} cycles</span>
+      <button class="buy primary big" type="button" disabled={!boot.can} onclick={() => game.act({ type: 'write', universe: boot.id })}>
+        Write {boot.file} <span class="cost">{boot.cost} cycles</span>
       </button>
     </div>
   {:else if !focus}

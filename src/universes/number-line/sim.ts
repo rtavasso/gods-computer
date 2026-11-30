@@ -105,27 +105,34 @@ export const CONSTANTS: readonly LocalConstantDef[] = [
   },
 ];
 
-export const COMPLEXITY_CAP = [24, 40, 60];
-
 function lanesFor(version: number): readonly number[] {
   return LANES[Math.min(LANES.length, Math.max(1, version)) - 1]!;
 }
-export function clockSpeed(ctx: UniverseContext): number {
+/** What the rate helpers read: the view passes the same values it shows. */
+type Rules = Pick<UniverseContext, 'constants' | 'shared'>;
+
+/** Universe seconds per real second. */
+export function clockSpeed(ctx: Rules): number {
   return 2 ** (ctx.shared.TIME ?? 0);
 }
-export function beatLength(ctx: UniverseContext): number {
+/** Universe seconds per beat. */
+export function beatLength(ctx: Rules): number {
   return 60 / (ctx.constants.BPM ?? 90);
 }
-export function windowSeconds(state: NoteState, ctx: UniverseContext): number {
+/** Timing window either side of a note, in universe seconds. */
+export function windowSeconds(state: NoteState, ctx: Rules): number {
   return ((ctx.constants.WINDOW ?? 90) + 12 * state.headphones) / 1000;
 }
-function noteValue(ctx: UniverseContext): number {
+export function lanePeriods(version: number): readonly number[] {
+  return lanesFor(version);
+}
+function noteValue(ctx: Rules): number {
   return ctx.constants.NOTE_VALUE ?? 1;
 }
 export function hasNote(state: NoteState, lane: number, slot: number): boolean {
   return slot >= 1 && hashFloat(state.seed, lane, slot) < (DENSITY[lane] ?? 0.4);
 }
-export function noteTime(lane: number, slot: number, version: number, ctx: UniverseContext): number {
+export function noteTime(lane: number, slot: number, version: number, ctx: Rules): number {
   return slot * lanesFor(version)[lane]! * beatLength(ctx);
 }
 /** Background accuracy from the drum machine. */
@@ -133,21 +140,31 @@ export function autoAccuracy(state: NoteState): number {
   return 1 - 0.8 ** state.metronome;
 }
 /** Notes per real second across every lane. */
-export function notesPerSec(state: NoteState, ctx: UniverseContext): number {
+export function notesPerSec(state: NoteState, ctx: Rules): number {
   const beat = beatLength(ctx);
   return lanesFor(state.version).reduce((sum, period, lane) => sum + (DENSITY[lane] ?? 0.4) / (period * beat), 0) * clockSpeed(ctx);
 }
-function comboMult(combo: number): number {
+/** Payout multiplier for a hit at this combo. */
+export function comboMult(combo: number): number {
   return 1 + Math.min(combo, 100) / 20;
 }
 
+/**
+ * The slot at universe time `t`. The nudge keeps a clock that lands on a slot
+ * exactly (one big step) and one a hair short of it (many small steps) on the
+ * same slot, so offline catch-up matches play.
+ */
+function slotAt(t: number, spacing: number): number {
+  return Math.floor(t / spacing + 1e-7);
+}
+
 /** Judge every note on a lane whose window has closed by `t`: each is a miss. */
-function sweep(state: NoteState, lane: number, t: number, ctx: UniverseContext): void {
+function sweep(state: NoteState, lane: number, t: number, ctx: Rules): void {
   const ls = state.lanes[lane]!;
   const period = lanesFor(state.version)[lane]! * beatLength(ctx);
   const win = windowSeconds(state, ctx);
   // Last slot whose window has closed.
-  const closed = Math.floor((t - win) / period);
+  const closed = slotAt(t - win, period);
   if (closed < ls.cursor) return;
   if (closed - ls.cursor > SCAN) {
     // Long gap (nobody was pressing): count it as one broken combo.
@@ -178,9 +195,9 @@ export const numberLine: UniverseSim<NoteState, NoteAction> = {
   outputUnit: 'beats',
   cyclesPerOutput: 6,
   versions: [
-    { version: 1, name: 'one lane', summary: 'Notes on a single line.', refactorAt: 20 },
-    { version: 2, name: 'polyrhythm', summary: 'A second lane, three against two.', refactorAt: 34 },
-    { version: 3, name: 'loop', summary: 'A third lane; a miss halves the combo instead of ending it.', refactorAt: 54 },
+    { version: 1, name: 'one lane', summary: 'Notes on a single line.', refactorAt: 20, cap: 24 },
+    { version: 2, name: 'polyrhythm', summary: 'A second lane, three against two.', refactorAt: 34, cap: 40 },
+    { version: 3, name: 'loop', summary: 'A third lane; a miss halves the combo instead of ending it.', refactorAt: 54, cap: 60 },
   ],
   stateVersion: 1,
   constants: CONSTANTS,
@@ -222,7 +239,7 @@ export const numberLine: UniverseSim<NoteState, NoteAction> = {
     // Unattended: the drum machine plays. Cursors follow the clock.
     const beat = beatLength(ctx);
     lanesFor(state.version).forEach((period, lane) => {
-      state.lanes[lane]!.cursor = Math.max(state.lanes[lane]!.cursor, Math.floor(state.clock / (period * beat)) + 1);
+      state.lanes[lane]!.cursor = Math.max(state.lanes[lane]!.cursor, slotAt(state.clock, period * beat) + 1);
     });
     const notes = notesPerSec(state, ctx) * dt * autoAccuracy(state);
     if (notes <= 0) return { output: new Decimal(0) };
@@ -275,12 +292,20 @@ export const numberLine: UniverseSim<NoteState, NoteAction> = {
     }
   },
 
-  onConstantChange(_state, id, value, ctx) {
-    if (id === 'BPM' && value > 160) ctx.log(`line.c: the line hums at ${value} BPM. The inhabitants can barely keep up.`, 'universe');
+  onConstantChange(state, id, value, ctx) {
+    if (id === 'BPM') {
+      // Slots are counted in beats, so a new tempo renumbers them: carry on
+      // from now rather than judging (or skipping) a run of notes at once.
+      const win = windowSeconds(state, ctx);
+      lanesFor(state.version).forEach((period, lane) => {
+        state.lanes[lane]!.cursor = Math.max(1, slotAt(state.clock - win, period * beatLength(ctx)) + 1);
+      });
+      if (value > 160) ctx.log(`line.c: the line hums at ${value} BPM. The inhabitants can barely keep up.`, 'universe');
+    }
   },
 
   complexity(state): number {
-    const cap = COMPLEXITY_CAP[Math.min(COMPLEXITY_CAP.length, state.version) - 1]!;
+    const cap = numberLine.versions[Math.min(numberLine.versions.length, state.version) - 1]!.cap;
     return Math.min(cap, 4 * Math.log2(1 + state.bestCombo) + Math.log10(1 + state.totalBeats.toNumber()));
   },
 

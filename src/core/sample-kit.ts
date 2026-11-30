@@ -1,0 +1,49 @@
+// Building blocks for sample states (gallery screens and test fixtures).
+// Every sample is built from a fresh game through the real engine, so it
+// stays in step with the state shape. Universes keep their own samples in
+// src/universes/<id>/samples.ts; src/core/samples.ts collects them.
+import { Decimal } from './bignum.ts';
+import { advance, dispatch, newGame } from './engine.ts';
+import type { OfflineReport } from './offline.ts';
+import type { GameState } from './state.ts';
+
+export interface Sample {
+  id: string;
+  title: string;
+  /** What the gallery reviewer should check on this screen. */
+  checks: string;
+  /** The universe this sample is about, if any. */
+  universe?: string;
+  build(): { state: GameState; offline?: OfflineReport };
+}
+
+/** A game with these universes written (gating skipped), the first one open. */
+export function withUniverses(ids: string[], seed = 7): GameState {
+  const s = newGame(seed);
+  ids.forEach((id, i) => {
+    if (i === 0 && id === 'hello-world') {
+      s.computer.compute = new Decimal(5);
+      dispatch(s, { type: 'write', universe: id });
+      return;
+    }
+    const slot = s.universes[id];
+    if (!slot) throw new Error(`no universe ${id}`);
+    slot.unlocked = true;
+  });
+  s.focus = ids[0] ?? null;
+  return s;
+}
+
+export function setConst(s: GameState, universe: string, id: string, level: number, setting = level): void {
+  const c = s.universes[universe]!.constants[id]!;
+  c.level = level;
+  c.setting = setting;
+}
+
+export function runInBackground(s: GameState, universe: string): void {
+  const slot = s.universes[universe]!;
+  slot.background = true;
+  slot.resident = true;
+}
+
+export { Decimal, advance, dispatch, newGame };

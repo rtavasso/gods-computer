@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
-import { BACKGROUND_COST, COMPUTER_UPGRADES } from '../../src/core/computer.ts';
+import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
+import { helloWorld } from '../../src/universes/hello-world/sim.ts';
 import { advance, cyclesPerSec, dispatch, newGame, parseAction } from '../../src/core/engine.ts';
 import { hello, setConstant, startedGame, typeKeys } from '../helpers.ts';
 
@@ -49,7 +50,7 @@ describe('the computer', () => {
 
   it('background running costs its listed price, once', () => {
     const s = startedGame();
-    const price = BACKGROUND_COST['hello-world']!;
+    const price = helloWorld.backgroundCost;
     s.computer.compute = new Decimal(price + 50);
     expect(dispatch(s, { type: 'buyBackground', universe: 'hello-world' }).ok).toBe(true);
     expect(s.computer.compute.toNumber()).toBe(50);

@@ -11,7 +11,7 @@ import { helloWorld } from '../universes/hello-world/sim.ts';
 
 import { numberLine } from '../universes/number-line/sim.ts';
 
-// momentum: import { momentum } from '../universes/momentum/sim.ts';
+import { momentum } from '../universes/momentum/sim.ts';
 
 import { strata } from '../universes/strata/sim.ts';
 
@@ -27,7 +27,7 @@ export const UNIVERSES: readonly UniverseSim<any, any>[] = [
 
   numberLine,
 
-  // momentum: momentum,
+  momentum,
 
   strata,
 

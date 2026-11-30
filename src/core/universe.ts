@@ -5,7 +5,7 @@
 // The rendering half lives next to it (src/universes/<id>/view.ts) and only
 // reads state and sends actions back. Only the open universe renders.
 import type { Decimal } from './bignum.ts';
-import type { LocalConstantDef, ResponseCurve } from './constants.ts';
+import type { LocalConstantDef, ResponseSpec } from './constants.ts';
 import type { RngState } from './rng.ts';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -15,8 +15,18 @@ export interface UniverseContext {
   readonly constants: Readonly<Record<string, number>>;
   /** Current shared-constant settings: the player's build. */
   readonly shared: Readonly<Record<string, number>>;
-  /** True when the player has this universe open. */
+  /**
+   * True when the player has this universe open. Open universes run their
+   * full rules; in the background a universe may use a simpler rate model
+   * (D-015), as long as big steps still match small ones.
+   */
   readonly focused: boolean;
+  /** Refactor version in use. */
+  readonly version: number;
+  /** Proficiencies God holds (D-018). Room in the contract only: always empty until that mechanic is designed. */
+  readonly proficiencies: readonly string[];
+  /** Another universe's stdout piped into this one, if any. */
+  readonly stdin: { from: string; perSec: number } | null;
   /** This universe's own random stream. */
   readonly rng: RngState;
   /** Add a line to the computer's log (commit messages, bug reports). */
@@ -46,6 +56,17 @@ export interface UniverseStatus {
   detail: string;
 }
 
+/** One Refactor version of a universe. `versions[0]` is v1. */
+export interface VersionDef {
+  version: number;
+  /** Short name, e.g. "putchar". */
+  name: string;
+  /** What this version changes, in one line. */
+  summary: string;
+  /** Complexity this universe must reach in this version before God can refactor it. */
+  refactorAt: number;
+}
+
 export interface UniverseSim<S = unknown, A = unknown> {
   id: string;
   /** Display name, e.g. "Hello, World". */
@@ -53,15 +74,27 @@ export interface UniverseSim<S = unknown, A = unknown> {
   /** In the fiction, the source file God wrote. */
   file: string;
   tagline: string;
+  /** A stand-in for wrapper work, not one of Riley's chosen games (D-017). */
+  draft?: boolean;
+  /** Simple (1) to complex (3+): later tiers unlock at higher complexity (D-014). */
+  tier: number;
+  /** What writing it takes: cycles, and God's complexity. */
+  unlock: { cycles: number; complexity: number };
+  /** Cycles to let it keep running when it isn't open, and offline. */
+  backgroundCost: number;
+  /** Memory it takes while running in the background. */
+  memory: number;
   /** What this universe outputs to the computer, e.g. "lines". */
   outputUnit: string;
-  /** Highest version (Refactor) implemented. */
-  latestVersion: number;
+  /** Cycles compiled from one unit of output, before compiler upgrades. */
+  cyclesPerOutput: number;
+  /** Refactor versions implemented, v1 first. */
+  versions: readonly VersionDef[];
   /** Shape version of S, for save migrations. */
   stateVersion: number;
   constants: readonly LocalConstantDef[];
   /** Response to each shared constant this universe reads. */
-  sharedResponses: Readonly<Record<string, ResponseCurve>>;
+  sharedResponses: Readonly<Record<string, ResponseSpec>>;
 
   create(seed: number, version: number): S;
   /**
@@ -73,6 +106,11 @@ export interface UniverseSim<S = unknown, A = unknown> {
   /** Optional flavour hook: the computer just changed one of this universe's constants. */
   onConstantChange?(state: S, constantId: string, value: number, ctx: UniverseContext): void;
   status(state: S, ctx: UniverseContext): UniverseStatus;
+  /**
+   * How much structure has emerged in this universe (D-013), on a shared
+   * rough scale. Capped by version, so growing it takes new rules, not grinding.
+   */
+  complexity(state: S, ctx: UniverseContext): number;
   /** Validate an untrusted action payload (from UI or a replay file). */
   parseAction(raw: unknown): A | null;
 

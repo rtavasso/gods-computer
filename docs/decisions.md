@@ -111,5 +111,16 @@ Each stand-in is minimal: enough play to exercise output, complexity, constants,
 ## D-018 Borrowing between universes: "proficiencies" (2026-11-30, Riley spitballing; undecided)
 
 Riley: "you unlock these sort of code proficiencies in one game, maybe about a mechanic within that sub game, and you can integrate that mechanic in another game [...] Maybe that's a mechanic of the idol of God's computer, but maybe it's not". And: "if one game has like rhythm to it, another game can like have a rhythm system that you unlock because of something in another".
-- Not built yet. The universe contract leaves room: a universe can declare proficiencies it grants, and read which ones God holds, to switch on a system it knows how to integrate.
+- Not built yet, and not to be built until the mechanic is worked out with Riley (he added later that evening: "I don't know how you would actually like get those systems into another game"). The contract leaves room only: the game state holds a list of proficiencies God has, and each universe can read it.
 - This replaces the brief's "libraries" as the working name for cross-universe borrowing, and keeps it optional: no universe depends on another to be written or to be fun.
+
+## D-019 Two loops: play inside a game, God developing it (2026-11-30, Riley's framing; matches the brief's Refactor)
+
+Riley: "he is writing a game. And then there's progression within the game from the person playing it. And if you do really well in the game, maybe you like can prestige or something. And then you develop further on that game [...] God has proficiencies in writing code, and then there's like inner loop sort of progression within the games."
+- Inner loop: the player's progression inside a universe, which should stand as a game on its own.
+- Prestige: doing well (reaching the version's complexity) lets God Refactor the universe, resetting its progress into the next version with new rules. Past the last version, a patch refactor resets for knowledge.
+- Outer loop: God's own growth (complexity, Reflection, meta-constants). How God's coding proficiencies tie the two together is still open (D-018).
+
+## D-020 Bots or leaderboards (2026-11-30, Riley: an idea, not planned)
+
+Riley: "We could create bots or potentially leaderboards. That could be fun." Not scheduled. The deterministic core (D-003) makes both cheaper later: a replay of seed plus actions can be verified, and bots can play through the same engine as the balance scripts.

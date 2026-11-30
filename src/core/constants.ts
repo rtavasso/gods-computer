@@ -3,13 +3,14 @@
 // Two kinds, kept apart on purpose (brief: "the constant schema should
 // separate shared constants from constants that belong to one universe"):
 //
-//  * LocalConstantDef: belongs to one universe. Bought in levels with compute;
+//  * LocalConstantDef: belongs to one universe. Bought in levels with cycles;
 //    a simple upgrade. May have a stable range: pushing past it gives more
 //    output but makes the universe fragile (fine-tuning pushback).
 //  * SharedConstantDef: God's global config, read by several universes. A
 //    setting the player chooses (their "build"), not a level that only climbs.
-//    Each universe declares a ResponseCurve for each shared constant it reads,
-//    so balance scripts can search builds before players do.
+//    Each universe declares a ResponseSpec for each shared constant it reads.
+//    Specs are data, not functions, so the profiler can draw them, Reflection
+//    can move them, and balance scripts can search builds.
 import { Decimal } from './bignum.ts';
 
 export interface LocalConstantDef {
@@ -19,7 +20,7 @@ export interface LocalConstantDef {
   description: string;
   /** Value at a level. Level 0 is the universe as God first wrote it. */
   value(level: number): number;
-  /** Compute cost to go from `level` to `level + 1`. */
+  /** Cycle cost to go from `level` to `level + 1`. */
   cost(level: number): Decimal;
   maxLevel: number;
   /** Values outside [min, max] are past the edge of the stable range. */
@@ -36,15 +37,46 @@ export interface SharedConstantDef {
   max: number;
   default: number;
   step: number;
+  /** Editable once this many universes have been written. */
+  unlockAt: number;
   display?(value: number): string;
 }
 
 /**
- * How well a universe runs at a given setting of a shared constant, as a
- * multiplier on its performance (1 = as written). Non-linear by design:
- * peaks, cliffs and thresholds are what make builds worth searching.
+ * How well a universe runs at a setting of a shared constant, as a multiplier
+ * on its output. A bell around `ideal` from `floor` up to `peak`, plus an
+ * optional cliff: past `cliff.at` on one side, output is also multiplied by
+ * `cliff.mult`. Non-linear by design, so averaging ideals isn't the best build.
  */
-export type ResponseCurve = (value: number) => number;
+export interface ResponseSpec {
+  ideal: number;
+  /** Distance from the ideal at which the bonus has fallen to about a third. */
+  width: number;
+  /** Multiplier at the ideal. Default 1.5. */
+  peak?: number;
+  /** Multiplier far from the ideal. Default 0.5. */
+  floor?: number;
+  cliff?: { at: number; side: 'above' | 'below'; mult: number };
+}
+
+/** Changes to a spec, e.g. from Reflection drift. */
+export interface ResponseMods {
+  /** Added to the ideal. */
+  shift?: number;
+  /** Width is multiplied by this (bigger = more forgiving). */
+  widen?: number;
+}
+
+export function responseAt(spec: ResponseSpec, value: number, mods: ResponseMods = {}): number {
+  const peak = spec.peak ?? 1.5;
+  const floor = spec.floor ?? 0.5;
+  const ideal = spec.ideal + (mods.shift ?? 0);
+  const width = Math.max(1e-6, spec.width * (mods.widen ?? 1));
+  let m = floor + (peak - floor) * Math.exp(-(((value - ideal) / width) ** 2));
+  const c = spec.cliff;
+  if (c && ((c.side === 'above' && value > c.at) || (c.side === 'below' && value < c.at))) m *= c.mult;
+  return m;
+}
 
 export function isStable(def: LocalConstantDef, value: number): boolean {
   if (!def.stable) return true;
@@ -63,7 +95,10 @@ export function clampShared(def: SharedConstantDef, value: number): number {
   return Number((def.min + steps * def.step).toFixed(6));
 }
 
-/** Gaussian bump around an ideal setting: a building block for response curves. */
-export function bump(ideal: number, width: number, floor = 0): ResponseCurve {
-  return (v) => floor + (1 - floor) * Math.exp(-(((v - ideal) / width) ** 2));
+/** Every setting of a shared constant, in order (for the optimizer and the UI). */
+export function sharedSettings(def: SharedConstantDef): number[] {
+  const out: number[] = [];
+  const n = Math.round((def.max - def.min) / def.step);
+  for (let i = 0; i <= n; i++) out.push(Number((def.min + i * def.step).toFixed(6)));
+  return out;
 }

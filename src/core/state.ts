@@ -19,8 +19,16 @@ export interface UniverseSlot {
   /** Refactor version in use. */
   version: number;
   constants: Record<string, ConstantSlot>;
-  /** Earned upgrade: keeps running when not open, and offline. */
+  /** Earned upgrade: may keep running when not open, and offline. */
   background: boolean;
+  /** Kept in memory: with `background`, it runs when not open. */
+  resident: boolean;
+  /** Refactors (including patch refactors past the latest version): each adds output. */
+  knowledge: number;
+  /** Best complexity reached since the last Reflection (D-013). */
+  peak: number;
+  /** Seconds left of corruption leaked in from a crashed universe upstream. */
+  corrupted: number;
   rng: RngState;
   /** Universe-specific state, owned by its UniverseSim. */
   state: unknown;
@@ -42,14 +50,41 @@ export interface ComputerState {
   upgrades: Record<string, number>;
 }
 
+/** stdout of one universe piped into another's stdin. */
+export interface Pipe {
+  from: string;
+  to: string;
+}
+
+/** What survives a Reflection. */
+export interface MetaState {
+  /** Unspent insight. */
+  insight: number;
+  /** Insight earned over all Reflections. */
+  insightTotal: number;
+  /** Meta-constant levels by id. */
+  levels: Record<string, number>;
+  /** Highest complexity God has ever reached. */
+  bestComplexity: number;
+}
+
 export interface GameState {
   seed: number;
-  /** Simulated seconds since this run started. */
+  /** Simulated seconds since the game started (not reset by Reflection). */
   time: number;
   computer: ComputerState;
   universes: Record<string, UniverseSlot>;
   /** Shared constants: God's global config, the player's build. */
   shared: Record<string, number>;
+  /** Seconds left of a recompile; running universes are paused meanwhile. */
+  recompile: number;
+  /** Saved builds. */
+  presets: (Record<string, number> | null)[];
+  /** Per universe, per shared constant: how far Reflection has moved its ideal. */
+  drift: Record<string, Record<string, number>>;
+  pipes: Pipe[];
+  /** Proficiencies God holds (D-018). */
+  proficiencies: string[];
   /** Universe currently open on screen, if any. */
   focus: string | null;
   rng: RngState;
@@ -61,6 +96,8 @@ export interface GameState {
     refactors: Record<string, number>;
     reflections: number;
   };
+  meta: MetaState;
 }
 
 export const LOG_CAP = 200;
+export const PRESET_SLOTS = 3;

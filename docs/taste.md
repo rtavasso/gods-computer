@@ -4,6 +4,15 @@ Riley's feedback goes here in his own words, dated, with what it changed. Read t
 
 ## Riley's feedback
 
+**2026-11-30**, on bots, leaderboards and how proficiencies might work:
+> "We could create bots or potentially leaderboards. That could be fun. And when I talk about proficiencies, we have to think about the actual game mechanic of that. Like, this is the story of God's computer. And so he is writing a game. And then there's progression within the game from the person playing it. And if you do really well in the game, maybe you like can prestige or something. And then you develop further on that game, and maybe like in the development, God is writing sort of code for different systems. And I don't know how you would actually like get those systems into another game. You know, like, we're thinking about this from the perspective of like God's compute. Like, God has proficiencies in writing code, and then there's like inner loop sort of progression within the games. You see what I mean? I don't know how this works together exactly."
+
+What it changed:
+- **Two loops:** the player's progression inside a game (inner), and God's proficiency at writing code (outer). Doing really well in a game lets God prestige it and develop it further, which is the Refactor-and-versions model (D-019).
+- **How systems move between games is open.** Proficiencies stay unbuilt until that's worked out with Riley (D-018).
+- **Bots or leaderboards could be fun** (D-020): an idea, not planned work.
+
+
 **2026-11-30**, on how universes relate, and the games he's sunk time into:
 > "It's possible that like one of the mechanics of the game is that you unlock these sort of code proficiencies in one game, maybe about a mechanic within that sub game, and you can integrate that mechanic in another game, maybe. Or like you unlock a different system in a game if you've unlocked it in another or something. Maybe that's a mechanic of the idol of God's computer, but maybe it's not, you know, like I'm just kind of spitballing. We really want to focus on creating compelling games themselves, not on the idea of like each universe has to be built from the code of the one before it. It's like maybe there's like borrowing of the ideas and concepts and things of like rhythm carries over to another game, but like, you know, we don't want to constrain ourselves in that way. We want like compelling games themselves. Which 3 games have you actually sunk 20 hours into? I've played Speedrunners, which is a racing platformer. I've played Overwatch. I've played CSGO and CSGO Surfing. World of Warcraft, old school RuneScape. Osu, Guitar Hero. Minecraft. League of Legends. So like for these, like these are just like rough things that I've been inspired by. We don't want to constrain ourselves and like require on like the actual code we write to like reuse things, but we can also like, you know, potentially create sort of, if one game has like rhythm to it, another game can like have a rhythm system that you unlock because of something in another, or I don't know."
 

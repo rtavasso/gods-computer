@@ -8,6 +8,12 @@
 import { Decimal } from './bignum.ts';
 import { geometricCost } from './constants.ts';
 
+/** What an upgrade can see to decide whether to show itself. */
+export interface ComputerView {
+  /** Universes written so far. */
+  written: number;
+}
+
 export interface ComputerUpgradeDef {
   id: string;
   name: string;
@@ -17,6 +23,8 @@ export interface ComputerUpgradeDef {
   maxLevel: number;
   /** Human-readable effect at a level, e.g. "+3 cycles/s". */
   effect(level: number): string;
+  /** Hidden until it can matter. */
+  visible?(view: ComputerView): boolean;
 }
 
 export const CPU_BASE = 1;
@@ -33,10 +41,37 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
   {
     id: 'compiler',
     name: 'Compiler optimizations',
-    description: 'More cycles compiled from every line of stdout.',
+    description: 'More cycles compiled from everything the universes output.',
     cost: geometricCost(60, 2),
     maxLevel: 200,
-    effect: (level) => `${format1(compileYield(level))} cycles per line`,
+    effect: (level) => `×${format1(compileMult(level))} cycles from output`,
+  },
+  {
+    id: 'ram',
+    name: 'Install RAM',
+    description: 'Room for one more universe to run in the background.',
+    cost: geometricCost(40_000, 25),
+    maxLevel: 12,
+    effect: (level) => `${memoryFrom(level)} memory`,
+    visible: (v) => v.written >= 2,
+  },
+  {
+    id: 'profiler',
+    name: 'Install a profiler',
+    description: 'Shows how each universe responds to every setting of the build.',
+    cost: () => new Decimal(250_000),
+    maxLevel: 1,
+    effect: (level) => (level > 0 ? 'curves shown' : 'curves hidden'),
+    visible: (v) => v.written >= 2,
+  },
+  {
+    id: 'shell',
+    name: 'Install /bin/sh',
+    description: 'Pipes: send one universe’s stdout into another universe as its stdin.',
+    cost: () => new Decimal(1_000_000),
+    maxLevel: 1,
+    effect: (level) => (level > 0 ? 'pipes enabled' : 'no pipes'),
+    visible: (v) => v.written >= 2,
   },
 ];
 
@@ -44,24 +79,22 @@ export function cpuRate(level: number): number {
   return CPU_BASE + level;
 }
 
-/** Cycles compiled from one unit of universe output. */
-export function compileYield(level: number): number {
-  return 2 * (1 + 0.25 * level);
+/** Multiplier on cycles compiled from universe output. */
+export function compileMult(level: number): number {
+  return 1 + 0.25 * level;
 }
 
-/** Cost to write (unlock) a universe. */
-export const WRITE_COST: Record<string, number> = {
-  'hello-world': 5,
-};
-
-/** Cost to let a universe keep running when it isn't open, and offline. */
-export const BACKGROUND_COST: Record<string, number> = {
-  'hello-world': 15000,
-};
+/** Background memory: one universe to start, one more per RAM level. */
+export function memoryFrom(ramLevel: number): number {
+  return 1 + ramLevel;
+}
 
 /** Offline time is capped (provisional) so a long absence doesn't skip the game. */
 export const OFFLINE_CAP_SECONDS = 8 * 3600;
 
+/** Seconds a recompile takes; running universes pause meanwhile. */
+export const RECOMPILE_SECONDS = 8;
+
 function format1(n: number): string {
-  return n >= 100 ? Math.round(n).toLocaleString('en-US') : String(Math.round(n * 10) / 10);
+  return n >= 100 ? Math.round(n).toLocaleString('en-US') : String(Math.round(n * 100) / 100);
 }

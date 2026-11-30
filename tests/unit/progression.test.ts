@@ -46,11 +46,11 @@ describe('installs: the computer grows a piece at a time', () => {
     expect(dispatch(rich(s), { type: 'buyUpgrade', id: 'compiler' }).reason).toBe('not available yet');
   });
 
-  it('hello.c brings the compiler; a second universe brings /bin and god.conf', () => {
+  it('hello.c brings the compiler and memory; a second universe brings /bin and god.conf', () => {
     const s = rich(startedGame());
-    expect(ids(s)).toEqual(['cpu', 'compiler']);
+    expect(ids(s)).toEqual(['cpu', 'compiler', 'memory']);
     s.universes[P]!.unlocked = true;
-    expect(ids(s)).toEqual(['cpu', 'compiler', 'bin', 'godconf']);
+    expect(ids(s)).toEqual(['cpu', 'compiler', 'memory', 'bin', 'godconf']);
     expect(dispatch(s, { type: 'buyUpgrade', id: 'workbench' }).reason).toBe('not available yet');
   });
 

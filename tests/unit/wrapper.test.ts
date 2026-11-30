@@ -118,27 +118,29 @@ describe('complexity: what God wants (D-013)', () => {
 });
 
 describe('memory', () => {
-  it('starts with room for one background universe; RAM adds room', () => {
+  it('needs memory; then has room for one background universe, and RAM adds room (D-037)', () => {
     const s = twoUniverses();
+    delete s.computer.upgrades.memory;
     expect(memoryTotal(s)).toBe(1);
-    expect(dispatch(s, { type: 'buyBackground', universe: HW }).ok).toBe(true);
+    expect(dispatch(s, { type: 'setBackground', universe: HW, on: true }).reason).toBe('add memory first');
+    s.computer.upgrades.memory = 1;
+    expect(dispatch(s, { type: 'setBackground', universe: HW, on: true }).ok).toBe(true);
     expect(s.universes[HW]!.resident).toBe(true);
-    expect(dispatch(s, { type: 'buyBackground', universe: NL }).ok).toBe(true);
-    expect(s.universes[NL]!.resident).toBe(false);
-    expect(dispatch(s, { type: 'setResident', universe: NL, on: true }).reason).toBe('out of memory');
-    expect(dispatch(s, { type: 'setResident', universe: HW, on: false }).ok).toBe(true);
-    expect(dispatch(s, { type: 'setResident', universe: NL, on: true }).ok).toBe(true);
+    expect(dispatch(s, { type: 'setBackground', universe: NL, on: true }).reason).toBe('out of memory');
+    expect(dispatch(s, { type: 'setBackground', universe: HW, on: false }).ok).toBe(true);
+    expect(dispatch(s, { type: 'setBackground', universe: NL, on: true }).ok).toBe(true);
     s.parts.ram = 1;
     expect(memoryTotal(s)).toBe(2);
-    expect(dispatch(s, { type: 'setResident', universe: HW, on: true }).ok).toBe(true);
+    expect(dispatch(s, { type: 'setBackground', universe: HW, on: true }).ok).toBe(true);
   });
 
   it('a background universe that is not in memory stops when closed', () => {
     const s = startedGame();
     s.computer.compute = new Decimal(1e6);
     hello(s).loop = 10;
-    dispatch(s, { type: 'buyBackground', universe: HW });
-    dispatch(s, { type: 'setResident', universe: HW, on: false });
+    s.computer.upgrades.memory = 1;
+    dispatch(s, { type: 'setBackground', universe: HW, on: true });
+    dispatch(s, { type: 'setBackground', universe: HW, on: false });
     dispatch(s, { type: 'focus', universe: null });
     const before = hello(s).chars.toNumber();
     advance(s, 10);
@@ -253,9 +255,10 @@ describe('pipes and interference (brief: How universes connect)', () => {
   function piped(): GameState {
     const s = twoUniverses();
     s.computer.upgrades.shell = 1;
+    s.computer.upgrades.memory = 1;
     s.parts.ram = 1;
-    dispatch(s, { type: 'buyBackground', universe: HW });
-    dispatch(s, { type: 'buyBackground', universe: NL });
+    dispatch(s, { type: 'setBackground', universe: HW, on: true });
+    dispatch(s, { type: 'setBackground', universe: NL, on: true });
     dispatch(s, { type: 'focus', universe: null });
     // A flow of a few hundred cycles/s tunes one level.
     hello(s).loop = 5000;

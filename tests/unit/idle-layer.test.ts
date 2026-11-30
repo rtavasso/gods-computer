@@ -47,8 +47,8 @@ function bay(): GameState {
   s.computer.compute = new Decimal(1e12);
   expect(dispatch(s, { type: 'write', universe: P }).ok).toBe(true);
   s.parts.ram = 1;
-  dispatch(s, { type: 'buyBackground', universe: HW });
-  dispatch(s, { type: 'buyBackground', universe: P });
+  dispatch(s, { type: 'setBackground', universe: HW, on: true });
+  dispatch(s, { type: 'setBackground', universe: P, on: true });
   dispatch(s, { type: 'focus', universe: null });
   hello(s).loop = 5000;
   pulseState(s).rate = 6;

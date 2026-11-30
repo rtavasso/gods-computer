@@ -62,6 +62,7 @@ function install(def: Omit<ComputerUpgradeDef, 'cost' | 'maxLevel' | 'effect'> &
  * order, by what each needs:
  *
  *   CPU ─ (hello.c) ─ compiler
+ *                   └ memory (background running, D-037)
  *   (a second universe) ─ /bin ─ the workbench (parts)
  *                       │      └ (a third universe) ─ /bin/sh (pipes)
  *                       └ god.conf ─ a fader for each shared constant a
@@ -87,6 +88,15 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     effect: (level) => `×${format1(compileMult(level))} cycles from output`,
     shows: [{ written: 1 }],
   },
+  install({
+    id: 'memory',
+    name: 'Add memory',
+    description: 'Memory for games that keep running when they aren’t open. Each game gets a background switch on its own screen; RAM, a part, adds more.',
+    price: 12_000,
+    on: 'games can run in the background',
+    off: 'only the open game runs',
+    shows: [{ written: 1 }],
+  }),
   install({
     id: 'bin',
     name: 'mkdir /bin',

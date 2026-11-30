@@ -445,26 +445,19 @@ export const EXPOSE_COST = cost<{ sim: UniverseSim; def: LocalConstantDef }>(
   costRound('ceil', (s, a) => s.meta.known.includes(knownConstant(a.sim.id, a.def.id))),
 );
 
-/** Letting a game run in the background (nohup): bought once per game per run. */
-export const BACKGROUND: Purchasable<{ sim: UniverseSim; slot: UniverseSlot }> = {
-  kind: 'purchasable',
-  id: 'background',
-  label: 'Run in the background',
-  store: 'constants',
-  shows: [requirement<{ sim: UniverseSim; slot: UniverseSlot }>('the game is written', ['gate:write'], (_s, a) => a.slot.unlocked, 'not written yet')],
-  gates: [],
-  caps: [],
-  maxed: 'already running in background',
-  costs: [cost(CYCLES, 'nohup', [], (_s, a: { sim: UniverseSim } & Level) => new Decimal(a.sim.backgroundCost))],
-  level: (_s, a) => (a.slot.background ? 1 : 0),
-  maxLevel: () => 1,
-};
+/** Letting a game run in the background: free once memory is installed, as far as memory goes (D-037). */
+export const BACKGROUND_GATE = gate<{ sim: UniverseSim; slot: UniverseSlot }>(
+  'gate:background',
+  'Run a game in the background',
+  requirement('memory is installed', [upgrade('memory').id], (s) => upgradeLevel(s, 'memory') > 0, 'add memory first'),
+  requirement('the game is written', ['gate:write'], (_s, a) => a.slot.unlocked, 'not written yet'),
+);
 
 export const UPGRADES: ReadonlyMap<string, Purchasable> = new Map(COMPUTER_UPGRADES.map((d) => [d.id, upgradePurchasable(d)]));
 export const PART_BUYS: ReadonlyMap<string, Purchasable> = new Map(PARTS.map((d) => [d.id, partPurchasable(d)]));
 export const META_BUYS: ReadonlyMap<string, Purchasable> = new Map(META_CONSTANTS.map((d) => [d.id, metaPurchasable(d)]));
 
-export const PURCHASABLES: readonly Purchasable<never>[] = [...UPGRADES.values(), ...PART_BUYS.values(), ...META_BUYS.values(), CONSTANT, BACKGROUND];
+export const PURCHASABLES: readonly Purchasable<never>[] = [...UPGRADES.values(), ...PART_BUYS.values(), ...META_BUYS.values(), CONSTANT];
 
 // ---------------------------------------------------------------- paying
 
@@ -587,7 +580,7 @@ export const BUILD_GATE = gate<{ id: string }>(
   requirement('god.conf and its fader are installed', [upgrade('godconf').id, ...SHARED_CONSTANTS.map((d) => upgrade(faderId(d.id)).id)], (s, a) => upgradeLevel(s, 'godconf') > 0 && upgradeLevel(s, faderId(a.id)) > 0, 'install its fader first'),
 );
 
-export const GATES: readonly Gate<never>[] = [WRITE_GATE, EXPOSE_GATE, REFACTOR_GATE, REFLECT_GATE, PIPE_GATE, BIN_GATE, BUILD_GATE];
+export const GATES: readonly Gate<never>[] = [WRITE_GATE, EXPOSE_GATE, REFACTOR_GATE, REFLECT_GATE, PIPE_GATE, BIN_GATE, BUILD_GATE, BACKGROUND_GATE];
 
 /** What each gate spends when it opens, for the map. */
 export const GATE_SPENDS: Readonly<Record<NodeId, readonly NodeId[]>> = {
@@ -736,7 +729,7 @@ export const FLOWS: readonly Flow[] = [
     about: 'Each game that is open, or running in the background in memory, makes output.',
     takes: [],
     makes: [OUTPUT],
-    reads: [OUTPUT_MULT.id, MEMORY.id, 'background', 'source:focus', 'constant', ...SHARED_CONSTANTS.map((d) => `shared:${d.id}`)],
+    reads: [OUTPUT_MULT.id, MEMORY.id, 'gate:background', 'source:focus', 'constant', ...SHARED_CONSTANTS.map((d) => `shared:${d.id}`)],
   },
   { kind: 'converter', id: 'conv:compiler', label: 'Compiler', about: 'Compiles output into cycles (the default cable).', takes: [OUTPUT], makes: [CYCLES], reads: [CYCLES_PER_OUTPUT.id] },
   { kind: 'converter', id: 'conv:bin', label: 'Bin', about: 'Keeps a game’s output as its material instead.', takes: [OUTPUT], makes: [MATERIAL], reads: ['gate:bin'] },

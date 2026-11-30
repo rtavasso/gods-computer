@@ -85,19 +85,30 @@ export const MIGRATIONS: Record<number, (game: any) => any> = {
   // Each game's state, stateVersion, random stream, version and refactors
   // move to `games`; the computer's systems start empty, with the tick
   // caught up to the clock so a loaded save doesn't run a burst of ticks.
+  // A save that bought any game into the background gets memory (D-037).
   4: (game) => {
     const g = isObj(game) ? { ...game } : {};
     const universes = isObj(g.universes) ? { ...g.universes } : {};
     const games: Record<string, unknown> = isObj(g.games) ? { ...g.games } : {};
+    let backgrounded = false;
     for (const [id, u] of Object.entries(universes)) {
-      if (!isObj(u) || !('state' in u)) continue;
-      const { state, stateVersion, rng, version, refactors, ...rest } = u;
+      if (!isObj(u)) continue;
+      // D-037: background running is a switch once memory is installed. A game
+      // bought into the background keeps running if it was; one switched off stays off.
+      const on = u.background === true && u.resident === true;
+      backgrounded ||= u.background === true;
+      universes[id] = { ...u, background: on, resident: on };
+      if (!('state' in u)) continue;
+      const { state, stateVersion, rng, version, refactors, ...rest } = universes[id] as Record<string, unknown>;
       games[id] = { state, stateVersion, rng, version, refactors };
       universes[id] = rest;
     }
+    const computer = isObj(g.computer) ? { ...g.computer } : {};
+    const upgrades = isObj(computer.upgrades) ? { ...computer.upgrades } : {};
+    if (backgrounded) upgrades.memory = 1;
     const time = typeof g.time === 'number' && Number.isFinite(g.time) ? g.time : 0;
     const meta = isObj(g.meta) ? { ...g.meta, tests: [] } : { tests: [] };
-    return { ...g, universes, games, runStarted: 0, ticks: Math.floor(time / AUTOMATOR_TICK), effects: [], inbox: null, automatorsOff: [], meta };
+    return { ...g, computer: { ...computer, upgrades }, universes, games, runStarted: 0, ticks: Math.floor(time / AUTOMATOR_TICK), effects: [], inbox: null, automatorsOff: [], meta };
   },
 };
 

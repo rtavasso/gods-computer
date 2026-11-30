@@ -32,8 +32,8 @@ const baseActions: fc.Arbitrary<Action>[] = [
   fc.constantFrom(...COMPUTER_UPGRADES.map((u) => u.id)).map((id): Action => ({ type: 'buyUpgrade', id })),
   constantArb.map(({ u, c }): Action => ({ type: 'buyConstant', universe: u, constant: c })),
   fc.record({ k: constantArb, s: fc.integer({ min: -2, max: 16 }) }).map(({ k, s }): Action => ({ type: 'setConstant', universe: k.u, constant: k.c, setting: s })),
-  fc.constantFrom(...IDS).map((u): Action => ({ type: 'buyBackground', universe: u })),
-  fc.record({ u: fc.constantFrom(...IDS), on: fc.boolean() }).map(({ u, on }): Action => ({ type: 'setResident', universe: u, on })),
+  fc.constantFrom(...IDS).map((u): Action => ({ type: 'setBackground', universe: u, on: true })),
+  fc.record({ u: fc.constantFrom(...IDS), on: fc.boolean() }).map(({ u, on }): Action => ({ type: 'setBackground', universe: u, on })),
   fc
     .record({ id: fc.constantFrom(...SHARED_CONSTANTS.map((c) => c.id)), v: fc.double({ min: -3, max: 3, noNaN: true }) })
     .map(({ id, v }): Action => ({ type: 'setBuild', values: { [id]: v } })),

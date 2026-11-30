@@ -228,9 +228,6 @@ function computerOptions(s: GameState): Option[] {
   for (const sim of UNIVERSES) {
     const slot = s.universes[sim.id];
     if (!slot?.unlocked) continue;
-    if (!slot.background) {
-      opts.push({ label: `background ${sim.id}`, cost: new Decimal(sim.backgroundCost), action: { type: 'buyBackground', universe: sim.id } });
-    }
     const ex = exposeCheck(s, sim.id);
     if (ex.def && ex.surfaced) opts.push({ label: `expose ${sim.id} ${ex.def.id}`, cost: ex.cost, action: { type: 'expose', universe: sim.id } });
     for (const def of exposedConstants(s, sim.id)) {
@@ -285,10 +282,10 @@ function buyComputer(s: GameState, p: Player, ev: RunEvent[]): void {
         ev.push({ t: s.time, what: `refactor ${sim.id} v${s.universes[sim.id]!.version}` });
       }
     }
-    // Installs the player uses, exposed constants and backgrounds are bought as soon as the bank covers them twice.
+    // Installs the player uses (memory among them, D-037) and exposed constants are bought as soon as the bank covers them twice.
     const bank = s.computer.compute;
     const installs = new Set(visibleUpgrades(s).filter((u) => isInstall(u) && wantsInstall(u.id, p)).map((u) => `${u.id} 1`));
-    const unlock = computerOptions(s).find((o) => (installs.has(o.label) || o.label.startsWith('background ') || o.label.startsWith('expose ')) && o.cost.mul(2).lte(bank));
+    const unlock = computerOptions(s).find((o) => (installs.has(o.label) || o.label.startsWith('expose ')) && o.cost.mul(2).lte(bank));
     if (unlock && dispatch(s, unlock.action).ok) {
       ev.push({ t: s.time, what: unlock.label });
       continue;
@@ -368,7 +365,7 @@ function partValue(s: GameState, def: PartDef): number {
       return idle * (backgroundMult(l + 1) / backgroundMult(l) - 1);
     case 'ram': {
       const running = UNIVERSES.filter((u) => s.universes[u.id]?.unlocked && s.universes[u.id]!.resident && s.universes[u.id]!.background).length;
-      const waiting = UNIVERSES.some((u) => s.universes[u.id]?.unlocked && s.universes[u.id]!.background && !s.universes[u.id]!.resident);
+      const waiting = upgradeLevel(s, 'memory') > 0 && UNIVERSES.some((u) => s.universes[u.id]?.unlocked && !s.universes[u.id]!.resident && s.focus !== u.id);
       return waiting && running > 0 ? idle / running : 0;
     }
     case 'bus':
@@ -499,9 +496,10 @@ function gainOf(s: GameState, id: string, fit: number): number {
   return out * (fit - 1) * cyclesPerOutput(s, sim);
 }
 
-/** Memory: keep the universes that idle best resident, as many as fit. */
-function tendMemory(s: GameState): void {
-  const cands = UNIVERSES.filter((u) => s.universes[u.id]?.unlocked && s.universes[u.id]!.background)
+/** Memory: switch on the universes that idle best, as many as fit (D-037: free once memory is installed). */
+function tendMemory(s: GameState, ev: RunEvent[]): void {
+  if (upgradeLevel(s, 'memory') === 0) return;
+  const cands = UNIVERSES.filter((u) => s.universes[u.id]?.unlocked)
     .map((u) => {
       const slot = s.universes[u.id]!;
       const out = u.status(slot.state, { ...contextFor(s, slot), focused: false, log: () => {} }).outputPerSec.toNumber();
@@ -517,8 +515,11 @@ function tendMemory(s: GameState): void {
       used += c.u.memory;
     }
   }
-  for (const c of cands) if (s.universes[c.u.id]!.resident && !keep.has(c.u.id)) dispatch(s, { type: 'setResident', universe: c.u.id, on: false });
-  for (const c of cands) if (!s.universes[c.u.id]!.resident && keep.has(c.u.id)) dispatch(s, { type: 'setResident', universe: c.u.id, on: true });
+  for (const c of cands) if (s.universes[c.u.id]!.resident && !keep.has(c.u.id)) dispatch(s, { type: 'setBackground', universe: c.u.id, on: false });
+  for (const c of cands) {
+    if (s.universes[c.u.id]!.resident || !keep.has(c.u.id)) continue;
+    if (dispatch(s, { type: 'setBackground', universe: c.u.id, on: true }).ok) ev.push({ t: s.time, what: `background ${c.u.id}` });
+  }
 }
 
 function buyMeta(s: GameState, ev: RunEvent[]): void {
@@ -620,7 +621,7 @@ export function runPlayer(p: Player, seed = 1): RunResult {
         tendBuild(s, ev);
         tendParts(s, p, ev);
         if (s.time >= nextMemory) {
-          tendMemory(s);
+          tendMemory(s, ev);
           nextMemory = s.time + 60;
         }
         if (p.pipes && s.time >= nextBuy + 0) tendPipesEvery(s, ev);

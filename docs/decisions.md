@@ -284,3 +284,13 @@ Riley: "each subgame is a complete game that someone would play on its own, not 
 - **Three systems:** Reflection milestones (the 1st keeps the CPU, the 2nd the compiler, the 4th the installs; the 3rd opens auto-refactor, the 5th auto-upgrade); tests (+1% cycles each, kept forever); prayers (a seeded event every 3 to 6 minutes once two games are written, at most three waiting, paying a 30 s blessing, a burst of cycles or a free constant level).
 - **New kinds:** record, timed effect, event, pool, automator. Automators only do computer actions and run on the 10 s tick, so replays and big steps stay exact.
 - Left for later: challenges, a time bank, currency caps, items, a grid. The screens for these systems come with the rework (docs/idle-design.md §8).
+
+## D-037 Memory is an install, and running in the background is a switch on each game's screen (2026-11-30, Riley asked for it; the price is Duet's, PROVISIONAL)
+
+Riley: "should have to unlock memory or background running and integrate stopping/starting background into the game screen."
+
+- **Add memory** is a computer install (12,000 cycles, shown once a game is written). It replaces buying background running per game.
+- **The switch is free.** With memory installed, each written game's screen has a background on/off switch. It turns on only if the game fits in memory (MEMORY = 1 + RAM level + parallelism; each game declares its size). Off stops it when closed.
+- **One action, `setBackground`,** replaces `buyBackground` and `setResident`; old actions in replays map to it. Gate `gate:background` (memory installed, game written) is on the economy map.
+- **Saves (migration 4):** a game counts as in the background only if it was both bought and resident; any save that had background running gets memory installed for free.
+- **Pacing:** balance targets all pass (greedy reaches background at 166 s). The whole run's first Reflection now comes at about 53 minutes against a 75 to 120 target; it already did (51) before this change, since the tests and prayers of D-036 add income. Not tuned, as Riley asked; the games are stand-ins.

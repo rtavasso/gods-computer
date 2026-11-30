@@ -62,6 +62,7 @@ export function setConst(s: GameState, universe: string, id: string, level: numb
 
 export function runInBackground(s: GameState, universe: string): void {
   const slot = s.universes[universe]!;
+  s.computer.upgrades.memory = 1;
   slot.background = true;
   slot.resident = true;
 }

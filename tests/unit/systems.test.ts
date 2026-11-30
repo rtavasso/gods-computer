@@ -66,6 +66,7 @@ function book(s: GameState): LedgerState {
 function twoGames(seed = 1): GameState {
   const s = startedGame(seed);
   s.computer.compute = new Decimal(1e12);
+  s.computer.upgrades.memory = 1;
   const r = dispatch(s, { type: 'write', universe: L });
   if (!r.ok) throw new Error(r.reason);
   dispatch(s, { type: 'focus', universe: HW });
@@ -273,9 +274,9 @@ describe('the idle model (D-036)', () => {
     advance(s, 10);
     expect(book(s).stepped).toBe(stepped);
     expect(s.universes[L]!.ran).toBe(0);
-    dispatch(s, { type: 'buyBackground', universe: L });
-    dispatch(s, { type: 'setResident', universe: HW, on: false });
-    dispatch(s, { type: 'setResident', universe: L, on: true });
+    dispatch(s, { type: 'setBackground', universe: L, on: true });
+    dispatch(s, { type: 'setBackground', universe: HW, on: false });
+    dispatch(s, { type: 'setBackground', universe: L, on: true });
     expect(outputRate(s, s.universes[L]!).toNumber()).toBeGreaterThan(0);
     const out = s.universes[L]!.totalOutput.toNumber();
     advance(s, 10);

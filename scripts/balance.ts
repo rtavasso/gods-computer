@@ -105,7 +105,8 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
   }
   for (const u of visibleUpgrades(s)) {
     const lvl = upgradeLevel(s, u.id);
-    if (lvl >= u.maxLevel) continue;
+    // Memory is worth what background running is: valued below.
+    if (lvl >= u.maxLevel || u.id === 'memory') continue;
     s.computer.upgrades[u.id] = lvl + 1;
     const gain = incomeRate(s, st.tapsPerSec) - base;
     s.computer.upgrades[u.id] = lvl;
@@ -137,12 +138,15 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
     cs.setting = setting;
     opts.push({ label: `${def.id} ${level + 1}`, cost: constantCost(s, def, level), action: { type: 'buyConstant', universe: U, constant: def.id }, gain });
   }
-  if (!slot.background) {
-    const cost = new Decimal(universeById(U)!.backgroundCost);
+  const memory = visibleUpgrades(s).find((u) => u.id === 'memory');
+  if (!slot.background && memory) {
+    // D-037: memory is installed once, then the background switch is free.
+    const installed = upgradeLevel(s, 'memory') > 0;
+    const cost = installed ? new Decimal(0) : upgradeCost(s, memory, 0);
     const idleGain = incomeRate({ ...s, universes: { ...s.universes, [U]: { ...slot, background: true, resident: true } } }, 0, false) - cyclesPerSecFromCpu(s);
     // Always-on players value background only as insurance: buy once it costs under a minute of income.
     const gain = awayShare > 0 ? idleGain * awayShare : cost.lt(base * 60) ? Infinity : 0;
-    opts.push({ label: 'background', cost, action: { type: 'buyBackground', universe: U }, gain });
+    opts.push({ label: installed ? 'background on' : 'background', cost, action: installed ? { type: 'setBackground', universe: U, on: true } : { type: 'buyUpgrade', id: 'memory' }, gain });
   }
   return opts;
 }

@@ -51,13 +51,16 @@ describe('the computer', () => {
     expect(s.log.filter((e) => e.kind === 'commit').length).toBe(4);
   });
 
-  it('background running costs its listed price, once', () => {
+  it('background running is free once memory is added, and switches off (D-037)', () => {
     const s = startedGame();
-    const price = helloWorld.backgroundCost;
-    s.computer.compute = new Decimal(price + 50);
-    expect(dispatch(s, { type: 'buyBackground', universe: 'hello-world' }).ok).toBe(true);
+    s.computer.compute = new Decimal(50);
+    expect(dispatch(s, { type: 'setBackground', universe: 'hello-world', on: true }).ok).toBe(false);
+    s.computer.upgrades.memory = 1;
+    expect(dispatch(s, { type: 'setBackground', universe: 'hello-world', on: true }).ok).toBe(true);
     expect(s.computer.compute.toNumber()).toBe(50);
-    expect(dispatch(s, { type: 'buyBackground', universe: 'hello-world' }).ok).toBe(false);
+    expect(dispatch(s, { type: 'setBackground', universe: 'hello-world', on: true }).ok).toBe(false);
+    expect(dispatch(s, { type: 'setBackground', universe: 'hello-world', on: false }).ok).toBe(true);
+    expect(s.universes['hello-world']!.background).toBe(false);
   });
 
   it('cannot act in a universe that is not written', () => {

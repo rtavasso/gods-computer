@@ -9,7 +9,7 @@ import { PARTS, coolingMult, partById } from '../parts.ts';
 import { knownConstant, knownInstall } from '../progression.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { deriveSeed } from '../rng.ts';
-import { BACKGROUND, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
+import { BACKGROUND_GATE, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
 import { firstMissing, keepsOf, quote, type Purchasable } from '../economy/kernel.ts';
 import { type GameState, PRESET_SLOTS, type Pipe, type Route } from '../state.ts';
 import { sinceStepFor } from '../stepping.ts';
@@ -55,8 +55,8 @@ export type Action =
   /** Expose the next constant hidden in a universe's source (D-033). */
   | { type: 'expose'; universe: string }
   | { type: 'setConstant'; universe: string; constant: string; setting: number }
-  | { type: 'buyBackground'; universe: string }
-  | { type: 'setResident'; universe: string; on: boolean }
+  /** Switch a game's background running on or off (D-037): free once memory is installed, as far as memory goes. */
+  | { type: 'setBackground'; universe: string; on: boolean }
   | { type: 'setBuild'; values: Record<string, number> }
   | { type: 'savePreset'; slot: number }
   | { type: 'loadPreset'; slot: number }
@@ -228,27 +228,18 @@ function apply(state: GameState, action: Action): ActResult {
       sim.onConstantChange?.(slot.state, def.id, after, contextFor(state, slot));
       return { ok: true };
     }
-    case 'buyBackground': {
+    case 'setBackground': {
       const sim = universeById(action.universe);
       const slot = state.universes[action.universe];
       if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
-      const q = buy(state, BACKGROUND, { sim, slot });
-      if (!q.ok) return q;
-      slot.background = true;
-      slot.resident = memoryUsed(state) + sim.memory <= memoryTotal(state);
-      commit(state, `nohup ./${bin(sim)} &  (${sim.name} can run in the background)`);
-      if (!slot.resident) log(state, `Out of memory: free some, or install RAM, and ${sim.name} can run in the background.`, 'system');
-      return { ok: true };
-    }
-    case 'setResident': {
-      const sim = universeById(action.universe);
-      const slot = state.universes[action.universe];
-      if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
-      if (!slot.unlocked || !slot.background) return { ok: false, reason: 'not a background program' };
-      if (slot.resident === action.on) return { ok: false, reason: 'unchanged' };
+      const why = firstMissing(BACKGROUND_GATE.requires, state, { sim, slot });
+      if (why !== null) return { ok: false, reason: why };
+      const on = slot.background && slot.resident;
+      if (on === action.on) return { ok: false, reason: 'unchanged' };
       if (action.on && memoryUsed(state) + sim.memory > memoryTotal(state)) return { ok: false, reason: 'out of memory' };
+      slot.background = action.on;
       slot.resident = action.on;
-      log(state, action.on ? `$ ./${bin(sim)} &` : `$ kill %${bin(sim)}  (${sim.name} stops when it isn't open)`, 'system');
+      log(state, action.on ? `$ nohup ./${bin(sim)} &  (${sim.name} keeps running when it isn’t open)` : `$ kill %${bin(sim)}  (${sim.name} stops when it isn’t open)`, 'system');
       return { ok: true };
     }
     case 'setBuild': {
@@ -487,10 +478,13 @@ export function parseAction(raw: unknown): Action | null {
       return str(a.universe) && str(a.constant) && num(a.setting)
         ? { type: 'setConstant', universe: a.universe, constant: a.constant, setting: a.setting }
         : null;
+    case 'setBackground':
+      return str(a.universe) && typeof a.on === 'boolean' ? { type: 'setBackground', universe: a.universe, on: a.on } : null;
+    // Before D-037 background running was bought per game, then switched: both are the switch now.
     case 'buyBackground':
-      return str(a.universe) ? { type: 'buyBackground', universe: a.universe } : null;
+      return str(a.universe) ? { type: 'setBackground', universe: a.universe, on: true } : null;
     case 'setResident':
-      return str(a.universe) && typeof a.on === 'boolean' ? { type: 'setResident', universe: a.universe, on: a.on } : null;
+      return str(a.universe) && typeof a.on === 'boolean' ? { type: 'setBackground', universe: a.universe, on: a.on } : null;
     case 'setBuild': {
       if (typeof a.values !== 'object' || a.values === null || Array.isArray(a.values)) return null;
       const values: Record<string, number> = {};

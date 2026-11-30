@@ -41,6 +41,7 @@ flowchart LR
   subgraph g3["Computer upgrades and installs"]
     upgrade_cpu[/"Overclock CPU"/]
     upgrade_compiler[/"Compiler optimizations"/]
+    upgrade_memory[/"Add memory"/]
     upgrade_bin[/"mkdir /bin"/]
     upgrade_workbench[/"Open the case"/]
     upgrade_godconf[/"Write /etc/god.conf"/]
@@ -79,7 +80,6 @@ flowchart LR
     shared_ENTROPY>"ENTROPY"]
     shared_GRAVITY>"GRAVITY"]
     constant[/"A game’s constant"/]
-    background[/"Run in the background"/]
   end
   subgraph g7["Gates"]
     gate_write{"Write a game"}
@@ -89,6 +89,7 @@ flowchart LR
     gate_pipe{"Pipe one game into another"}
     gate_bin{"Route a game to the bin"}
     gate_build{"Set a constant in god.conf"}
+    gate_background{"Run a game in the background"}
   end
   subgraph g8["Systems: milestones, records, events, effects, pools, automators"]
     milestone_output>"Output milestones"]
@@ -163,6 +164,9 @@ flowchart LR
   score_written --o upgrade_compiler
   currency_cycles ==> upgrade_compiler
   reset_reflection -.-> upgrade_compiler
+  score_written --o upgrade_memory
+  currency_cycles ==> upgrade_memory
+  reset_reflection -.-> upgrade_memory
   score_written --o upgrade_bin
   currency_cycles ==> upgrade_bin
   reset_reflection -.-> upgrade_bin
@@ -231,8 +235,6 @@ flowchart LR
   gate_expose --o constant
   currency_cycles ==> constant
   part_toolchain -.-> constant
-  gate_write --o background
-  currency_cycles ==> background
   score_written --o gate_write
   score_complexity --o gate_write
   currency_material --o gate_write
@@ -256,12 +258,14 @@ flowchart LR
   upgrade_fader_TIME --o gate_build
   upgrade_fader_ENTROPY --o gate_build
   upgrade_fader_GRAVITY --o gate_build
+  upgrade_memory --o gate_background
+  gate_write --o gate_background
   gen_cpu --> currency_cycles
   stat_cpuRate -.-> gen_cpu
   gen_games --> currency_output
   stat_outputMult -.-> gen_games
   stat_memory -.-> gen_games
-  background -.-> gen_games
+  gate_background -.-> gen_games
   source_focus -.-> gen_games
   constant -.-> gen_games
   shared_TIME -.-> gen_games
@@ -346,6 +350,7 @@ flowchart LR
 | stat | `stat:refactorAt` | Refactor threshold | The complexity (in the game’s own unit) a game must reach before it can be refactored again. |
 | purchasable | `upgrade:cpu` | Overclock CPU | Bought with cycles. |
 | purchasable | `upgrade:compiler` | Compiler optimizations | Bought with cycles. |
+| purchasable | `upgrade:memory` | Add memory | Bought with cycles. |
 | purchasable | `upgrade:bin` | mkdir /bin | Bought with cycles. |
 | purchasable | `upgrade:workbench` | Open the case | Bought with cycles. |
 | purchasable | `upgrade:godconf` | Write /etc/god.conf | Bought with cycles. |
@@ -367,7 +372,6 @@ flowchart LR
 | purchasable | `meta:BLUEPRINTS` | BLUEPRINTS | Bought with insight. |
 | purchasable | `meta:INTUITION` | INTUITION | Bought with insight. |
 | purchasable | `constant` | A game’s constant | Bought with cycles. |
-| purchasable | `background` | Run in the background | Bought with cycles. |
 | gate | `gate:write` | Write a game | not written yet; God’s complexity; the older game is written; material from its bin; cycles |
 | gate | `gate:expose` | Expose a constant | run long enough, or grow enough; cycles |
 | gate | `gate:refactor` | Refactor a game | written; the game’s complexity reaches its threshold |
@@ -375,6 +379,7 @@ flowchart LR
 | gate | `gate:pipe` | Pipe one game into another | /bin/sh is installed; two different games; both games are written; the target has no stdin yet; no loop; a free slot on the Bus |
 | gate | `gate:bin` | Route a game to the bin | mkdir /bin is installed |
 | gate | `gate:build` | Set a constant in god.conf | god.conf and its fader are installed |
+| gate | `gate:background` | Run a game in the background | memory is installed; the game is written |
 | generator | `gen:cpu` | CPU | Earns cycles every second, whatever is running. |
 | generator | `gen:games` | Running games | Each game that is open, or running in the background in memory, makes output. |
 | converter | `conv:compiler` | Compiler | Compiles output into cycles (the default cable). |

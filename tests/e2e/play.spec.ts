@@ -95,7 +95,7 @@ test('coming back after two hours shows what was earned', async ({ page }) => {
   await page.evaluate(() => {
     const g = (window as any).__game;
     g.state.universes['hello-world'].state.loop = 5; // something to run while away
-    g.act({ type: 'buyBackground', universe: 'hello-world' });
+    g.act({ type: 'setBackground', universe: 'hello-world', on: true });
   });
   await page.evaluate(() => (window as any).__game.save());
   const save = (await readSave(page))!;

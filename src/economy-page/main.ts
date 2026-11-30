@@ -4,9 +4,9 @@
 //   ?sample=<id>   work the numbers out in a gallery sample (default: a new game)
 // docs/economy.md has the same map as a Mermaid picture.
 import { format } from '../core/bignum.ts';
-import { BACKGROUND, CONSTANT, CYCLES_PER_OUTPUT, GRANT, KNOWLEDGE, META_BUYS, OUTPUT_MULT, PART_BUYS, REFACTOR_AT, STATS, UPGRADES, amountOf, notEnough } from '../core/economy/defs.ts';
+import { BACKGROUND_GATE, CONSTANT, CYCLES_PER_OUTPUT, GRANT, KNOWLEDGE, META_BUYS, OUTPUT_MULT, PART_BUYS, REFACTOR_AT, STATS, UPGRADES, amountOf, notEnough } from '../core/economy/defs.ts';
 import { economyGraph, checkGraph, toMermaid, type GraphNode } from '../core/economy/graph.ts';
-import { explain, quote, type Purchasable, type Stat, type Term } from '../core/economy/kernel.ts';
+import { explain, firstMissing, quote, type Purchasable, type Stat, type Term } from '../core/economy/kernel.ts';
 import { exposeCheck, newGame, pipeFlow, refactorProblem, writeCheck, canReflect } from '../core/engine.ts';
 import { UNIVERSES } from '../core/registry.ts';
 import { SAMPLES, sampleById } from '../core/samples.ts';
@@ -120,7 +120,6 @@ function buyRows(): string {
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
     if (!slot?.unlocked) continue;
-    rows.push(buyRow(BACKGROUND, { sim, slot }, sim.name));
     for (const def of sim.constants) rows.push(buyRow(CONSTANT, { sim, slot, def }, `${sim.name} ${def.name}`));
   }
   return `<table><tr><th>Purchasable</th><th>Level</th><th>Now</th></tr>${rows.join('')}</table>`;
@@ -134,6 +133,7 @@ function gateRows(): string {
     if (!state.universes[sim.id]?.unlocked) continue;
     row('gate:expose', sim.name, exposeCheck(state, sim.id).missing);
     row('gate:refactor', sim.name, refactorProblem(state, sim.id));
+    row('gate:background', sim.name, firstMissing(BACKGROUND_GATE.requires, state, { sim, slot: state.universes[sim.id]! }));
   }
   row('gate:reflect', 'God', canReflect(state) ? null : 'needs more complexity');
   return `<table><tr><th>Gate</th><th>Now</th></tr>${rows.join('')}</table>`;

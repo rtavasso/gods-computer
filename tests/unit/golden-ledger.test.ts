@@ -151,7 +151,7 @@ describe('golden ledgers', () => {
       dispatch(s, { type: 'pipe', from: 'hello-world', to: 'number-line' });
       dispatch(s, { type: 'pipe', from: 'strata', to: 'momentum' });
       dispatch(s, { type: 'route', universe: 'cooldown', to: 'bin' });
-      for (const id of ['number-line', 'momentum', 'strata']) dispatch(s, { type: 'buyBackground', universe: id });
+      for (const id of ['number-line', 'momentum', 'strata']) dispatch(s, { type: 'setBackground', universe: id, on: true });
       runInBackground(s, 'hello-world');
       runInBackground(s, 'cooldown');
       s.universes['momentum']!.corrupted = 12;

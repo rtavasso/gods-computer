@@ -21,7 +21,7 @@ import { CAL_MIN_TAPS, CAL_TAPS, bandOpen, calibratedOffset, clearedIn, complexi
 import type { SongEvent } from './song.sim.ts';
 import type { Chart } from './chart.sim.ts';
 import { GREY, INK, PAPER, RED, RED_TEXT, backArrow, spineText, calibrationLedger, histogramLine, paperGrain, pressMarks, scoreStrip, setlistRuler, starMark, starSticks } from './art.ts';
-import { canSet, drawGlyphs, glyphSvg, measure } from './glyphs.ts';
+import { BASE_WEIGHT, canSet, drawGlyphs, glyphSvg, measure, type SetOptions } from './glyphs.ts';
 
 const FAINT = 'rgba(18,18,18,0.12)';
 const SANS = '"Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Liberation Sans", system-ui, sans-serif';
@@ -221,11 +221,66 @@ function keyIndex(code: string): number {
   return 2 + (h % 38);
 }
 
+// Drawn words as bitmaps. Stroking a word's centre lines every frame costs far
+// more than copying it, and most words on the play screen stay the same for
+// seconds, so each is stroked once per size, colour and pixel ratio. Numbers
+// that change with every hit (score, accuracy, combo, the ms early or late)
+// are stroked directly, as they're short and would only fill the cache.
+interface Sprite {
+  canvas: HTMLCanvasElement;
+  pad: number;
+}
+const SPRITE_CAP = 160;
+const sprites = new Map<string, Sprite | null>();
+/** The canvas's pixel ratio for this frame, set by the play screen's draw. */
+let inkScale = 1;
+
+function sprite(text: string, size: number, opts: SetOptions, color: string): Sprite | null {
+  const weight = opts.weight ?? BASE_WEIGHT;
+  // Strokes reach half their weight past the centre lines (more at a mitred
+  // corner), and a few glyphs (Q, Y, the comma) run 16 units below the baseline.
+  const pad = Math.ceil(((weight * 1.2 + 4) * size) / 100) + 2;
+  const w = measure(text, size, opts.tracking);
+  const cw = Math.ceil((w + 2 * pad) * inkScale);
+  const ch = Math.ceil((size * 1.16 + 2 * pad) * inkScale);
+  if (cw <= 0 || ch <= 0 || cw * ch > 4_000_000) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.setTransform(inkScale, 0, 0, inkScale, 0, 0);
+  g.fillStyle = color;
+  drawGlyphs(g, text, pad, pad + size, size, { weight: opts.weight, tracking: opts.tracking });
+  return { canvas, pad };
+}
+
+/** drawGlyphs, copied from a bitmap stroked once. Uses the context's fill colour and alpha. */
+function ink(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, opts: SetOptions = {}): void {
+  const color = String(c.fillStyle);
+  const key = `${text}|${size.toFixed(2)}|${opts.weight ?? ''}|${opts.tracking ?? ''}|${color}|${inkScale}`;
+  let sp = sprites.get(key);
+  if (sp === undefined) {
+    sp = sprite(text, size, opts, color);
+    if (sprites.size >= SPRITE_CAP) sprites.delete(sprites.keys().next().value!);
+  } else sprites.delete(key);
+  sprites.set(key, sp);
+  if (!sp) {
+    drawGlyphs(c, text, x, y, size, opts);
+    return;
+  }
+  const w = measure(text, size, opts.tracking);
+  const left = opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x;
+  const px = Math.round((left - sp.pad) * inkScale) / inkScale;
+  const py = Math.round((y - size - sp.pad) * inkScale) / inkScale;
+  c.drawImage(sp.canvas, px, py, sp.canvas.width / inkScale, sp.canvas.height / inkScale);
+}
+
 /** Set `text` in the game's capitals on the canvas, shrunk to fit `maxW`. */
 function fitCaps(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, maxW: number, opts: { tracking?: number; weight?: number } = {}): void {
   const up = text.toUpperCase();
   const w = measure(up, size, opts.tracking);
-  drawGlyphs(c, up, x, y, w > maxW ? (size * maxW) / w : size, opts);
+  ink(c, up, x, y, w > maxW ? (size * maxW) / w : size, opts);
 }
 
 /**
@@ -919,6 +974,7 @@ export default function createNumberLineView(): UniverseView {
     }
     const c = g;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    inkScale = dpr;
     // The paper is the page behind the canvas; the canvas holds only ink.
     c.clearRect(0, 0, W, H);
 
@@ -946,7 +1002,7 @@ export default function createNumberLineView(): UniverseView {
     const big = Math.round(Math.min(W * 0.9, H * (small ? 0.34 : 0.62)));
     c.fillStyle = INK;
     c.globalAlpha = 0.055;
-    drawGlyphs(c, String(run.track + 1).padStart(2, '0'), W + big * 0.06, H + big * 0.16, big, { align: 'right' });
+    ink(c, String(run.track + 1).padStart(2, '0'), W + big * 0.06, H + big * 0.16, big, { align: 'right' });
     c.globalAlpha = 1;
 
     // The line: a heavy rule with an arrowhead, a tick and an integer at each
@@ -968,13 +1024,13 @@ export default function createNumberLineView(): UniverseView {
       const xh = pos(((k - 0.5) * beat) / ahead);
       c.fillRect(Math.round(xh) - 0.5, lineY - 7, 1.5, 14);
       c.fillStyle = GREY;
-      drawGlyphs(c, String(k), x + 0.5, lineY + 22 + label, label, { align: 'center', weight: 15 });
+      ink(c, String(k), x + 0.5, lineY + 22 + label, label, { align: 'center', weight: 15 });
     }
     // Zero: the heavy rule, pulsing on the beat.
     c.fillStyle = INK;
     const zw = 6 + 6 * pulse;
     c.fillRect(Math.round(x0 - zw / 2), lineY - 48, Math.round(zw), 96);
-    drawGlyphs(c, '0', x0, lineY + 58 + (small ? 22 : 28), small ? 22 : 28, { align: 'center' });
+    ink(c, '0', x0, lineY + 58 + (small ? 22 : 28), small ? 22 : 28, { align: 'center' });
 
     // Notes.
     const r = small ? 7 : 9;
@@ -1028,7 +1084,7 @@ export default function createNumberLineView(): UniverseView {
       const bucket = Math.ceil((nt - t) / beat - 1e-6);
       if (bucket >= 1 && bucket !== lastBucket) {
         lastBucket = bucket;
-        drawGlyphs(c, String(bucket), x, lineY - r - 12, numSize, { align: 'center', weight: 18 });
+        ink(c, String(bucket), x, lineY - r - 12, numSize, { align: 'center', weight: 18 });
       }
       c.globalAlpha = 1;
     }
@@ -1055,7 +1111,7 @@ export default function createNumberLineView(): UniverseView {
     const age = (now - wordAt) / 1000;
     if (t < 0 && live) {
       const left = Math.ceil(-t / beat - 1e-6);
-      if (left <= 4) drawGlyphs(c, String(left), wordX, wordY, small ? 40 : 56, { align: 'center' });
+      if (left <= 4) ink(c, String(left), wordX, wordY, small ? 40 : 56, { align: 'center' });
       c.textAlign = 'left';
       const tx = small ? 16 : x0 + 70;
       const ty = wordY - (small ? 70 : 0);
@@ -1064,11 +1120,12 @@ export default function createNumberLineView(): UniverseView {
       fitCaps(c, `Band ${Math.floor(run.track / TRACKS_PER_BAND) + 1} · ${Math.round(info.song.bpm * rate)} bpm${run.practice ? ' · practice, no fail' : ''}`, tx, ty + 22, small ? 9 : 11, room, { tracking: 22 });
       fitCaps(c, 'Tap, or press any key, as each note reaches 0', tx, ty + (small ? 38 : 42), small ? 9 : 11, room, { tracking: 22 });
     } else if (word >= 0 && age < WORD_S) {
-      const k = Math.min(1, age / 0.08);
+      // The word pops in over 80 ms, in four sizes, so each size is drawn once.
+      const k = Math.min(1, Math.floor((age / 0.08) * 4) / 4);
       const size = (small ? 30 : 42) * (1.12 - 0.12 * k);
       c.globalAlpha = age < WORD_S - 0.15 ? 1 : (WORD_S - age) / 0.15;
       c.fillStyle = word === 0 ? RED : word === 3 || word >= 5 ? GREY : INK;
-      drawGlyphs(c, WORDS[word]!.toUpperCase(), wordX, wordY, size * 0.72, { align: 'center' });
+      ink(c, WORDS[word]!.toUpperCase(), wordX, wordY, size * 0.72, { align: 'center' });
       if ((word === 1 || word === 2) && Math.abs(wordErr) >= 1) {
         drawGlyphs(c, `${Math.abs(Math.round(wordErr))} MS ${wordErr < 0 ? 'EARLY' : 'LATE'}`, wordX, wordY + 20, small ? 9 : 10, { align: 'center', tracking: 20 });
       }
@@ -1078,7 +1135,7 @@ export default function createNumberLineView(): UniverseView {
 
     // Resume count.
     if (run.countdown > 0 && !run.paused) {
-      drawGlyphs(c, String(Math.ceil(run.countdown - 1e-6)), W / 2, lineY - (small ? 110 : 130), small ? 72 : 104, { align: 'center' });
+      ink(c, String(Math.ceil(run.countdown - 1e-6)), W / 2, lineY - (small ? 110 : 130), small ? 72 : 104, { align: 'center' });
     }
 
     // Health along the top, a rule with a notch every tenth, clear of the pause button.
@@ -1112,7 +1169,7 @@ export default function createNumberLineView(): UniverseView {
     const comboSize = small ? 40 : 60;
     drawGlyphs(c, String(run.combo), 16, H - (small ? 40 : 50), comboSize, { weight: 16 });
     c.fillStyle = mult >= run.rules.comboCap && mult > 1 ? RED : INK;
-    drawGlyphs(c, `COMBO ×${mult}${mult >= run.rules.comboCap ? ' MAX' : ''}`, 16, H - (small ? 22 : 28), small ? 8 : 9, { tracking: 24 });
+    ink(c, `COMBO ×${mult}${mult >= run.rules.comboCap ? ' MAX' : ''}`, 16, H - (small ? 22 : 28), small ? 8 : 9, { tracking: 24 });
     c.fillStyle = INK;
 
     // The song's form along the bottom: a mark at each section, the part heard in ink.
@@ -1214,6 +1271,7 @@ export default function createNumberLineView(): UniverseView {
       sched = null;
       anchor = null;
       cueKey = -1;
+      sprites.clear();
       root?.remove();
       root = null;
       canvas = null;

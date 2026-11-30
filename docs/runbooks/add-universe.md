@@ -46,4 +46,4 @@ Still frames for the gallery and fixtures for tests: at least first moments, mid
 
 ## Pull request
 
-Open a PR from `universe/<id>` to `main` with what the game is, how to play it on `play.html?u=<id>`, and what's still scaffold. The core session reviews and merges, and keeps `main` green. If you need something from the core (a contract field, a host feature), ask in the PR rather than editing core files.
+Open a PR from `universe/<id>` to `main` with what the game is, how to play it on `play.html?u=<id>`, and what's still scaffold. Open it as a draft as soon as you want CI's eyes on it: every PR run publishes its report, screenshots included, to the branch `ci-report-pr/<your branch>` (`B=ci-report-pr/$(git branch --show-current); git fetch origin +$B:refs/remotes/origin/$B && git worktree add -f /tmp/pr-report origin/$B`), so you can check your own screens and browser-test output before asking for a merge. The core session reviews and merges, and keeps `main` green. If you need something from the core (a contract field, a host feature), ask in the PR rather than editing core files.

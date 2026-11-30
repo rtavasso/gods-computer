@@ -19,7 +19,7 @@ npm run report     # reports/out/index.html: tests, balance chart, screenshots
 
 This sandbox has no Playwright browser and can't download one, so end-to-end tests and screenshots run in GitHub Actions on every push to main (`.github/workflows/ci.yml`). CI deploys the game to GitHub Pages with the review report at `<site>/_ci/` (`_ci/summary.json` for a quick read). Site: https://rtavasso.github.io/gods-computer/
 
-The same report, screenshots included, is force-pushed to the `ci-report` branch on every push to main: `git fetch origin +ci-report:refs/remotes/origin/ci-report`, then `git show origin/ci-report:summary.json` or `git worktree add /tmp/ci-report origin/ci-report` (the explicit refspec matters: in a single-branch clone a plain `git fetch origin ci-report` leaves `origin/ci-report` stale). `gh run view <id> --log` shows test output; artifact downloads are blocked in this sandbox.
+The same report, screenshots included, is force-pushed to the `ci-report` branch on every push to main: `git fetch origin +ci-report:refs/remotes/origin/ci-report`, then `git show origin/ci-report:summary.json` or `git worktree add /tmp/ci-report origin/ci-report` (the explicit refspec matters: in a single-branch clone a plain `git fetch origin ci-report` leaves `origin/ci-report` stale). A pull request from a branch in this repo gets its own report branch, `ci-report-pr/<head branch>` (for example `ci-report-pr/claude/project-thread-ygw5nx`), force-pushed on every PR run and deleted when the PR closes: `B=ci-report-pr/<your branch>; git fetch origin +$B:refs/remotes/origin/$B`. `gh run view <id> --log` shows test output; artifact downloads are blocked in this sandbox.
 
 ## Code map
 

@@ -59,6 +59,10 @@ describe('invariants under random play', () => {
       fc.property(playArb, fc.double({ min: 0, max: 300, noNaN: true }), ({ seed, startCycles, startLines, moves }, more) => {
         const a = play(seed, startCycles, moves, startLines);
         const b = clone(a);
+        // Pause is session state, not saved (a loaded game starts unpaused),
+        // so carry it across as the page would. Assigned directly: a's
+        // universes already heard about the pause, and that is in the save.
+        b.paused = a.paused;
         expect(stateHash(b)).toBe(stateHash(a));
         advance(a, more);
         advance(b, more);

@@ -123,8 +123,7 @@ export function contractSuite(sim: AnySim): void {
 
     // Undeclared constants must change nothing, so god.conf never hides an
     // effect from the player. Played by the first bot where there is one.
-    const legacy = !sim.sharedEffects && 'sharedResponses' in sim;
-    it.skipIf(legacy)('an undeclared shared constant changes nothing in play', () => {
+    it('an undeclared shared constant changes nothing in play', () => {
       const declared = new Set(Object.keys(sim.sharedEffects ?? {}));
       const bot = sim.bots?.[0];
       const final = sim.versions.length;

@@ -29,7 +29,9 @@
 
 <section class="panel" aria-labelledby="hw-h">
   <header><h2 id="hw-h">/dev/hardware</h2><span>the computer</span></header>
-  <div class="body list">
+  <!-- Scrolling panel bodies take focus, so a keyboard can scroll them even when nothing in them is enabled yet (axe: scrollable-region-focusable). -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="body list" tabindex="0" aria-labelledby="hw-h">
     {#each rows as r (r.id)}
       <article class="up">
         <div class="head"><strong>{r.name}</strong><span class="lvl mono">lv {r.level}</span></div>

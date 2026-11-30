@@ -17,7 +17,7 @@ Verified
 - CI green on 0f86b82 (run 46340436616): typecheck, unit and contract tests, balance, Playwright on desktop and phone, deploy.
 
 Next
-- Review and merge the five builders' PRs (Number Line, Momentum, Strata, Cooldown, Tickworld). When Number Line lands, drop the deprecated `sharedResponses` field and the legacy skip in `tests/universes/contract.ts`.
+- Review and merge the five builders' PRs (Number Line, Momentum, Strata, Cooldown, Tickworld).
 - Computer panels wait for Riley's design pass on the idle layer; the build editor should then show respec cost, `sharedEffects` text and `pastStableEdge` warnings.
 - Generic balance across games' bots (`scripts/balance.ts` is still Hello World only).
 

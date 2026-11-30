@@ -13,7 +13,7 @@ import { numberLine } from '../universes/number-line/sim.ts';
 
 // momentum: import { momentum } from '../universes/momentum/sim.ts';
 
-// strata: import { strata } from '../universes/strata/sim.ts';
+import { strata } from '../universes/strata/sim.ts';
 
 // cooldown: import { cooldown } from '../universes/cooldown/sim.ts';
 
@@ -29,7 +29,7 @@ export const UNIVERSES: readonly UniverseSim<any, any>[] = [
 
   // momentum: momentum,
 
-  // strata: strata,
+  strata,
 
   // cooldown: cooldown,
 

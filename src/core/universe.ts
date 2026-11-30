@@ -133,11 +133,6 @@ export interface UniverseSim<S = unknown, A = unknown> {
    * changes nothing.
    */
   sharedEffects?: Readonly<Record<string, SharedEffect>>;
-  /**
-   * @deprecated D-025 replaced response curves with `sharedEffects`; this is
-   * ignored. Kept only until the games on their own branches have moved.
-   */
-  sharedResponses?: unknown;
 
   create(seed: number, version: number): S;
   /**

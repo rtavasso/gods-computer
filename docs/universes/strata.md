@@ -143,9 +143,23 @@ Fine steps of 1/60 s while open (`realtime: { hz: 60 }`). Unattended (background
 
 ## Controls
 
-Keyboard and mouse: A/D or arrows walk, W, Space or Up jump, S or Down climbs down. Hold the left button to mine or attack, right-click to place or use. E opens crafting, Esc closes, 1–0 and the wheel pick a hotbar slot.
+Keyboard and mouse: A/D or arrows walk, W, Space or Up jump, S or Down climbs down. Hold the left button to mine, or to attack a crawler under the pointer. Right-click places what's in hand, or opens a workbench, furnace or chest. E, Tab or I opens the bag (the workbench's recipes when one is near), 1–0 and the wheel pick a hotbar slot, Esc closes a panel or opens the pause menu. The game pauses when its window loses focus.
 
-Touch: ◀ ▶ and jump buttons (at least 44 px), hold on a tile to mine it, tap to place, use or attack. The hotbar and the panels are tappable.
+Touch: ◀ ▶, ▼ and jump buttons of 60 px at the bottom corners, the bag above jump, pause top left; the hotbar is two rows of five under the hearts. Hold a finger on a tile (250 ms) to dig it, dragging to the next; a short tap places, opens, or attacks a crawler within a tile. In panels, tap a slot then another to swap; tap MAKE to craft.
+
+## Look and sound
+
+Everything is drawn on one canvas from art made in code at load: 16 px tiles (shown at 2×, 1.5× on a phone), a pixel font with its own letters, parallax mountains and hills, a sky that turns from day to night with stars and a moon, torchlight that spreads around corners and fades into rock. The interface (hearts, hotbar, panels, buttons, pause menu, pointer) is drawn in the same pixel style; nothing is an HTML control.
+
+Sound is made in code too: digging sounds by material, placing, hits, crafting, and a sparse score that changes with the time of day and the depth (brighter by day, darker at night, lower and slower underground).
+
+## How it was checked (first playable)
+
+- Rules: `tests/universes/strata.test.ts` (spec #1–7) and the shared contract test.
+- Layout: `tests/universes/strata-hud.test.ts`, at seven screen sizes from 360×640 to 1920×1080: everything on screen, no overlaps, targets of 40 px or more, hit-tests agree with the drawing.
+- Browser: `tests/e2e/strata.spec.ts` (CI): keyboard and mouse on desktop, touch on a phone, frame times at 4× CPU throttle (written to `reports/out/strata-perf-<project>.json`).
+- Simulation cost in Node: an ordinary frame takes under 0.05 ms; 900 sand tiles falling at once with their light peak at 3.5 ms a frame (p99 2.1 ms).
+- Screenshots: the five gallery samples (`strata-day`, `strata-cave`, `strata-night`, `strata-craft`, `strata-furnace`) at 360, 820 and 1366 wide.
 
 ## Acceptance checks (from the spec)
 

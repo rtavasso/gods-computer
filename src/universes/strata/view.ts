@@ -2,7 +2,7 @@
 // keys, mouse and touch into actions, and plays sounds made in code. It
 // reads state and sends actions; it never changes state itself.
 import type { UniverseView, ViewApi } from '../view.ts';
-import { makeArt, type Art, type Surface } from './art.ts';
+import { PAL, makeArt, type Art, type Surface } from './art.ts';
 import { cameraTarget, isNightFrac, paintFrame, tileSize } from './frame.ts';
 import {
   hitButton,
@@ -45,6 +45,36 @@ type Gesture =
   | { kind: 'world'; x0: number; y0: number; t0: number; digging: boolean; touch: boolean; button: number }
   | { kind: 'list'; x0: number; y0: number; last: number; moved: boolean; hit: PanelHit | null }
   | { kind: 'none' };
+
+/** The game's own pointer: a pixel cross in the interface's amber, outlined in ink. */
+let cursorUrl: string | null = null;
+function pixelCursor(): string {
+  if (cursorUrl !== null) return cursorUrl;
+  cursorUrl = '';
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 22;
+    const g = c.getContext('2d');
+    if (!g) return cursorUrl;
+    const arms: [number, number, number, number][] = [
+      [10, 0, 2, 8],
+      [10, 14, 2, 8],
+      [0, 10, 8, 2],
+      [14, 10, 8, 2],
+    ];
+    g.fillStyle = PAL.ink;
+    for (const [x, y, w, h] of arms) g.fillRect(x - 1, y - 1, w + 2, h + 2);
+    g.fillRect(9, 9, 4, 4);
+    g.fillStyle = PAL.amber;
+    for (const [x, y, w, h] of arms) g.fillRect(x, y, w, h);
+    g.fillStyle = PAL.text;
+    g.fillRect(10, 10, 2, 2);
+    cursorUrl = `url(${c.toDataURL('image/png')}) 11 11, `;
+  } catch {
+    cursorUrl = '';
+  }
+  return cursorUrl;
+}
 
 export default function strataView(): UniverseView {
   let api: ViewApi | null = null;
@@ -575,7 +605,8 @@ export default function strataView(): UniverseView {
     mount(host, a) {
       api = a;
       canvas = document.createElement('canvas');
-      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:crosshair;image-rendering:pixelated';
+      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;image-rendering:pixelated';
+      canvas.style.cursor = `${pixelCursor()}crosshair`;
       canvas.setAttribute('aria-label', 'Strata: dig, build and light a world of falling sand');
       canvas.tabIndex = 0;
       // For end-to-end tests: where a tile's middle is on the canvas, in CSS px.

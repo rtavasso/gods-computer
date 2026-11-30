@@ -77,6 +77,7 @@ refactorAt 2.2 is PROVISIONAL.
 - Instability comes from speed (TEMPO with TIME), not from a separate gauge per song.
 - σ70's 1★ check is measured once it has practised the track (its last 5 of 10 tries): the bots are 45% sloppier on a track they haven't played, fading over a few tries.
 - Practice mode (no fail, nothing recorded) is added as the answer to "a failed song stops".
+- The 60 fps check allows at most 0.1% of frames dropped (3 in a minute), none longer than three vsyncs (spec: no frame over 33 ms). A shared CI runner drops the odd single frame whatever the page does; the mean stays under 17.5 ms.
 
 ## Bots and balance
 

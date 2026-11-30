@@ -4,7 +4,7 @@
     "v": 1,
     "at": "2026-11-30T01:38:49Z"
   },
-  "title": "God's Computer: three looks",
+  "title": "God's Computer: the computer",
   "launch": {
     "view": "canvas"
   },
@@ -12,97 +12,137 @@
   "boards": {
     "Main.dc.html": {
       "x": 0,
-      "y": 0,
+      "y": 2600,
       "w": 1440,
       "h": 900,
       "title": "Number Line · playing · desktop"
     },
     "universe-desktop-paused.dc.html": {
       "x": 1520,
-      "y": 0,
+      "y": 2600,
       "w": 1440,
       "h": 900,
       "title": "Paused · the one way back"
     },
     "universe-phone.dc.html": {
       "x": 3040,
-      "y": 0,
+      "y": 2600,
       "w": 390,
       "h": 844,
       "title": "Playing · phone"
     },
     "universe-phone-paused.dc.html": {
       "x": 3510,
-      "y": 0,
+      "y": 2600,
       "w": 390,
       "h": 844,
       "title": "Paused · phone"
     },
     "dayzero-desktop.dc.html": {
       "x": 0,
-      "y": 2800,
+      "y": 5400,
       "w": 1440,
       "h": 900,
       "title": "Day Zero · desktop"
     },
     "dayzero-phone-home.dc.html": {
       "x": 1520,
-      "y": 2800,
+      "y": 5400,
       "w": 390,
       "h": 844,
       "title": "Day Zero · phone · after a run"
     },
     "dayzero-phone-config.dc.html": {
       "x": 1990,
-      "y": 2800,
+      "y": 5400,
       "w": 390,
       "h": 844,
       "title": "Day Zero · phone · build.h"
     },
     "bench-desktop.dc.html": {
       "x": 0,
-      "y": 1400,
+      "y": 4000,
       "w": 1440,
       "h": 900,
-      "title": "The Bench · the computer · desktop"
+      "title": "The Bench · desktop"
     },
     "bench-phone-home.dc.html": {
       "x": 1520,
-      "y": 1400,
+      "y": 4000,
       "w": 390,
       "h": 844,
       "title": "The Bench · phone · after a run"
     },
     "bench-phone-config.dc.html": {
       "x": 1990,
-      "y": 1400,
+      "y": 4000,
       "w": 390,
       "h": 844,
-      "title": "The Bench · phone · TIME turned, before recompile"
+      "title": "The Bench · phone · the knobs"
     },
     "scripture-desktop.dc.html": {
       "x": 0,
-      "y": 4200,
+      "y": 6800,
       "w": 1440,
       "h": 900,
       "title": "Scripture · desktop"
     },
     "scripture-phone-home.dc.html": {
       "x": 1520,
-      "y": 4200,
+      "y": 6800,
       "w": 390,
       "h": 844,
       "title": "Scripture · phone · after a reading"
     },
     "scripture-phone-config.dc.html": {
       "x": 1990,
-      "y": 4200,
+      "y": 6800,
       "w": 390,
       "h": 844,
       "title": "Scripture · phone · the laws"
+    },
+    "gc-desktop.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "The computer · desktop · Tab from any game"
+    },
+    "gc-phone.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "The computer · phone"
+    },
+    "gc-phone-unlocks.dc.html": {
+      "x": 1990,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Unlocks, both ways · phone"
+    },
+    "momentum-before.dc.html": {
+      "x": 0,
+      "y": 1300,
+      "w": 1440,
+      "h": 900,
+      "title": "Momentum · track 6 · GRAVITY 1.0"
+    },
+    "momentum-after.dc.html": {
+      "x": 1520,
+      "y": 1300,
+      "w": 1440,
+      "h": 900,
+      "title": "Momentum · track 6 · GRAVITY 0.7"
     }
   },
   "order": [
+    "gc-desktop.dc.html",
+    "gc-phone.dc.html",
+    "gc-phone-unlocks.dc.html",
+    "momentum-before.dc.html",
+    "momentum-after.dc.html",
     "Main.dc.html",
     "universe-desktop-paused.dc.html",
     "universe-phone.dc.html",
@@ -120,59 +160,87 @@
   "notes": {
     "uniTitle": {
       "x": 0,
-      "y": -300,
-      "text": "In a universe: the game gets the whole screen",
+      "y": 2300,
+      "text": "Inside a game: it gets the whole screen",
       "kind": "title1",
       "maxW": 3900
     },
     "uniNote": {
       "x": 3980,
-      "y": 0,
+      "y": 2600,
       "w": 440,
       "fill": "blue",
-      "text": "Number Line in the look its spec gives it: Swiss print, black ink, one red for Perfect, notes as numerals counting down to 0. The dashed 4 is a ghost note from ENTROPY.\n\nNothing from the computer is on screen while you play: no cycles, no complexity, no log, no pop-ups. The game draws everything, with its own pause button.\n\nThe only way back is its pause menu (Esc, or the pause button on a phone): Back to God's Computer. What the run earned waits on the computer."
+      "text": "Number Line in the look its spec gives it: Swiss print, black ink, one red for Perfect, notes as numerals counting down to 0. The dashed 4 is a ghost note from ENTROPY.\n\nNothing from the computer is on screen while you play. Tab, or the pause button on a phone, flips to the computer at any moment; the game freezes and picks up where it was when you come back."
     },
     "dzTitle": {
       "x": 0,
-      "y": 2500,
+      "y": 5100,
       "text": "Set aside: Day Zero",
       "kind": "title1",
       "maxW": 2380
     },
     "dzNote": {
       "x": 2460,
-      "y": 2800,
+      "y": 5400,
       "w": 440,
       "fill": "gray",
-      "text": "Set aside after round 2, when the Bench was picked as closest. Kept for reference.\n\nThese boards still show the old per-universe multipliers and the stand-in universes, which the Bench row replaces."
+      "text": "Set aside after round 2. Kept for reference.\n\nThese boards still show the old per-universe multipliers and the stand-in universes."
     },
     "bnTitle": {
       "x": 0,
-      "y": 1100,
-      "text": "The Bench, round 3",
+      "y": 3700,
+      "text": "Set aside: The Bench",
       "kind": "title1",
       "maxW": 2380
     },
     "bnNote": {
       "x": 2460,
-      "y": 1400,
+      "y": 4000,
       "w": 440,
-      "fill": "orange",
-      "text": "A machine God soldered by hand. Universes are labelled cartridges; the one you just played is ejected with its readouts. Upgrades are parts on the mainboard, and the log comes out of a receipt printer.\n\nEach global constant is one knob for every universe. Under it, a lamp per universe: green when that game gains, red when it suffers, in its own terms. Slow time reads Number Line's songs cleanly but makes Momentum's physics drag. No multipliers.\n\nThe phone shows TIME turned up before a recompile: Hello, World and Momentum flip to gains, and Number Line goes unstable at its tempo.\n\nThe roster is the specs': Hello, World, Number Line and Momentum written, Strata next, Cooldown and Tickworld sealed."
+      "fill": "gray",
+      "text": "Set aside in round 4, when what you do on the computer changed. Kept for reference.\n\nThese boards still show the old per-universe multipliers and the computer you only reach after a run."
     },
     "scTitle": {
       "x": 0,
-      "y": 3900,
+      "y": 6500,
       "text": "Set aside: Scripture",
       "kind": "title1",
       "maxW": 2380
     },
     "scNote": {
       "x": 2460,
-      "y": 4200,
+      "y": 6800,
       "w": 440,
       "fill": "gray",
-      "text": "Set aside after round 2, when the Bench was picked as closest. Kept for reference.\n\nThese boards still show the old per-universe multipliers and the stand-in universes, which the Bench row replaces."
+      "text": "Set aside after round 2. Kept for reference.\n\nThese boards still show the old per-universe multipliers and the stand-in universes."
+    },
+    "r4Title": {
+      "x": 0,
+      "y": -300,
+      "text": "Round 4: Tab to the computer anytime, one build for every game",
+      "kind": "title1",
+      "maxW": 2380
+    },
+    "r4Note": {
+      "x": 2460,
+      "y": 0,
+      "w": 460,
+      "fill": "orange",
+      "text": "A visit, minute to minute:\n1. Tab out of any game at any moment. It freezes where it is.\n2. Each game's tile says what the build is doing to it right now, in its own terms.\n3. Move a constant. Under each slider, a lane per game marks where that game plays best. Time at +0.5 suits Strata's furnaces but sits outside Number Line's lane, so its songs get faster and harder.\n4. Changing the build costs cycles: 2,000 per 0.1 moved (provisional). Switching to a saved build costs its distance too. You pay when you jump in.\n5. Jump into any game, or Tab back to the one you left.\n\nUnlocks run both ways. Crafting Strata's iron pickaxe lets the computer keep Strata running. A low enough GRAVITY opens Momentum's God routes. Complexity writes new games.\n\nThe computer stays black and white, so the colour on screen belongs to the games."
+    },
+    "moTitle": {
+      "x": 0,
+      "y": 1000,
+      "text": "Jump back in: the same jump under two builds",
+      "kind": "title1",
+      "maxW": 2960
+    },
+    "moNote": {
+      "x": 3040,
+      "y": 1300,
+      "w": 440,
+      "fill": "blue",
+      "text": "Track 6 of Momentum, at the lip before the gap.\n\nAt GRAVITY 1.0 the jump falls short, under the God route, and you take the long way round.\n\nAt 0.7 the same jump clears the gap and the God route sign lights. Speed climbs past 25 m/s, so the world turns warm, as Momentum's spec has it.\n\nNothing from the computer is on screen. The game shows its own g in its HUD."
     }
   },
   "designSystems": []

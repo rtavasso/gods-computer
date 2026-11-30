@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Momentum, track 6, GRAVITY 0.7</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Archivo:wght@400..900&amp;family=Barlow+Condensed:ital,wght@0,500;0,700;1,600;1,800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#141414}
+.gc{position:relative;overflow:hidden;background:#141414;color:#efede8;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:14px;line-height:1.35}
+.gc *{box-sizing:border-box}
+.gc .m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.gc .lab{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9a978f}
+.gc .star{font-family:system-ui,sans-serif}
+.gc button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
+.gc .btn{height:36px;padding:0 14px;border:1px solid #4a4945;background:transparent;color:#efede8;font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.gc .btn.go{background:#efede8;color:#121212;border-color:#efede8}
+.gc .btn .m{font-size:12px;font-weight:600;opacity:.8}
+.gc .btn[disabled]{opacity:.45;cursor:default}
+.gc .top{position:absolute;display:flex;align-items:center;gap:20px;border-bottom:1px solid #2c2c2c}
+.gc .wm{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.gc .wm i{font-style:normal;color:#9a978f;font-weight:500}
+.gc .stat{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.gc .stat b{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;font-size:20px;font-weight:600}
+.gc .stat small{font-size:11px;color:#9a978f;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase}
+.gc .back{display:flex;align-items:center;gap:12px;margin-left:auto;color:#9a978f;font-size:13px}
+.gc .tiles{position:absolute;display:flex;gap:16px}
+.gc .tile{width:228px;display:flex;flex-direction:column;border:1px solid #2c2c2c;background:#1c1c1c}
+.gc .tile.cur{border-color:#8d8a83}
+.gc .tile svg{display:block}
+.gc .tb{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;flex:1}
+.gc .tn{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.gc .tn .sw{width:10px;height:10px;flex:none}
+.gc .ts{font-size:12px;color:#9a978f}
+.gc .te{font-size:13px;line-height:1.4;color:#d9d6cf;flex:1}
+.gc .te b{font-family:'JetBrains Mono',monospace;color:#efede8;margin-right:4px}
+.gc .tile .btn{align-self:stretch}
+.gc .locked{position:absolute;display:flex;gap:28px;font-size:13px;color:#9a978f}
+.gc .locked span b{color:#efede8;font-weight:600}
+.gc .bhead{position:absolute;display:flex;align-items:center;gap:10px}
+.gc .chip{height:30px;padding:0 10px;border:1px solid #3b3a37;background:transparent;font-size:13px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.gc .chip.on{border-color:#efede8;background:#262626}
+.gc .chip .m{font-size:11px;color:#9a978f}
+.gc .chip.no .m{color:#c98b7f}
+.gc .srow{position:absolute;display:flex;gap:16px}
+.gc .sl{width:176px;display:flex;flex-direction:column;gap:2px;flex:none}
+.gc .sn{display:flex;align-items:baseline;justify-content:space-between}
+.gc .sn .nm{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.gc .sn .sv{font-size:24px;font-weight:600}
+.gc .sd{font-size:12px;color:#9a978f;line-height:1.35}
+.gc .sd.chg{color:#efede8}
+.gc .pay{position:absolute;display:flex;align-items:center;gap:14px;border-top:1px solid #2c2c2c;font-size:13px}
+.gc .pay .what{flex:1;color:#d9d6cf}
+.gc .pay .what b{color:#efede8}
+.gc .ul{position:absolute;display:flex;flex-direction:column;gap:10px;border-left:1px solid #2c2c2c}
+.gc .grp{margin:8px 0 0;font-size:14px;font-weight:700;color:#efede8;display:flex;align-items:center;gap:8px}
+.gc .grp .m{font-size:12px;color:#9a978f;font-weight:500}
+.gc .it{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid #2c2c2c;background:#1c1c1c}
+.gc .it.new{border-color:#8d8a83}
+.gc .it .ih{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.gc .it .ih .sw{width:8px;height:8px;flex:none}
+.gc .it .ih .tag{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;padding:2px 6px;border:1px solid currentColor;color:#efede8}
+.gc .it .ih .tag.ok{color:#9a978f}
+.gc .it p{margin:0;font-size:12.5px;color:#cfccc5;line-height:1.4}
+.gc .bar{display:flex;align-items:center;gap:8px;font-size:11px;color:#9a978f}
+.gc .bar i{flex:1;height:4px;background:#2e2e2e;position:relative}
+.gc .bar i u{position:absolute;left:0;top:0;bottom:0;background:#efede8}
+.gc .it .btn{height:30px;font-size:13px;align-self:flex-start}
+.gc .tabs{position:absolute;display:flex;border-top:1px solid #2c2c2c;background:#141414}
+.gc .tabs button{flex:1;border:0;background:transparent;font-size:14px;font-weight:600;color:#9a978f;display:flex;align-items:center;justify-content:center;gap:6px}
+.gc .tabs button.on{color:#efede8;box-shadow:inset 0 2px 0 #efede8}
+.gc .tabs .m{font-size:11px}
+.gc .prow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2c2c2c}
+.gc .prow svg{flex:none;display:block;border:1px solid #2c2c2c}
+.gc .prow .pt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.gc .prow .pt b{font-size:14px}
+.gc .prow .pt span{font-size:12px;color:#cfccc5;line-height:1.35}
+.gc .prow .pt span .m{color:#efede8}
+.gc .prow .btn{height:30px;font-size:12px;padding:0 10px;flex:none}
+.mo{position:relative;overflow:hidden;font-family:'Barlow Condensed',system-ui,sans-serif}
+.mo svg{position:absolute;inset:0;display:block}
+.mo .pause{position:absolute;width:44px;height:44px;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:0}
+.mo .pause i{display:block;width:5px;height:16px}
+
+</style>
+</helmet>
+<div class="mo" style="width:1440px;height:900px;background:#f4e1ca">
+  <svg width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-label="Momentum, track 6, under GRAVITY 0.7: the jump clears the gap onto the God route"><rect width="1440" height="900" fill="#f4e1ca"></rect><polygon points="0,900 0,261 30,295 60,322 90,303 120,319 150,310 180,311 210,368 240,383 270,401 300,408 330,353 360,335 390,322 420,301 450,330 480,317 510,289 540,287 570,253 600,271 630,320 660,337 690,381 720,384 750,353 780,365 810,353 840,359 870,389 900,355 930,332 960,302 990,250 1020,268 1050,285 1080,296 1110,336 1140,319 1170,311 1200,335 1230,334 1260,379 1290,411 1320,389 1350,386 1380,341 1410,300 1440,315 1440,900" fill="#e8c2a1"></polygon><polygon points="0,900 0,443 30,479 60,476 90,487 120,466 150,421 180,416 210,400 240,400 270,424 300,404 330,397 360,396 390,380 420,417 450,448 480,461 510,489 540,467 570,448 600,453 630,435 660,450 690,456 720,421 750,411 780,381 810,362 840,394 870,405 900,428 930,451 960,429 990,437 1020,448 1050,449 1080,487 1110,484 1140,462 1170,450 1200,404 1230,392 1260,406 1290,397 1320,417 1350,412 1380,386 1410,402 1440,404 1440,900" fill="#d29670"></polygon><polygon points="0,900 0,505 30,500 60,512 90,505 120,494 150,516 180,525 210,545 240,568 270,552 300,544 330,532 360,510 390,523 420,521 450,512 480,513 510,486 540,477 570,491 600,495 630,526 660,543 690,534 720,542 750,532 780,529 810,551 840,546 870,545 900,535 930,498 960,491 990,487 1020,485 1050,512 1080,510 1110,506 1140,514 1170,503 1200,522 1230,548 1260,551 1290,566 1320,552 1350,525 1380,523 1410,508 1440,510 1440,900" fill="#9d5c45"></polygon><path d="M180 0V150" stroke="#6b4232" stroke-width="3"></path><circle cx="180" cy="158" r="10" fill="none" stroke="#2c1b16" stroke-width="5"></circle><path d="M1240 0V150" stroke="#6b4232" stroke-width="3"></path><circle cx="1240" cy="158" r="10" fill="none" stroke="#2c1b16" stroke-width="5"></circle><polygon points="0,500 380,610 520,612 600,590 600,800 1440,800 1440,900 0,900" fill="#2c1b16"></polygon><rect x="1000" y="575" width="440" height="37" fill="#2c1b16"></rect><rect x="1240" y="612" width="32" height="188" fill="#2c1b16"></rect><path d="M1330 575V515" stroke="#2c1b16" stroke-width="6"></path><rect x="1232" y="472" width="196" height="46" fill="#d9541f"></rect><text x="1330" y="503" fill="#f4e1ca" font-size="24" font-weight="800" font-style="italic" text-anchor="middle" letter-spacing="1">GOD ROUTE · g ≤ 6.9</text><text x="1420" y="846" fill="#f4e1ca" font-size="20" font-weight="700" font-style="italic" text-anchor="end" opacity=".55">LONG WAY ROUND  ›››</text><path d="M600.0 590.0 L612.3 576.7 L624.6 564.1 L637.0 552.1 L649.3 540.8 L661.6 530.2 L673.9 520.2 L686.2 510.9 L698.5 502.3 L710.9 494.3 L723.2 487.0 L735.5 480.3 L747.8 474.3 L760.1 468.9 L772.4 464.3 L784.8 460.3 L797.1 456.9 L809.4 454.2 L821.7 452.2 L834.0 450.8 L846.4 450.1 L858.7 450.1 L871.0 450.7 L883.3 452.0 L895.6 453.9 L907.9 456.5 L920.3 459.8 L932.6 463.7 L944.9 468.3 L957.2 473.5 L969.5 479.5 L981.9 486.0 L994.2 493.3 L1006.5 501.2 L1018.8 509.7 L1031.1 519.0 L1043.4 528.8 L1055.8 539.4 L1068.1 550.6 L1080.4 562.5 L1092.7 575.0" fill="none" stroke="#d9541f" stroke-width="10" stroke-linecap="round" opacity=".35"></path><path d="M600.0 590.0 L612.3 576.7 L624.6 564.1 L637.0 552.1 L649.3 540.8 L661.6 530.2 L673.9 520.2 L686.2 510.9 L698.5 502.3 L710.9 494.3 L723.2 487.0 L735.5 480.3 L747.8 474.3 L760.1 468.9 L772.4 464.3 L784.8 460.3 L797.1 456.9 L809.4 454.2 L821.7 452.2 L834.0 450.8 L846.4 450.1 L858.7 450.1 L871.0 450.7 L883.3 452.0 L895.6 453.9 L907.9 456.5 L920.3 459.8 L932.6 463.7 L944.9 468.3 L957.2 473.5 L969.5 479.5 L981.9 486.0 L994.2 493.3 L1006.5 501.2 L1018.8 509.7 L1031.1 519.0 L1043.4 528.8 L1055.8 539.4 L1068.1 550.6 L1080.4 562.5 L1092.7 575.0" fill="none" stroke="#d9541f" stroke-width="3" stroke-linecap="round"></path><path d="M913 531h120" stroke="#140c0a" stroke-width="3" opacity=".45"></path><path d="M853 545h180" stroke="#140c0a" stroke-width="3" opacity=".45"></path><path d="M943 559h90" stroke="#140c0a" stroke-width="3" opacity=".45"></path><path d="M963 517h70" stroke="#140c0a" stroke-width="3" opacity=".45"></path><path d="M1086.7 557.0L1106.7 537.0" stroke="#140c0a" stroke-width="11.0" stroke-linecap="round"></path><path d="M1086.7 557.0L1066.7 567.0L1052.7 573.0" fill="none" stroke="#140c0a" stroke-width="7.0" stroke-linecap="round" stroke-linejoin="round"></path><path d="M1086.7 557.0L1100.7 569.0L1114.7 574.0" fill="none" stroke="#140c0a" stroke-width="7.0" stroke-linecap="round" stroke-linejoin="round"></path><path d="M1104.7 539.0L1088.7 541.0L1074.7 535.0" fill="none" stroke="#140c0a" stroke-width="7.0" stroke-linecap="round" stroke-linejoin="round"></path><path d="M1104.7 539.0L1122.7 543.0L1132.7 551.0" fill="none" stroke="#140c0a" stroke-width="7.0" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="1114.7" cy="525.0" r="9.0" fill="#140c0a"></circle><g font-family="'Barlow Condensed',system-ui,sans-serif"><text x="48" y="58" fill="#140c0a" font-size="18" font-weight="700" letter-spacing="3">TRACK 6 · CUP 1</text><text x="44" y="126" fill="#140c0a" font-size="72" font-weight="800" font-style="italic">0:33.10</text><text x="48" y="162" fill="#d9541f" font-size="28" font-weight="800" font-style="italic">−3.10 · GOLD PACE</text><text x="1300" y="112" fill="#140c0a" font-size="64" font-weight="800" font-style="italic" text-anchor="end">27.4<tspan font-size="26" font-weight="600"> m/s</tspan></text><text x="1300" y="144" fill="#140c0a" font-size="20" font-weight="600" text-anchor="end" opacity=".75">g 6.9 m/s²</text><text x="48" y="872" fill="#f4e1ca" font-size="18" font-weight="600" letter-spacing="2" opacity=".8">GOLD 0:52.5 · SILVER 0:58.0 · BEST 0:57.2</text></g></svg>
+  <button class="pause" type="button" aria-label="Pause" style="right:40px;top:52px;background:#140c0a"><i style="background:#f4e1ca"></i><i style="background:#f4e1ca"></i></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

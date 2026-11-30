@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>God's Computer, phone: unlocks both ways</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Archivo:wght@400..900&amp;family=Barlow+Condensed:ital,wght@0,500;0,700;1,600;1,800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#141414}
+.gc{position:relative;overflow:hidden;background:#141414;color:#efede8;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:14px;line-height:1.35}
+.gc *{box-sizing:border-box}
+.gc .m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.gc .lab{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9a978f}
+.gc .star{font-family:system-ui,sans-serif}
+.gc button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
+.gc .btn{height:36px;padding:0 14px;border:1px solid #4a4945;background:transparent;color:#efede8;font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.gc .btn.go{background:#efede8;color:#121212;border-color:#efede8}
+.gc .btn .m{font-size:12px;font-weight:600;opacity:.8}
+.gc .btn[disabled]{opacity:.45;cursor:default}
+.gc .top{position:absolute;display:flex;align-items:center;gap:20px;border-bottom:1px solid #2c2c2c}
+.gc .wm{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.gc .wm i{font-style:normal;color:#9a978f;font-weight:500}
+.gc .stat{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.gc .stat b{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;font-size:20px;font-weight:600}
+.gc .stat small{font-size:11px;color:#9a978f;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase}
+.gc .back{display:flex;align-items:center;gap:12px;margin-left:auto;color:#9a978f;font-size:13px}
+.gc .tiles{position:absolute;display:flex;gap:16px}
+.gc .tile{width:228px;display:flex;flex-direction:column;border:1px solid #2c2c2c;background:#1c1c1c}
+.gc .tile.cur{border-color:#8d8a83}
+.gc .tile svg{display:block}
+.gc .tb{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;flex:1}
+.gc .tn{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.gc .tn .sw{width:10px;height:10px;flex:none}
+.gc .ts{font-size:12px;color:#9a978f}
+.gc .te{font-size:13px;line-height:1.4;color:#d9d6cf;flex:1}
+.gc .te b{font-family:'JetBrains Mono',monospace;color:#efede8;margin-right:4px}
+.gc .tile .btn{align-self:stretch}
+.gc .locked{position:absolute;display:flex;gap:28px;font-size:13px;color:#9a978f}
+.gc .locked span b{color:#efede8;font-weight:600}
+.gc .bhead{position:absolute;display:flex;align-items:center;gap:10px}
+.gc .chip{height:30px;padding:0 10px;border:1px solid #3b3a37;background:transparent;font-size:13px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.gc .chip.on{border-color:#efede8;background:#262626}
+.gc .chip .m{font-size:11px;color:#9a978f}
+.gc .chip.no .m{color:#c98b7f}
+.gc .srow{position:absolute;display:flex;gap:16px}
+.gc .sl{width:176px;display:flex;flex-direction:column;gap:2px;flex:none}
+.gc .sn{display:flex;align-items:baseline;justify-content:space-between}
+.gc .sn .nm{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.gc .sn .sv{font-size:24px;font-weight:600}
+.gc .sd{font-size:12px;color:#9a978f;line-height:1.35}
+.gc .sd.chg{color:#efede8}
+.gc .pay{position:absolute;display:flex;align-items:center;gap:14px;border-top:1px solid #2c2c2c;font-size:13px}
+.gc .pay .what{flex:1;color:#d9d6cf}
+.gc .pay .what b{color:#efede8}
+.gc .ul{position:absolute;display:flex;flex-direction:column;gap:10px;border-left:1px solid #2c2c2c}
+.gc .grp{margin:8px 0 0;font-size:14px;font-weight:700;color:#efede8;display:flex;align-items:center;gap:8px}
+.gc .grp .m{font-size:12px;color:#9a978f;font-weight:500}
+.gc .it{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid #2c2c2c;background:#1c1c1c}
+.gc .it.new{border-color:#8d8a83}
+.gc .it .ih{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.gc .it .ih .sw{width:8px;height:8px;flex:none}
+.gc .it .ih .tag{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;padding:2px 6px;border:1px solid currentColor;color:#efede8}
+.gc .it .ih .tag.ok{color:#9a978f}
+.gc .it p{margin:0;font-size:12.5px;color:#cfccc5;line-height:1.4}
+.gc .bar{display:flex;align-items:center;gap:8px;font-size:11px;color:#9a978f}
+.gc .bar i{flex:1;height:4px;background:#2e2e2e;position:relative}
+.gc .bar i u{position:absolute;left:0;top:0;bottom:0;background:#efede8}
+.gc .it .btn{height:30px;font-size:13px;align-self:flex-start}
+.gc .tabs{position:absolute;display:flex;border-top:1px solid #2c2c2c;background:#141414}
+.gc .tabs button{flex:1;border:0;background:transparent;font-size:14px;font-weight:600;color:#9a978f;display:flex;align-items:center;justify-content:center;gap:6px}
+.gc .tabs button.on{color:#efede8;box-shadow:inset 0 2px 0 #efede8}
+.gc .tabs .m{font-size:11px}
+.gc .prow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2c2c2c}
+.gc .prow svg{flex:none;display:block;border:1px solid #2c2c2c}
+.gc .prow .pt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.gc .prow .pt b{font-size:14px}
+.gc .prow .pt span{font-size:12px;color:#cfccc5;line-height:1.35}
+.gc .prow .pt span .m{color:#efede8}
+.gc .prow .btn{height:30px;font-size:12px;padding:0 10px;flex:none}
+.mo{position:relative;overflow:hidden;font-family:'Barlow Condensed',system-ui,sans-serif}
+.mo svg{position:absolute;inset:0;display:block}
+.mo .pause{position:absolute;width:44px;height:44px;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:0}
+.mo .pause i{display:block;width:5px;height:16px}
+
+</style>
+</helmet>
+<div class="gc" style="width:390px;height:844px">
+<div class="top" style="left:16px;right:16px;top:0;height:56px;gap:12px"><span class="wm" style="font-size:19px">God's Computer</span><span class="stat" style="margin-left:auto"><b style="font-size:15px">342</b><small style="font-size:10px">complexity</small></span><span class="stat"><b style="font-size:15px">18.4K</b><small style="font-size:10px">cycles</small></span></div>
+<div class="ul" style="left:16px;top:64px;width:358px;border-left:0;gap:8px"><h4 class="grp" style="margin-top:4px">Your play unlocks on the computer</h4>
+<div class="it new"><div class="ih"><span class="sw" style="background:#e0a84a"></span>Strata keeps running<span class="tag">NEW</span></div><p>You crafted the iron pickaxe, so Strata's furnaces can smelt while you play something else. Uses 1 of your 2 memory slots.</p><button class="btn" type="button">Turn on</button></div>
+<div class="it"><div class="ih"><span class="sw" style="background:#7fcf8e"></span>Cheaper respecs</div><p>Print 5,000 lines in Hello, World and every build change costs 20% less.</p><div class="bar"><i><u style="width:43%"></u></i><span class="m">2,140 of 5,000</span></div></div>
+<div class="it"><div class="ih"><span class="sw" style="background:#ff5a4f"></span>TIME down to −1.0</div><p>Get an A on any 4<span class="star">★</span> Number Line track. Your best on one so far is B.</p><div class="bar"><i><u style="width:0%"></u></i><span class="m">0 of 1</span></div></div>
+<h4 class="grp" style="margin-top:4px">The computer unlocks in your games</h4>
+<div class="it"><div class="ih"><span class="sw" style="background:#4cc3e0"></span>Momentum's God routes<span class="tag ok">OPEN</span></div><p>Open while GRAVITY is 0.7 or lower. Open under this build.</p></div>
+<div class="it"><div class="ih"><span class="sw" style="background:#4cc3e0"></span>A 12 m grapple</div><p>25K cycles. Opens the swing route on Momentum's cup 2.</p><div class="bar"><i><u style="width:74%"></u></i><span class="m">18.4K of 25K</span></div></div>
+<div class="it"><div class="ih"><span class="sw" style="background:#5e5c57"></span>Cooldown</div><p>God writes his first lane battler at complexity 400.</p><div class="bar"><i><u style="width:86%"></u></i><span class="m">342 of 400</span></div></div></div>
+<div class="tabs" style="left:0;right:0;bottom:0;height:56px"><button type="button">Computer</button><button type="button" class="on">Unlocks <span class="m">1 new</span></button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

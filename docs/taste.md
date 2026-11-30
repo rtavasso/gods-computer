@@ -73,6 +73,13 @@ What it changed (D-026):
 - **The build is felt straight away.** Set the constants on the computer, jump back into any game, and it plays differently.
 - **Unlocks flow both ways** between the games and the idle layer.
 
+**2026-11-30**, two more notes on the idle layer:
+> "A subsystem of the idle game is the optimization of these constants across the games, mayube you need to get a set of constants optimal for 1 game to progress in it and it is at the detriment of another game which becomes harder, not necessarily by just arbitrarily making it harder, but like if time is a factor, a rhythm game is naturalyl harder if its faster while a grinding game benefits from faster time"
+
+> "Respecing shouldn't be free in the idle game, you have to earn enough currency to do it"
+
+What it changed: optimizing the build across games is a core part of the idle layer, with each game's cost coming from its own rules (D-025); changing the build now costs cycles (D-027).
+
 ## From the brief (Riley, 2026-11-29)
 
 - The computer's interface is the brand: it appears in every screenshot, trailer and store page, so it needs a real identity even though its job is menus and numbers.

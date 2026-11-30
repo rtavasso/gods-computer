@@ -11,9 +11,9 @@
 //     another universe, which takes it as a buff instead.
 //  5. A crash leaks corruption downstream (interference).
 //  6. Each universe's best complexity is recorded: God's complexity (D-013).
-import { Decimal, clampNonNegative } from './bignum.ts';
+import { Decimal, clampNonNegative, format } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
-import { COMPUTER_UPGRADES, RECOMPILE_SECONDS, compileMult, cpuRate, memoryFrom, type ComputerUpgradeDef } from './computer.ts';
+import { COMPUTER_UPGRADES, RECOMPILE_SECONDS, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP, compileMult, cpuRate, memoryFrom, type ComputerUpgradeDef } from './computer.ts';
 import { clampShared, isStable, pastEdge, type SharedEffect } from './constants.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, insightFor, refactorMult, thinkingMult } from './meta.ts';
 import { UNIVERSES, universeById } from './registry.ts';
@@ -162,6 +162,29 @@ export function profilerInstalled(state: GameState): boolean {
 
 export function pipesEnabled(state: GameState): boolean {
   return upgradeLevel(state, 'shell') > 0;
+}
+
+/**
+ * What a new build would be from `values` (only unlocked constants change),
+ * the changes in god.conf's words, and what the respec costs (D-027).
+ */
+export function respecPlan(state: GameState, values: Readonly<Record<string, number>>): { next: Record<string, number>; changes: string[]; steps: number; cost: Decimal } {
+  const changes: string[] = [];
+  const next = { ...state.shared };
+  let steps = 0;
+  for (const def of SHARED_CONSTANTS) {
+    const raw = values[def.id];
+    if (raw === undefined || !Number.isFinite(raw) || !sharedUnlocked(state, def.id)) continue;
+    const value = clampShared(def, raw);
+    const was = next[def.id] ?? def.default;
+    if (value !== was) {
+      steps += Math.round(Math.abs(value - was) / def.step);
+      next[def.id] = value;
+      changes.push(`${def.name}=${value}`);
+    }
+  }
+  const perStep = Decimal.max(new Decimal(RESPEC_MIN_PER_STEP), cyclesPerSec(state).mul(RESPEC_SECONDS_PER_STEP));
+  return { next, changes, steps, cost: perStep.mul(steps).ceil() };
 }
 
 /** The shared constants a universe reads, with what each does there (D-025). */
@@ -649,21 +672,13 @@ function apply(state: GameState, action: Action): ActResult {
       return { ok: true };
     }
     case 'setBuild': {
-      const changes: string[] = [];
-      const next = { ...state.shared };
-      for (const def of SHARED_CONSTANTS) {
-        const raw = action.values[def.id];
-        if (raw === undefined || !Number.isFinite(raw) || !sharedUnlocked(state, def.id)) continue;
-        const value = clampShared(def, raw);
-        if (value !== next[def.id]) {
-          next[def.id] = value;
-          changes.push(`${def.name}=${value}`);
-        }
-      }
+      const { next, changes, cost } = respecPlan(state, action.values);
       if (changes.length === 0) return { ok: false, reason: 'unchanged' };
+      if (state.computer.compute.lt(cost)) return { ok: false, reason: 'not enough cycles' };
+      state.computer.compute = state.computer.compute.sub(cost);
       state.shared = next;
       state.recompile = RECOMPILE_SECONDS;
-      commit(state, `recompile /etc/god.conf: ${changes.join(', ')}`);
+      commit(state, `recompile /etc/god.conf: ${changes.join(', ')}  (${format(cost)} cycles)`);
       return { ok: true };
     }
     case 'savePreset': {

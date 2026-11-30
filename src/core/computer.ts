@@ -95,6 +95,15 @@ export const OFFLINE_CAP_SECONDS = 8 * 3600;
 /** Seconds a recompile takes; running universes pause meanwhile. */
 export const RECOMPILE_SECONDS = 8;
 
+/**
+ * A respec costs cycles (D-027, Riley: "Respecing shouldn't be free"): per
+ * step any shared constant moves, this many seconds of the computer's
+ * current income, and never less than RESPEC_MIN_PER_STEP. A small tweak is
+ * cheap; tearing the build up costs minutes of earning. Provisional numbers.
+ */
+export const RESPEC_SECONDS_PER_STEP = 15;
+export const RESPEC_MIN_PER_STEP = 25;
+
 function format1(n: number): string {
   return n >= 100 ? Math.round(n).toLocaleString('en-US') : String(Math.round(n * 100) / 100);
 }

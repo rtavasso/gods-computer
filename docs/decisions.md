@@ -166,6 +166,7 @@ Riley, on the mockups: "The constants having random different multipliers per un
 - The contract test checks that every declared constant exists and that an undeclared one changes nothing in play, so no effect is hidden from the player.
 - Balance and the profiler measure builds by playing (each game's bots and background rates), instead of reading declared curves. What moves a universe's best setting over time (the brief's "Refactor versions, libraries, Reflection") now has to be a change in its rules, such as a version that handles fast time better; Reflection no longer moves anything at random.
 - Hello, World: TIME runs its for loop at 2^TIME (your own keystrokes don't change), stable up to +1; ENTROPY above the default 0.3 garbles characters, which don't count toward the line, stable up to 0.7.
+- Riley, later the same evening: "A subsystem of the idle game is the optimization of these constants across the games, mayube you need to get a set of constants optimal for 1 game to progress in it and it is at the detriment of another game which becomes harder, not necessarily by just arbitrarily making it harder, but like if time is a factor, a rhythm game is naturalyl harder if its faster while a grinding game benefits from faster time". So optimizing the build across games is a core subsystem of the idle layer, and the cost to the other games must come from their own rules, never an added penalty. D-025 already works this way; nothing changed.
 
 ## D-026 In and out of games constantly; unlocks both ways (2026-11-30, Riley; how the shell does it is Duet's)
 
@@ -180,4 +181,12 @@ Unlocks both ways, as the systems stand:
 - Games to idle: each game's output compiles into cycles, and its complexity adds to God's, which unlocks new universes and computer features (D-013, D-014).
 - Idle to games: cycles buy each game's local constants, the build changes its physics, and Refactor opens its next version (new rules and content).
 - Open: richer links (a game milestone unlocking a computer feature, a computer feature unlocking content inside one game) belong to the idle-layer design pass Riley has asked for; the contract will grow a channel for them then rather than guessing now.
+
+## D-027 Changing the build costs cycles (2026-11-30, Riley; the price is Duet's, provisional)
+
+Riley: "Respecing shouldn't be free in the idle game, you have to earn enough currency to do it"
+
+- Changing any shared constant (`setBuild`, and loading a saved preset) costs cycles: for each step any constant moves, 15 seconds of the computer's current income, and never less than 25 cycles a step (`respecPlan` in engine.ts; numbers in computer.ts). A small tweak is cheap; tearing up the whole build costs minutes of earning. Without the cycles, the change is refused and nothing moves.
+- Pricing it by income keeps it meaningful from the first build to the late game without a separate currency. Whether it should be its own currency, or cost something the games produce, is for the idle-layer design pass.
+- The few seconds of recompile (running universes pause) still follow a paid change. Reflection resets the build to its defaults for free.
 

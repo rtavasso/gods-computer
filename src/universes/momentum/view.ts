@@ -17,7 +17,7 @@ import { isOver, newRun, press, runTime, stepRun, type Run } from './race.sim.ts
 import { Follower } from './route.sim.ts';
 import { clockSpeed, rulesFrom, unlocked, type MomentumState } from './sim.ts';
 import type { Track } from './track.sim.ts';
-import { CSS, GLYPH, SegLine, courseSvg, medalBadge as badge, medalIcon, seg, tachCells } from './ui.ts';
+import { CSS, DEFS, GLYPH, SegLine, alpha, courseSvg, medalBadge as badge, medalIcon, seg, tachCells } from './ui.ts';
 
 /** The HUD's tach: cells, and the speed that fills it (m/s). */
 const TACH_CELLS = 24;
@@ -347,7 +347,7 @@ export default function createMomentumView(): UniverseView {
       : `<span class="mo-lock">${GLYPH.lock}Silver on ${trackData(i - 1).name} opens it</span>`;
     return `<button class="mo-track${i === selected ? ' sel' : ''}" data-track="${i}" ${open ? '' : 'disabled aria-disabled="true"'} aria-label="${d.name}${open ? '' : ', locked'}">
       <span class="mo-num">${seg(String(i + 1).padStart(2, '0'))}</span>
-      <span class="mo-tn">${d.name}</span>
+      <span class="mo-tn">${alpha(d.name)}</span>
       <span class="mo-tb">${d.blurb}</span>
       <span class="mo-course">${courseSvg(i)}</span>
       <span class="mo-foot">${foot}</span>
@@ -373,7 +373,7 @@ export default function createMomentumView(): UniverseView {
         'select',
         `<div class="mo-back"><button class="mo-btn alt" data-act="computer">${GLYPH.left}${corner}</button></div>
         <div class="mo-head">
-          <div><h1>Momentum</h1><span class="mo-file">momentum.c · keep your speed</span></div>
+          <div><h1><span class="mo-sr">Momentum</span>${alpha('Momentum', true)}</h1><span class="mo-file">momentum.c · keep your speed</span></div>
           <div class="mo-points"><span class="mo-cap">Medal points <b style="color:var(--chalk)">${points}</b> / 30</span><span class="mo-tach">${tachCells(30, points)}</span></div>
         </div>
         <p class="mo-sub">Silver opens the next track. Gold takes a few tries. Developer is the line God's own bot drew.</p>
@@ -433,7 +433,7 @@ export default function createMomentumView(): UniverseView {
       panel.hidden = false;
     } else if (s.screen === 'race' && menu) {
       panel.innerHTML = `<div class="mo-card" role="dialog" aria-label="Paused">
-        <div class="mo-cap">Track ${s.track + 1} · ${trackData(s.track).name}</div><h2>Paused</h2>
+        <div class="mo-cap">Track ${s.track + 1} · ${trackData(s.track).name}</div><h2><span class="mo-sr">Paused</span>${alpha('Paused', true)}</h2>
         <div class="mo-btns">
           <button class="mo-btn" data-act="resume">Resume<kbd>Esc</kbd></button>
           <button class="mo-btn alt" data-act="restart">Restart<kbd>R</kbd></button>
@@ -443,7 +443,7 @@ export default function createMomentumView(): UniverseView {
       panel.hidden = false;
     } else if (s.screen === 'race' && s.paused) {
       panel.innerHTML = `<div class="mo-card" role="dialog" aria-label="Paused">
-        <div class="mo-cap">${trackData(s.track).name}</div><h2>Paused</h2><p>The race stopped when you looked away. Press a key or tap to carry on.</p>
+        <div class="mo-cap">${trackData(s.track).name}</div><h2><span class="mo-sr">Paused</span>${alpha('Paused', true)}</h2><p>The race stopped when you looked away. Press a key or tap to carry on.</p>
         <div class="mo-btns"><button class="mo-btn" data-act="resume">Carry on</button>
         <button class="mo-btn alt" data-act="restart">Restart<kbd>R</kbd></button></div></div>`;
       panel.hidden = false;
@@ -804,7 +804,7 @@ export default function createMomentumView(): UniverseView {
       const rec = s.records[run.track]!;
       const next = Math.min(DEV, Math.max(BRONZE, rec.medal + 1));
       setHtml('target', `<span class="mo-medal m${next}">${medalIcon(next)}${MEDALS[next]}</span><span>${formatTime(medalTimes(run.track, run.rules)[next]!)}</span>`);
-      const word = (w: string, small = false) => `<span class="mo-word${small ? ' small' : ''}">${w}</span>`;
+      const word = (w: string, small = false) => `<span class="mo-word${small ? ' small' : ''}">${alpha(w, true)}<span class="mo-sr">${w}</span></span>`;
       if (s.hold > 0) setHtml('count', word('Ready', true));
       else setHtml('count', count > 0 ? `${seg(String(Math.ceil(count / HZ)))}<span class="mo-sr">${Math.ceil(count / HZ)}</span>` : rt < 0.6 && rt >= 0 && run.tick > 0 ? word('Go') : '');
     }
@@ -907,6 +907,7 @@ export default function createMomentumView(): UniverseView {
       root.className = 'mo';
       root.setAttribute('data-testid', 'momentum');
       root.innerHTML = `
+        ${DEFS}
         <canvas aria-label="Momentum race" role="img"></canvas>
         <div class="mo-hud" data-k="hud" hidden>
           <div><div class="mo-clock" data-k="clockseg" data-testid="mo-clock"><span class="mo-sr" data-k="clock">0:00.00</span></div><div class="mo-delta" data-k="delta"></div></div>

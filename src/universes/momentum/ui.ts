@@ -23,6 +23,8 @@ export const CSS = `
 .mo-seg { display:block; overflow:visible; }
 .mo-seg .off { fill:currentColor; opacity:.08; }
 .mo-seg .on { fill:currentColor; }
+.mo-heat .on { fill:url(#mo-heat); }
+.mo-alpha { height:1em; width:auto; display:inline-block; vertical-align:-0.12em; }
 .mo-cap { font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); }
 
 /* Slanted plate: the background is skewed, the content stays upright. */
@@ -73,10 +75,9 @@ export const CSS = `
 .mo-key.on { color:var(--ink); } .mo-key.on::before { background:var(--cyan); border-color:var(--cyan); }
 .mo-count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; color:var(--chalk); }
 .mo-count svg { height:min(30vw, 150px); width:auto; filter:drop-shadow(0 6px 0 rgba(0,0,0,.4)); }
-.mo-word { font-size:min(17vw, 104px); font-weight:900; font-style:italic; letter-spacing:.06em; transform:skewX(-${SLANT}deg);
-  background:linear-gradient(180deg, var(--chalk) 30%, var(--amber) 62%, var(--heat)); -webkit-background-clip:text; background-clip:text; color:transparent;
-  filter:drop-shadow(0 6px 0 rgba(0,0,0,.4)); }
-.mo-word.small { font-size:min(11vw, 64px); }
+.mo-word { display:block; height:min(26vw, 132px); filter:drop-shadow(0 6px 0 rgba(0,0,0,.45)); }
+.mo-word.small { height:min(14vw, 76px); }
+.mo-word svg { height:100%; width:auto; }
 .mo-pausebtn { position:absolute; top:10px; left:14px; width:46px; height:40px; appearance:none; border:0; background:none; color:var(--chalk);
   cursor:pointer; isolation:isolate; display:flex; align-items:center; justify-content:center; }
 .mo-pausebtn::before { content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-${SLANT}deg); background:rgba(10,16,32,.55); border:2px solid var(--line); }
@@ -107,7 +108,7 @@ export const CSS = `
   clip-path:polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px));
   box-shadow:inset 0 0 0 1px var(--line); }
 .mo-card::before { content:""; position:absolute; left:0; top:0; width:58%; height:4px; background:linear-gradient(90deg, var(--cyan), var(--amber), var(--heat)); }
-.mo-card h2 { margin:0; font-size:28px; font-weight:900; font-style:italic; letter-spacing:.08em; text-transform:uppercase; }
+.mo-card h2 { margin:6px 0 2px; font-size:34px; line-height:1; font-weight:400; }
 .mo-card p { margin:6px 0; color:#c7d2ee; font-size:13px; line-height:1.5; }
 .mo-card p b { color:var(--chalk); }
 .mo-res-time { height:58px; margin:8px 0 6px; color:var(--chalk); }
@@ -133,8 +134,7 @@ export const CSS = `
     radial-gradient(120% 70% at 80% 0%, #1b2a52 0%, transparent 60%),
     linear-gradient(180deg, #0a1020, #0d1328 60%, #1a1030); }
 .mo-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px 20px; flex-wrap:wrap; margin:0 0 18px 4px; }
-.mo-select h1 { margin:0; font-size:clamp(34px, 7vw, 56px); line-height:.9; font-weight:900; font-style:italic; letter-spacing:.06em; text-transform:uppercase;
-  transform:skewX(-${SLANT / 2}deg); background:linear-gradient(180deg, var(--chalk) 40%, var(--amber) 70%, var(--heat)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.mo-select h1 { margin:0; font-size:clamp(40px, 9vw, 72px); line-height:1; font-weight:400; filter:drop-shadow(0 3px 0 rgba(0,0,0,.5)); }
 .mo-file { display:block; margin-top:6px; font-size:12px; letter-spacing:.12em; color:var(--cyan); }
 .mo-points { display:grid; justify-items:end; gap:4px; }
 .mo-points .mo-tach i { width:9px; height:12px; }
@@ -154,9 +154,10 @@ export const CSS = `
 .mo-num { grid-row:1 / span 2; height:40px; color:var(--cyan); align-self:start; }
 .mo-num svg { height:100%; width:auto; }
 .mo-track:disabled .mo-num { color:var(--faint); }
-.mo-tn { font-size:17px; font-weight:900; font-style:italic; letter-spacing:.06em; text-transform:uppercase; line-height:1.1; }
+.mo-tn { font-size:19px; line-height:1.1; color:var(--chalk); padding-top:2px; }
+.mo-track:disabled .mo-tn { color:var(--dim); }
 .mo-tb { grid-column:2; font-size:12px; line-height:1.4; color:var(--dim); }
-.mo-course { grid-column:1 / span 2; height:46px; margin:4px 0 0; color:#2e4475; }
+.mo-course { grid-column:1 / span 2; height:46px; margin:4px 0 0; color:#1c2a4c; }
 .mo-course svg { width:100%; height:100%; display:block; }
 .mo-course .gnd { fill:currentColor; } .mo-course .edge { fill:none; stroke:var(--cyan); stroke-width:1.2; vector-effect:non-scaling-stroke; opacity:.85; }
 .mo-course .anc { fill:var(--amber); } .mo-course .fin { stroke:var(--heat); stroke-width:2; vector-effect:non-scaling-stroke; }
@@ -298,6 +299,80 @@ export class SegLine {
     void this.pattern;
   }
 }
+
+// ---- the display face: fourteen segments --------------------------------------
+
+const AW = 14; // letter cell
+const AC = AW / 2;
+const AL = T / 2;
+const AR = AW - T / 2;
+function diag(x1: number, y1: number, x2: number, y2: number): string {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const l = Math.sqrt(dx * dx + dy * dy);
+  const nx = (-dy / l) * (T / 2) * 0.9;
+  const ny = (dx / l) * (T / 2) * 0.9;
+  const f = (v: number) => v.toFixed(2);
+  return `${f(x1 + nx)},${f(y1 + ny)} ${f(x2 + nx)},${f(y2 + ny)} ${f(x2 - nx)},${f(y2 - ny)} ${f(x1 - nx)},${f(y1 - ny)}`;
+}
+const IN = T * 0.75 + G; // diagonals start inside the frame's corner
+/** a b c d e f g1 g2 h(TL) i(TC) j(TR) l(BL) m(BC) n(BR) */
+const ASEGS = [
+  hseg(AL + G, AR - G, T / 2),
+  vseg(AR, T / 2 + G, M - G),
+  vseg(AR, M + G, H - T / 2 - G),
+  hseg(AL + G, AR - G, H - T / 2),
+  vseg(AL, M + G, H - T / 2 - G),
+  vseg(AL, T / 2 + G, M - G),
+  hseg(AL + G, AC - G, M),
+  hseg(AC + G, AR - G, M),
+  diag(IN, IN, AC - T * 0.5, M - T * 0.6),
+  vseg(AC, T / 2 + G + 0.4, M - G),
+  diag(AW - IN, IN, AC + T * 0.5, M - T * 0.6),
+  diag(IN, H - IN, AC - T * 0.5, M + T * 0.6),
+  vseg(AC, M + G, H - T / 2 - G - 0.4),
+  diag(AW - IN, H - IN, AC + T * 0.5, M + T * 0.6),
+];
+const A_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g1', 'g2', 'h', 'i', 'j', 'l', 'm', 'n'];
+const A_FONT: Record<string, string> = {
+  A: 'a b c e f g1 g2', B: 'a b c d i m g2', C: 'a d e f', D: 'a b c d i m', E: 'a d e f g1 g2', F: 'a e f g1',
+  G: 'a c d e f g2', H: 'b c e f g1 g2', I: 'a d i m', J: 'b c d e', K: 'e f g1 j n', L: 'd e f', M: 'b c e f h j',
+  N: 'b c e f h n', O: 'a b c d e f', P: 'a b e f g1 g2', Q: 'a b c d e f n', R: 'a b e f g1 g2 n', S: 'a c d f g1 g2',
+  T: 'a i m', U: 'b c d e f', V: 'e f l j', W: 'b c e f l n', X: 'h j l n', Y: 'h j m', Z: 'a d j l',
+  '0': 'a b c d e f j l', '1': 'b c j', '2': 'a b d e g1 g2', '3': 'a b c d g2', '4': 'b c f g1 g2', '5': 'a c d f g1 g2',
+  '6': 'a c d e f g1 g2', '7': 'a b c', '8': 'a b c d e f g1 g2', '9': 'a b c d f g1 g2',
+  '-': 'g1 g2', "'": 'i', '/': 'j l', '+': 'g1 g2 i m', ' ': '',
+};
+const A_BITS: Record<string, number> = {};
+for (const [k, v] of Object.entries(A_FONT)) A_BITS[k] = v ? v.split(' ').reduce((b, n) => b | (1 << A_NAMES.indexOf(n)), 0) : 0;
+
+/**
+ * Words on the fourteen-segment display face (the game's lettering), as SVG
+ * markup. Unlit segments show faintly, as on a real display; `heat` fills
+ * the lit ones with the course's cool-to-hot gradient.
+ */
+export function alpha(text: string, heat = false): string {
+  let x = 0;
+  let body = '';
+  for (const raw of text.toUpperCase()) {
+    if (raw === '.' || raw === ':') {
+      body += cell(raw, x, false);
+      x += SEP;
+      continue;
+    }
+    const bits = A_BITS[raw] ?? 0;
+    if (raw === ' ') {
+      x += AW * 0.6;
+      continue;
+    }
+    body += ASEGS.map((p, i) => (bits & (1 << i) ? `<polygon class="on" points="${p}" transform="translate(${x},0)"/>` : '')).join('');
+    x += AW + 2.4;
+  }
+  return svgFrame(x - 2.4, body).replace('class="mo-seg"', `class="mo-seg mo-alpha${heat ? ' mo-heat' : ''}"`);
+}
+
+/** The gradient the heat lettering uses (once per view). */
+export const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mo-heat" x1="0" y1="0" x2="0" y2="${H}" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="#eef3ff"/><stop offset=".62" stop-color="#ffbe50"/><stop offset="1" stop-color="#ff7440"/></linearGradient></defs></svg>`;
 
 // ---- medals -----------------------------------------------------------------
 

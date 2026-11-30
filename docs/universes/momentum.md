@@ -9,10 +9,11 @@ Status: v1 ("runner", the first playable) on branch `claude/project-thread-hijvb
 - `physics.sim.ts`: the runner at a fixed 120 Hz. Only + − × ÷ and sqrt, so a run replays the same everywhere.
 - `track.sim.ts`: what a track is (one-sided segment chains, anchors, gates, kill plane, guide line) and its compiled form.
 - `race.sim.ts`: one run: countdown, gates and splits, falls and respawns, finish. A run is its track, seed, rules and button changes.
-- `route.sim.ts`: following a recorded line by position (the bots, and medal times under changed physics).
+- `route.sim.ts`: following a recorded line by position (the bots, and medal times under changed physics), with the reflexes an imperfect player has (below).
 - `medals.sim.ts`: tracks as the game loads them, line marks, medal times.
-- `bots.sim.ts`: the four rival bots. `sim.ts`: the universe. `view.ts`, `samples.ts`.
-- `tools/tracks.ts` authors the six tracks; `tools/expert.ts` is the expert beam search; `tools/build-tracks.ts` runs it and writes `tracks/data.ts` (about five minutes; cached per track in the OS temp folder).
+- `bots.sim.ts`: the four rival bots. `sim.ts`: the universe. `view.ts` (canvas and panels), `ui.ts` (the drawn look), `samples.ts`.
+- `tools/tracks.ts` authors the six tracks; `tools/expert.ts` is the expert beam search; `tools/build-tracks.ts` runs it and writes `tracks/data.ts` (about two minutes; cached per track in the OS temp folder).
+- `tools/build-par.ts` races the bots and writes `tracks/par.ts`: each track's medal ratios and the bots' line plans (seconds). Run it after build-tracks, or after changing the bots or the physics.
 
 ## Movement (v1 numbers)
 
@@ -27,7 +28,8 @@ Status: v1 ("runner", the first playable) on branch `claude/project-thread-hijvb
 | Air | 40 m/s² × AIR_CONTROL steering, never past run speed by itself; no drag below 25 m/s, then −0.5 × (v − 25) m/s² |
 | Grapple | hooks the anchor in reach (GRAPPLE_LENGTH, 7 m) that is above and furthest ahead; a swing keeps its energy exactly; holding a direction pumps it (half of air steering); letting go keeps the velocity |
 | Tunnelling | above 40 m/s a wall contact clips through with chance ((v − 40)/40)², drawn from the run's seed |
-| Out of the world | below the kill plane, or 30 m above the track's highest point: respawn at the last checkpoint after 0.6 s |
+| Walls | a wall joined to the floor stops the runner at any speed below tunnelling; the start has a wall behind it |
+| Out of the world | below the kill plane, 30 m above the track's highest point, or 5 m below a pit's lower lip: respawn at the last checkpoint after 0.6 s |
 | Clock | countdown 3 s (1 s on a restart); DNF at 240 s |
 
 ## Constants (paid in cycles; PROVISIONAL costs)
@@ -55,21 +57,46 @@ Six tracks in two cups (the spec's ten come later). Each ships two recorded line
 | 1 | Warm Boot | run, jump gaps, carry speed down slopes | 27.6 s | 52.3 s |
 | 2 | Tech Demo | slope boost, a grapple fling, a chimney wall-jump | 20.7 s | 41.6 s |
 | 3 | Bubble Sort | rolling bubbles: slide down, jump the crests | 28.8 s | 60.9 s |
-| 4 | Pendulum | let go at the bottom of the swing | 22.2 s | 47.0 s |
+| 4 | Pendulum | let go at the bottom of the swing | 26.0 s | 47.0 s |
 | 5 | Call Stack | three chimneys, then one long descent | 26.4 s | 39.7 s |
-| 6 | Skylight | the long line, and a secret ledge for light worlds | see `tracks/data.ts` | |
+| 6 | Skylight | the long line, and a secret ledge for light worlds | 22.3 s | 37.8 s |
 
-Medal times come from the bots under the rules a run is raced with: the perfect follower of the expert line sets the **Developer** time (rounded up to 0.01 s), and **Gold** = Developer × 1.08, **Silver** × 1.25, **Bronze** × 1.55 (PROVISIONAL, tuned so a novice finishes every track slower than Gold ÷ 0.85, and a mid player needs 3 to 8 tries for Gold on Bubble Sort). Silver opens the next track. Medals are sticky.
+The Skylight secret: at GRAVITY 0.5 the search finds the way up onto the skyway (a ledge 3.4 m above the course), and the line runs across it (13.3 s to its end).
+
+Medal times (PROVISIONAL, a deviation from the spec, which has the expert bot set Gold): the perfect follower of the expert line sets the **Developer** time under the rules a run is raced with (rounded up to 0.01 s). The other medals are fixed shares of it per track, measured by racing the bots on 61 seeds (`tools/build-par.ts`, `tracks/par.ts`):
+
+- **Gold**: the time the mid bot beats one race in five (its 20th percentile), so a mid player needs about five tries (the spec's check 10).
+- **Silver**: the mid bot's median.
+- **Bronze**: the novice's median.
+- Silver is at least 5% behind Gold and Bronze 10% behind Silver.
+
+So when God changes the physics the medals move with the developer time. Today, as shares of the developer time:
+
+| Track | Gold | Silver | Bronze |
+|---|---|---|---|
+| Warm Boot | 1.40 | 1.55 | 2.00 |
+| Tech Demo | 1.43 | 1.68 | 2.43 |
+| Bubble Sort | 1.64 | 1.87 | 3.58 |
+| Pendulum | 1.76 | 1.85 | 2.34 |
+| Call Stack | 1.32 | 1.39 | 2.45 |
+| Skylight | 1.30 | 1.37 | 3.06 |
+
+Gold sits at 1.3 to 1.8 times the developer line because the expert line is frame-perfect (it lands on the last centimetre of a lip, then buffers a jump); a player 40 ms late loses that line, not just 40 ms. Silver opens the next track. Medals are sticky.
 
 ## Bots (PROVISIONAL skills)
 
-Route followers: each press fires when the runner passes the spot where the expert pressed, shifted by the bot's lateness.
+Route followers: each press fires when the runner passes the spot where the expert pressed, shifted by the bot's lateness (normal noise around its delay). Imperfect bots also play by feel where a line can't be followed by place:
+
+- **Let go of a swing** at the rope angle where the expert let go (moved on by their lateness), or when the swing tops out.
+- **Pits**: grounded and heading for a pit edge, they look 2 s ahead and jump in the middle of the window that clears it (late by their reaction); falling into one with an anchor in reach, they hook it and swing out.
+- **Chimneys**: climb by wall-jumping when the line has them against a wall.
+- **Line plans**: through the stretches where the safe line is faster at their skill (found per track by build-par), they take it from the start; after two falls in one stretch they take it anyway.
 
 | Bot | Line | Delay | Jitter (σ) | Release error (σ) |
 |---|---|---|---|---|
-| novice | safe | 200 ms | 80 ms | 100 ms |
-| mid | expert | 60 ms | 35 ms | 50 ms |
-| good | expert | 20 ms | 15 ms | 20 ms |
+| novice | safe | 100 ms | 80 ms | 100 ms |
+| mid | expert, with its plan | 40 ms | 35 ms | 50 ms |
+| good | expert, with its plan | 10 ms | 20 ms | 20 ms |
 | perfect | expert | 0 | 0 | 0 |
 
 The view races your best and the novice, mid and good bots as ghosts.
@@ -83,11 +110,13 @@ The view races your best and the novice, mid and good bots as ghosts.
 
 ## Controls
 
-Keyboard: arrows or A/D run, W, Up or Space jump, S, Down or Shift slide, J or mouse grapple, R restart, Esc pause menu. Gamepad: stick or D-pad, A jump, B/RB/RT grapple, X/LB/LT slide. Touch: the runner runs right by itself; Slide, Hook and Jump buttons. The game draws its own pause menu (with the way back to God's Computer).
+Keyboard: arrows or A/D run, W, Up or Space jump, S, Down or Shift slide, J or mouse grapple, R restart, Esc pause menu; on track select, arrows pick and Enter starts. Gamepad: stick or D-pad, A jump, B/RB/RT grapple, X/LB/LT slide. Touch: the runner runs right by itself; Slide, Hook and Jump buttons. The game draws its own pause menu (with the way back to God's Computer).
 
 ## Look and sound
 
 Flat vector silhouettes on a three-layer parallax skyline; the sky and the course's edge light warm from cool blue to orange as speed climbs past about 20 m/s (full at 38); speed lines past 11 m/s; the camera zooms out with speed. Sound is generated in code: blips for jump, wall-jump, hook, landing and checkpoints, and a kick-and-hat pulse whose tempo follows speed (112 to 160 BPM).
+
+Everything around the course is drawn in code too (`ui.ts`), as race telemetry rather than a web page (taste.md, 2026-11-30): plates slanted at the speed lines' 12°, lettering on a fourteen-segment display face and numbers on seven-segment ones (unlit segments show faintly), medals as rank chevrons (one, two, three; Developer a diamond), each track's card art drawn from its own geometry (ground, ledges, anchors, finish), a speed tach from the edge light's cyan to heat, and hexagonal touch pads with drawn glyphs. One monospace face for small text, no browser controls.
 
 ## Not in v1
 

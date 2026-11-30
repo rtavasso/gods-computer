@@ -7,8 +7,10 @@ import { clone, hello, isFiniteDecimal } from '../helpers.ts';
 import { play, playArb, playNoPipesArb } from './arbitraries.ts';
 
 const RUNS = { numRuns: 150 };
+/** Random play now runs every game's rules, and some games are heavy: room on a busy CI runner. */
+const PROPERTY_TIMEOUT = 60_000;
 
-describe('invariants under random play', () => {
+describe('invariants under random play', { timeout: PROPERTY_TIMEOUT }, () => {
   it('resources never go negative, NaN or infinite', () => {
     fc.assert(
       fc.property(playArb, ({ seed, startCycles, startLines, moves }) => {

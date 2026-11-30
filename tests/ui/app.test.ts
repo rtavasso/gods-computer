@@ -159,16 +159,17 @@ describe('App', () => {
     expect(hello(game).chars.toNumber()).toBe(before + 2);
   });
 
-  it('config.h buys and dials constants', () => {
+  it('constants are upgrades on the game’s screen: buy a level, dial it down (D-037)', () => {
     const game = setup('early', 1366, { tab: 'computer' });
     game.state.computer.compute = new Decimal(1e6);
     game.bump();
     flushSync();
     inspect('Hello, World');
     const row = document.querySelector('[data-testid="const-PRINT_SPEED"]')!;
+    expect(row.closest('section')?.textContent).toContain('UPGRADES');
     expect(row.textContent).toContain('#define');
     expect(row.textContent).toContain('PRINT_SPEED');
-    (row.querySelector('button.buy:not(.step)') as HTMLButtonElement).click();
+    (row.querySelector('button[data-act="constant"]') as HTMLButtonElement).click();
     flushSync();
     expect(game.state.universes['hello-world']!.constants.PRINT_SPEED).toEqual({ level: 3, setting: 3 });
     (row.querySelector('[aria-label="Lower PRINT_SPEED"]') as HTMLButtonElement).click();
@@ -339,7 +340,7 @@ describe('the build on the faders (D-027: paid when you jump in)', () => {
 });
 
 describe('the computer, organized (D-034)', () => {
-  it('a cartridge opens one screen: play, output, upgrades and config.h', () => {
+  it('a cartridge opens one screen: play, output, upgrades with its constants', () => {
     const game = setup('earning', 1366, { tab: 'computer' });
     expect(document.querySelector('button[aria-label^="Config for"]')).toBeNull();
     inspect('Hello, World');
@@ -369,6 +370,42 @@ describe('the computer, organized (D-034)', () => {
     expect(dlg.textContent).toContain('EARNING NOW');
     expect(dlg.textContent).toContain('The CPU');
     expect(dlg.textContent).toContain('SPENT ON');
+  });
+
+  it('a game’s screen has its background switch once memory is installed (D-037)', () => {
+    const game = setup('earning', 1366, { tab: 'computer' });
+    inspect('Hello, World');
+    let dlg = document.querySelector('[role="dialog"]')!;
+    expect(dlg.querySelector('[data-testid="background"]')).toBeNull();
+    expect(dlg.textContent).toContain('Add memory, on the computer');
+    game.state.computer.upgrades.memory = 1;
+    game.bump();
+    flushSync();
+    dlg = document.querySelector('[role="dialog"]')!;
+    const sw = dlg.querySelector('[data-testid="background"] button[aria-pressed]') as HTMLButtonElement;
+    expect(sw.getAttribute('aria-pressed')).toBe('false');
+    sw.click();
+    flushSync();
+    expect(game.state.universes['hello-world']!.background).toBe(true);
+    expect(dlg.querySelector('[data-testid="background"]')?.textContent).toContain('memory 1/1');
+    expect(document.querySelector('[data-universe="hello-world"]')?.textContent).toMatch(/PLAYING|BACKGROUND/);
+  });
+
+  it('a game’s screen shows its output milestones as a ladder', () => {
+    setup('earning', 1366, { tab: 'computer' });
+    inspect('Hello, World');
+    const ladder = document.querySelector('[role="dialog"] [role="progressbar"][aria-label^="Milestones"]')!;
+    expect(ladder.getAttribute('aria-valuemax')).toBe('8');
+    expect(ladder.closest('div')?.textContent).toMatch(/milestone \d of 8/);
+  });
+
+  it('with a game open, the grid has one way back into it, and no RESUME', async () => {
+    setup('early');
+    await waitFor('.hw-key');
+    (document.querySelector('[data-testid="to-computer"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(document.body.textContent).not.toContain('RESUME');
+    expect(document.querySelector('[data-testid="back-to-universe"]')?.textContent).toContain('Back to Hello, World');
   });
 
   it('panels appear as they are unlocked: no faders or patch bay before their installs', () => {

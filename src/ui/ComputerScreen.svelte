@@ -2,7 +2,7 @@
   // God's Computer: its own screen (D-024), in the approved round 6 pixel art
   // (design/computer-looks, px2). A cream console with the currencies, the
   // universes (written and still to write), the shared-constant faders and
-  // the big red RESUME; the computer's subsystems on a corkboard; saved
+  // the big red RECOMPILE; the computer's subsystems on a corkboard; saved
   // builds on the desk. Organized by what each thing is (D-034): a universe
   // opens its own screen, and each panel appears once it is unlocked. A
   // universe never shares the screen with it: when one is open, this screen
@@ -104,14 +104,16 @@
     onback();
   }
 
-  function resume(): void {
-    if (game.state.focus) {
-      enter();
-      onback();
-    } else {
-      const why = game.applyDraft();
-      if (why) game.flash('Not enough cycles to recompile.');
-    }
+  /** Back into the open game, compiling the build on the way. */
+  function back(): void {
+    if (!game.state.focus) return;
+    enter();
+    onback();
+  }
+
+  function compile(): void {
+    const why = game.applyDraft();
+    if (why) game.flash('Not enough cycles to recompile.');
   }
 
   const sky = $derived({ w: Math.max(1, Math.ceil(cw / u)), h: Math.max(1, Math.ceil(ch / u)) });
@@ -148,11 +150,13 @@
       <div class="room desktop">
         <main class="console raised">
           {@render strip()}
-          <Bay {game} onopen={(id) => (opened = id)} />
-          <div class="lower" class:bare={!build}>
-            {#if build}<Faders {game} />{/if}
-            <Recompile {game} bare={!build} onresume={resume} />
-          </div>
+          <Bay {game} onopen={(id) => (opened = id)} onback={back} />
+          {#if build}
+            <div class="lower">
+              <Faders {game} />
+              <Recompile {game} oncompile={compile} />
+            </div>
+          {/if}
         </main>
         <aside class="side" aria-label="The computer">
           {@render board()}
@@ -166,10 +170,8 @@
       <div class="room tablet">
         <main class="console raised">
           {@render strip()}
-          <Bay {game} compact onopen={(id) => (opened = id)} />
-          {#if build}<Faders {game} />{/if}
-          <Recompile {game} bare={!build} onresume={resume} />
-          {#if build}<Floppies {game} />{/if}
+          <Bay {game} compact onopen={(id) => (opened = id)} onback={back} />
+          {#if build}<Faders {game} /><Recompile {game} oncompile={compile} /><Floppies {game} />{/if}
         </main>
         <aside class="side" aria-label="The computer">
           {@render board()}
@@ -180,10 +182,8 @@
         <main class="console raised">
           {@render strip()}
           {#if tab === 'computer'}
-            <Bay {game} compact onopen={(id) => (opened = id)} />
-            {#if build}<Faders {game} />{/if}
-            <Recompile {game} bare={!build} onresume={resume} />
-            {#if build}<Floppies {game} />{/if}
+            <Bay {game} compact onopen={(id) => (opened = id)} onback={back} />
+            {#if build}<Faders {game} /><Recompile {game} oncompile={compile} /><Floppies {game} />{/if}
           {:else}
             {@render board()}
           {/if}
@@ -278,9 +278,6 @@
     /* A fixed width, so the panel doesn't shift as its status text changes. */
     grid-template-columns: minmax(0, 1fr) calc(var(--u) * 150px);
     gap: calc(var(--u) * 6px);
-  }
-  .lower.bare {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Desktop: the console and the corkboard stand on a desk that runs the

@@ -31,6 +31,7 @@ import {
   tuneFit,
   visibleParts,
 } from '../../core/engine.ts';
+import { ladderOf } from '../../core/economy/defs.ts';
 import { META_CONSTANTS, REFLECT_AT, insightFor } from '../../core/meta.ts';
 import { PARTS } from '../../core/parts.ts';
 import { UNIVERSES, universeById } from '../../core/registry.ts';
@@ -272,6 +273,9 @@ export interface SheetRow {
   part: string | null;
   /** Written at this complexity, for those not yet written. */
   unlockAt: number;
+  /** Output milestones reached this run, of its ladder (D-036): each adds an equal share. */
+  rungs: number;
+  of: number;
 }
 
 export interface Sheet {
@@ -308,6 +312,8 @@ export function complexitySheet(state: GameState): Sheet {
       own: `${amount(rawComplexity(state, sim.id))}/${format(version.cap)}`,
       part: part && slot.unlocked ? `${part.name}: up to lv ${partCap(state, part)}/${part.maxLevel}` : part ? part.name : null,
       unlockAt: sim.unlock.complexity,
+      rungs: slot.unlocked ? slot.milestones : 0,
+      of: ladderOf(sim).length,
     };
   });
   const next = UNIVERSES.find((u) => !state.universes[u.id]?.unlocked);

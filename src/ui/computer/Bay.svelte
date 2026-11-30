@@ -18,19 +18,23 @@
     game,
     compact = false,
     onopen,
+    onback = () => {},
   }: {
     game: Game;
     /** Phone and tablet: smaller cartridges, stacked over their words. */
     compact?: boolean;
     /** Open a universe's screen. */
     onopen: (id: string) => void;
+    /** Go back into the open game (compiling the build on the faders on the way). */
+    onback?: () => void;
   } = $props();
 
   const view = $derived.by(() => {
     void game.frame;
     const s = game.state;
     const all = tiles(s, pendingBuild(s, game.draft));
-    return { all, any: all.some((t) => t.kind === 'written') };
+    const open = all.find((t) => t.kind === 'written' && t.run === 'open');
+    return { all, any: all.some((t) => t.kind === 'written'), open: open ? { name: open.name, paused: s.paused } : null };
   });
 
   const LAMP: Record<Lamp, string> = { green: '#7dff9a', amber: '#ffc94a', red: '#ff5a4f', off: '#a89a84' };
@@ -48,7 +52,17 @@
   </div>
 {:else}
   <section class="bay well" class:compact aria-labelledby="bay-h">
-    <h2 class="title" id="bay-h"><span class="head">UNIVERSES</span> <span class="hint">open one for its upgrades</span></h2>
+    <div class="titlebar">
+      <h2 class="title" id="bay-h"><span class="head">UNIVERSES</span> <span class="hint">open one for its upgrades</span></h2>
+      {#if view.open}
+        <span class="back">
+          <button class="key gold" type="button" data-testid="back-to-universe" onclick={onback} use:tip={`Go back into ${view.open.name}${view.open.paused ? ', where it is paused' : ''}`}>
+            ▶ Back to {view.open.name}
+          </button>
+          <kbd class="cap" use:tip={'Escape also goes back'}>Esc</kbd>
+        </span>
+      {/if}
+    </div>
     <div class="grid">
       {#each view.all as t (t.id)}
         {#if t.kind === 'written'}
@@ -121,6 +135,30 @@
   }
   .hint {
     color: #a89a84;
+  }
+  .titlebar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--u) * 4px);
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--u) * 4px);
+  }
+  .cap {
+    font: inherit;
+    color: var(--ink);
+    padding: calc(var(--u) * 2px) calc(var(--u) * 5px) calc(var(--u) * 3px);
+    background: var(--paper);
+    box-shadow:
+      0 0 0 var(--px) var(--ink),
+      inset 0 calc(var(--px) * -2) 0 var(--paper-dk);
+  }
+  :global(.gc.phone) .cap {
+    display: none;
   }
   .grid {
     display: grid;

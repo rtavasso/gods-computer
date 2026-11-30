@@ -96,7 +96,6 @@
         if (writeCheck(s, sim.id).ok) programs = true;
         continue;
       }
-      if (!slot.background && c.gte(sim.backgroundCost)) programs = true;
       for (const def of exposedConstants(s, sim.id)) {
         const cs = slot.constants[def.id]!;
         if (cs.level < def.maxLevel && c.gte(constantCost(s, def, cs.level))) config = true;

@@ -13,12 +13,16 @@
 import { Decimal, format } from '../../core/bignum.ts';
 import { SHARED_CONSTANTS } from '../../core/build.ts';
 import { compileMult, isInstall } from '../../core/computer.ts';
+import { isStable } from '../../core/constants.ts';
+import { BACKGROUND_GATE, ladderOf, rungPoints } from '../../core/economy/defs.ts';
+import { firstMissing } from '../../core/economy/kernel.ts';
 import {
   canRefactor,
   constantCost,
   cyclesPerOutput,
   cyclesPerSec,
   cyclesPerSecFromCpu,
+  effectiveLevel,
   exposeCheck,
   exposedConstants,
   godComplexity,
@@ -67,7 +71,7 @@ export const CURRENCY_TIPS = {
 
 // ---------------------------------------------------------------- cards
 
-export type CardKind = 'background' | 'expose' | 'refactor' | 'hardware' | 'part' | 'reflect';
+export type CardKind = 'constant' | 'expose' | 'refactor' | 'hardware' | 'part' | 'reflect' | 'automator';
 
 export interface Card {
   key: string;
@@ -75,6 +79,14 @@ export interface Card {
   universe?: string;
   upgrade?: string;
   part?: string;
+  constant?: string;
+  automator?: string;
+  /** A constant's line in config.h. */
+  define?: { name: string; value: string; unstable: boolean };
+  /** A constant's running level, of the levels bought, set with − and +. */
+  dial?: { setting: number; level: number };
+  /** An on/off switch instead of a button (automators). */
+  toggle?: { on: boolean; label: string };
   /** The pin and the icon's colour. */
   color: string;
   icon: 'clock' | 'loop' | 'quill' | 'sign' | 'chip' | 'lock' | 'gear' | 'mirror' | 'sheet' | 'cable';
@@ -98,57 +110,59 @@ function fmtMinutes(seconds: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }
 
-/** A universe's own upgrades, for its screen: running unopened, the next hidden constant, the next version. */
+/** A constant's value, as config.h would print it. */
+function fmtConst(v: number): string {
+  if (Number.isInteger(v)) return v < 1e6 ? String(v) : format(v);
+  return String(Math.round(v * 100) / 100);
+}
+
+/**
+ * A universe's own upgrades, for its screen, in one list (D-037, Riley: "get
+ * rid of the config upgrade section so it's all regular upgrades"): each
+ * exposed constant, the next hidden one, the next version.
+ */
 export function gameCards(state: GameState, id: string, color: string): Card[] {
   const sim = universeById(id);
   const slot = state.universes[id];
   if (!sim || !slot?.unlocked) return [];
   const c = state.computer.compute;
   const out: Card[] = [];
-  const memUsed = memoryUsed(state);
-  const memTotal = memoryTotal(state);
-  const memory = { at: memTotal > 0 ? memUsed / memTotal : 0, text: `memory ${memUsed}/${memTotal}` };
-  const memTip = 'Memory: how many universes can run in the background at once. RAM, a part, adds more.';
-  if (!slot.background) {
-    const can = c.gte(sim.backgroundCost);
+  const into = pipeInto(state, id);
+  const from = into ? universeById(into.from) : undefined;
+  for (const def of exposedConstants(state, id)) {
+    const cs = slot.constants[def.id]!;
+    const level = effectiveLevel(state, id, def);
+    const value = def.value(level);
+    const show = (v: number) => (def.display ? def.display(v) : fmtConst(v));
+    const maxed = cs.level >= def.maxLevel;
+    const cost = constantCost(state, def, cs.level);
+    const can = !maxed && c.gte(cost);
+    const next = maxed ? null : def.value(cs.level + 1);
+    const notes: string[] = [];
+    if (!isStable(def, value)) notes.push('past the stable range');
+    else if (def.stable) notes.push(`stable ${def.stable.min}–${def.stable.max}`);
+    if (level > cs.setting && from) notes.push(`+${level - cs.setting} from ${from.file.replace(/\.\w+$/, '')}’s stdin`);
     out.push({
-      key: `bg-${id}`,
-      kind: 'background',
+      key: `c-${id}-${def.id}`,
+      kind: 'constant',
       universe: id,
+      constant: def.id,
       color,
-      icon: 'clock',
-      title: 'Run in the background',
-      sub: `Keeps ${sim.name} running when it isn’t open, and while you’re away`,
-      action: { label: `BUY ${format(sim.backgroundCost)}`, enabled: can, tip: `${format(sim.backgroundCost)} cycles, once` },
+      icon: 'sheet',
+      title: def.name,
+      sub: def.description,
+      define: { name: def.name, value: show(value), unstable: !isStable(def, value) },
+      dial: cs.level > 0 ? { setting: cs.setting, level: cs.level } : undefined,
+      progress: maxed ? undefined : { at: cost.gt(0) ? Math.min(1, c.div(cost).toNumber()) : 1, text: `${format(c.min(cost))}/${format(cost)} cycles` },
+      action: maxed
+        ? { label: 'MAX', enabled: false }
+        : {
+            label: `EDIT TO ${show(next!)}`,
+            enabled: can,
+            tip: `${format(cost)} cycles${next !== null && !isStable(def, next) ? ', past the stable range' : ''}`,
+          },
       badge: can ? 'READY' : undefined,
-    });
-  } else if (slot.resident) {
-    out.push({
-      key: `bg-${id}`,
-      kind: 'background',
-      universe: id,
-      color,
-      icon: 'clock',
-      title: 'Runs in the background',
-      sub: 'It keeps running when it isn’t open',
-      action: { label: 'TURN OFF', enabled: true, tip: `Frees ${sim.memory} memory; it then runs only while open` },
-      progress: memory,
-      badge: 'ON',
-      tip: memTip,
-    });
-  } else {
-    const fits = memUsed + sim.memory <= memTotal;
-    out.push({
-      key: `bg-${id}`,
-      kind: 'background',
-      universe: id,
-      color,
-      icon: 'clock',
-      title: 'Run in the background',
-      sub: fits ? `Takes ${sim.memory} memory` : `Needs ${sim.memory} memory: turn another off first`,
-      action: { label: 'TURN ON', enabled: fits },
-      progress: memory,
-      tip: memTip,
+      note: notes.length ? notes.join(' · ') : undefined,
     });
   }
   const ex = exposeCheck(state, id);
@@ -165,7 +179,7 @@ export function gameCards(state: GameState, id: string, color: string): Card[] {
       progress: ex.surfaced
         ? { at: ex.cost.gt(0) ? Math.min(1, c.div(ex.cost).toNumber()) : 1, text: `${format(c.min(ex.cost))}/${format(ex.cost)} cycles` }
         : { at: ex.after > 0 ? Math.min(1, ex.ran / ex.after) : 1, text: `${fmtMinutes(ex.ran)}/${fmtMinutes(ex.after)} run` },
-      action: ex.surfaced ? { label: `EXPOSE ${format(ex.cost)}`, enabled: ex.ok, tip: `${format(ex.cost)} cycles; then its levels are bought in config.h` } : undefined,
+      action: ex.surfaced ? { label: `EXPOSE ${format(ex.cost)}`, enabled: ex.ok, tip: `${format(ex.cost)} cycles; then its levels are bought here` } : undefined,
       badge: ex.ok ? 'READY' : undefined,
       dim: !ex.surfaced,
       tip: ex.surfaced ? undefined : `Or sooner, once ${sim.name} adds ${format(ex.at)} to God’s complexity`,
@@ -195,11 +209,7 @@ export function gameCards(state: GameState, id: string, color: string): Card[] {
 function gameReady(state: GameState, id: string): boolean {
   const slot = state.universes[id];
   if (!slot?.unlocked) return false;
-  if (gameCards(state, id, '').some((c) => c.badge === 'READY')) return true;
-  return exposedConstants(state, id).some((c) => {
-    const cs = slot.constants[c.id]!;
-    return cs.level < c.maxLevel && state.computer.compute.gte(constantCost(state, c, cs.level));
-  });
+  return gameCards(state, id, '').some((c) => c.badge === 'READY');
 }
 
 // ---------------------------------------------------------------- the universes grid
@@ -243,7 +253,7 @@ export interface LockedTile {
 
 export type Tile = WrittenTile | LockedTile;
 
-const RUN_WORDS = { open: 'PLAYING', idle: 'IDLING', off: 'STOPPED' } as const;
+const RUN_WORDS = { open: 'PLAYING', idle: 'BACKGROUND', off: 'STOPPED' } as const;
 export { RUN_WORDS };
 
 /** Where a running universe's output goes, in a few words and in a sentence. */
@@ -251,9 +261,9 @@ function flowOf(state: GameState, id: string): { flow: string; tip: string } {
   const sim = universeById(id)!;
   const slot = state.universes[id]!;
   if (!isRunning(state, slot)) {
-    return slot.background
-      ? { flow: 'switched off', tip: `${sim.name} is set not to run in the background. Turn it back on from its screen.` }
-      : { flow: 'runs while open', tip: `${sim.name} makes nothing unless you play it. Its screen sells running in the background.` };
+    return upgradeLevel(state, 'memory') > 0
+      ? { flow: 'runs while open', tip: `${sim.name} makes nothing unless you play it. Switch on running in the background on its screen.` }
+      : { flow: 'runs while open', tip: `${sim.name} makes nothing unless you play it. Add memory, on the computer, to run games in the background.` };
   }
   const out = outputRate(state, slot);
   const route = routeOf(state, id);
@@ -361,6 +371,10 @@ export interface GameScreen {
   route: { now: 'compiler' | 'bin' | 'pipe'; pipes: boolean; stock: string } | null;
   /** How far it has grown. */
   grows: { line: string; tip: string };
+  /** Its output milestones this run: rungs reached of the ladder, and how far to the next. */
+  rungs: { reached: number; of: number; at: number; line: string; tip: string };
+  /** Running while it isn't open (D-037): a switch once memory is installed, a pointer to memory before. */
+  background: { installed: false; line: string } | { installed: true; on: boolean; fits: boolean; used: number; total: number; size: number } | null;
   cards: Card[];
   /** What it is connected to: the part its material builds, what it writes, god.conf, pipes. */
   links: Link[];
@@ -419,6 +433,34 @@ export function gameScreen(state: GameState, id: string, build: Record<string, n
     }
   }
 
+  const ladder = ladderOf(sim);
+  const made = slot.totalOutput;
+  const reached = slot.milestones;
+  const nextAt = ladder[reached];
+  const prevAt = reached > 0 ? ladder[reached - 1]! : 0;
+  const rungs: GameScreen['rungs'] = {
+    reached,
+    of: ladder.length,
+    at: nextAt === undefined ? 1 : Math.max(0, Math.min(1, made.sub(prevAt).div(nextAt - prevAt).toNumber())),
+    line:
+      nextAt === undefined
+        ? `milestone ${reached} of ${ladder.length}: every one reached this run`
+        : `milestone ${reached} of ${ladder.length}: next at ${format(nextAt)} ${unit} (${amount(made)} this run)`,
+    tip: `Each milestone of ${sim.name}’s output this run adds ${format(rungPoints(sim, 1))} to God’s complexity. They start over when God reflects.`,
+  };
+
+  const memVisible = visibleUpgrades(state).some((u) => u.id === 'memory');
+  const memInstalled = upgradeLevel(state, 'memory') > 0;
+  let background: GameScreen['background'] = null;
+  if (memInstalled && firstMissing(BACKGROUND_GATE.requires, state, { sim, slot }) === null) {
+    const used = memoryUsed(state);
+    const total = memoryTotal(state);
+    const on = slot.background && slot.resident;
+    background = { installed: true, on, fits: on || used + sim.memory <= total, used, total, size: sim.memory };
+  } else if (memVisible) {
+    background = { installed: false, line: `Add memory, on the computer, to keep ${sim.name} running when it isn’t open.` };
+  }
+
   return {
     id,
     name: sim.name,
@@ -426,15 +468,17 @@ export function gameScreen(state: GameState, id: string, build: Record<string, n
     version: slot.version,
     tagline: sim.tagline,
     run,
-    status: run === 'open' ? 'Open: you’re playing it' : run === 'idle' ? 'Running in the background' : slot.background ? 'Switched off' : 'Runs only while it’s open',
+    status: run === 'open' ? 'Open: you’re playing it' : run === 'idle' ? 'Running in the background' : 'Stopped: it runs only while it’s open',
     health: cart.health,
     detail: cart.detail,
     makes: run === 'off' ? { line: `Makes ${unit} while it runs`, tip: flow.tip } : { line: `Makes ${unit}: ${flow.flow}`, tip: flow.tip },
     route: bin ? { now: routeOf(state, id), pipes: pipesEnabled(state), stock: `${amount(materialOf(state, id))} ${unit} in its bin` } : null,
     grows: {
       line: `complexity ${amount(rawComplexity(state, id))}/${format(version.cap)}, adding ${format(Math.floor(slot.peak))} to God’s`,
-      tip: `How far ${sim.name} has grown, in its own measure, up to this version’s cap. Its best this run counts toward God’s complexity.`,
+      tip: `How far ${sim.name} has grown, in its own measure, up to this version’s cap. Refactoring waits on it.`,
     },
+    rungs,
+    background,
     cards: gameCards(state, id, color),
     links,
   };
@@ -470,7 +514,7 @@ export function ledger(state: GameState): Ledger {
     if (!slot?.unlocked) continue;
     const route = routeOf(state, sim.id);
     if (!isRunning(state, slot) || state.recompile > 0) {
-      rows.push({ id: sim.id, name: sim.name, detail: state.recompile > 0 ? 'paused while recompiling' : slot.background ? 'switched off' : 'makes nothing until you play it', rate: '0', off: true });
+      rows.push({ id: sim.id, name: sim.name, detail: state.recompile > 0 ? 'paused while recompiling' : 'makes nothing until you play it', rate: '0', off: true });
       continue;
     }
     const out = outputRate(state, slot);

@@ -131,8 +131,12 @@ export interface UniverseSim<S = unknown, A = unknown> {
   tier: number;
   /** What writing it takes: cycles, and God's complexity. */
   unlock: { cycles: number; complexity: number };
-  /** Cycles to let it keep running when it isn't open, and offline. */
-  backgroundCost: number;
+  /**
+   * @deprecated D-037: running in the background is a free switch once the
+   * computer has memory; nothing reads this any more. Kept optional so older
+   * games still type-check.
+   */
+  backgroundCost?: number;
   /** Memory it takes while running in the background. */
   memory: number;
   /** What this universe outputs to the computer, e.g. "lines". */

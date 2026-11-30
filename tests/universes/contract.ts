@@ -96,7 +96,6 @@ export function contractSuite(sim: AnySim): void {
       expect(Number.isInteger(sim.tier) && sim.tier >= 0).toBe(true);
       expect(sim.unlock.cycles).toBeGreaterThanOrEqual(0);
       expect(sim.unlock.complexity).toBeGreaterThanOrEqual(0);
-      expect(sim.backgroundCost).toBeGreaterThanOrEqual(0);
       expect(Number.isInteger(sim.memory) && sim.memory >= 1).toBe(true);
       expect(sim.cyclesPerOutput).toBeGreaterThan(0);
       expect(Number.isInteger(sim.stateVersion) && sim.stateVersion >= 1).toBe(true);

@@ -4,6 +4,8 @@
   import { icon, pin } from '../px/art.ts';
   import Sprite from '../px/Sprite.svelte';
   import type { Game } from '../game.svelte.ts';
+  import Stepper from '../controls/Stepper.svelte';
+  import Toggle from '../controls/Toggle.svelte';
   import type { Card } from './board.ts';
   import { tip } from './tip.ts';
 
@@ -13,14 +15,12 @@
   let confirming = $state(false);
 
   function act(): void {
-    const s = game.state;
     switch (card.kind) {
-      case 'background': {
-        const slot = s.universes[card.universe!]!;
-        if (!slot.background) game.act({ type: 'buyBackground', universe: card.universe! });
-        else game.act({ type: 'setResident', universe: card.universe!, on: !slot.resident });
+      case 'constant':
+        game.act({ type: 'buyConstant', universe: card.universe!, constant: card.constant! });
         return;
-      }
+      case 'automator':
+        return;
       case 'refactor':
         if (!confirming) {
           confirming = true;
@@ -45,7 +45,7 @@
   }
 </script>
 
-<article class="card" class:ready={card.badge === 'READY'} class:dim={card.dim} data-card={card.key}>
+<article class="card" class:ready={card.badge === 'READY'} class:dim={card.dim} data-card={card.key} data-testid={card.constant ? `const-${card.constant}` : undefined}>
   <span class="pin" aria-hidden="true"><Sprite w={6} h={6} key={card.color} draw={(p) => pin(p, 3, 3, card.color)} /></span>
   <Sprite w={16} h={16} key={`${card.icon}-${card.color}`} draw={(p) => icon(p, 0, 0, card.icon, card.color)} />
   <div class="body">
@@ -54,6 +54,27 @@
       {#if card.badge}<span class="badge" class:on={card.badge === 'ON'}>{card.badge}</span>{/if}
     </div>
     <p class="sub">{card.sub}</p>
+    {#if card.define}
+      <p class="define" class:unstable={card.define.unstable}><span class="kw">#define</span> {card.define.name} <span class="num">{card.define.value}</span></p>
+    {/if}
+    {#if card.dial}
+      <div class="dial" use:tip={'The level it runs at, of the levels bought. Lower it if a higher level hurts.'}>
+        <span class="dim">runs at</span>
+        <Stepper
+          label={card.title}
+          value={card.dial.setting}
+          min={0}
+          max={card.dial.level}
+          format={(v) => `lv ${v}/${card.dial!.level}`}
+          onchange={(v) => game.act({ type: 'setConstant', universe: card.universe!, constant: card.constant!, setting: v })}
+        />
+      </div>
+    {/if}
+    {#if card.toggle}
+      <div class="acts">
+        <Toggle label={card.toggle.label} on={card.toggle.on} onchange={(v) => game.act({ type: 'setAutomator', id: card.automator!, on: v })} />
+      </div>
+    {/if}
     {#if card.action}
       {#if card.kind === 'refactor' && confirming}
         <p class="warn">It starts over from nothing, with its constants reset. It keeps what God learned: ×1.25 output for each refactor.</p>
@@ -62,6 +83,7 @@
         <button
           class="key"
           class:gold={card.action.enabled && card.kind !== 'hardware' && !(card.kind === 'reflect' && card.badge !== 'READY')}
+          data-act={card.kind}
           type="button"
           disabled={!card.action.enabled}
           use:tip={card.action.tip}
@@ -72,10 +94,9 @@
         {#if card.kind === 'refactor' && confirming}
           <button class="key" type="button" onclick={() => (confirming = false)}>Cancel</button>
         {/if}
-        {#if card.progress && card.kind === 'background'}<span class="dim">{card.progress.text}</span>{/if}
       </div>
     {/if}
-    {#if card.progress && !(card.action && card.kind === 'background')}
+    {#if card.progress}
       <div class="meter">
         <span class="bar" role="progressbar" aria-label={`${card.title}: ${card.progress.text}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(card.progress.at * 100)}>
           <i style:width={`${card.progress.at * 100}%`} style:background={card.color}></i>
@@ -163,5 +184,21 @@
   }
   .num {
     white-space: nowrap;
+  }
+  .define {
+    font-family: var(--mono);
+    color: var(--ink);
+  }
+  .define .kw {
+    color: #7a4a0a;
+  }
+  .define.unstable .num {
+    color: #9e2a24;
+  }
+  .dial {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 4px);
+    margin-top: calc(var(--u) * 2px);
   }
 </style>

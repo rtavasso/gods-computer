@@ -1,9 +1,9 @@
 <script lang="ts">
   // The complexity sheet (D-032 §5): what God wants, on graph paper. His
-  // complexity is the best each universe reached this run, plus what he has
-  // wired them into: the computer's parts and its pipes. Each row is one
-  // universe, what it adds against the most it could, and the part its
-  // growth lets you build; the last row is the computer itself.
+  // complexity is the output milestones each universe reached this run
+  // (D-036), plus what he has wired them into: the computer's parts and its
+  // pipes. Each row is one universe, its milestones against all of them,
+  // and the part its growth lets you build; the last row is the computer.
   import { tip } from './tip.ts';
   import { format } from '../../core/bignum.ts';
   import { gameColor } from '../px/kit.ts';
@@ -51,14 +51,14 @@
           <div class="line">
             <strong>{r.name}</strong>
             {#if r.written}
-              <span class="dim">v{r.version} · {r.own} in its own terms</span>
+              <span class="dim">v{r.version} · milestone {r.rungs} of {r.of}</span>
               <span class="num">+{format(Math.floor(r.adds))}/{r.most}</span>
             {:else}
               <span class="dim">written at complexity {format(r.unlockAt)}</span>
               <span class="num">0/{r.most}</span>
             {/if}
           </div>
-          <div class="track thin" role="progressbar" aria-label={`${r.name} adds`} aria-valuemin="0" aria-valuemax={r.most} aria-valuenow={Math.floor(r.adds)}>
+          <div class="track thin rungs" style:--of={r.of} role="progressbar" aria-label={`${r.name} adds`} aria-valuemin="0" aria-valuemax={r.most} aria-valuenow={Math.floor(r.adds)}>
             <i style:width={pct(r.adds, r.most)}></i>
           </div>
           {#if r.part}<p class="dim">{r.part}</p>{/if}
@@ -107,6 +107,14 @@
   }
   .track.thin {
     height: calc(var(--u) * 4px);
+  }
+  /* One notch per milestone. */
+  .track.rungs::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--of) - var(--px)), var(--ink) calc(100% / var(--of) - var(--px)) calc(100% / var(--of)));
+    pointer-events: none;
   }
   .track i {
     display: block;

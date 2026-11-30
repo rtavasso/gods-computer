@@ -42,7 +42,7 @@ test('buying hardware and a constant spends cycles and shows up in git log', asy
   await openConfig(page, 'Hello, World');
   const row = page.getByTestId('const-PRINT_SPEED');
   await expect(row).toContainText('#define');
-  await row.locator('button.buy:not(.step)').click();
+  await row.locator('button[data-act="constant"]').click();
   await expect.poll(() =>
     page.evaluate(() => (window as any).__game.state.universes['hello-world'].constants.PRINT_SPEED.level),
   ).toBe(1);

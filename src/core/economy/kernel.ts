@@ -308,7 +308,7 @@ export interface Purchasable<A = unknown> {
   readonly id: NodeId;
   readonly label: string;
   /** Which store it lives in, for the map and the save. */
-  readonly store: 'upgrades' | 'parts' | 'meta' | 'constants';
+  readonly store: 'upgrades' | 'parts' | 'meta' | 'constants' | 'machine';
   /** Is it shown at all? Hidden things aren't offered; buying one says why. */
   readonly shows: readonly Requirement<A>[];
   /** Checked before the max level, in order. */

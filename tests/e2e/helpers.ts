@@ -63,10 +63,12 @@ export async function backToUniverse(page: Page): Promise<void> {
 }
 
 /** Show one half of the computer screen: the universes or the computer's own parts (tabs on a phone; both on screen elsewhere). */
-export async function openTab(page: Page, name: 'Universes' | 'Computer'): Promise<void> {
+/** Open a panel of the computer screen. Wider than a phone, the corkboard (Computer) is always beside the console. */
+export async function openTab(page: Page, name: 'Universes' | 'Machine' | 'Computer'): Promise<void> {
   await openComputer(page);
-  if (!(await isPhone(page))) return;
-  await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: new RegExp('^' + name) }).click();
+  const panels = page.getByRole('navigation', { name: 'Panels' });
+  if (!(await isPhone(page)) && (name === 'Computer' || (await panels.count()) === 0)) return;
+  await panels.getByRole('button', { name: new RegExp('^' + name) }).click();
 }
 
 /** Open a universe's own screen (its output, upgrades and config.h) from its tile. */

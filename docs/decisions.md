@@ -294,3 +294,16 @@ Riley: "should have to unlock memory or background running and integrate stoppin
 - **One action, `setBackground`,** replaces `buyBackground` and `setResident`; old actions in replays map to it. Gate `gate:background` (memory installed, game written) is on the economy map.
 - **Saves (migration 4):** a game counts as in the background only if it was both bought and resident; any save that had background running gets memory installed for free.
 - **Pacing:** balance targets all pass (greedy reaches background at 166 s). The whole run's first Reflection now comes at about 53 minutes against a 75 to 120 target; it already did (51) before this change, since the tests and prayers of D-036 add income. Not tuned, as Riley asked; the games are stand-ins.
+
+## D-038 The machine has its own panel: a CLOCK key and generator tiers (2026-11-30, Riley asked for it; the mechanics and numbers are Duet's, PROVISIONAL, not tuned)
+
+Riley: "The idle game should have its own susbsytems and screen beyond just a game selector", and asked for clicks and idle generation beyond plain upgrades.
+
+- **A Machine panel** shares the console with the universes (a Universes | Machine tab row wider than a phone; a third bottom tab on a phone). It appears once the first game is written, so the first screen still has one thing to do. ?tab=machine opens it; the old ?tab=hardware does too.
+- **CLOCK** ticks cycles by hand: one press is one second of the CPU, never less than one cycle (`stat:clock`). Presses are counted over every run (`counters.clocks`); a hundred pass a test.
+- **Hardware moved there:** the CPU, the compiler and Add memory are bought on the machine. The corkboard keeps the subsystems (patch bay, parts, god.conf, prayers, tests, Reflection) and starts empty, with the patch bay teased.
+- **Three generator tiers,** each making the one below it: threads compute cycles (2 a second each, times the cycle multiplier), processes spawn threads (0.1 a second each), cores fork processes (0.05 a second each). Each costs cycles, dearer each time (500 ×1.12, 100,000 ×1.18, 200M ×1.25). Each opens at God's complexity from every world together (10, 60, 200), so the games' progress opens the machine's (D-036).
+- **Exact over any step:** rates are fixed within a step and the tiers are integrated in closed form, so time away and big test steps make what small steps would. They keep running during a recompile.
+- **A Reflection clears the tiers** with the rest of the computer. Saves gain `computer.tiers` and `counters.clocks`; older saves load with none (no migration needed).
+- **On the economy map:** sources `tier:*`, stats `stat:threadRate`, `stat:processRate`, `stat:coreRate` and `stat:clock`, generators `gen:clock`, `gen:threads`, `gen:processes` and `gen:cores`, and purchasables `machine:*` in a new store.
+- **Pacing:** the balance bots don't press CLOCK or buy tiers, so every balance target reads as before. A player who uses them goes faster than the targets assume. Not tuned, as Riley asked.

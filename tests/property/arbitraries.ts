@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { SHARED_CONSTANTS } from '../../src/core/build.ts';
 import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
 import { advance, dispatch, newGame, type Action } from '../../src/core/engine.ts';
+import { TIERS } from '../../src/core/machine.ts';
 import { META_CONSTANTS } from '../../src/core/meta.ts';
 import { UNIVERSES } from '../../src/core/registry.ts';
 import type { GameState } from '../../src/core/state.ts';
@@ -53,6 +54,8 @@ const baseActions: fc.Arbitrary<Action>[] = [
   // The computer's systems (D-036): answering prayers, switching automators.
   fc.integer({ min: 0, max: 6 }).map((n): Action => ({ type: 'answer', n })),
   fc.record({ id: fc.constantFrom(...AUTOMATORS.map((a) => a.id)), on: fc.boolean() }).map(({ id, on }): Action => ({ type: 'setAutomator', id, on })),
+  fc.constant<Action>({ type: 'clock' }),
+  fc.constantFrom(...TIERS.map((t) => t.id)).map((id): Action => ({ type: 'buyTier', id })),
 ];
 
 const pipeActions: fc.Arbitrary<Action>[] = [

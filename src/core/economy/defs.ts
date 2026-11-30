@@ -9,6 +9,7 @@ import { Decimal, format } from '../bignum.ts';
 import { SHARED_CONSTANTS } from '../build.ts';
 import { COMPUTER_UPGRADES, OFFLINE_CAP_SECONDS, RECOMPILE_SECONDS, compileMult, cpuRate, faderId, isInstall, type ComputerUpgradeDef, type Unlock } from '../computer.ts';
 import type { LocalConstantDef } from '../constants.ts';
+import { TIERS, tierCost, type TierDef } from '../machine.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, refactorMult, thinkingMult, type MetaConstantDef } from '../meta.ts';
 import { PARTS, awayHours, backgroundMult, busMult, clockMult, coolingMult, memoryFrom, pipeSlots, toolchainMult, type PartDef } from '../parts.ts';
 import { REMEMBERED, exposeBaseCost, knownConstant, knownInstall } from '../progression.ts';
@@ -137,6 +138,7 @@ export const SOURCES: readonly MapNode[] = [
   { kind: 'source', id: 'source:game-rate', label: 'A game’s cycles per output', about: 'What one unit of a game’s output is worth, set by the game.' },
   { kind: 'source', id: 'source:flow', label: 'Pipe flow', about: 'Cycles per second a piped game would have compiled.', reads: ['gen:games', 'stat:cyclesPerOutput'] },
   ...SHARED_CONSTANTS.map((def): MapNode => ({ kind: 'source', id: `shared:${def.id}`, label: def.name, about: `The build’s ${def.name}: read by the games whose rules use it.`, reads: ['conv:respec'] })),
+  ...TIERS.map((def): MapNode => ({ kind: 'source', id: `tier:${def.id}`, label: `${def.name} running`, about: `How many ${def.name.toLowerCase()} run: those bought, and those the tier above made.`, reads: [`machine:${def.id}`] })),
 ];
 
 // ---------------------------------------------------------------- sources
@@ -256,6 +258,17 @@ export const CYCLE_MULT = stat(
 
 export const CPU_RATE = stat('stat:cpuRate', 'CPU cycles/s', 'What the CPU earns each second, whatever else is running.', by('base', 'Overclock CPU', upgrade('cpu'), cpuRate), by('mul', 'cycle multiplier', CYCLE_MULT));
 
+const tierDef = (id: string): TierDef => TIERS.find((t) => t.id === id)!;
+
+/** Cycles one thread computes each second: the cycle multiplier applies, as to every cycle. */
+export const THREAD_RATE = stat('stat:threadRate', 'Cycles per thread', 'What one thread computes each second.', fixed('base', 'a thread', tierDef('threads').rate), by('mul', 'cycle multiplier', CYCLE_MULT));
+/** Threads one process spawns each second. */
+export const PROCESS_RATE = stat('stat:processRate', 'Threads per process', 'Threads one process spawns each second.', fixed('base', 'a process', tierDef('processes').rate));
+/** Processes one core forks each second. */
+export const CORE_RATE = stat('stat:coreRate', 'Processes per core', 'Processes one core forks each second.', fixed('base', 'a core', tierDef('cores').rate));
+/** Cycles one press of CLOCK ticks: a second of the CPU, and never less than one. */
+export const CLOCK_CYCLES = stat('stat:clock', 'Cycles per CLOCK press', 'What one press of the CLOCK key ticks by hand.', by('base', 'a second of the CPU', CPU_RATE), fixed('max', 'at least one', 1));
+
 export const CYCLES_PER_OUTPUT = stat<{ sim: UniverseSim }>(
   'stat:cyclesPerOutput',
   'Cycles per output',
@@ -308,7 +321,7 @@ export const REFACTOR_AT = stat<Refactor>(
   round('ceil'),
 );
 
-export const STATS = [CYCLE_MULT, CPU_RATE, CYCLES_PER_OUTPUT, MEMORY, OFFLINE_CAP, RECOMPILE, PIPE_LIMIT, KNOWLEDGE, OUTPUT_MULT, GRANT, REFACTOR_AT] as const;
+export const STATS = [CYCLE_MULT, CPU_RATE, THREAD_RATE, PROCESS_RATE, CORE_RATE, CLOCK_CYCLES, CYCLES_PER_OUTPUT, MEMORY, OFFLINE_CAP, RECOMPILE, PIPE_LIMIT, KNOWLEDGE, OUTPUT_MULT, GRANT, REFACTOR_AT] as const;
 
 // ---------------------------------------------------------------- purchasables
 
@@ -453,11 +466,29 @@ export const BACKGROUND_GATE = gate<{ sim: UniverseSim; slot: UniverseSlot }>(
   requirement('the game is written', ['gate:write'], (_s, a) => a.slot.unlocked, 'not written yet'),
 );
 
+/** One more of a generator tier, for cycles, once God's complexity opens it. */
+function tierPurchasable(def: TierDef): Purchasable {
+  const price: Cost<Level> = cost(CYCLES, def.name, [], (_s, a) => new Decimal(tierCost(def, a.level)));
+  return {
+    kind: 'purchasable',
+    id: `machine:${def.id}`,
+    label: def.name,
+    store: 'machine',
+    shows: [],
+    gates: [complexityAtLeast(def.opensAt)],
+    caps: [],
+    costs: [price],
+    level: (s) => s.computer.tiers[def.id]?.bought ?? 0,
+    maxLevel: () => Infinity,
+  };
+}
+
 export const UPGRADES: ReadonlyMap<string, Purchasable> = new Map(COMPUTER_UPGRADES.map((d) => [d.id, upgradePurchasable(d)]));
+export const TIER_BUYS: ReadonlyMap<string, Purchasable> = new Map(TIERS.map((d) => [d.id, tierPurchasable(d)]));
 export const PART_BUYS: ReadonlyMap<string, Purchasable> = new Map(PARTS.map((d) => [d.id, partPurchasable(d)]));
 export const META_BUYS: ReadonlyMap<string, Purchasable> = new Map(META_CONSTANTS.map((d) => [d.id, metaPurchasable(d)]));
 
-export const PURCHASABLES: readonly Purchasable<never>[] = [...UPGRADES.values(), ...PART_BUYS.values(), ...META_BUYS.values(), CONSTANT];
+export const PURCHASABLES: readonly Purchasable<never>[] = [...UPGRADES.values(), ...TIER_BUYS.values(), ...PART_BUYS.values(), ...META_BUYS.values(), CONSTANT];
 
 // ---------------------------------------------------------------- paying
 
@@ -703,6 +734,10 @@ export const COMPUTER_TESTS: readonly TestDef[] = [
   ...COMPUTER_UPGRADES.filter(isInstall).map((def) => test(`install:${def.id}`, `installs ${def.name}`, `Install ${def.name}.`, (s) => upgradeLevel(s, def.id) > 0)),
   test('cpu:10', 'overclocks the CPU to 10', 'Overclock the CPU ten times in one run.', (s) => upgradeLevel(s, 'cpu') >= 10),
   test('cpu:25', 'overclocks the CPU to 25', 'Overclock the CPU 25 times in one run.', (s) => upgradeLevel(s, 'cpu') >= 25),
+  test('clock:100', 'presses CLOCK a hundred times', 'Tick cycles by hand a hundred times.', (s) => s.counters.clocks >= 100),
+  test('threads:10', 'runs ten threads', 'Have ten threads running at once.', (s) => (s.computer.tiers.threads?.amount ?? 0) >= 10),
+  test('processes:1', 'starts a process', 'Start a process.', (s) => (s.computer.tiers.processes?.bought ?? 0) >= 1),
+  test('cores:1', 'adds a core', 'Add a core.', (s) => (s.computer.tiers.cores?.bought ?? 0) >= 1),
   test('part', 'builds a part', 'Build any part of the computer.', (s) => PARTS.some((p) => partLevel(s, p.id) > 0)),
   test('parts:all', 'builds every part', 'Have every part built at once.', (s) => PARTS.every((p) => partLevel(s, p.id) > 0)),
   test('pipe', 'pipes one game into another', 'Connect a pipe.', (s) => s.pipes.length > 0),
@@ -722,6 +757,10 @@ export const COMPUTER_TESTS: readonly TestDef[] = [
 
 export const FLOWS: readonly Flow[] = [
   { kind: 'generator', id: 'gen:cpu', label: 'CPU', about: 'Earns cycles every second, whatever is running.', takes: [], makes: [CYCLES], reads: [CPU_RATE.id] },
+  { kind: 'generator', id: 'gen:clock', label: 'CLOCK', about: 'Ticks cycles by hand, one press at a time.', takes: [], makes: [CYCLES], reads: [CLOCK_CYCLES.id] },
+  { kind: 'generator', id: 'gen:threads', label: 'Threads', about: 'Each running thread computes cycles every second.', takes: [], makes: [CYCLES], reads: [THREAD_RATE.id, 'tier:threads'] },
+  { kind: 'generator', id: 'gen:processes', label: 'Processes', about: 'Each running process spawns threads every second.', takes: [], makes: ['tier:threads'], reads: [PROCESS_RATE.id, 'tier:processes'] },
+  { kind: 'generator', id: 'gen:cores', label: 'Cores', about: 'Each core forks processes every second.', takes: [], makes: ['tier:processes'], reads: [CORE_RATE.id, 'tier:cores'] },
   {
     kind: 'generator',
     id: 'gen:games',

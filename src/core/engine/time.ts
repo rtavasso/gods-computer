@@ -7,6 +7,7 @@ import { TICK, simulateUniverse } from '../stepping.ts';
 import type { UniverseContext, UniverseSim } from '../universe.ts';
 import { tickEffects } from '../economy/kernel.ts';
 import { updatePeaks } from './complexity.ts';
+import { stepTiers, threadCyclesPerSec } from './machine.ts';
 import { updateGrants } from './pipes.ts';
 import { runSystems, timeToNextSystem } from './systems.ts';
 import { isRunning, log, materialOf, pipeFrom, routeOf } from './read.ts';
@@ -48,6 +49,8 @@ export function step(state: GameState, dt: number): void {
   const cpu = new Decimal(cyclesPerSecFromCpu(state) * dt);
   state.computer.compute = state.computer.compute.add(cpu);
   state.computer.totalCompute = state.computer.totalCompute.add(cpu);
+  // The machine's tiers run on the computer itself, so a recompile doesn't pause them.
+  stepTiers(state, dt);
 
   let runDt = dt;
   if (state.recompile > 0) {
@@ -124,7 +127,7 @@ export function advance(state: GameState, seconds: number, maxStep = TICK): void
 
 /** Cycles per second at current rates, not counting manual play. */
 export function cyclesPerSec(state: GameState): Decimal {
-  let total = new Decimal(cyclesPerSecFromCpu(state));
+  let total = new Decimal(cyclesPerSecFromCpu(state) + threadCyclesPerSec(state));
   if (state.recompile > 0) return total;
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];

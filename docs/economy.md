@@ -18,6 +18,10 @@ flowchart LR
   end
   subgraph g1["Flows"]
     gen_cpu(("CPU"))
+    gen_clock(("CLOCK"))
+    gen_threads(("Threads"))
+    gen_processes(("Processes"))
+    gen_cores(("Cores"))
     gen_games(("Running games"))
     conv_compiler[("Compiler")]
     conv_bin[("Bin")]
@@ -28,6 +32,10 @@ flowchart LR
   subgraph g2["Stats"]
     stat_cycleMult["Cycle multiplier"]
     stat_cpuRate["CPU cycles/s"]
+    stat_threadRate["Cycles per thread"]
+    stat_processRate["Threads per process"]
+    stat_coreRate["Processes per core"]
+    stat_clock["Cycles per CLOCK press"]
     stat_cyclesPerOutput["Cycles per output"]
     stat_memory["Memory"]
     stat_offlineCap["Time away that counts"]
@@ -51,7 +59,12 @@ flowchart LR
     upgrade_profiler[/"Install a profiler"/]
     upgrade_shell[/"Install /bin/sh"/]
   end
-  subgraph g4["Parts"]
+  subgraph g4["The machine: generator tiers"]
+    machine_threads[/"Threads"/]
+    machine_processes[/"Processes"/]
+    machine_cores[/"Cores"/]
+  end
+  subgraph g5["Parts"]
     part_toolchain[/"Toolchain"/]
     part_clock[/"Clock"/]
     part_bus[/"Bus"/]
@@ -59,7 +72,7 @@ flowchart LR
     part_cooling[/"Cooling"/]
     part_scheduler[/"Scheduler"/]
   end
-  subgraph g5["God’s constants"]
+  subgraph g6["God’s constants"]
     meta_THINKING_SPEED[/"THINKING_SPEED"/]
     meta_PARALLELISM[/"PARALLELISM"/]
     meta_FORESIGHT[/"FORESIGHT"/]
@@ -67,7 +80,7 @@ flowchart LR
     meta_BLUEPRINTS[/"BLUEPRINTS"/]
     meta_INTUITION[/"INTUITION"/]
   end
-  subgraph g6["Each game"]
+  subgraph g7["Each game"]
     source_runTime>"Time this run"]
     source_refactors>"Refactors"]
     source_version>"Version"]
@@ -79,9 +92,12 @@ flowchart LR
     shared_TIME>"TIME"]
     shared_ENTROPY>"ENTROPY"]
     shared_GRAVITY>"GRAVITY"]
+    tier_threads>"Threads running"]
+    tier_processes>"Processes running"]
+    tier_cores>"Cores running"]
     constant[/"A game’s constant"/]
   end
-  subgraph g7["Gates"]
+  subgraph g8["Gates"]
     gate_write{"Write a game"}
     gate_expose{"Expose a constant"}
     gate_refactor{"Refactor a game"}
@@ -91,7 +107,7 @@ flowchart LR
     gate_build{"Set a constant in god.conf"}
     gate_background{"Run a game in the background"}
   end
-  subgraph g8["Systems: milestones, records, events, effects, pools, automators"]
+  subgraph g9["Systems: milestones, records, events, effects, pools, automators"]
     milestone_output>"Output milestones"]
     milestone_tests>"Tests"]
     milestone_reflection_1>"Reflection 1: the CPU remembers"]
@@ -127,6 +143,9 @@ flowchart LR
   conv_respec -.-> shared_TIME
   conv_respec -.-> shared_ENTROPY
   conv_respec -.-> shared_GRAVITY
+  machine_threads -.-> tier_threads
+  machine_processes -.-> tier_processes
+  machine_cores -.-> tier_cores
   gen_games -.-> milestone_output
   gate_write -.-> milestone_tests
   gate_refactor -.-> milestone_tests
@@ -140,6 +159,8 @@ flowchart LR
   effect_blessing -.-> stat_cycleMult
   upgrade_cpu -.-> stat_cpuRate
   stat_cycleMult -.-> stat_cpuRate
+  stat_cycleMult -.-> stat_threadRate
+  stat_cpuRate -.-> stat_clock
   source_game_rate -.-> stat_cyclesPerOutput
   upgrade_compiler -.-> stat_cyclesPerOutput
   stat_cycleMult -.-> stat_cyclesPerOutput
@@ -195,6 +216,12 @@ flowchart LR
   score_written --o upgrade_shell
   currency_cycles ==> upgrade_shell
   reset_reflection -.-> upgrade_shell
+  score_complexity --o machine_threads
+  currency_cycles ==> machine_threads
+  score_complexity --o machine_processes
+  currency_cycles ==> machine_processes
+  score_complexity --o machine_cores
+  currency_cycles ==> machine_cores
   upgrade_workbench --o part_toolchain
   score_written --o part_toolchain
   record_peak --o part_toolchain
@@ -262,6 +289,17 @@ flowchart LR
   gate_write --o gate_background
   gen_cpu --> currency_cycles
   stat_cpuRate -.-> gen_cpu
+  gen_clock --> currency_cycles
+  stat_clock -.-> gen_clock
+  gen_threads --> currency_cycles
+  stat_threadRate -.-> gen_threads
+  tier_threads -.-> gen_threads
+  gen_processes --> tier_threads
+  stat_processRate -.-> gen_processes
+  tier_processes -.-> gen_processes
+  gen_cores --> tier_processes
+  stat_coreRate -.-> gen_cores
+  tier_cores -.-> gen_cores
   gen_games --> currency_output
   stat_outputMult -.-> gen_games
   stat_memory -.-> gen_games
@@ -335,10 +373,17 @@ flowchart LR
 | source | `shared:TIME` | TIME | The build’s TIME: read by the games whose rules use it. |
 | source | `shared:ENTROPY` | ENTROPY | The build’s ENTROPY: read by the games whose rules use it. |
 | source | `shared:GRAVITY` | GRAVITY | The build’s GRAVITY: read by the games whose rules use it. |
+| source | `tier:threads` | Threads running | How many threads run: those bought, and those the tier above made. |
+| source | `tier:processes` | Processes running | How many processes run: those bought, and those the tier above made. |
+| source | `tier:cores` | Cores running | How many cores run: those bought, and those the tier above made. |
 | milestone | `milestone:output` | Output milestones | Rungs of each game’s output this run, ×5 apart; each adds a share of its tier’s complexity. |
 | milestone | `milestone:tests` | Tests | The computer’s own tests and each game’s declared ones; once passed, kept forever. |
 | stat | `stat:cycleMult` | Cycle multiplier | Every cycle the computer earns, from the CPU and compiled. |
 | stat | `stat:cpuRate` | CPU cycles/s | What the CPU earns each second, whatever else is running. |
+| stat | `stat:threadRate` | Cycles per thread | What one thread computes each second. |
+| stat | `stat:processRate` | Threads per process | Threads one process spawns each second. |
+| stat | `stat:coreRate` | Processes per core | Processes one core forks each second. |
+| stat | `stat:clock` | Cycles per CLOCK press | What one press of the CLOCK key ticks by hand. |
 | stat | `stat:cyclesPerOutput` | Cycles per output | Cycles compiled from one unit of a game’s output. |
 | stat | `stat:memory` | Memory | How many games can run in the background. |
 | stat | `stat:offlineCap` | Time away that counts | Seconds of time away the computer catches up on. |
@@ -359,6 +404,9 @@ flowchart LR
 | purchasable | `upgrade:fader:GRAVITY` | The GRAVITY fader | Bought with cycles. |
 | purchasable | `upgrade:profiler` | Install a profiler | Bought with cycles. |
 | purchasable | `upgrade:shell` | Install /bin/sh | Bought with cycles. |
+| purchasable | `machine:threads` | Threads | Bought with cycles. |
+| purchasable | `machine:processes` | Processes | Bought with cycles. |
+| purchasable | `machine:cores` | Cores | Bought with cycles. |
 | purchasable | `part:toolchain` | Toolchain | Bought with cycles and material. |
 | purchasable | `part:clock` | Clock | Bought with cycles and material. |
 | purchasable | `part:bus` | Bus | Bought with cycles and material. |
@@ -381,6 +429,10 @@ flowchart LR
 | gate | `gate:build` | Set a constant in god.conf | god.conf and its fader are installed |
 | gate | `gate:background` | Run a game in the background | memory is installed; the game is written |
 | generator | `gen:cpu` | CPU | Earns cycles every second, whatever is running. |
+| generator | `gen:clock` | CLOCK | Ticks cycles by hand, one press at a time. |
+| generator | `gen:threads` | Threads | Each running thread computes cycles every second. |
+| generator | `gen:processes` | Processes | Each running process spawns threads every second. |
+| generator | `gen:cores` | Cores | Each core forks processes every second. |
 | generator | `gen:games` | Running games | Each game that is open, or running in the background in memory, makes output. |
 | converter | `conv:compiler` | Compiler | Compiles output into cycles (the default cable). |
 | converter | `conv:bin` | Bin | Keeps a game’s output as its material instead. |

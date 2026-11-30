@@ -14,7 +14,7 @@ test('autosaves every 10 s and when the page is hidden', async ({ page }) => {
 });
 
 test('every control is a real button or field, and big enough to tap on a phone', async ({ page }) => {
-  for (const tab of ['', 'computer', 'unlocks']) {
+  for (const tab of ['', 'computer', 'machine', 'unlocks']) {
     await page.goto(`./?sample=early&freeze=1${tab ? `&tab=${tab}` : ''}`);
     await page.waitForTimeout(300);
     // Anything clickable must be keyboard-reachable: no click handlers on divs.

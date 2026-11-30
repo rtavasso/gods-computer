@@ -12,7 +12,7 @@
 //    it is unlocked (the next locked one is teased with what opens it).
 import { Decimal, format } from '../../core/bignum.ts';
 import { SHARED_CONSTANTS } from '../../core/build.ts';
-import { compileMult, isInstall } from '../../core/computer.ts';
+import { compileMult, isInstall, type ComputerUpgradeDef } from '../../core/computer.ts';
 import { isStable } from '../../core/constants.ts';
 import { BACKGROUND_GATE, BLESSING, BLESSING_MULT, PRAYER, REFLECTION_MILESTONES, TEST_BONUS, ladderOf, rungPoints } from '../../core/economy/defs.ts';
 import { firstMissing } from '../../core/economy/kernel.ts';
@@ -50,11 +50,16 @@ import {
   workbenchOpen,
   writeCheck,
   canReflect,
+  threadCyclesPerSec,
+  tierAmount,
+  tierLocked,
+  tierRates,
   AUTOMATORS,
   allTests,
   arrivalText,
   automatorOn,
 } from '../../core/engine.ts';
+import { TIERS } from '../../core/machine.ts';
 import { REFLECT_AT, insightFor, thinkingMult } from '../../core/meta.ts';
 import { PARTS, clockMult } from '../../core/parts.ts';
 import { WRITE_MATERIAL } from '../../core/progression.ts';
@@ -269,7 +274,7 @@ function flowOf(state: GameState, id: string): { flow: string; tip: string } {
   if (!isRunning(state, slot)) {
     return upgradeLevel(state, 'memory') > 0
       ? { flow: 'runs while open', tip: `${sim.name} makes nothing unless you play it. Switch on running in the background on its screen.` }
-      : { flow: 'runs while open', tip: `${sim.name} makes nothing unless you play it. Add memory, on the computer, to run games in the background.` };
+      : { flow: 'runs while open', tip: `${sim.name} makes nothing unless you play it. Add memory, on the machine, to run games in the background.` };
   }
   const out = outputRate(state, slot);
   const route = routeOf(state, id);
@@ -464,7 +469,7 @@ export function gameScreen(state: GameState, id: string, build: Record<string, n
     const on = slot.background && slot.resident;
     background = { installed: true, on, fits: on || used + sim.memory <= total, used, total, size: sim.memory };
   } else if (memVisible) {
-    background = { installed: false, line: `Add memory, on the computer, to keep ${sim.name} running when it isn’t open.` };
+    background = { installed: false, line: `Add memory, on the machine, to keep ${sim.name} running when it isn’t open.` };
   }
 
   return {
@@ -515,6 +520,10 @@ export function ledger(state: GameState): Ledger {
   const rows: LedgerRow[] = [];
   const cpuLevel = upgradeLevel(state, 'cpu');
   rows.push({ id: 'cpu', name: 'The CPU', detail: `Overclock lv ${cpuLevel}: makes cycles on its own`, rate: `+${amount(cyclesPerSecFromCpu(state))}/s`, off: false });
+  const threads = tierAmount(state, 'threads');
+  if (threads > 0) {
+    rows.push({ id: 'threads', name: 'Threads', detail: `${amount(Math.floor(threads))} running × ${amount(tierRates(state).r1)} cycles each`, rate: `+${amount(threadCyclesPerSec(state))}/s`, off: false });
+  }
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
     if (!slot?.unlocked) continue;
@@ -542,7 +551,9 @@ export function ledger(state: GameState): Ledger {
   const think = metaLevel(state, 'THINKING_SPEED');
   if (think > 0) mults.push({ name: 'THINKING_SPEED', value: `×${round2(thinkingMult(think))}`, tip: 'One of God’s own constants, bought with insight: every cycle.' });
 
-  const spend = ['Each universe’s constants and upgrades, on its screen', 'New universes, in the universes grid', 'Hardware and installs, on the computer'];
+  const spend = ['Each universe’s constants and upgrades, on its screen', 'New universes, in the universes grid', 'The CPU, the compiler and memory, on the machine'];
+  if (TIERS.some((t) => tierLocked(state, t) === null)) spend.push('Threads and what spawns them, on the machine');
+  spend.push('Installs, on the computer');
   if (workbenchOpen(state)) spend.push('Parts, with material, on the workbench');
   if (godConfWritten(state)) spend.push('Recompiling, when the build on the faders changes');
   return { total: `+${amount(cyclesPerSec(state))}/s`, rows, mults, spend, recompiling: state.recompile };
@@ -585,7 +596,7 @@ export function extraCurrencies(state: GameState): Currency[] {
 
 // ---------------------------------------------------------------- the computer, by subsystem
 
-export type GroupId = 'hardware' | 'patch' | 'parts' | 'build' | 'prayers' | 'tests' | 'reflect';
+export type GroupId = 'patch' | 'parts' | 'build' | 'prayers' | 'tests' | 'reflect';
 
 export interface Group {
   id: GroupId;
@@ -610,36 +621,44 @@ export interface Board {
   ready: number;
 }
 
-const GROUP_OF: Record<string, GroupId> = { cpu: 'hardware', compiler: 'hardware', bin: 'patch', shell: 'patch', workbench: 'parts', godconf: 'build', profiler: 'build' };
+/** Where each computer upgrade lives: the machine (src/ui/computer/machine-view.ts) or a corkboard group. */
+const GROUP_OF: Record<string, GroupId | 'machine'> = { cpu: 'machine', compiler: 'machine', memory: 'machine', bin: 'patch', shell: 'patch', workbench: 'parts', godconf: 'build', profiler: 'build' };
 
-function groupOf(upgrade: string): GroupId {
-  return GROUP_OF[upgrade] ?? (upgrade.startsWith('fader:') ? 'build' : 'hardware');
+export function groupOf(upgrade: string): GroupId | 'machine' {
+  return GROUP_OF[upgrade] ?? (upgrade.startsWith('fader:') ? 'build' : 'machine');
+}
+
+/** One computer upgrade or install as a card, or null once an install is in. */
+export function upgradeCard(state: GameState, u: ComputerUpgradeDef): Card | null {
+  const level = upgradeLevel(state, u.id);
+  const install = isInstall(u);
+  if (install && level > 0) return null;
+  const maxed = level >= u.maxLevel;
+  const cost = upgradeCost(state, u, level);
+  const can = !maxed && state.computer.compute.gte(cost);
+  return {
+    key: `hw-${u.id}`,
+    kind: 'hardware',
+    upgrade: u.id,
+    color: '#4cc3e0',
+    icon: install ? (u.id.startsWith('fader:') ? 'sign' : u.id === 'bin' || u.id === 'shell' ? 'cable' : 'chip') : 'chip',
+    title: install ? u.name : `${u.name}  lv ${level}`,
+    sub: install ? u.description : maxed ? u.effect(level) : `${u.effect(level)} → ${u.effect(level + 1)}`,
+    action: { label: maxed ? 'MAX' : `${install ? 'INSTALL' : 'UPGRADE'} ${format(cost)}`, enabled: can, tip: maxed ? undefined : `${format(cost)} cycles` },
+    badge: can ? 'READY' : undefined,
+    note: install && state.meta.known.includes(`install:${u.id}`) ? 'Bought in an earlier run: half price' : undefined,
+    tip: install ? undefined : u.description,
+  };
 }
 
 export function computerBoard(state: GameState, colors: (id: string) => string): Board {
-  const c = state.computer.compute;
-  const byGroup: Record<GroupId, Card[]> = { hardware: [], patch: [], parts: [], build: [], prayers: [], tests: [], reflect: [] };
+  const byGroup: Record<GroupId, Card[]> = { patch: [], parts: [], build: [], prayers: [], tests: [], reflect: [] };
   const visible = new Set(visibleUpgrades(state).map((u) => u.id));
   for (const u of visibleUpgrades(state)) {
-    const level = upgradeLevel(state, u.id);
-    const install = isInstall(u);
-    if (install && level > 0) continue;
-    const maxed = level >= u.maxLevel;
-    const cost = upgradeCost(state, u, level);
-    const can = !maxed && c.gte(cost);
-    byGroup[groupOf(u.id)].push({
-      key: `hw-${u.id}`,
-      kind: 'hardware',
-      upgrade: u.id,
-      color: '#4cc3e0',
-      icon: install ? (u.id.startsWith('fader:') ? 'sign' : u.id === 'bin' || u.id === 'shell' ? 'cable' : 'chip') : 'chip',
-      title: install ? u.name : `${u.name}  lv ${level}`,
-      sub: install ? u.description : maxed ? u.effect(level) : `${u.effect(level)} → ${u.effect(level + 1)}`,
-      action: { label: maxed ? 'MAX' : `${install ? 'INSTALL' : 'UPGRADE'} ${format(cost)}`, enabled: can, tip: maxed ? undefined : `${format(cost)} cycles` },
-      badge: can ? 'READY' : undefined,
-      note: install && state.meta.known.includes(`install:${u.id}`) ? 'Bought in an earlier run: half price' : undefined,
-      tip: install ? undefined : u.description,
-    });
+    const group = groupOf(u.id);
+    if (group === 'machine') continue;
+    const card = upgradeCard(state, u);
+    if (card) byGroup[group].push(card);
   }
   if (workbenchOpen(state)) {
     for (const r of partRows(state)) {
@@ -730,17 +749,6 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
   const faderLeft = godConfWritten(state) && SHARED_CONSTANTS.some((d) => !sharedUnlocked(state, d.id) && !visible.has(`fader:${d.id}`));
 
   const all: (Group & { isOpen: boolean; opens: string })[] = [
-    {
-      id: 'hardware',
-      name: 'HARDWARE',
-      what: 'Makes cycles: the CPU on its own, the compiler from everything the universes output.',
-      cards: byGroup.hardware,
-      summary: null,
-      open: null,
-      next: null,
-      isOpen: true,
-      opens: '',
-    },
     {
       id: 'patch',
       name: 'PATCH BAY',

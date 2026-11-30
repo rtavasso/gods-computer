@@ -209,6 +209,24 @@ const COMPUTER_SAMPLES: Sample[] = [
     },
   },
   {
+    id: 'machine',
+    title: 'The machine: CLOCK, threads and processes running',
+    checks: 'The machine panel shows the CLOCK key with what a press ticks, the readout (CPU, threads, memory, presses), the hardware cards, and the rack: processes spawning threads, threads computing cycles, cores still locked with how far God’s complexity has to go.',
+    build: () => {
+      const s = twoUniverses();
+      s.computer.upgrades.memory = 1;
+      runInBackground(s, 'hello-world');
+      reachRungs(s, 'hello-world', 5);
+      reachRungs(s, SECOND, 3);
+      s.computer.tiers = { threads: { bought: 14, amount: 23.6 }, processes: { bought: 2, amount: 2 } };
+      s.counters.clocks = 42;
+      s.computer.compute = new Decimal(180_000);
+      s.focus = null;
+      advance(s, 0.1);
+      return { state: s };
+    },
+  },
+  {
     id: 'after-reflection',
     title: 'After a Reflection, insight to spend',
     checks: 'Meta-constants read as constants of God himself; costs in insight are clear.',

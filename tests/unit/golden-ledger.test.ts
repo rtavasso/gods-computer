@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
 import {
   canReflect,
+  clockCycles,
   constantCost,
   cycleMult,
   cyclesPerOutput,
@@ -33,6 +34,10 @@ import {
   rawComplexity,
   recompileSeconds,
   refactorThreshold,
+  tierAmount,
+  tierBought,
+  tierLocked,
+  tierPrice,
   upgradeCost,
   upgradeLevel,
   universeComplexity,
@@ -41,6 +46,7 @@ import {
   wiringComplexity,
   writeCheck,
 } from '../../src/core/engine.ts';
+import { TIERS } from '../../src/core/machine.ts';
 import { META_CONSTANTS } from '../../src/core/meta.ts';
 import { PARTS } from '../../src/core/parts.ts';
 import { UNIVERSES } from '../../src/core/registry.ts';
@@ -88,6 +94,10 @@ export function ledger(s: GameState): Record<string, unknown> {
       }),
     ),
     meta: Object.fromEntries(META_CONSTANTS.map((m) => [m.id, `${s.meta.levels[m.id] ?? 0} ${m.cost(s.meta.levels[m.id] ?? 0)}`])),
+    machine: {
+      clock: `${s.counters.clocks} presses, ${n(clockCycles(s))} each`,
+      ...Object.fromEntries(TIERS.map((t) => [t.id, `${tierBought(s, t.id)} bought ${n(tierAmount(s, t.id))} running ${n(tierPrice(s, t))} next ${tierLocked(s, t) ?? 'open'}`])),
+    },
     pipes: s.pipes.map((p) => `${p.from}>${p.to}:${p.port} grant ${p.grant} flow ${n(pipeFlow(s, p))} value ${n(grantValue(s, pipeFlow(s, p)))}`),
     universes: {} as Record<string, unknown>,
   };

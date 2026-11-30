@@ -197,6 +197,7 @@ const GROUPS: { title: string; has: (n: GraphNode) => boolean }[] = [
   { title: 'Flows', has: (n) => n.kind === 'generator' || n.kind === 'converter' || n.kind === 'reset' },
   { title: 'Stats', has: (n) => n.kind === 'stat' },
   { title: 'Computer upgrades and installs', has: (n) => n.group === 'upgrades' },
+  { title: 'The machine: generator tiers', has: (n) => n.group === 'machine' },
   { title: 'Parts', has: (n) => n.group === 'parts' },
   { title: 'God’s constants', has: (n) => n.group === 'meta' },
   { title: 'Each game', has: (n) => n.group === 'constants' || n.kind === 'source' },

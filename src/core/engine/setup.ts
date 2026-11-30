@@ -54,7 +54,7 @@ export function newGame(seed = 1): GameState {
     inbox: { items: [], next: {}, serial: 1 },
     ticks: 0,
     automatorsOff: [],
-    computer: { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades: freshUpgrades() },
+    computer: { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades: freshUpgrades(), tiers: {} },
     universes,
     shared: defaultShared(),
     recompile: 0,
@@ -69,7 +69,7 @@ export function newGame(seed = 1): GameState {
     rng: createRng(deriveSeed(seed, 'computer')),
     log: [{ t: 0, kind: 'system', text: 'God’s Computer booted. Nothing is running yet.' }],
     commits: 0,
-    counters: { refactors: {}, reflections: 0, answered: 0 },
+    counters: { refactors: {}, reflections: 0, answered: 0, clocks: 0 },
     meta: { insight: 0, insightTotal: 0, levels: {}, bestComplexity: 0, known: [], tests: [] },
   };
 }

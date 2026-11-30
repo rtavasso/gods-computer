@@ -1,9 +1,10 @@
 <script lang="ts">
   // God's Computer: its own screen (D-024), in the approved round 6 pixel art
-  // (design/computer-looks, px2). A cream console with the currencies, the
-  // universes (written and still to write), the shared-constant faders and
-  // the big red RECOMPILE; the computer's subsystems on a corkboard; saved
-  // builds on the desk. Organized by what each thing is (D-034): a universe
+  // (design/computer-looks, px2). A cream console with the currencies and two
+  // panels: the universes (written and still to write, with the
+  // shared-constant faders and the big red RECOMPILE) and the machine (the
+  // CLOCK key, the hardware and the generator tiers); the computer's
+  // subsystems on a corkboard; saved builds on the desk. Organized by what each thing is (D-034): a universe
   // opens its own screen, and each panel appears once it is unlocked. A
   // universe never shares the screen with it: when one is open, this screen
   // is summoned over it and dismissed to go back, and the build on the
@@ -18,6 +19,7 @@
   import ComplexitySheet from './computer/ComplexitySheet.svelte';
   import GameScreen from './computer/GameScreen.svelte';
   import Ledger from './computer/Ledger.svelte';
+  import Machine from './computer/Machine.svelte';
   import Mirror from './computer/Mirror.svelte';
   import TestSuite from './computer/TestSuite.svelte';
   import PatchBay from './computer/PatchBay.svelte';
@@ -25,6 +27,7 @@
   import Recompile from './computer/Recompile.svelte';
   import Strip from './computer/Strip.svelte';
   import { computerBoard, universesReady } from './computer/board.ts';
+  import { machineOpen, machineView } from './computer/machine-view.ts';
   import { godConfWritten } from '../core/engine.ts';
   import { gameColor } from './px/kit.ts';
   import type { Game } from './game.svelte.ts';
@@ -81,11 +84,20 @@
     return snapped >= raw * 0.9 ? snapped : raw;
   });
 
-  /** Things ready on each phone tab: universes to write or with something to buy, and the computer's board. */
+  /** Things ready on each panel: universes to write or with something to buy, the machine, and the computer's board. */
   const ready = $derived.by(() => {
     void game.frame;
-    return { universes: universesReady(game.state), board: computerBoard(game.state, gameColor).ready };
+    return { universes: universesReady(game.state), machine: machineView(game.state).ready, board: computerBoard(game.state, gameColor).ready };
   });
+
+  /** The machine has a panel once the first universe is written. */
+  const machine = $derived.by(() => {
+    void game.frame;
+    return machineOpen(game.state);
+  });
+
+  /** Which panel the console shows, wider than a phone (the corkboard stands beside it there). */
+  const consolePanel = $derived(tab === 'machine' && machine ? 'machine' : 'universes');
 
   /** The faders, recompile cost and saved builds appear once god.conf is written (D-034). */
   const build = $derived.by(() => {
@@ -145,6 +157,19 @@
         onmirror={() => (looking = true)}
       />
     {/snippet}
+    {#snippet tabKey(to: Tab, label: string, count: number, active: boolean)}
+      <button class="key" type="button" class:active aria-current={active ? 'page' : undefined} onclick={() => (tab = to)}>
+        {label}{#if count > 0}<span class="badge">{count} READY</span>{/if}
+      </button>
+    {/snippet}
+    {#snippet panels()}
+      {#if machine}
+        <nav class="panels" aria-label="Panels">
+          {@render tabKey('computer', 'Universes', ready.universes, consolePanel === 'universes')}
+          {@render tabKey('machine', 'Machine', ready.machine, consolePanel === 'machine')}
+        </nav>
+      {/if}
+    {/snippet}
     {#snippet board()}
       <Corkboard {game} onmirror={() => (looking = true)} onpatch={() => (patching = { at: null })} ontests={() => (suite = true)} />
     {/snippet}
@@ -152,12 +177,17 @@
       <div class="room desktop">
         <main class="console raised">
           {@render strip()}
-          <Bay {game} onopen={(id) => (opened = id)} onback={back} />
-          {#if build}
-            <div class="lower">
-              <Faders {game} />
-              <Recompile {game} oncompile={compile} />
-            </div>
+          {@render panels()}
+          {#if consolePanel === 'machine'}
+            <Machine {game} />
+          {:else}
+            <Bay {game} onopen={(id) => (opened = id)} onback={back} />
+            {#if build}
+              <div class="lower">
+                <Faders {game} />
+                <Recompile {game} oncompile={compile} />
+              </div>
+            {/if}
           {/if}
         </main>
         <aside class="side" aria-label="The computer">
@@ -172,8 +202,13 @@
       <div class="room tablet">
         <main class="console raised">
           {@render strip()}
-          <Bay {game} compact onopen={(id) => (opened = id)} onback={back} />
-          {#if build}<Faders {game} /><Recompile {game} oncompile={compile} /><Floppies {game} />{/if}
+          {@render panels()}
+          {#if consolePanel === 'machine'}
+            <Machine {game} />
+          {:else}
+            <Bay {game} compact onopen={(id) => (opened = id)} onback={back} />
+            {#if build}<Faders {game} /><Recompile {game} oncompile={compile} /><Floppies {game} />{/if}
+          {/if}
         </main>
         <aside class="side" aria-label="The computer">
           {@render board()}
@@ -183,20 +218,19 @@
       <div class="room phone">
         <main class="console raised">
           {@render strip()}
-          {#if tab === 'computer'}
+          {#if tab === 'unlocks'}
+            {@render board()}
+          {:else if tab === 'machine' && machine}
+            <Machine {game} />
+          {:else}
             <Bay {game} compact onopen={(id) => (opened = id)} onback={back} />
             {#if build}<Faders {game} /><Recompile {game} oncompile={compile} /><Floppies {game} />{/if}
-          {:else}
-            {@render board()}
           {/if}
         </main>
-        <nav class="bottom" aria-label="Panels">
-          <button class="key" type="button" class:active={tab === 'computer'} aria-current={tab === 'computer' ? 'page' : undefined} onclick={() => (tab = 'computer')}>
-            Universes{#if ready.universes > 0}<span class="badge">{ready.universes} READY</span>{/if}
-          </button>
-          <button class="key" type="button" class:active={tab === 'unlocks'} aria-current={tab === 'unlocks' ? 'page' : undefined} onclick={() => (tab = 'unlocks')}>
-            Computer{#if ready.board > 0}<span class="badge">{ready.board} READY</span>{/if}
-          </button>
+        <nav class="bottom" class:three={machine} aria-label="Panels">
+          {@render tabKey('computer', 'Universes', ready.universes, tab !== 'unlocks' && !(tab === 'machine' && machine))}
+          {#if machine}{@render tabKey('machine', 'Machine', ready.machine, tab === 'machine')}{/if}
+          {@render tabKey('unlocks', 'Computer', ready.board, tab === 'unlocks')}
         </nav>
       </div>
     {/if}
@@ -358,6 +392,25 @@
     background: var(--cream);
     box-shadow: 0 calc(var(--px) * -1) 0 var(--ink);
     z-index: 2;
+  }
+  .bottom.three {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .panels {
+    display: flex;
+    gap: calc(var(--u) * 4px);
+  }
+  .panels .key {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 4px);
+  }
+  .panels .key.active {
+    background: var(--cream-md);
+    transform: translateY(var(--px));
+    box-shadow:
+      0 0 0 var(--px) var(--ink),
+      inset 0 calc(var(--px) * -1) 0 var(--paper-dk);
   }
   .bottom .key {
     display: flex;

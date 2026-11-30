@@ -33,7 +33,7 @@ test('buying hardware and a constant spends cycles and shows up in git log', asy
   await writeHello(page);
   await addCycles(page, 10_000);
 
-  await openTab(page, 'Computer');
+  await openTab(page, 'Machine');
   const cpu = page.locator('article', { hasText: 'Overclock CPU' });
   const start = await cycles(page);
   await cpu.getByRole('button', { name: /upgrade/i }).click();

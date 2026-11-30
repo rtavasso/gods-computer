@@ -18,8 +18,12 @@ export const PHONE_TABS: Record<string, string[]> = {
   earning: ['unlocks'],
   'idle-layer': ['unlocks'],
   systems: ['unlocks'],
+  machine: ['unlocks'],
   late: ['unlocks'],
 };
+
+/** Frames of the machine panel (?tab=machine), at every width. */
+export const MACHINE_TABS: readonly string[] = ['early', 'machine', 'late'];
 
 /** Frames with one of the computer's dialogs open (?dialog=), at every width. */
 export const DIALOGS: Record<string, string[]> = {
@@ -58,6 +62,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
       const tabs: (string | undefined)[] = [undefined];
       if (open) tabs.push('computer');
       if (size.id === 'phone') tabs.push(...(PHONE_TABS[sample.id] ?? []).filter((t) => !tabs.includes(t)));
+      if (MACHINE_TABS.includes(sample.id)) tabs.push('machine');
       for (const tab of tabs) {
         const q = new URLSearchParams({ sample: sample.id, freeze: '1' });
         if (tab) q.set('tab', tab);

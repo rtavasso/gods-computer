@@ -22,6 +22,7 @@ export * from './engine/universes.ts';
 export * from './engine/pipes.ts';
 export * from './engine/complexity.ts';
 export * from './engine/progress.ts';
+export * from './engine/machine.ts';
 export * from './engine/time.ts';
 export * from './engine/actions.ts';
 export * from './engine/systems.ts';

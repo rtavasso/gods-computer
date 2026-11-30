@@ -82,6 +82,7 @@ const GROUPS: [string, (n: GraphNode) => boolean][] = [
   ['Flows: generators, converters, the reset', (n) => n.kind === 'generator' || n.kind === 'converter' || n.kind === 'reset'],
   ['Stats', (n) => n.kind === 'stat'],
   ['Computer upgrades and installs', (n) => n.group === 'upgrades'],
+  ['The machine: generator tiers', (n) => n.group === 'machine'],
   ['Parts', (n) => n.group === 'parts'],
   ['God’s constants', (n) => n.group === 'meta'],
   ['Each game', (n) => n.group === 'constants' || n.kind === 'source'],

@@ -178,8 +178,9 @@ describe('App', () => {
     expect(document.body.textContent).toContain('set PRINT_SPEED 4 → 3');
   });
 
-  it('hardware upgrades spend cycles', () => {
-    const game = setup('early', 1366, { tab: 'unlocks' });
+  it('hardware upgrades spend cycles, on the machine', () => {
+    const game = setup('early', 1366, { tab: 'machine' });
+    expect(document.querySelector('[data-testid="machine"]')).toBeTruthy();
     const before = game.state.computer.upgrades.cpu!;
     const cpu = [...document.querySelectorAll('article')].find((a) => a.textContent?.includes('Overclock CPU'))!;
     (cpu.querySelector('button') as HTMLButtonElement).click();
@@ -210,16 +211,22 @@ describe('App', () => {
     }
   });
 
-  it('phone layout puts the universes and the computer on two bottom tabs', () => {
+  it('phone layout puts the universes, the machine and the computer on three bottom tabs', () => {
     setup('early', 360, { tab: 'computer' });
     expect(document.querySelector('[data-layout="phone"]')).toBeTruthy();
     const tabs = [...document.querySelectorAll('nav.bottom button')].map((b) => b.textContent?.trim() ?? '');
     expect(tabs[0]).toMatch(/^Universes/);
-    expect(tabs[1]).toMatch(/^Computer/);
+    expect(tabs[1]).toMatch(/^Machine/);
+    expect(tabs[2]).toMatch(/^Computer/);
     expect(document.querySelector('[data-card^="hw-"]')).toBeNull();
-    button(/^Computer/).click();
+    button(/^Machine/).click();
     flushSync();
     expect(document.querySelector('[data-card="hw-cpu"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="clock"]')).toBeTruthy();
+    button(/^Computer/).click();
+    flushSync();
+    expect(document.querySelector('[data-card^="hw-"]')).toBeNull();
+    expect(document.querySelector('.cork')).toBeTruthy();
     button(/^Universes/).click();
     flushSync();
     inspect('Hello, World');
@@ -319,8 +326,8 @@ describe('the build on the faders (D-027: paid when you jump in)', () => {
     expect(game.draft?.TIME ?? game.state.shared.TIME).toBe(game.state.shared.TIME);
   });
 
-  it('the computer buys hardware, and the universes grid writes the next program', () => {
-    const game = setup('two-universes', 1366, { tab: 'computer' });
+  it('the machine buys hardware, and the universes grid writes the next program', () => {
+    const game = setup('two-universes', 1366, { tab: 'machine' });
     game.state.computer.compute = new Decimal(1e9);
     game.bump();
     flushSync();
@@ -329,6 +336,8 @@ describe('the build on the faders (D-027: paid when you jump in)', () => {
     (card.querySelector('button') as HTMLButtonElement).click();
     flushSync();
     expect(game.state.computer.upgrades.cpu).toBe(level + 1);
+    button(/^Universes/).click();
+    flushSync();
     const write = [...document.querySelectorAll('.tile.locked button')].find((b) => !(b as HTMLButtonElement).disabled) as HTMLButtonElement | undefined;
     expect(document.querySelector('[data-card^="w-"]')).toBeNull();
     if (write) {
@@ -377,7 +386,7 @@ describe('the computer, organized (D-034)', () => {
     inspect('Hello, World');
     let dlg = document.querySelector('[role="dialog"]')!;
     expect(dlg.querySelector('[data-testid="background"]')).toBeNull();
-    expect(dlg.textContent).toContain('Add memory, on the computer');
+    expect(dlg.textContent).toContain('Add memory, on the machine');
     game.state.computer.upgrades.memory = 1;
     game.bump();
     flushSync();
@@ -456,5 +465,61 @@ describe('the computer, organized (D-034)', () => {
     flushSync();
     expect(document.querySelector('[data-group="parts"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="material"]')).toBeTruthy();
+  });
+});
+
+describe('the machine: CLOCK, hardware and the generator tiers', () => {
+  it('shares the console with the universes, on a tab that appears once a universe is written', () => {
+    setup('first-launch', 1366, { tab: 'computer' });
+    expect(document.querySelector('nav.panels')).toBeNull();
+    expect(document.querySelector('[data-testid="machine"]')).toBeNull();
+    unmount(app!);
+    setup('early', 1366, { tab: 'computer' });
+    expect(document.querySelector('[data-testid="machine"]')).toBeNull();
+    button(/^Machine/).click();
+    flushSync();
+    expect(document.querySelector('[data-testid="machine"]')).toBeTruthy();
+    expect(document.querySelector('section.bay')).toBeNull();
+    button(/^Universes/).click();
+    flushSync();
+    expect(document.querySelector('section.bay')).toBeTruthy();
+  });
+
+  it('CLOCK ticks cycles by hand and counts the presses', () => {
+    const game = setup('machine', 1366, { tab: 'machine' });
+    const before = game.state.computer.compute.toNumber();
+    const clock = document.querySelector('[data-testid="clock"]') as HTMLButtonElement;
+    expect(clock.getAttribute('aria-label')).toMatch(/^CLOCK: tick [\d.,]+ cycles by hand$/);
+    clock.click();
+    flushSync();
+    expect(game.state.computer.compute.toNumber()).toBeGreaterThan(before);
+    expect(game.state.counters.clocks).toBe(43);
+    expect(document.querySelector('[data-testid="presses"]')?.textContent).toBe('43');
+  });
+
+  it('the rack buys threads and processes; cores wait for God’s complexity', () => {
+    const game = setup('machine', 1366, { tab: 'machine' });
+    const rack = document.querySelector('ol.rack')!;
+    // Highest tier first, as a rack stacks: the locked cores tease what opens them.
+    expect([...rack.querySelectorAll('li')].map((li) => li.getAttribute('data-tier'))).toEqual(['cores', 'processes', 'threads']);
+    const cores = rack.querySelector('[data-tier="cores"]')!;
+    expect(cores.textContent).toContain('Opens at complexity 200');
+    expect(cores.querySelector('[role="progressbar"]')).toBeTruthy();
+    expect(cores.querySelector('button')).toBeNull();
+    const threads = rack.querySelector('[data-tier="threads"]')!;
+    expect(threads.textContent).toContain('23 threads');
+    expect(threads.textContent).toContain('2 processes make more');
+    (document.querySelector('[data-testid="buy-threads"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.computer.tiers.threads!.bought).toBe(15);
+    (document.querySelector('[data-testid="buy-processes"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.computer.tiers.processes!.bought).toBe(3);
+  });
+
+  it('a phone shows the machine on its own tab, the middle of three', () => {
+    setup('machine', 360, { tab: 'machine' });
+    expect(document.querySelector('[data-testid="machine"]')).toBeTruthy();
+    expect(document.querySelector('nav.bottom')?.classList.contains('three')).toBe(true);
   });
 });

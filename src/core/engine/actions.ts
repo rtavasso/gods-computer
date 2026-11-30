@@ -9,12 +9,13 @@ import { PARTS, coolingMult, partById } from '../parts.ts';
 import { knownConstant, knownInstall } from '../progression.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { deriveSeed } from '../rng.ts';
-import { BACKGROUND_GATE, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
+import { BACKGROUND_GATE, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, TIER_BUYS, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
 import { firstMissing, keepsOf, quote, type Purchasable } from '../economy/kernel.ts';
 import { type GameState, PRESET_SLOTS, type Pipe, type Route } from '../state.ts';
 import { sinceStepFor } from '../stepping.ts';
 import type { ActResult, UniverseSim } from '../universe.ts';
 import { godComplexity, updatePeaks } from './complexity.ts';
+import { clockCycles, tierById } from './machine.ts';
 import { grantValue, pipeFlow, pipeProblem, setGrant, unpipe } from './pipes.ts';
 import { exposeCheck, exposedConstants, isExposed, refactorProblem, writeCheck } from './progress.ts';
 import { commit, focusedId, log, materialOf, memoryUsed, metaLevel, partLevel, pipeFrom, pipeInto, routeOf, upgradeLevel } from './read.ts';
@@ -73,6 +74,10 @@ export type Action =
   | { type: 'answer'; n: number }
   /** Switch an automator the Reflection milestones opened on or off. */
   | { type: 'setAutomator'; id: string; on: boolean }
+  /** Press the CLOCK key: tick cycles by hand. */
+  | { type: 'clock' }
+  /** Buy one more of a generator tier (threads, processes, cores). */
+  | { type: 'buyTier'; id: string }
   /** `at`: real seconds since the computer's last step when the input happened (the shell stamps it). */
   | { type: 'universe'; universe: string; action: unknown; at?: number };
 
@@ -364,6 +369,24 @@ function apply(state: GameState, action: Action): ActResult {
       return answer(state, action.n);
     case 'setAutomator':
       return setAutomator(state, action.id, action.on);
+    case 'clock': {
+      const cycles = new Decimal(clockCycles(state));
+      state.computer.compute = state.computer.compute.add(cycles);
+      state.computer.totalCompute = state.computer.totalCompute.add(cycles);
+      state.counters.clocks += 1;
+      return { ok: true };
+    }
+    case 'buyTier': {
+      const def = tierById(action.id);
+      if (!def) return { ok: false, reason: 'unknown tier' };
+      const q = buy(state, TIER_BUYS.get(def.id)!, undefined);
+      if (!q.ok) return q;
+      const tier = (state.computer.tiers[def.id] ??= { bought: 0, amount: 0 });
+      tier.bought = q.level + 1;
+      tier.amount += 1;
+      if (q.level === 0) commit(state, `spawn the first ${def.unit}: ${def.about.toLowerCase().replace(/\.$/, '')}`);
+      return { ok: true };
+    }
     case 'universe': {
       const sim = universeById(action.universe);
       const slot = state.universes[action.universe];
@@ -428,7 +451,7 @@ function reflect(state: GameState): void {
   for (const def of COMPUTER_UPGRADES) {
     if (keeps.has(`upgrade:${def.id}`) || (keeps.has('installs') && isInstall(def))) upgrades[def.id] = upgradeLevel(state, def.id);
   }
-  state.computer = { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades };
+  state.computer = { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades, tiers: {} };
   if (metaLevel(state, 'FORESIGHT') > 0) state.computer.upgrades.profiler = Math.max(1, upgradeLevel(state, 'profiler'));
   state.shared = defaultShared();
   state.recompile = 0;
@@ -516,6 +539,10 @@ export function parseAction(raw: unknown): Action | null {
       return num(a.n) ? { type: 'answer', n: Math.floor(a.n) } : null;
     case 'setAutomator':
       return str(a.id) && typeof a.on === 'boolean' ? { type: 'setAutomator', id: a.id, on: a.on } : null;
+    case 'clock':
+      return { type: 'clock' };
+    case 'buyTier':
+      return str(a.id) ? { type: 'buyTier', id: a.id } : null;
     case 'universe':
       if (!str(a.universe)) return null;
       return num(a.at) ? { type: 'universe', universe: a.universe, action: a.action, at: a.at } : { type: 'universe', universe: a.universe, action: a.action };

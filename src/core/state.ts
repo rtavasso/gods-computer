@@ -61,6 +61,12 @@ export interface ComputerState {
   totalCompute: Decimal;
   /** Computer upgrade levels by id. */
   upgrades: Record<string, number>;
+  /**
+   * The machine's generator tiers (src/core/machine.ts): how many were
+   * bought, and how many there are now (bought plus what the tier above
+   * made). Cleared by a Reflection with the rest of the computer.
+   */
+  tiers: Record<string, { bought: number; amount: number }>;
 }
 
 /**
@@ -152,6 +158,8 @@ export interface GameState {
     reflections: number;
     /** Prayers answered, over every run. */
     answered: number;
+    /** CLOCK presses, over every run. */
+    clocks: number;
   };
   meta: MetaState;
 }

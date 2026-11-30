@@ -103,10 +103,10 @@ describe('currencies', () => {
 });
 
 describe('the computer’s subsystems', () => {
-  it('starts with hardware alone and the next one teased', () => {
+  it('starts empty, with the next subsystem teased (the hardware is on the machine)', () => {
     const s = newGame(1);
     const b = computerBoard(s, color);
-    expect(b.groups.map((g) => g.id)).toEqual(['hardware']);
+    expect(b.groups.map((g) => g.id)).toEqual([]);
     expect(b.teaser?.name).toBe('PATCH BAY');
     expect(b.teaser?.opens).toMatch(/second universe/);
   });
@@ -115,7 +115,8 @@ describe('the computer’s subsystems', () => {
     const s = sample('idle-layer');
     const b = computerBoard(s, color);
     const ids = b.groups.map((g) => g.id);
-    expect(ids).toEqual(expect.arrayContaining(['hardware', 'patch', 'parts', 'build']));
+    expect(ids).toEqual(expect.arrayContaining(['patch', 'parts', 'build']));
+    expect(ids).not.toContain('hardware');
     const patch = b.groups.find((g) => g.id === 'patch')!;
     expect(patch.summary).toMatch(/to cycles/);
     expect(patch.open?.to).toBe('patch');

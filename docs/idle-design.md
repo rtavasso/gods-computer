@@ -107,9 +107,10 @@ Riley asked for the subsystems to be organized as "what is what, what currency i
 - **Universes.** A grid with a slot for every universe. A written one is a cartridge with its output rate and whether it is playing, idling or stopped; pressing it opens that universe's own screen. A slot not written yet is greyed out and lists what writing it takes (complexity, then material from an older game's bin, then cycles), with the WRITE key once it can be written. Far slots show only the complexity they need.
 - **One screen per universe.** Play (or Back to), then OUTPUT (what it makes, and where it goes once the patch bay exists: cycles, its bin or a pipe), UPGRADES (refactor, its constants and config.h; running in the background is a switch at the top of the screen once memory is installed, D-037), then CONNECTIONS (the part its material builds, the universe written from its material, what god.conf does to it, pipes in and out). Each line appears only once the thing it talks about exists.
 - **Currencies.** Complexity and cycles are always in the strip. Pressing cycles opens a ledger: what earns them now (each universe's compiled output, the CPU), the multipliers on every cycle, and what cycles are spent on. Material appears once mkdir /bin is installed and insight after the first Reflection; each says what it is on hover.
-- **The computer.** Its own parts, grouped by subsystem: hardware (CPU and compiler), the patch bay, parts, god.conf and the faders, and reflection. A group appears once it is unlocked; the next locked one is a single greyed line saying what opens it. The faders, recompile panel and saved builds appear only once god.conf is written.
+- **The machine (D-038).** A panel beside the universes, once a game is written: the CLOCK key, the hardware (CPU, compiler, memory) and the generator rack (cores fork processes, processes spawn threads, threads compute cycles), each tier opening at God's complexity, with the next locked one teased.
+- **The computer.** Its subsystems on the corkboard: the patch bay, parts, god.conf and the faders, prayers, tests and reflection. A group appears once it is unlocked; the next locked one is a single greyed line saying what opens it. The faders, recompile panel and saved builds appear only once god.conf is written.
 - **Tips.** One bespoke tooltip, shown on hover and on keyboard focus, never the browser's own title.
-- On a phone the two halves are tabs: Universes and Computer.
+- On a phone the three panels are tabs: Universes, Machine and Computer. Wider, the universes and the machine share the console on a tab row, and the corkboard stands beside it.
 
 ## 8. The two-way loop and the computer's systems (D-036)
 
@@ -120,6 +121,7 @@ Games gate the computer (combined complexity for writes and Reflection, a rung o
 - **Reflection milestones:** the mirror lists what each Reflection teaches, learned or still to come, and what is kept now; the REFLECTION group names the next one. The cron jobs they open are cards there with an on/off switch.
 - **Output milestones:** each game's screen shows its eight rungs as a ladder, with the next rung's size; the complexity sheet notches each row by rung.
 - **Memory (D-037):** the switch to run a game in the background sits at the top of its screen, with the memory meter.
+- **The machine (D-038):** CLOCK and the generator tiers are the computer's own clicks and idle generation; the tiers open at the complexity of every world together, so the games' progress opens them too.
 
 ## Order of work
 

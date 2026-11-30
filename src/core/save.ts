@@ -9,6 +9,7 @@ import { RECOMPILE_SECONDS } from './computer.ts';
 import { EFFECTS, EVENTS } from './economy/defs.ts';
 import { clampShared } from './constants.ts';
 import { AUTOMATORS, AUTOMATOR_TICK, newGame } from './engine.ts';
+import { TIERS } from './machine.ts';
 import { META_CONSTANTS } from './meta.ts';
 import { PARTS } from './parts.ts';
 import { UNIVERSES } from './registry.ts';
@@ -161,6 +162,11 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
         compute: toSaved(state.computer.compute),
         totalCompute: toSaved(state.computer.totalCompute),
         upgrades: { ...state.computer.upgrades },
+        // The machine's tiers, in the tiers' own order, only those with any.
+        tiers: Object.fromEntries(TIERS.flatMap((t) => {
+          const tier = state.computer.tiers[t.id];
+          return tier && (tier.bought > 0 || tier.amount > 0) ? [[t.id, { bought: tier.bought, amount: tier.amount }]] : [];
+        })),
       },
       universes,
       games,
@@ -177,7 +183,7 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       rng: rngJson(state.rng),
       log: state.log.map((e) => ({ t: e.t, kind: e.kind, text: e.text })),
       commits: state.commits,
-      counters: { refactors: { ...state.counters.refactors }, reflections: state.counters.reflections, answered: state.counters.answered },
+      counters: { refactors: { ...state.counters.refactors }, reflections: state.counters.reflections, answered: state.counters.answered, clocks: state.counters.clocks },
       meta: {
         insight: state.meta.insight,
         insightTotal: state.meta.insightTotal,
@@ -215,6 +221,15 @@ function loadGame(g: Record<string, unknown>): GameState {
   state.computer.totalCompute = nonNeg(fromSaved(computer.totalCompute));
   if (isObj(computer.upgrades)) {
     for (const [k, v] of Object.entries(computer.upgrades)) state.computer.upgrades[k] = level(v);
+  }
+  // Tiers came in after schema 4 without a migration: a save without them has none.
+  if (isObj(computer.tiers)) {
+    for (const t of TIERS) {
+      const v = computer.tiers[t.id];
+      if (!isObj(v)) continue;
+      const bought = level(v.bought);
+      state.computer.tiers[t.id] = { bought, amount: Math.max(bought, nonNegNum(v.amount)) };
+    }
   }
   const universes = isObj(g.universes) ? g.universes : {};
   const games = isObj(g.games) ? g.games : {};
@@ -341,6 +356,7 @@ function loadGame(g: Record<string, unknown>): GameState {
   const counters = isObj(g.counters) ? g.counters : {};
   state.counters.reflections = level(counters.reflections);
   state.counters.answered = level(counters.answered);
+  state.counters.clocks = level(counters.clocks);
   loadSystems(state, g);
   if (isObj(counters.refactors)) {
     for (const [k, v] of Object.entries(counters.refactors)) state.counters.refactors[k] = level(v);

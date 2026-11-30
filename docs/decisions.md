@@ -250,3 +250,15 @@ Riley: "The idle game should be a real idle game too. You have to earn unlocks a
 - **Save schema 4:** a schema 3 save is granted the installs, faders and exposed constants it had already reached, so nobody loses progress.
 - **Pacing** is measured by `npm run whole-run` (four simulated players through the real engine) against balance/run-targets.json; numbers in docs/idle-design.md §0. REFLECT_AT is 400.
 - Rejected: a separate unlock currency (cycles and material are enough); hiding the CPU and compiler (the first minutes stay as they were, so the early balance targets still hold).
+
+## D-034 The computer screen says what is what (2026-11-30, Riley asked for it; the layout is Duet's)
+
+Riley: "The subsystems need organized more clearly as what is what, what currency is what, what effects what. Like the config button I don't like for the game. I like the idea of clicking the game, that opens a screen with the upgrades or the ability to click play, so its all unified, the idea of unlocking a game shouldn't be in the list I don't think." And: "Progressive disclosure, keeping content on screens where relevant, rather than having endless numbers on one screen, helpful tooltips on hover, unlocking parts of the UI".
+
+- **The universes grid** has a slot for every universe. Pressing a written one opens its screen: play, its output and where it goes, its upgrades and config.h, and how it connects to the rest. The separate Config button and the bay notes are gone.
+- **Writing a universe is in its grey slot,** with what it needs, not a card on the corkboard.
+- **The cycles readout opens a ledger** of what earns cycles, what multiplies them and what they're spent on. Material and insight readouts appear only once they exist.
+- **The corkboard became the computer board,** grouped by subsystem (hardware, patch bay, parts, god.conf, reflection); each group appears when it unlocks, and the next one is one greyed line.
+- **Tips** on hover and keyboard focus everywhere, one bespoke style (no native title).
+- The phone tabs are Universes and Computer; the old ?tab= ids still work. ?dialog=ledger and ?dialog=game open those screens for review.
+- Details in docs/idle-design.md §7.

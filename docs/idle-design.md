@@ -98,6 +98,17 @@ A complexity sheet shows God's complexity, what each universe adds (its peak aga
 
 The mirror shows the insight a Reflection would pay now, what it resets (cycles, hardware and installs, parts, materials, cables and pipes, the build, every universe) and what it keeps (God's own constants, his best complexity, and what he installed and exposed, which cost half the next time), and the meta-constants to spend insight on. BLUEPRINTS starts each part at a level the moment its universe is written. Reflecting takes two presses.
 
+## 7. How the computer screen explains itself (D-034)
+
+Riley asked for the subsystems to be organized as "what is what, what currency is what, what effects what", with progressive disclosure, numbers kept on the screen they belong to, tips on hover, and parts of the screen that unlock.
+
+- **Universes.** A grid with a slot for every universe. A written one is a cartridge with its output rate and whether it is playing, idling or stopped; pressing it opens that universe's own screen. A slot not written yet is greyed out and lists what writing it takes (complexity, then material from an older game's bin, then cycles), with the WRITE key once it can be written. Far slots show only the complexity they need.
+- **One screen per universe.** Play (or Back to), then OUTPUT (what it makes, and where it goes once the patch bay exists: cycles, its bin or a pipe), UPGRADES (running in the background, refactor, its constants and config.h), then CONNECTIONS (the part its material builds, the universe written from its material, what god.conf does to it, pipes in and out). Each line appears only once the thing it talks about exists.
+- **Currencies.** Complexity and cycles are always in the strip. Pressing cycles opens a ledger: what earns them now (each universe's compiled output, the CPU), the multipliers on every cycle, and what cycles are spent on. Material appears once mkdir /bin is installed and insight after the first Reflection; each says what it is on hover.
+- **The computer.** Its own parts, grouped by subsystem: hardware (CPU and compiler), the patch bay, parts, god.conf and the faders, and reflection. A group appears once it is unlocked; the next locked one is a single greyed line saying what opens it. The faders, recompile panel and saved builds appear only once god.conf is written.
+- **Tips.** One bespoke tooltip, shown on hover and on keyboard focus, never the browser's own title.
+- On a phone the two halves are tabs: Universes and Computer.
+
 ## Order of work
 
 1. Lamps that read Helps or Hurts.
@@ -105,3 +116,4 @@ The mirror shows the insight a Reflection would pay now, what it resets (cycles,
 3. The screens: patch bay, parts, complexity sheet, mirror (pixel art, desktop, tablet and phone).
 4. A whole-run balance harness (the computer's strategies plus each game's bots) and pacing targets for parts, pipes, the first Refactor and the first Reflection.
 5. Earned progression (§0, D-033): installs, constant exposure, material to write games, Reflection that remembers.
+6. The computer screen organized (§7, D-034): one screen per universe, locked slots, a cycles ledger, parts by subsystem, tips.

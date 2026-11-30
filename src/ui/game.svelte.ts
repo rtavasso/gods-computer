@@ -4,7 +4,7 @@
 // window loses focus, offline catch-up on return, and export/import.
 // Components read `game.state` and re-render when `game.frame` changes; they
 // never mutate state, they call `game.act`.
-import { advance, dispatch, focusedId, newGame, pausesOnBlur, stepSize, TICK, type Action } from '../core/engine.ts';
+import { advance, dispatch, newGame, pausesOnBlur, stepSize, TICK, type Action } from '../core/engine.ts';
 import { universeById } from '../core/registry.ts';
 import { catchUp, type OfflineReport } from '../core/offline.ts';
 import { SaveError, decodeSave, encodeSave, fromSaveFile, toSaveFile } from '../core/save.ts';
@@ -137,27 +137,53 @@ export class Game {
     } else if (document.hasFocus()) this.setWindowFocus(true);
   };
 
-  private onBlur = (): void => this.setWindowFocus(false);
-  private onFocus = (): void => this.setWindowFocus(true);
-
-  /**
-   * A fast game (a song, a race, a match) pauses when the player looks away,
-   * and picks up where it was when they come back. Idle universes keep
-   * running while the window is merely unfocused.
-   */
-  private setWindowFocus(on: boolean): void {
-    if (on) {
-      if (this.state.paused) this.act({ type: 'pause', on: false });
-      return;
-    }
-    const id = focusedId(this.state);
-    const sim = id ? universeById(id) : undefined;
-    if (sim && pausesOnBlur(sim)) this.act({ type: 'pause', on: true });
-  }
-
   private onHide = (): void => {
     this.save();
   };
+
+  private onBlur = (): void => this.setWindowFocus(false);
+  private onFocus = (): void => this.setWindowFocus(true);
+
+  /** Why the open universe is paused, as the screen sees it (D-023, D-024). */
+  private away = false;
+  private computerOver = false;
+  private menu = false;
+
+  private setWindowFocus(on: boolean): void {
+    this.away = !on;
+    this.updatePause();
+  }
+
+  /** The computer screen opened or closed over the open universe. */
+  setComputerOver(on: boolean): void {
+    this.computerOver = on;
+    this.updatePause();
+  }
+
+  /** The open game's own pause menu opened or closed. */
+  setMenuPause(on: boolean): void {
+    this.menu = on;
+    this.updatePause();
+  }
+
+  /** Why the open universe is paused, or null. */
+  pauseReason(): 'menu' | 'computer' | 'away' | null {
+    if (!this.state.paused) return null;
+    return this.menu ? 'menu' : this.computerOver ? 'computer' : 'away';
+  }
+
+  /**
+   * A fast game (a song, a race, a match) pauses while the player looks
+   * away, at another window or at the computer, and picks up where it was
+   * when they come back. Idle universes keep running. Any game pauses while
+   * its own pause menu is open.
+   */
+  private updatePause(): void {
+    const id = this.state.focus;
+    const sim = id ? universeById(id) : undefined;
+    const want = !!sim && (this.menu || (pausesOnBlur(sim) && (this.away || this.computerOver)));
+    if (want !== this.state.paused) this.act({ type: 'pause', on: want });
+  }
 
   bump(): void {
     this.frame++;
@@ -176,6 +202,12 @@ export class Game {
 
   act(action: Action): ActResult {
     const result = dispatch(this.state, action);
+    // Opening another universe while looking away (or at the computer)
+    // pauses or unpauses by the new one's rules.
+    if (action.type === 'focus' || action.type === 'write') {
+      this.menu = false;
+      this.updatePause();
+    }
     this.bump();
     return result;
   }

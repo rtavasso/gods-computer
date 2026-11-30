@@ -1,6 +1,6 @@
 // Autosave, touch targets, keyboard reachability and the developer tools.
 import { expect, test } from '@playwright/test';
-import { SAVE_KEY, cycles, isPhone, openTab, readSave, startFresh, writeHello } from './helpers.ts';
+import { SAVE_KEY, cycles, isPhone, openComputer, readSave, startFresh, writeHello } from './helpers.ts';
 
 test('autosaves every 10 s and when the page is hidden', async ({ page }) => {
   test.setTimeout(40_000);
@@ -14,8 +14,8 @@ test('autosaves every 10 s and when the page is hidden', async ({ page }) => {
 });
 
 test('every control is a real button or field, and big enough to tap on a phone', async ({ page }) => {
-  for (const tab of ['universe', 'config', 'computer', 'log']) {
-    await page.goto(`./?sample=early&freeze=1&tab=${tab}`);
+  for (const tab of ['', 'programs', 'config', 'hardware', 'log']) {
+    await page.goto(`./?sample=early&freeze=1${tab ? `&tab=${tab}` : ''}`);
     await page.waitForTimeout(300);
     // Anything clickable must be keyboard-reachable: no click handlers on divs.
     const fake = await page.evaluate(() =>
@@ -49,5 +49,6 @@ test('developer tools: add cycles, warp, time away, load a sample', async ({ pag
   await page.getByTestId('offline-report').getByRole('button', { name: 'Back to work' }).click();
   await dev.getByLabel('Load a sample state').selectOption('late');
   await dev.getByRole('button', { name: 'load' }).click();
+  await openComputer(page);
   await expect(page.getByTestId('cycles')).toContainText('e45');
 });

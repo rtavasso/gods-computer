@@ -1,11 +1,33 @@
 <script lang="ts">
-  import { Decimal, format } from '../core/bignum.ts';
+  // The open universe, full screen (D-024). The computer is one small button
+  // in the corner; nothing else from the idle layer sits around the game.
   import { constantValues, isRunning } from '../core/engine.ts';
-  import { UNIVERSES, universeById } from '../core/registry.ts';
+  import { universeById } from '../core/registry.ts';
   import { VIEWS, type UniverseView } from '../universes/view.ts';
+  import { sharedAudio } from './audio.ts';
+  import type { Device } from './device.ts';
   import type { Game } from './game.svelte.ts';
 
-  let { game }: { game: Game } = $props();
+  let {
+    game,
+    device,
+    covered = false,
+    nudge = false,
+    oncomputer,
+    onownspause,
+  }: {
+    game: Game;
+    device: Device;
+    /** The computer screen is open over the game. */
+    covered?: boolean;
+    /** Something on the computer is worth a look (a quiet dot on the button). */
+    nudge?: boolean;
+    oncomputer: () => void;
+    /** Tells the shell whether the mounted game draws its own pause menu. */
+    onownspause?: (owns: boolean) => void;
+  } = $props();
+
+  let ownsPause = $state(false);
 
   let host = $state<HTMLDivElement | null>(null);
   let error = $state<string | null>(null);
@@ -19,23 +41,14 @@
     void game.frame;
     return game.state;
   });
-
-  const boot = $derived.by(() => {
+  const paused = $derived.by(() => {
     void game.frame;
-    const s = game.state;
-    // The first universe is written from here; the rest from ~/universes.
-    const first = UNIVERSES[0]!;
-    if (Object.values(s.universes).some((u) => u.unlocked)) return null;
-    const cost = new Decimal(first.unlock.cycles);
-    const have = s.computer.compute;
-    return {
-      cost: format(cost),
-      have: format(have.min(cost)),
-      pct: Math.min(100, cost.gt(0) ? have.div(cost).toNumber() * 100 : 100),
-      can: have.gte(cost),
-      id: first.id,
-      file: first.file,
-    };
+    return game.state.paused && !covered && !ownsPause;
+  });
+  // Read by the view every frame, outside Svelte's tracking.
+  let coveredNow = false;
+  $effect(() => {
+    coveredNow = covered;
   });
 
   $effect(() => {
@@ -55,6 +68,8 @@
       .then((mod) => {
         if (cancelled) return;
         view = mod.default();
+        ownsPause = !!view.ownsPause;
+        onownspause?.(ownsPause);
         view.mount(el, {
           slot: () => game.state.universes[id]!,
           constants: () => constantValues(game.state, id),
@@ -63,14 +78,22 @@
             const slot = game.state.universes[id];
             return !!slot && isRunning(game.state, slot);
           },
-          paused: () => (game.state.recompile > 0 ? 'recompiling' : game.state.paused ? 'paused' : null),
+          paused: () => (game.state.recompile > 0 ? 'recompiling' : game.pauseReason()),
+          setPaused: (on) => game.setMenuPause(on),
+          toComputer: () => oncomputer(),
           sinceTick: () => {
             const s = game.state;
             if (s.recompile > 0 || s.paused) return 0;
             return game.sinceTick() + (s.universes[id]?.lag ?? 0);
           },
+          visible: () => !coveredNow,
           // Stamped with when it happened, so the universe sees the exact moment.
           dispatch: (action) => game.act({ type: 'universe', universe: id, action, at: game.sinceTick() }),
+          audio: () => (game.frozen ? null : sharedAudio(device)),
+          audioOffsetMs: () => device.get().audioOffsetMs,
+          settings: () => device.forUniverse(id),
+          setSettings: (patch) => device.setForUniverse(id, patch),
+          host: 'computer',
           frozen: game.frozen,
         });
       })
@@ -84,135 +107,107 @@
   });
 
   const sim = $derived(focus ? universeById(focus) : undefined);
-  const paused = $derived.by(() => {
-    void game.frame;
-    return game.state.paused;
-  });
 </script>
 
-<section class="universe" aria-label={sim ? `${sim.name} universe` : 'Universe'}>
-  {#if boot}
-    <div class="empty">
-      <p class="mono prompt">$ ls ~/universes<br /><span class="dim">(empty)</span></p>
-      <h1>Nothing exists yet.</h1>
-      <p class="dim">God's computer is on and idling. Every second it earns a cycle. Spend five to write your first program.</p>
-      <div class="bar" role="progressbar" aria-label={`Cycles toward ${boot.file}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(boot.pct)}>
-        <i style:width={`${boot.pct}%`}></i>
-      </div>
-      <p class="num dim small">{boot.have} / {boot.cost} cycles</p>
-      <button class="buy primary big" type="button" disabled={!boot.can} onclick={() => game.act({ type: 'write', universe: boot.id })}>
-        Write {boot.file} <span class="cost">{boot.cost} cycles</span>
-      </button>
+<section class="universe" class:covered aria-label={sim ? `${sim.name} universe` : 'Universe'} inert={covered} aria-hidden={covered}>
+  {#if error}<p class="err">{error}</p>{/if}
+  <div class="viewport" bind:this={host} data-testid="universe-viewport"></div>
+  {#if !ownsPause}
+    <button class="corner" type="button" aria-label="Back to God's Computer" title="God's Computer (Esc)" onclick={oncomputer} data-testid="to-computer">
+      <span class="led" aria-hidden="true"></span>
+      {#if nudge}<span class="dot" aria-hidden="true"></span>{/if}
+    </button>
+  {/if}
+  {#if paused}
+    <div class="paused" role="status">
+      <p class="mono">paused</p>
+      <p class="dim">Click or press a key to carry on.</p>
     </div>
-  {:else if !focus}
-    <div class="empty">
-      <p class="mono prompt">$ <span class="dim">no universe open</span></p>
-      <p class="dim">Open a program from ~/universes to play it. Programs that aren't open stop, unless they run in the background.</p>
-      <button class="buy primary big" type="button" onclick={() => game.act({ type: 'focus', universe: 'hello-world' })}>Open hello.c</button>
-    </div>
-  {:else}
-    <div class="titlebar mono">
-      <span class="file">{sim?.file}</span>
-      <span class="dim">{sim?.name} · v{game.state.universes[focus]?.version ?? 1}</span>
-      {#if paused}<span class="paused" role="status">paused while you're away</span>{/if}
-      <button class="close" type="button" aria-label="Close this universe" onclick={() => game.act({ type: 'focus', universe: null })}>close</button>
-    </div>
-    {#if error}<p class="err">{error}</p>{/if}
-    <div class="viewport" bind:this={host} data-testid="universe-viewport"></div>
   {/if}
 </section>
 
 <style>
   .universe {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    height: 100%;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: var(--bg);
     overflow: hidden;
   }
-  .titlebar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 6px 4px 12px;
-    font-size: 13px;
-    border-bottom: 1px solid var(--line);
-    background: var(--panel-2);
-  }
-  .file {
-    color: var(--kw);
-  }
-  .paused {
-    color: var(--warn);
-    font-size: 12px;
-  }
-  .close {
-    margin-left: auto;
-    appearance: none;
-    background: none;
-    border: 1px solid transparent;
-    border-radius: var(--radius);
-    color: var(--dim);
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 10px;
-    cursor: pointer;
-    font-family: var(--mono);
-  }
-  .close:hover {
-    border-color: var(--line);
+  .universe.covered {
+    visibility: hidden;
   }
   .viewport {
-    flex: 1 1 auto;
-    min-height: 0;
-    position: relative;
+    position: absolute;
+    inset: 0;
   }
-  .empty {
-    margin: auto;
-    padding: 24px;
-    max-width: 420px;
+  /* The one way back to the computer: small, quiet, out of the game's way. */
+  .corner {
+    position: absolute;
+    top: max(6px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    z-index: 20;
+    width: 44px;
+    height: 44px;
     display: grid;
-    gap: 12px;
-    justify-items: start;
+    place-items: center;
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: rgb(18 20 23 / 0.55);
+    cursor: pointer;
+    opacity: 0.7;
+    transition: opacity 120ms;
   }
-  h1 {
-    margin: 0;
-    font-size: 24px;
+  .corner:hover,
+  .corner:focus-visible {
+    opacity: 1;
+    border-color: var(--line);
   }
-  .prompt {
+  .led {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--cycles);
+  }
+  .dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+  .paused {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 15;
+    padding: 16px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: rgb(18 20 23 / 0.85);
+    text-align: center;
+    pointer-events: none;
+  }
+  .paused p {
     margin: 0;
-    color: var(--good);
-    font-size: 14px;
+  }
+  .paused .mono {
+    font-size: 18px;
+    color: var(--text);
   }
   .dim {
     color: var(--dim);
-    margin: 0;
-  }
-  .small {
     font-size: 13px;
-  }
-  .bar {
-    width: 100%;
-    height: 8px;
-    border-radius: 4px;
-    background: var(--panel-2);
-    overflow: hidden;
-  }
-  .bar i {
-    display: block;
-    height: 100%;
-    background: var(--cycles);
-  }
-  .big {
-    min-height: 52px;
-    font-size: 15px;
-    padding: 0 18px;
+    margin-top: 4px;
   }
   .err {
+    position: absolute;
+    z-index: 5;
     color: var(--bad);
-    padding: 12px;
+    padding: 12px 12px 12px 60px;
   }
 </style>

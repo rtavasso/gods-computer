@@ -2,7 +2,7 @@
 // boot, write hello.c, type, buy, save, reload, come back after time away.
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { addCycles, cycles, helloChars, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
+import { addCycles, backToUniverse, cycles, helloChars, openComputer, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
 
 test('first launch to first program, with keyboard and taps', async ({ page }) => {
   const errors = watchErrors(page);
@@ -33,7 +33,7 @@ test('buying hardware and a constant spends cycles and shows up in git log', asy
   await writeHello(page);
   await addCycles(page, 10_000);
 
-  await openTab(page, 'Computer');
+  await openTab(page, 'Hardware');
   const cpu = page.locator('article', { hasText: 'Overclock CPU' });
   const start = await cycles(page);
   await cpu.getByRole('button', { name: /Upgrade/ }).click();
@@ -52,11 +52,33 @@ test('buying hardware and a constant spends cycles and shows up in git log', asy
   expect(errors).toEqual([]);
 });
 
+test('a universe fills the screen; the computer comes and goes over it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startFresh(page);
+  await writeHello(page);
+  // Nothing from the computer around the game.
+  await expect(page.getByTestId('cycles')).toHaveCount(0);
+  const box = await page.getByTestId('universe-viewport').boundingBox();
+  const vp = page.viewportSize()!;
+  expect(box!.width).toBeGreaterThanOrEqual(vp.width - 1);
+  expect(box!.height).toBeGreaterThanOrEqual(vp.height - 1);
+  await openComputer(page);
+  await expect(page.getByTestId('cycles')).toBeVisible();
+  await backToUniverse(page);
+  // Escape does the same, both ways.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('computer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('computer')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('progress survives a reload', async ({ page }) => {
   await startFresh(page);
   await writeHello(page);
   for (let i = 0; i < 5; i++) await page.keyboard.press('h');
   await expect.poll(() => helloChars(page)).toBeGreaterThanOrEqual(5);
+  await openComputer(page);
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Save now' }).click();
   const chars = await helloChars(page);

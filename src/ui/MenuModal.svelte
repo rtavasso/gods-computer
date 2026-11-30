@@ -1,7 +1,18 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Device } from './device.ts';
   import type { Game } from './game.svelte.ts';
 
-  let { game, onclose }: { game: Game; onclose: () => void } = $props();
+  let { game, device, onclose }: { game: Game; device: Device; onclose: () => void } = $props();
+
+  // This device's settings (never in the save).
+  const start = untrack(() => device.get());
+  let volume = $state(Math.round(start.volume * 100));
+  let muted = $state(start.muted);
+  let offset = $state(start.audioOffsetMs);
+  $effect(() => {
+    device.set({ volume: volume / 100, muted, audioOffsetMs: Number(offset) || 0 });
+  });
 
   let exportText = $state('');
   let importText = $state('');
@@ -61,6 +72,19 @@
   </section>
 
   <section>
+    <h3>Sound on this device</h3>
+    <div class="row">
+      <label class="field">Volume <input type="range" min="0" max="100" step="5" bind:value={volume} aria-label="Volume" /> <span class="num">{volume}%</span></label>
+      <label class="field"><input type="checkbox" bind:checked={muted} /> Mute</label>
+    </div>
+    <label class="field">
+      Audio delay
+      <input type="number" min="-500" max="500" step="5" bind:value={offset} aria-label="Audio delay in milliseconds" class="ms" /> ms
+    </label>
+    <p class="dim small">If sounds reach you late (Bluetooth headphones, some TVs), rhythm games use this to judge you fairly. Kept on this device, not in the save.</p>
+  </section>
+
+  <section>
     <h3>Import</h3>
     <textarea rows="3" placeholder="Paste a save (GC1:…)" aria-label="Save text to import" bind:value={importText}></textarea>
     {#if importError}<p class="bad">{importError}</p>{/if}
@@ -81,11 +105,11 @@
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.55);
-    z-index: 20;
+    z-index: 50;
   }
   .modal {
     position: fixed;
-    z-index: 21;
+    z-index: 51;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
@@ -144,6 +168,30 @@
   .danger {
     border-color: var(--bad);
     color: var(--bad);
+  }
+  .field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .field input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+  .ms {
+    width: 80px;
+    min-height: 36px;
+    font-family: var(--mono);
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 4px 8px;
+  }
+  .small {
+    font-size: 12px;
   }
   .foot {
     margin: 0;

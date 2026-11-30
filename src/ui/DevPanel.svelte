@@ -56,7 +56,7 @@
     position: fixed;
     right: 8px;
     bottom: 76px;
-    z-index: 30;
+    z-index: 55;
     background: #0b0c0e;
     border: 1px dashed var(--warn);
     border-radius: var(--radius);

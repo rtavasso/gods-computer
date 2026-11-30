@@ -32,11 +32,11 @@
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.55);
-    z-index: 20;
+    z-index: 60;
   }
   .modal {
     position: fixed;
-    z-index: 21;
+    z-index: 61;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);

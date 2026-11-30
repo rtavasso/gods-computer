@@ -3,6 +3,7 @@
 // state. Screenshotted on every CI build (tests/e2e/gallery.spec.ts).
 //   ?only=<sample id>   one sample
 //   ?width=<px>         one width
+//   ?list=1             no frames: only expose the shot list (window.__shots) for CI
 import { SAMPLES } from '../core/samples.ts';
 import { allShots } from './shots.ts';
 
@@ -28,7 +29,9 @@ const root = document.getElementById('gallery')!;
 root.innerHTML = `<h1>God's Computer · screen gallery (${__BUILD__})</h1>`;
 
 const shots = allShots({ only, width: onlyWidth });
-for (const sample of SAMPLES) {
+(window as unknown as { __shots: typeof shots }).__shots = shots;
+const listOnly = params.get('list') === '1';
+for (const sample of listOnly ? [] : SAMPLES) {
   const mine = shots.filter((s) => s.sample === sample.id);
   if (mine.length === 0) continue;
   const section = document.createElement('section');

@@ -342,7 +342,7 @@ export default function createHelloView(): UniverseView {
         on(els[`up-${id}`]!, 'click', () => api!.dispatch({ type: 'buy', upgrade: id }));
       }
       on(window, 'keydown', (e) => {
-        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !api!.visible()) return;
         const t = e.target instanceof Element ? e.target : null;
         if (t && t.closest('input, textarea, select, [contenteditable="true"], dialog')) return;
         if (e.key.length !== 1 && e.key !== 'Enter') return;

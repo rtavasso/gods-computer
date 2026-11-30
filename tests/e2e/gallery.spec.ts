@@ -3,7 +3,7 @@
 // page reads. Also checks each frame for horizontal overflow and errors.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { allShots } from '../../src/gallery/shots.ts';
+import type { Shot } from '../../src/gallery/shots.ts';
 
 const OUT = 'reports/out/screenshots';
 
@@ -15,7 +15,12 @@ test('gallery frames', async ({ page }, info) => {
   mkdirSync(OUT, { recursive: true });
   const manifest: Record<string, unknown>[] = [];
   const problems: string[] = [];
-  for (const shot of allShots()) {
+  // The shot list comes from the built gallery page itself: samples are found
+  // by Vite (import.meta.glob), which Playwright's own loader can't do.
+  await page.goto('./gallery.html?list=1');
+  const shots = await page.evaluate(() => (window as unknown as { __shots: Shot[] }).__shots);
+  expect(shots.length).toBeGreaterThan(10);
+  for (const shot of shots) {
     const errors: string[] = [];
     const onConsole = (m: { type(): string; text(): string }) => {
       if (m.type() === 'error') errors.push(m.text());

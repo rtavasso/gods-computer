@@ -1,5 +1,7 @@
 // The frames the gallery shows and CI screenshots: every sample state at
-// phone, tablet and desktop widths, plus the phone tabs that matter.
+// phone, tablet and desktop widths. A sample with a universe open shows the
+// game full screen (D-024), so it also gets a frame of the computer screen
+// summoned over it; on a phone, the computer's tabs that matter.
 import { SAMPLES } from '../core/samples.ts';
 
 export const WIDTHS = [
@@ -8,11 +10,11 @@ export const WIDTHS = [
   { id: 'desktop', w: 1366, h: 820 },
 ] as const;
 
-/** Extra phone frames for panels that are tabs on a phone. */
+/** Extra phone frames for the computer's tabs (programs is the default tab). */
 export const PHONE_TABS: Record<string, string[]> = {
-  early: ['config', 'computer', 'log'],
+  early: ['config', 'hardware', 'log'],
   fragile: ['config'],
-  late: ['config', 'computer'],
+  late: ['config', 'hardware'],
 };
 
 export interface Shot {
@@ -33,10 +35,12 @@ export function allShots(filter: { only?: string | null; width?: string | null }
   const shots: Shot[] = [];
   for (const sample of SAMPLES) {
     if (filter.only && sample.id !== filter.only) continue;
+    const open = sample.build().state.focus !== null;
     for (const size of WIDTHS) {
       if (filter.width && String(size.w) !== filter.width) continue;
       const tabs: (string | undefined)[] = [undefined];
-      if (size.id === 'phone') tabs.push(...(PHONE_TABS[sample.id] ?? []));
+      if (open) tabs.push('programs');
+      if (size.id === 'phone') tabs.push(...(PHONE_TABS[sample.id] ?? []).filter((t) => !tabs.includes(t)));
       for (const tab of tabs) {
         const q = new URLSearchParams({ sample: sample.id, freeze: '1' });
         if (tab) q.set('tab', tab);
@@ -45,7 +49,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           title: sample.title,
           checks: sample.checks,
           name: [sample.id, size.id, tab].filter(Boolean).join('-'),
-          label: tab ? `${size.id} · ${tab}` : `${size.id} ${size.w}px`,
+          label: tab ? `${size.id} · computer${tab === 'programs' ? '' : `: ${tab}`}` : `${size.id} ${size.w}px`,
           w: size.w,
           h: size.h,
           tab,

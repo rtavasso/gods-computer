@@ -6,21 +6,26 @@ import { flushSync, mount, unmount } from 'svelte';
 import { Decimal } from '../../src/core/bignum.ts';
 import { sampleById } from '../../src/core/samples.ts';
 import App from '../../src/ui/App.svelte';
+import { Device } from '../../src/ui/device.ts';
+import type { Tab } from '../../src/ui/tabs.ts';
 import { Game } from '../../src/ui/game.svelte.ts';
 import { memoryStorage } from '../../src/ui/storage.ts';
 import type { HelloState } from '../../src/universes/hello-world/sim.ts';
 
 let app: ReturnType<typeof mount> | null = null;
 
-function setup(sampleId: string, width = 1366, opts: { frozen?: boolean } = {}) {
+/** Mount the app on a sample. `tab` opens the computer screen on that tab. */
+function setup(sampleId: string, width = 1366, opts: { frozen?: boolean; tab?: Tab } = {}) {
   window.innerWidth = width;
   document.body.innerHTML = '<div id="app"></div>';
   const built = sampleById(sampleId)!.build();
   const game = new Game({ storage: memoryStorage(), state: built.state, offline: built.offline ?? null, frozen: opts.frozen ?? true });
-  app = mount(App, { target: document.getElementById('app')!, props: { game } });
+  app = mount(App, { target: document.getElementById('app')!, props: { game, initialTab: opts.tab ?? null, device: new Device(null) } });
   flushSync();
   return game;
 }
+
+const screen = () => document.querySelector('[data-screen]')?.getAttribute('data-screen');
 
 function button(text: string | RegExp): HTMLButtonElement {
   const all = [...document.querySelectorAll('button')];
@@ -46,6 +51,64 @@ async function waitFor(selector: string, ms = 3000): Promise<Element> {
 afterEach(() => {
   if (app) unmount(app);
   app = null;
+});
+
+describe('two screens: the game full screen, the computer on its own (D-024)', () => {
+  it('an open universe fills the window, with only a quiet way back', async () => {
+    setup('early');
+    await waitFor('.hw-key');
+    expect(screen()).toBe('universe');
+    // None of the computer's panels or numbers sit around the game.
+    expect(document.querySelector('[data-testid="computer"]')).toBeNull();
+    expect(document.querySelector('[data-testid="cycles"]')).toBeNull();
+    expect(document.querySelector('[data-testid="to-computer"]')).toBeTruthy();
+  });
+
+  it('the corner button opens the computer over the game, and Back returns', async () => {
+    const game = setup('early');
+    await waitFor('.hw-key');
+    (document.querySelector('[data-testid="to-computer"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(screen()).toBe('computer');
+    expect(document.querySelector('[data-testid="cycles"]')).toBeTruthy();
+    expect(document.querySelector('section.universe')?.hasAttribute('inert')).toBe(true);
+    // The universe stays open underneath; going back doesn't close it.
+    expect(game.state.focus).toBe('hello-world');
+    button(/Back to hello\.c/).click();
+    flushSync();
+    expect(screen()).toBe('universe');
+  });
+
+  it('Escape opens the computer and closes it again', async () => {
+    setup('early', 1366, { frozen: false });
+    await waitFor('.hw-key');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+    flushSync();
+    expect(screen()).toBe('computer');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+    flushSync();
+    expect(screen()).toBe('universe');
+  });
+
+  it('closing the program leaves the computer on screen', () => {
+    const game = setup('early', 1366, { tab: 'programs' });
+    button(/^Close$/).click();
+    flushSync();
+    expect(game.state.focus).toBeNull();
+    expect(screen()).toBe('computer');
+    expect(document.querySelector('[data-testid="back-to-universe"]')).toBeNull();
+  });
+
+  it('opening a program from the computer goes straight into it', async () => {
+    const game = setup('two-universes', 1366, { tab: 'programs' });
+    const row = document.querySelector('article[data-universe="hello-world"]')!;
+    (row.querySelector('button') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.focus).toBe('hello-world');
+    expect(screen()).toBe('universe');
+  });
 });
 
 describe('App', () => {
@@ -77,7 +140,7 @@ describe('App', () => {
   });
 
   it('config.h buys and dials constants', () => {
-    const game = setup('early');
+    const game = setup('early', 1366, { tab: 'config' });
     game.state.computer.compute = new Decimal(1e6);
     game.bump();
     flushSync();
@@ -94,7 +157,7 @@ describe('App', () => {
   });
 
   it('hardware upgrades spend cycles', () => {
-    const game = setup('early');
+    const game = setup('early', 1366, { tab: 'hardware' });
     const before = game.state.computer.upgrades.cpu!;
     const cpu = [...document.querySelectorAll('article')].find((a) => a.textContent?.includes('Overclock CPU'))!;
     (cpu.querySelector('button') as HTMLButtonElement).click();
@@ -103,12 +166,11 @@ describe('App', () => {
   });
 
   it('fragile state shows the stability warning; crashed state offers restart', async () => {
-    let game = setup('fragile');
+    let game = setup('fragile', 1366, { tab: 'config' });
     expect(document.body.textContent).toContain('past the stable range');
     unmount(app!);
     game = setup('crashed');
     const key = (await waitFor('.hw-key')) as HTMLButtonElement;
-    expect(document.body.textContent).toContain('crashed');
     expect(key.textContent).toBe('RESTART');
     key.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }));
     expect(hello(game).crashed).toBe(false);
@@ -116,7 +178,7 @@ describe('App', () => {
 
   it('big numbers never render as NaN or Infinity', () => {
     for (const id of ['late', 'beyond-doubles']) {
-      setup(id);
+      setup(id, 1366, { tab: 'programs' });
       const text = document.body.textContent ?? '';
       expect(text, id).not.toMatch(/NaN|Infinity|undefined/);
       unmount(app!);
@@ -124,11 +186,11 @@ describe('App', () => {
     }
   });
 
-  it('phone layout uses bottom tabs', () => {
-    setup('early', 360);
+  it('phone layout uses bottom tabs on the computer screen', () => {
+    setup('early', 360, { tab: 'programs' });
     expect(document.querySelector('[data-layout="phone"]')).toBeTruthy();
     const tabs = [...document.querySelectorAll('nav.bottom button')].map((b) => b.textContent?.trim());
-    expect(tabs).toEqual(['Universe', 'Config', 'Computer', 'Log']);
+    expect(tabs).toEqual(['Programs', 'Config', 'Hardware', 'Log']);
     button('Config').click();
     flushSync();
     expect(document.querySelector('[data-testid="const-OUTPUT_RATE"]')).toBeTruthy();
@@ -154,7 +216,7 @@ describe('App', () => {
   });
 
   it('menu wipe needs a second tap, then starts over', () => {
-    const game = setup('early', 1366, { frozen: false });
+    const game = setup('early', 1366, { frozen: false, tab: 'programs' });
     button('Menu').click();
     flushSync();
     button('Wipe save').click();

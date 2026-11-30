@@ -114,7 +114,11 @@
           </div>
           {#if r.detail}<div class="meta">{r.detail}</div>{/if}
           <div class="actions">
-            {#if !r.focused}
+            {#if r.focused}
+              <button class="buy primary" type="button" onclick={() => onopen?.(r.id)}>Play</button>
+              <button class="buy" type="button" onclick={() => game.act({ type: 'focus', universe: null })}
+                title="Stops it, unless it runs in the background">Close</button>
+            {:else}
               <button class="buy" type="button" onclick={() => open(r.id)}>Open</button>
             {/if}
             {#if !r.background}

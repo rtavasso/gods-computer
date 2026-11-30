@@ -49,9 +49,28 @@ export async function isPhone(page: Page): Promise<boolean> {
   return (page.viewportSize()?.width ?? 1280) < 720;
 }
 
-/** On a phone the panels are tabs; open one. */
-export async function openTab(page: Page, name: 'Universe' | 'Config' | 'Computer' | 'Log'): Promise<void> {
-  if (!(await isPhone(page))) return;
+/** Bring up the computer screen (a universe fills the window when open, D-024). */
+export async function openComputer(page: Page): Promise<void> {
+  const screen = await page.locator('[data-screen]').getAttribute('data-screen');
+  if (screen === 'universe') await page.getByTestId('to-computer').click();
+  await expect(page.getByTestId('computer')).toBeVisible();
+}
+
+/** Go back into the open universe from the computer screen. */
+export async function backToUniverse(page: Page): Promise<void> {
+  await page.getByTestId('back-to-universe').click();
+  await expect(page.locator('[data-screen="universe"]')).toBeVisible();
+}
+
+/** Open the computer on one of its panels (tabs on a phone; all visible on desktop). */
+export async function openTab(page: Page, name: 'Programs' | 'Config' | 'Hardware' | 'Log'): Promise<void> {
+  await openComputer(page);
+  if (!(await isPhone(page))) {
+    // The tablet layout keeps Config and Log as side tabs.
+    const side = page.getByRole('tablist', { name: 'Panels' });
+    if ((name === 'Config' || name === 'Log') && (await side.count())) await side.getByRole('tab', { name: new RegExp('^' + name) }).click();
+    return;
+  }
   await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: new RegExp('^' + name) }).click();
 }
 
@@ -62,9 +81,9 @@ export async function startFresh(page: Page): Promise<void> {
   await expect(page.getByText('Nothing exists yet.')).toBeVisible();
 }
 
-/** The first-boot button in the universe area (desktop also lists it under ~/universes). */
+/** The first-boot button on the computer screen (desktop also lists it under ~/universes). */
 export function writeButton(page: Page) {
-  return page.getByRole('region', { name: 'Universe', exact: true }).getByRole('button', { name: /Write hello\.c/ });
+  return page.getByTestId('boot').getByRole('button', { name: /Write hello\.c/ });
 }
 
 /** Write hello.c (with 5 cycles added) and wait for its view to mount. */

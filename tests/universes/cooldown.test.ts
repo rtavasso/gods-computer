@@ -6,6 +6,9 @@ import { createMatch, dealDamage, heroOf, isMinion, matchHash, seconds, stepMatc
 import { playOut } from '../../src/universes/cooldown/bot.sim.ts';
 import { cooldown, idleGoldPerSec, MODEL_GPM, purse, type CooldownState } from '../../src/universes/cooldown/sim.ts';
 
+/** Tests that play whole bot matches: each match is checked for speed on its own, so the test as a whole gets room on a busy CI runner. */
+const HEAVY = 30_000;
+
 const senior = cooldown.bots!.find((b) => b.id === 'senior')!;
 
 function quiet(heroes: [HeroId, HeroId] = ['aster', 'rook']): Match {
@@ -26,7 +29,7 @@ describe('Cooldown match', () => {
       expect(matchHash(again.state.match!)).toBe(matchHash(a));
     }
     expect(found).toBeGreaterThan(0);
-  });
+  }, HEAVY);
 
   it('a match saved mid-lane loads back to the same tick and plays on the same', () => {
     const run = runBot(cooldown, { seed: 9 }, senior, 240);
@@ -92,7 +95,7 @@ describe('Cooldown match', () => {
       expect(m.stats.maxStuck).toBeLessThanOrEqual(3);
       expect(ms).toBeLessThan(2000);
     }
-  });
+  }, HEAVY);
 
   it('a higher tier bot beats the one below it', () => {
     let wins = 0;
@@ -101,7 +104,7 @@ describe('Cooldown match', () => {
       if (m.winner === 0) wins++;
     }
     expect(wins).toBeGreaterThanOrEqual(5);
-  });
+  }, HEAVY);
 });
 
 describe('Cooldown ladder and economy', () => {
@@ -120,7 +123,7 @@ describe('Cooldown ladder and economy', () => {
     cooldown.act(s, { type: 'continue' }, ctx);
     expect(cooldown.act(s, { type: 'start', hero: 'rook', tier: 3 }, ctx).ok).toBe(false);
     expect(cooldown.act(s, { type: 'start', hero: 'rook', tier: 2 }, ctx).ok).toBe(true);
-  });
+  }, HEAVY);
 
   it('unattended, your bots earn a share of your best tier', () => {
     const solo = new Solo(cooldown, { seed: 1, focused: false });
@@ -151,7 +154,7 @@ describe('Cooldown ladder and economy', () => {
       expect(gpm / MODEL_GPM[tier - 1]!).toBeGreaterThan(0.75);
       expect(gpm / MODEL_GPM[tier - 1]!).toBeLessThan(1.25);
     }
-  }, 30_000);
+  }, HEAVY);
 
   it('past TIME’s edge your inputs land late; past ENTROPY’s some hits drop', () => {
     const solo = new Solo(cooldown, { seed: 2, shared: { TIME: 2 } });

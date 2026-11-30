@@ -60,7 +60,8 @@ function freshSlot(sim: UniverseSim, seed: number, label: string): UniverseSlot 
   };
 }
 
-function defaultShared(): Record<string, number> {
+/** God's original physics: every shared constant at its default. */
+export function defaultShared(): Record<string, number> {
   const shared: Record<string, number> = {};
   for (const s of SHARED_CONSTANTS) shared[s.id] = s.default;
   return shared;
@@ -305,6 +306,33 @@ export function outputRate(state: GameState, slot: UniverseSlot, depth = 0): Dec
   if (!sim || !isRunning(state, slot)) return new Decimal(0);
   const raw = sim.status(slot.state, baseContext(state, slot, null)).outputPerSec;
   return raw.mul(outputMult(state, slot, depth));
+}
+
+/**
+ * What a universe makes unattended under a build of shared constants, from
+ * its own status, before anything from outside it (knowledge, stdin and
+ * corruption multiply every build alike, so they drop out of a comparison).
+ * Changes nothing: the game is asked as if it were idling, not focused.
+ */
+export function idleRateUnder(state: GameState, id: string, shared: Readonly<Record<string, number>>): number {
+  const sim = universeById(id);
+  const slot = state.universes[id];
+  if (!sim || !slot) return 0;
+  const ctx: UniverseContext = { ...baseContext(state, slot, null), shared: { ...shared }, focused: false, log: () => {} };
+  const r = sim.status(slot.state, ctx).outputPerSec.toNumber();
+  return Number.isFinite(r) && r > 0 ? r : 0;
+}
+
+/**
+ * How a build changes a universe's unattended output against God's original
+ * physics (D-032 §4): 1.4 makes 40% more, 0.6 makes 40% less. Null when it
+ * makes nothing either way; Infinity when only the build makes it run.
+ */
+export function buildFit(state: GameState, id: string, build: Readonly<Record<string, number>>): number | null {
+  const base = idleRateUnder(state, id, defaultShared());
+  const under = idleRateUnder(state, id, build);
+  if (base <= 0) return under > 0 ? Infinity : null;
+  return under / base;
 }
 
 function compile(state: GameState, sim: UniverseSim, output: Decimal): void {

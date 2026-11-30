@@ -6,6 +6,7 @@ import { Decimal, format } from '../../core/bignum.ts';
 import { SHARED_CONSTANTS } from '../../core/build.ts';
 import { clampShared, pastEdge } from '../../core/constants.ts';
 import {
+  buildFit,
   canRefactor,
   cyclesPerOutput,
   cyclesPerSec,
@@ -15,6 +16,7 @@ import {
   memoryUsed,
   outputRate,
   pipeFrom,
+  profilerInstalled,
   rawComplexity,
   refactorThreshold,
   respecPlan,
@@ -64,16 +66,36 @@ export interface Cartridge {
   verdict: string;
   /** One short line under the verdict. */
   note: string;
+  /**
+   * Unattended output under the build on the faders against God's original
+   * physics (1.4 is 40% more), once the profiler measures it; null before
+   * that, or when the game makes nothing idle to measure.
+   */
+  fit: number | null;
   /** What this game says each constant it reads does, for the inspector. */
   reads: { id: string; effect: string; stable: string | null; past: boolean }[];
   /** Something to buy in its config.h. */
   ready: boolean;
 }
 
+/** Within this of 1, a build leaves a game's idle output alone (D-032 §4). */
+export const FIT_DEADBAND = 0.05;
+
+/** A fit as the lamp prints it: idle ×1.4, idle ×0.5, starts it idling. */
+export function fmtFit(fit: number): string {
+  if (fit === Infinity) return 'starts it idling';
+  const r = fit >= 10 ? Math.round(fit) : fit >= 0.995 ? Math.round(fit * 10) / 10 : Math.round(fit * 100) / 100;
+  return `idle ×${r}`;
+}
+
 /**
- * Each written universe's verdict on the build on the faders, from what it
- * declares it reads (D-025): past a stable edge breaks it in its own way;
- * inside every range it runs steady; a game that reads none is untouched.
+ * Each written universe's verdict on the build on the faders (D-025, D-032
+ * §4). From what it declares it reads: past a stable edge breaks it in its
+ * own way (PAST EDGE, or MIXED when only some are), and a game that reads no
+ * unlocked constant is UNTOUCHED. Inside every range, once the profiler is
+ * installed, the computer asks the game what it would make unattended under
+ * the build and under God's original physics: HELPS, HURTS, or UNTOUCHED
+ * within 5%. Without the profiler it can only say STABLE.
  */
 export function cartridges(state: GameState, build: Record<string, number>): Cartridge[] {
   const out: Cartridge[] = [];
@@ -93,6 +115,10 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
     const live = reads.filter((r) => sharedUnlocked(state, r.id));
     const past = live.filter((r) => r.past);
     const changed = live.filter((r) => (build[r.id] ?? 0) !== (state.shared[r.id] ?? 0));
+    const fit = live.length && profilerInstalled(state) ? buildFit(state, sim.id, build) : null;
+    const was = fit !== null && changed.length ? buildFit(state, sim.id, state.shared) : null;
+    const now = was !== null && Math.abs(was - 1) > FIT_DEADBAND && fmtFit(was) !== fmtFit(fit ?? 1) ? ` (now ${was === Infinity ? 'starts it' : fmtFit(was).replace('idle ', '')})` : '';
+    const measured = fit === null ? '' : fmtFit(fit) + now;
     let lamp: Lamp;
     let verdict: string;
     let note: string;
@@ -104,10 +130,27 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
       lamp = past.length === live.length ? 'red' : 'amber';
       verdict = past.length === live.length ? 'PAST EDGE' : 'MIXED';
       note = past.map((r) => `${r.id} past ${r.stable}`).join('; ');
+      if (fit !== null && fit > 1 + FIT_DEADBAND) note += `; ${fmtFit(fit)} until it breaks`;
+    } else if (fit !== null && fit > 1 + FIT_DEADBAND) {
+      lamp = 'green';
+      verdict = 'HELPS';
+      note = measured;
+    } else if (fit !== null && fit < 1 - FIT_DEADBAND) {
+      lamp = 'red';
+      verdict = 'HURTS';
+      note = measured;
+    } else if (fit !== null) {
+      lamp = 'off';
+      verdict = 'UNTOUCHED';
+      note = `Idles as God first wrote it${now}`;
     } else {
       lamp = 'green';
       verdict = 'STABLE';
-      note = changed.length ? `Feels the new ${changed.map((r) => r.id).join(', ')}` : `Reads ${live.map((r) => r.id).join(', ')}`;
+      note = profilerInstalled(state)
+        ? 'Nothing idling to measure yet'
+        : changed.length
+          ? `Feels the new ${changed.map((r) => r.id).join(', ')}`
+          : `Reads ${live.map((r) => r.id).join(', ')}`;
     }
     const ready = sim.constants.some((c) => {
       const cs = slot.constants[c.id]!;
@@ -124,6 +167,7 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
       lamp,
       verdict,
       note,
+      fit,
       reads,
       ready,
     });

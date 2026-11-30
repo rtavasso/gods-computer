@@ -51,6 +51,7 @@
     {#if view.reads.length}
       <section class="reads" aria-label="The build here">
         <h3 class="head">THE BUILD HERE</h3>
+        <p class="verdict">{view.cart.verdict}: {view.cart.note}</p>
         <ul>
           {#each view.reads as r (r.id)}
             <li class:off={!r.live}>
@@ -83,6 +84,9 @@
     flex-wrap: wrap;
     gap: calc(var(--u) * 6px);
     margin-top: calc(var(--u) * 2px);
+  }
+  .reads .verdict {
+    margin: calc(var(--u) * 2px) 0 0;
   }
   .reads ul {
     list-style: none;

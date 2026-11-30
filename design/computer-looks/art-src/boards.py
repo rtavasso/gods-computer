@@ -46,6 +46,15 @@ if len(sys.argv) > 2 and sys.argv[2] == "illo":
         ("il-phone-unlocks", "il-phone-unlocks.png", 390, 844, "", "God's Computer as an illustration, phone unlocks",
          "Flat-shaded illustration, phone: the unlocks as luggage tags hanging on a walnut board, three from your play and three from the computer."),
     ]
+if len(sys.argv) > 2 and sys.argv[2] == "px2":
+    BOARDS = [
+        ("px2-desktop", "px2-desktop.png", 1440, 900, PIX, "God's Computer in sharper pixel art, desktop",
+         "Pixel art at a higher resolution: God's computer, a cream console on a desk in the sky, with larger lettering. Four game cartridges, Momentum pushed in, each with a lamp and a word for how the build plays there (helps, hurts, mixed) and a line on what changes. Three faders for Time, Gravity and Entropy with seven-segment readouts and colored bands where each game plays best, a recompile panel showing 6,000 of 18,400 cycles and a red Resume button, unlock cards on a corkboard, and saved builds as floppy disks."),
+        ("px2-phone", "px2-phone.png", 390, 844, PIX, "God's Computer in sharper pixel art, phone",
+         "Pixel art at a higher resolution, phone: the console stacked. Plate and counters, one status line, four cartridges with helps, hurts or mixed lamps and a line per game, three faders side by side, recompile with the Resume button, saved-build floppies, and Computer and Unlocks keys."),
+        ("px2-phone-unlocks", "px2-phone-unlocks.png", 390, 844, PIX, "God's Computer in sharper pixel art, phone unlocks",
+         "Pixel art at a higher resolution, phone: the unlocks corkboard, three from your play and three from the computer, with progress bars and a Turn on key."),
+    ]
 for name, img, w, h, render, title, alt in BOARDS:
     open(os.path.join(OUT, name + ".dc.html"), "w").write(TPL.format(title=title, img=img, w=w, h=h, render=render, alt=alt))
 print("boards ok")

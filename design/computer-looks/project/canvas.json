@@ -177,9 +177,33 @@
    "w": 390,
    "h": 844,
    "title": "Illustration · phone · unlocks"
+  },
+  "px2-desktop.dc.html": {
+   "x": 0,
+   "y": -2900,
+   "w": 1440,
+   "h": 900,
+   "title": "Sharper pixel art · desktop"
+  },
+  "px2-phone.dc.html": {
+   "x": 1520,
+   "y": -2900,
+   "w": 390,
+   "h": 844,
+   "title": "Sharper pixel art · phone"
+  },
+  "px2-phone-unlocks.dc.html": {
+   "x": 1990,
+   "y": -2900,
+   "w": 390,
+   "h": 844,
+   "title": "Sharper pixel art · phone · unlocks"
   }
  },
  "order": [
+  "px2-desktop.dc.html",
+  "px2-phone.dc.html",
+  "px2-phone-unlocks.dc.html",
   "px-desktop.dc.html",
   "px-phone.dc.html",
   "px-phone-unlocks.dc.html",
@@ -293,7 +317,7 @@
   "r5Title": {
    "x": 0,
    "y": -1700,
-   "text": "Round 5: the same computer drawn two ways, as game art",
+   "text": "Round 5: the same computer drawn two ways (pixel art chosen, redrawn above)",
    "kind": "title1",
    "maxW": 5080
   },
@@ -303,6 +327,20 @@
    "w": 460,
    "fill": "orange",
    "text": "Both draw round 4's computer as game art. Nothing on them is a web component, and every letter is a font made for the game.\n\nPixel art (left): a cream console on a desk above the clouds, drawn at 480×300 and scaled up, with a 5×7 bitmap font, cartridges, faders and a corkboard.\n\nIllustration (right): a walnut and brass cabinet at dusk, flat shading, an engraved stroke font, nixie tubes, dials and luggage tags.\n\nSame content in both: one build (Time +0.5, Gravity 0.7, Entropy 0.2), how it plays in each game, the 6,000-cycle recompile paid when you jump back in, and unlocks both ways.\n\nThese are drawings, not working screens. The one you pick gets rebuilt as the game's real art."
+  },
+  "r6Title": {
+   "x": 0,
+   "y": -3200,
+   "text": "Round 6: pixel art, drawn at a higher resolution so it reads",
+   "kind": "title1",
+   "maxW": 2380
+  },
+  "r6Note": {
+   "x": 2460,
+   "y": -2900,
+   "w": 460,
+   "fill": "orange",
+   "text": "The pixel art you picked, redrawn bigger so the words are easy to read. Each art pixel is still a visible square.\n\nDesktop is drawn at 720×450 (was 480×300) and shown at 2×. Phone is 260×563 (was 195×422) shown at 1.5×.\n\nThe tiny 3×5 letters are gone. Everything you read is the 5×7 font, headings use a new heavy 9-pixel font, and numbers are larger 7-segment digits.\n\nEach cartridge now says in a word whether the build helps, hurts or is mixed for that game, then what changes.\n\nSame content as round 5. The illustration below is set aside."
   }
  },
  "designSystems": []

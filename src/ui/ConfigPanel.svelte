@@ -4,6 +4,7 @@
   import { constantCost, effectiveLevel, exposeCheck, exposedConstants, pipeInto } from '../core/engine.ts';
   import { UNIVERSES, universeById } from '../core/registry.ts';
   import type { Game } from './game.svelte.ts';
+  import { tip } from './computer/tip.ts';
 
   /** `universe`: whose config.h (default: the open one, else the first written). */
   let { game, universe = null }: { game: Game; universe?: string | null } = $props();
@@ -23,7 +24,7 @@
     return {
       id: sim.id,
       file: sim.file,
-      hidden: hidden > 0 ? `${hidden} more ${hidden === 1 ? 'constant hides' : 'constants hide'} in ${sim.file}. ${ex.surfaced ? 'The next has surfaced: expose it from the corkboard.' : `The next surfaces as ${sim.name} runs, or at complexity ${format(ex.at)}.`}` : null,
+      hidden: hidden > 0 ? `${hidden} more ${hidden === 1 ? 'constant hides' : 'constants hide'} in ${sim.file}. ${ex.surfaced ? 'The next has surfaced: expose it on this screen.' : `The next surfaces as ${sim.name} runs, or at complexity ${format(ex.at)}.`}` : null,
       rows: shown.map((c) => {
         const cs = slot.constants[c.id]!;
         const level = effectiveLevel(s, sim.id, c);
@@ -89,7 +90,7 @@
             {#if r.level > 0}
               <div class="dial" role="group" aria-label={`Set ${r.name}`}>
                 <button type="button" class="buy step" disabled={!r.canDown} aria-label={`Lower ${r.name}`} onclick={() => set(r.id, r.setting - 1)}>−</button>
-                <span class="num pos" title="setting / levels bought">lv {r.setting}/{r.level}</span>
+                <span class="num pos" use:tip={'The level it runs at, of the levels bought. Lower it if a higher level hurts.'}>lv {r.setting}/{r.level}</span>
                 <button type="button" class="buy step" disabled={!r.canUp} aria-label={`Raise ${r.name}`} onclick={() => set(r.id, r.setting + 1)}>+</button>
               </div>
             {/if}

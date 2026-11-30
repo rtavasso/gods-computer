@@ -1,4 +1,4 @@
-// The idle layer's screens (D-032): the patch bay, parts on the corkboard,
+// The idle layer's screens (D-032, D-034): the patch bay, parts on the computer board,
 // the complexity sheet and the mirror, driven like a player would.
 import { expect, test, type Page } from '@playwright/test';
 import { closeDialog, isPhone, openTab, watchErrors } from './helpers.ts';
@@ -8,7 +8,8 @@ const state = (page: Page) => page.evaluate(() => (window as any).__game.state);
 test('the patch bay sends a cable to the bin and retunes a pipe', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('./?sample=idle-layer');
-  await page.getByRole('button', { name: 'Patch bay', exact: true }).click();
+  await openTab(page, 'Computer');
+  await page.getByRole('button', { name: 'Open the patch bay', exact: true }).click();
   const bay = page.getByRole('dialog');
   await expect(bay).toContainText('PATCH BAY');
   const second = (await state(page)).pipes[0].to as string;
@@ -55,7 +56,7 @@ test('a part is built from cycles and a universe’s material', async ({ page })
     g.state.computer.compute = g.state.computer.compute.add(1e12);
     g.state.materials['hello-world'] = g.state.materials['hello-world'].add(1e12);
   });
-  if (await isPhone(page)) await openTab(page, 'Unlocks');
+  if (await isPhone(page)) await openTab(page, 'Computer');
   const before = (await state(page)).parts.toolchain ?? 0;
   const card = page.locator('[data-card="p-toolchain"]');
   await card.getByRole('button').first().click();
@@ -68,6 +69,8 @@ test('the dialogs’ controls are big enough to tap on a phone', async ({ page }
     ['idle-layer', 'sheet'],
     ['reflection-ready', 'mirror'],
     ['after-reflection', 'mirror'],
+    ['earning', 'ledger'],
+    ['idle-layer', 'game'],
   ]) {
     await page.goto(`./?sample=${sample}&freeze=1&dialog=${dialog}`);
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -80,4 +83,35 @@ test('the dialogs’ controls are big enough to tap on a phone', async ({ page }
     );
     expect(small, `${sample} ${dialog}`).toEqual([]);
   }
+});
+
+test('each universe opens its own screen, cycles explain themselves, and hovering shows a tip', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?sample=earning');
+  await openTab(page, 'Universes');
+  await page.getByRole('button', { name: /^Hello, World/ }).and(page.locator('button.tile')).click();
+  const screen = page.getByRole('dialog');
+  await expect(screen).toContainText('HELLO, WORLD');
+  await expect(screen).toContainText('UPGRADES');
+  await expect(screen.getByRole('button', { name: /^(Play|Back to) Hello, World$/ })).toBeVisible();
+  await closeDialog(page);
+
+  // A universe not written yet sits in the grid with what it needs.
+  await expect(page.locator('article.tile.locked').first()).toBeVisible();
+
+  // The cycles readout opens where they come from.
+  await page.getByTestId('cycles').click();
+  const ledger = page.getByRole('dialog');
+  await expect(ledger).toContainText('EARNING NOW');
+  await expect(ledger).toContainText('Hello, World');
+  await closeDialog(page);
+
+  // A tip on hover, gone when the pointer leaves.
+  if (!(await isPhone(page))) {
+    await page.getByTestId('cycles').hover();
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    await page.mouse.move(2, 2);
+    await expect(page.getByRole('tooltip')).toBeHidden();
+  }
+  expect(errors).toEqual([]);
 });

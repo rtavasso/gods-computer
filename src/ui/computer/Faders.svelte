@@ -3,6 +3,7 @@
   // changes the build on the faders, not the running one: it is compiled,
   // and paid for, when you jump back into a game. Beside each slot, a band
   // per game: where that game stays stable (D-025).
+  import { tip } from './tip.ts';
   import { SHARED_CONSTANTS } from '../../core/build.ts';
   import { seven, sevenWidth } from '../px/art.ts';
   import { BODY, gameColor, P, shade, textWidth, type Px } from '../px/kit.ts';
@@ -14,7 +15,8 @@
 
   const view = $derived.by(() => {
     void game.frame;
-    return faders(game.state, pendingBuild(game.state, game.draft));
+    // A fader nothing reads yet stays out of sight (D-034); one a universe reads but isn't installed shows sealed.
+    return faders(game.state, pendingBuild(game.state, game.draft)).filter((f) => !f.locked || f.sealed === 'Install it');
   });
 
   const W = 80;
@@ -151,7 +153,7 @@
               aria-valuemax={f.max}
               aria-valuenow={f.value}
               aria-valuetext={f.value === f.was ? f.shown : `${f.shown}, was ${fmtShared(f.id, f.was)}`}
-              title={f.description}
+              use:tip={f.description}
               style:top={`calc(var(--u) * ${TOP}px)`}
               style:height={`calc(var(--u) * ${L}px)`}
               onkeydown={(e) => key(e, f)}

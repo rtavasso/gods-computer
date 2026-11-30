@@ -1,5 +1,5 @@
-// The computer screen's two halves, as tabs on a phone: the console and the
-// corkboard of unlocks. URL ?tab=<tab> opens the computer on that tab (old
+// The computer screen's two halves, as tabs on a phone: the universes (tab id
+// 'computer', kept for old links) and the computer's own parts (tab id 'unlocks'). URL ?tab=<tab> opens the computer on that tab (old
 // names still work: programs, config and log open the console; hardware opens
 // the unlocks; universe = closed).
 export type Tab = 'computer' | 'unlocks';
@@ -14,9 +14,10 @@ export function parseTab(value: string | null): Tab | null {
 }
 
 /** A dialog on the computer screen that ?dialog=<name> opens at start (review and gallery shots). */
-export type Dialog = 'patch' | 'sheet' | 'mirror';
+export type Dialog = 'patch' | 'sheet' | 'mirror' | 'ledger' | 'game';
+const DIALOGS: readonly Dialog[] = ['patch', 'sheet', 'mirror', 'ledger', 'game'];
 
-/** Read a ?dialog= value: patch (the patch bay), sheet (complexity) or mirror (Reflection). */
+/** Read a ?dialog= value: patch (the patch bay), sheet (complexity), mirror (Reflection), ledger (where cycles come from) or game (the open or first universe's own screen). */
 export function parseDialog(value: string | null): Dialog | null {
-  return value === 'patch' || value === 'sheet' || value === 'mirror' ? value : null;
+  return DIALOGS.includes(value as Dialog) ? (value as Dialog) : null;
 }

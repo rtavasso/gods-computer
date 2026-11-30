@@ -2,7 +2,7 @@
 //   ?sample=<id>   start from a gallery sample state (see src/core/samples.ts)
 //   ?freeze=1      still frame: no ticking, no saving (gallery, screenshots)
 //   ?tab=<tab>     open the computer screen on a tab: programs | config | hardware | log
-//   ?dialog=<d>    open a dialog on the computer screen: patch | sheet | mirror
+//   ?dialog=<d>    open a dialog on the computer screen: patch | sheet | mirror | ledger | game
 //   ?dev=1         developer tools (time warp, add cycles, load samples)
 import { mount } from 'svelte';
 import { sampleById } from './core/samples.ts';

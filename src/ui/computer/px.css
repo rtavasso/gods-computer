@@ -163,3 +163,22 @@
     animation: none !important;
   }
 }
+
+/* A tooltip (tip.ts): dark slip, cream lettering, kept in the window. */
+.gc .tip {
+  position: fixed;
+  z-index: 70;
+  max-width: calc(var(--u) * 170px);
+  padding: calc(var(--u) * 3px) calc(var(--u) * 5px) calc(var(--u) * 4px);
+  color: var(--cream-hi);
+  background: #2a1f14;
+  box-shadow:
+    0 0 0 var(--px) var(--ink),
+    inset 0 0 0 var(--px) #5a4632,
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(26, 22, 18, 0.45);
+  pointer-events: none;
+  white-space: normal;
+}
+.gc .tip[hidden] {
+  display: none;
+}

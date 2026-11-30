@@ -1,12 +1,12 @@
 // The idle layer's screens, read through their view functions: the patch bay,
-// the parts on the corkboard, the complexity sheet and the mirror (D-032).
+// the parts on the computer’s board, the complexity sheet and the mirror (D-032).
 import { describe, expect, it } from 'vitest';
 import { REFLECT_AT } from '../../src/core/meta.ts';
 import { dispatch, godComplexity, pipeFrom, routeOf } from '../../src/core/engine.ts';
 import { sampleById } from '../../src/core/samples.ts';
 import { UNIVERSES } from '../../src/core/registry.ts';
 import { complexitySheet, mirror, partRows, patchBay, pipeTargets, portOptions } from '../../src/ui/computer/idle-view.ts';
-import { corkboard } from '../../src/ui/computer/view.ts';
+import { computerBoard } from '../../src/ui/computer/board.ts';
 import { allShots, DIALOGS } from '../../src/gallery/shots.ts';
 import { parseDialog } from '../../src/ui/tabs.ts';
 
@@ -93,11 +93,12 @@ describe('parts', () => {
     }
   });
 
-  it('are pinned to the corkboard and counted when ready', () => {
+  it('are pinned to the computer’s parts group and counted when ready', () => {
     const s = idle();
-    const board = corkboard(s, color);
-    expect(board.parts.length).toBe(3);
-    const ready = board.parts.filter((c) => c.badge === 'READY').length;
+    const board = computerBoard(s, color);
+    const parts = board.groups.find((g) => g.id === 'parts')!.cards.filter((c) => c.kind === 'part');
+    expect(parts.length).toBe(3);
+    const ready = parts.filter((c) => c.badge === 'READY').length;
     expect(board.ready).toBeGreaterThanOrEqual(ready);
   });
 });
@@ -137,6 +138,8 @@ describe('gallery frames for the dialogs', () => {
     expect(parseDialog('patch')).toBe('patch');
     expect(parseDialog('sheet')).toBe('sheet');
     expect(parseDialog('mirror')).toBe('mirror');
+    expect(parseDialog('ledger')).toBe('ledger');
+    expect(parseDialog('game')).toBe('game');
     expect(parseDialog('nope')).toBeNull();
     expect(parseDialog(null)).toBeNull();
   });

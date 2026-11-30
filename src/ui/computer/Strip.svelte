@@ -1,7 +1,11 @@
 <script lang="ts">
   // The top of the console: the maker's plate, the display that shows the
-  // latest line of the log (press it for the whole printout), the complexity
-  // and cycles wheels, and the menu key.
+  // latest line of the log (press it for the whole printout), the currencies
+  // and the menu key. Complexity and cycles are always on their wheels;
+  // material and insight join them once there are bins or a Reflection
+  // behind God (D-034). Each says what it is on hover, and opens where it
+  // comes from: the complexity sheet, the cycles ledger, the patch bay, the
+  // mirror.
   import { format } from '../../core/bignum.ts';
   import { godComplexity } from '../../core/engine.ts';
   import { UNIVERSES } from '../../core/registry.ts';
@@ -9,9 +13,19 @@
   import Sprite from '../px/Sprite.svelte';
   import Odo from './Odo.svelte';
   import type { Game } from '../game.svelte.ts';
+  import { CURRENCY_TIPS, extraCurrencies } from './board.ts';
+  import { tip } from './tip.ts';
   import { digits, rate } from './view.ts';
 
-  let { game, onmenu, onlog, onsheet }: { game: Game; onmenu: () => void; onlog: () => void; onsheet: () => void } = $props();
+  let {
+    game,
+    onmenu,
+    onlog,
+    onsheet,
+    onledger,
+    onpatch,
+    onmirror,
+  }: { game: Game; onmenu: () => void; onlog: () => void; onsheet: () => void; onledger: () => void; onpatch: () => void; onmirror: () => void } = $props();
 
   const view = $derived.by(() => {
     void game.frame;
@@ -21,11 +35,12 @@
     const last = s.log[s.log.length - 1];
     return {
       complexity: digits(Math.floor(god)),
-      goal: next ? `next at ${format(next.unlock.complexity)}` : 'God wants more',
+      goal: next ? `next universe at ${format(next.unlock.complexity)}` : 'God wants more',
       cycles: digits(s.computer.compute),
       cyclesText: format(s.computer.compute),
       rate: rate(s),
       line: last?.text ?? 'Nothing written yet.',
+      extra: extraCurrencies(s),
     };
   });
 </script>
@@ -35,18 +50,23 @@
     <Sprite w={20} h={24} key="logo" draw={(p) => haloLogo(p, 0, 0)} />
     <p class="head name">GOD'S<br />COMPUTER</p>
   </div>
-  <button class="vfd" type="button" onclick={onlog} aria-haspopup="dialog" aria-label={`Log: ${view.line}`} title="Open the whole log">
+  <button class="vfd" type="button" onclick={onlog} aria-haspopup="dialog" aria-label={`Log: ${view.line}`} use:tip={'The log: press for all of it'}>
     <span class="line">{view.line}</span><span class="cursor" aria-hidden="true"></span>
   </button>
-  <div class="readouts">
-    <button class="readout sheet" type="button" onclick={onsheet} aria-haspopup="dialog" title="Open the complexity sheet">
+  <div class="readouts" class:more={view.extra.length > 0}>
+    <button class="readout sheet" type="button" onclick={onsheet} aria-haspopup="dialog" use:tip={`${CURRENCY_TIPS.complexity} Press for where it comes from.`}>
       <Odo value={view.complexity} />
       <span class="what"><span>COMPLEXITY <span class="sr">{view.complexity}</span></span><span class="dim">{view.goal}</span></span>
     </button>
-    <div class="readout" data-testid="cycles">
+    <button class="readout sheet" type="button" data-testid="cycles" onclick={onledger} aria-haspopup="dialog" use:tip={`${CURRENCY_TIPS.cycles} Press for where they come from.`}>
       <Odo value={view.cycles} />
       <span class="what"><span>CYCLES <span class="sr">{view.cyclesText}</span></span><span class="dim">+{view.rate}/s</span></span>
-    </div>
+    </button>
+    {#each view.extra as c (c.id)}
+      <button class="readout sheet small" type="button" data-testid={c.id} onclick={c.id === 'material' ? onpatch : onmirror} aria-haspopup="dialog" use:tip={c.tip}>
+        <span class="what"><span>{c.label} <span class="val">{c.value}</span></span><span class="dim">{c.sub}</span></span>
+      </button>
+    {/each}
   </div>
   <button class="key menu" type="button" onclick={onmenu}>Menu</button>
 </div>
@@ -105,6 +125,15 @@
   .readouts {
     display: grid;
     gap: calc(var(--u) * 3px);
+  }
+  .readouts.more {
+    grid-template-columns: auto auto;
+    grid-auto-flow: column;
+    grid-template-rows: auto auto;
+    column-gap: calc(var(--u) * 8px);
+  }
+  .readout.small .val {
+    color: var(--ink);
   }
   .readout {
     display: flex;

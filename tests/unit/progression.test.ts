@@ -257,30 +257,31 @@ describe('Reflection: God remembers what he built', () => {
 describe('the earning sample (gallery)', () => {
   it('hands nothing over: installs to buy, a constant surfacing, and a bin to fill for the next universe', async () => {
     const { sampleById } = await import('../../src/core/samples.ts');
-    const { corkboard } = await import('../../src/ui/computer/view.ts');
+    const { computerBoard, gameCards, tiles } = await import('../../src/ui/computer/board.ts');
     const s = sampleById('earning')!.build().state;
     expect(s.computer.upgrades.bin ?? 0).toBe(0);
     expect(s.computer.upgrades.godconf ?? 0).toBe(0);
-    const board = corkboard(s, () => '#fff');
-    const all = [...board.play, ...board.computer];
+    const board = computerBoard(s, () => '#fff');
+    const all = board.groups.flatMap((g) => g.cards);
     const installs = all.filter((c) => c.upgrade === 'bin' || c.upgrade === 'godconf');
     expect(installs.map((c) => c.upgrade).sort()).toEqual(['bin', 'godconf']);
     expect(installs.every((c) => c.action?.enabled)).toBe(true);
+    // Each install sits in the group for what it does.
+    expect(board.groups.find((g) => g.id === 'patch')!.cards.some((c) => c.upgrade === 'bin')).toBe(true);
+    expect(board.groups.find((g) => g.id === 'build')!.cards.some((c) => c.upgrade === 'godconf')).toBe(true);
     const second = Object.keys(s.universes).find((id) => id !== 'hello-world' && s.universes[id]!.unlocked)!;
-    const expose = all.find((c) => c.kind === 'expose' && c.universe === second);
+    const expose = gameCards(s, second, '#fff').find((c) => c.kind === 'expose');
     expect(expose?.title).toMatch(/hides/);
-    const write = all.find((c) => c.kind === 'write');
-    expect(write?.sub ?? '').toMatch(/bin/);
-  });
-});
-
-describe('the bay note', () => {
-  it('names the material the next universe is built from once its complexity is reached', async () => {
-    const { sampleById } = await import('../../src/core/samples.ts');
-    const { bayNote } = await import('../../src/ui/computer/view.ts');
-    const s = sampleById('earning')!.build().state;
-    expect(bayNote(s)).toMatch(/built from 400 .* bin: install mkdir \/bin\./);
+    // The next universe is a locked slot in the grid that names the bin it needs.
+    const next = tiles(s, s.shared).find((t) => t.kind === 'locked' && t.near && t.needs.length > 1);
+    expect(next?.kind).toBe('locked');
+    if (next?.kind !== 'locked') return;
+    const material = next.needs.find((n) => /from/.test(n.text))!;
+    expect(material.text).toMatch(/400 .* from /);
+    expect(material.met).toBe(false);
+    expect(material.tip).toMatch(/mkdir \/bin/);
     s.computer.upgrades.bin = 1;
-    expect(bayNote(s)).toMatch(/built from 400 .* bin\.  /);
+    const after = tiles(s, s.shared).find((t) => t.id === next.id);
+    expect(after?.kind === 'locked' && after.needs.find((n) => /from/.test(n.text))!.tip).toMatch(/patch bay/);
   });
 });

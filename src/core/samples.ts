@@ -60,7 +60,7 @@ const COMPUTER_SAMPLES: Sample[] = [
   {
     id: 'earning',
     title: 'Earning the computer',
-    checks: 'Nothing is handed over: the corkboard offers mkdir /bin and /etc/god.conf to install, the second program shows one constant with the next surfacing, and the next universe needs beats from a bin.',
+    checks: 'Nothing is handed over: the computer board offers mkdir /bin and /etc/god.conf to install, the second universe’s screen shows one constant with the next surfacing, and the next locked slot needs beats from a bin.',
     build: () => {
       const s = withUniverses(['hello-world', SECOND], 7, { earned: false });
       s.time = 640;

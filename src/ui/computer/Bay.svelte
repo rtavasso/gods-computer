@@ -1,140 +1,215 @@
 <script lang="ts">
-  // The cartridge bay: every written universe as a cartridge. Press one to
-  // jump into it (the build on the faders is compiled on the way in). Under
-  // each, a lamp with what the build on the faders does to that game, read
-  // from what the game declares (D-025), and its config.h key.
+  // The universes: every slot God can fill, in one grid (D-034, Riley: "show
+  // a grayed out box in the game selection area and what currency or
+  // progress is needed to unlock it"). A written universe is a cartridge
+  // that says what it makes and where that goes; press it to open its
+  // screen. One still to write is a grey blank that says what it needs,
+  // with its WRITE key once it is close; further ones say only the
+  // complexity they wait for.
   import { cartridge } from '../px/art.ts';
-  import { gameColor } from '../px/kit.ts';
   import Sprite from '../px/Sprite.svelte';
   import BootCard from '../BootCard.svelte';
   import type { Game } from '../game.svelte.ts';
-  import { patchBayOpen } from '../../core/engine.ts';
-  import { bayNote, cartridges, pendingBuild, type Lamp } from './view.ts';
+  import { RUN_WORDS, tiles, type LockedTile } from './board.ts';
+  import { tip } from './tip.ts';
+  import { pendingBuild, type Lamp } from './view.ts';
 
   let {
     game,
     compact = false,
-    onplay,
-    oninspect,
-    onpatch,
+    onopen,
   }: {
     game: Game;
-    /** Phone and tablet: smaller cartridges, notes listed under the row. */
+    /** Phone and tablet: smaller cartridges, stacked over their words. */
     compact?: boolean;
-    onplay: (id: string) => void;
-    oninspect: (id: string) => void;
-    /** Open the patch bay, at this universe's cable. */
-    onpatch: (id: string | null) => void;
+    /** Open a universe's screen. */
+    onopen: (id: string) => void;
   } = $props();
 
   const view = $derived.by(() => {
     void game.frame;
     const s = game.state;
-    const build = pendingBuild(s, game.draft);
-    return { carts: cartridges(s, build), note: bayNote(s), patch: patchBayOpen(s) };
+    const all = tiles(s, pendingBuild(s, game.draft));
+    return { all, any: all.some((t) => t.kind === 'written') };
   });
 
   const LAMP: Record<Lamp, string> = { green: '#7dff9a', amber: '#ffc94a', red: '#ff5a4f', off: '#a89a84' };
-  const size = $derived(compact ? { w: 60, h: 70, labelH: 38, name: false } : { w: 86, h: 96, labelH: 52, name: true });
+  const size = $derived(compact ? { w: 42, h: 50, labelH: 28 } : { w: 50, h: 58, labelH: 34 });
+
+  function write(t: LockedTile): void {
+    const r = game.act({ type: 'write', universe: t.id });
+    if (!r.ok && r.reason) game.flash(r.reason);
+  }
 </script>
 
-{#if view.carts.length === 0}
+{#if !view.any}
   <div class="bay well">
     <BootCard {game} {compact} />
   </div>
 {:else}
-  <div class="bay well">
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="row scroll" tabindex="0" role="region" aria-label="Cartridges">
-      {#each view.carts as c (c.id)}
-        <article class="slot" class:open={c.open} data-universe={c.id} aria-label={c.name}>
-          <button class="cart" type="button" onclick={() => onplay(c.id)} aria-label={`${c.open ? 'Play' : 'Open'} ${c.name}`} title={c.open ? `Back into ${c.name}` : `Open ${c.name}`}>
-            <Sprite
-              w={size.w}
-              h={size.h}
-              key={`${c.id}-${compact}-${c.open}`}
-              draw={(p) => cartridge(p, 0, 0, c.id, c.name, { w: size.w, h: size.h, labelH: size.labelH, name: size.name, inserted: c.open })}
-            />
-            {#if c.health !== 'ok'}<span class="sticker {c.health}">{c.health === 'crashed' ? 'CRASHED' : 'FRAGILE'}</span>{/if}
+  <section class="bay well" class:compact aria-labelledby="bay-h">
+    <h2 class="title" id="bay-h"><span class="head">UNIVERSES</span> <span class="hint">open one for its upgrades</span></h2>
+    <div class="grid">
+      {#each view.all as t (t.id)}
+        {#if t.kind === 'written'}
+          <button
+            class="tile"
+            class:open={t.run === 'open'}
+            type="button"
+            data-universe={t.id}
+            aria-haspopup="dialog"
+            aria-label={`${t.name}${t.ready ? ', something to buy' : ''}`}
+            onclick={() => onopen(t.id)}
+          >
+            <span class="cart">
+              <Sprite
+                w={size.w}
+                h={size.h}
+                key={`${t.id}-${compact}-${t.run === 'open'}`}
+                draw={(p) => cartridge(p, 0, 0, t.id, t.name, { w: size.w, h: size.h, labelH: size.labelH, name: false, inserted: t.run === 'open' })}
+              />
+              {#if t.cart.health !== 'ok'}<span class="sticker {t.cart.health}">{t.cart.health === 'crashed' ? 'CRASHED' : 'FRAGILE'}</span>{/if}
+            </span>
+            <span class="info">
+              <span class="name">{t.name}</span>
+              <span class="flow" use:tip={t.flowTip}>{t.flow}</span>
+              <span class="run {t.run}">{RUN_WORDS[t.run]}</span>
+              {#if t.lamp}
+                <span class="verdict" style:color={LAMP[t.lamp.color]} use:tip={t.lamp.tip}><span class="lamp" style:background={LAMP[t.lamp.color]} aria-hidden="true"></span>{t.lamp.verdict}</span>
+              {/if}
+            </span>
+            {#if t.ready}<span class="dot" aria-hidden="true"></span>{/if}
           </button>
-          <p class="verdict" style:color={LAMP[c.lamp]}><span class="lamp" style:background={LAMP[c.lamp]} aria-hidden="true"></span>{c.verdict}</p>
-          {#if !compact}<p class="note">{c.health !== 'ok' && c.detail ? c.detail : c.note}</p>{/if}
-          <div class="keys">
-            <button class="key" type="button" onclick={() => oninspect(c.id)} aria-haspopup="dialog" aria-label={`Config for ${c.name}${c.ready ? ', something to buy' : ''}`}>
-              Config{#if c.ready}<span class="dot" aria-hidden="true"></span>{/if}
-            </button>
-            {#if view.patch}
-              <button class="key jack" type="button" onclick={() => onpatch(c.id)} aria-haspopup="dialog" aria-label={`${c.name}'s cable: ${c.jackLabel}`} title={`stdout → ${c.jackLabel}`}>
-                <span class="plug" style:background={gameColor(c.id)} aria-hidden="true"></span>{c.jack}
-              </button>
-            {/if}
-            {#if c.open}
-              <button class="key" type="button" onclick={() => game.act({ type: 'focus', universe: null })} title="Stops it, unless it runs in the background">Close</button>
-            {/if}
-          </div>
-        </article>
+        {:else}
+          <article class="tile locked" class:near={t.near} class:ok={t.ok} data-universe={t.id} aria-label={`${t.name}, not written yet`}>
+            <span class="cart" use:tip={t.tip}>
+              <Sprite w={size.w} h={size.h} key={`blank-${compact}`} draw={(p) => cartridge(p, 0, 0, t.id, t.name, { w: size.w, h: size.h, labelH: size.labelH, name: false, blank: true })} />
+            </span>
+            <span class="info">
+              <span class="name">{t.name}</span>
+              <ul class="needs" aria-label={`${t.name} needs`}>
+                {#each t.needs as n (n.text)}
+                  <li class:met={n.met} use:tip={n.tip}><span class="box" aria-hidden="true"></span>{n.text}<span class="sr">{n.met ? ' (done)' : ''}</span></li>
+                {/each}
+              </ul>
+              {#if t.writable}
+                <button class="key" class:gold={t.ok} type="button" disabled={!t.ok} onclick={() => write(t)}>WRITE {t.file}</button>
+              {/if}
+            </span>
+          </article>
+        {/if}
       {/each}
     </div>
-    {#if compact}
-      <ul class="notes">
-        {#each view.carts as c (c.id)}
-          <li><span style:color={gameColor(c.id)}>{c.name}</span> {c.health !== 'ok' && c.detail ? c.detail : c.note}</li>
-        {/each}
-      </ul>
-    {/if}
-  </div>
-  <div class="below">
-    <p>{view.note}</p>
-    {#if view.patch}<button class="key" type="button" onclick={() => onpatch(null)} aria-haspopup="dialog">Patch bay</button>{/if}
-  </div>
+  </section>
 {/if}
 
 <style>
   .bay {
     padding: calc(var(--u) * 5px);
     min-width: 0;
-  }
-  .row {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    padding-bottom: calc(var(--u) * 2px);
-  }
-  .slot {
-    flex: 0 0 auto;
-    width: calc(var(--u) * 112px);
     display: grid;
-    justify-items: center;
-    align-content: start;
-    gap: calc(var(--u) * 3px);
-    padding: calc(var(--u) * 4px) calc(var(--u) * 4px) calc(var(--u) * 5px);
-    scroll-snap-align: start;
-    box-shadow: inset calc(var(--px) * -1) 0 0 #4a4136;
+    gap: calc(var(--u) * 5px);
   }
-  .slot:last-child {
-    box-shadow: none;
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: calc(var(--u) * 6px);
+    margin: 0;
+    padding: 0 calc(var(--u) * 2px);
+    font: inherit;
+    color: var(--cream);
   }
-  .cart {
+  .hint {
+    color: #a89a84;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 160px), 1fr));
+    gap: calc(var(--u) * 5px);
+  }
+  .compact .grid {
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 108px), 1fr));
+  }
+  .tile {
     appearance: none;
     border: 0;
-    padding: 0;
-    background: none;
+    margin: 0;
+    font: inherit;
+    text-align: left;
+    color: var(--cream-hi);
     position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: calc(var(--u) * 6px);
+    padding: calc(var(--u) * 4px);
+    background: #342c24;
+    box-shadow:
+      0 0 0 var(--px) #1a1612,
+      inset var(--px) var(--px) 0 #4a4136;
+    min-width: 0;
+  }
+  button.tile {
     cursor: pointer;
+  }
+  button.tile:hover {
+    background: #3e352b;
+  }
+  button.tile:hover .cart {
+    transform: translateY(calc(var(--u) * -1px));
+  }
+  .tile.open {
+    box-shadow:
+      0 0 0 var(--px) var(--gold),
+      inset var(--px) var(--px) 0 #4a4136;
+  }
+  .compact .tile {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .cart {
+    position: relative;
+    flex: 0 0 auto;
+    line-height: 0;
     transition: transform 80ms steps(2);
   }
-  .cart:hover {
-    transform: translateY(calc(var(--u) * -2px));
+  .info {
+    display: grid;
+    gap: calc(var(--u) * 2px);
+    min-width: 0;
   }
-  .slot.open .cart {
-    box-shadow: 0 calc(var(--u) * 3px) 0 0 var(--gold);
+  .compact .info {
+    justify-items: center;
+  }
+  .name {
+    color: var(--cream-hi);
+  }
+  .flow {
+    color: var(--vfd-on);
+  }
+  .run {
+    color: #a89a84;
+  }
+  .run.open {
+    color: var(--gold);
+  }
+  .verdict {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--u) * 3px);
+  }
+  .lamp {
+    width: calc(var(--u) * 5px);
+    height: calc(var(--u) * 5px);
+    box-shadow: 0 0 0 var(--px) #1a1612;
   }
   .sticker {
     position: absolute;
     left: 50%;
-    top: calc(var(--u) * 26px);
+    top: calc(var(--u) * 18px);
     transform: translateX(-50%) rotate(-6deg);
-    padding: 0 calc(var(--u) * 3px);
+    padding: 0 calc(var(--u) * 2px);
+    line-height: calc(var(--u) * 11px);
     color: #fffaf0;
     background: #b3261e;
     box-shadow: 0 0 0 var(--px) var(--ink);
@@ -143,68 +218,76 @@
     color: var(--ink);
     background: #ffc94a;
   }
-  .verdict {
-    justify-self: start;
-    display: flex;
-    align-items: center;
-    gap: calc(var(--u) * 3px);
-    padding-left: calc(var(--u) * 2px);
-  }
-  .lamp {
-    width: calc(var(--u) * 6px);
-    height: calc(var(--u) * 6px);
-    box-shadow: 0 0 0 var(--px) #1a1612;
-  }
-  .note {
-    justify-self: start;
-    color: var(--cream-hi);
-    padding: 0 calc(var(--u) * 2px);
-    min-height: calc(var(--u) * 22px);
-  }
-  .keys {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: calc(var(--u) * 4px);
-    margin-top: calc(var(--u) * 2px);
-  }
-  .jack {
-    display: inline-flex;
-    align-items: center;
-    gap: calc(var(--u) * 3px);
-  }
-  .plug {
-    width: calc(var(--u) * 5px);
-    height: calc(var(--u) * 5px);
-    box-shadow: 0 0 0 var(--px) var(--ink);
-  }
   .dot {
     position: absolute;
-    top: calc(var(--u) * -3px);
-    right: calc(var(--u) * -3px);
-    width: calc(var(--u) * 5px);
-    height: calc(var(--u) * 5px);
+    top: calc(var(--u) * -2px);
+    right: calc(var(--u) * -2px);
+    width: calc(var(--u) * 6px);
+    height: calc(var(--u) * 6px);
     background: #e0463c;
     box-shadow: 0 0 0 var(--px) var(--ink);
   }
-  .notes {
+
+  /* Not written yet: grey, recessed, saying what it needs. */
+  .locked {
+    background: #2a241e;
+    color: #b3a691;
+    box-shadow:
+      0 0 0 var(--px) #1a1612,
+      inset 0 0 0 var(--px) #3a3229;
+  }
+  .locked .name {
+    color: #d6cab4;
+  }
+  .locked:not(.near) .cart {
+    opacity: 0.55;
+  }
+  .locked.ok {
+    box-shadow:
+      0 0 0 var(--px) var(--gold),
+      inset 0 0 0 var(--px) #3a3229;
+  }
+  .needs {
     list-style: none;
-    margin: calc(var(--u) * 4px) 0 0;
-    padding: calc(var(--u) * 4px) calc(var(--u) * 3px) 0;
-    border-top: var(--px) solid #4a4136;
-    color: var(--cream-hi);
+    margin: 0;
+    padding: 0;
     display: grid;
-    gap: calc(var(--u) * 2px);
+    gap: calc(var(--u) * 1px);
   }
-  .below {
+  .needs li {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: calc(var(--u) * 6px);
-    padding: 0 calc(var(--u) * 2px);
-    color: var(--ink2);
+    align-items: baseline;
+    gap: calc(var(--u) * 3px);
+    cursor: help;
   }
-  :global(.gc.stacked) .slot {
-    width: calc(var(--u) * 76px);
+  .compact .needs li {
+    justify-content: center;
+  }
+  .needs li.met {
+    color: #7dff9a;
+  }
+  .box {
+    flex: 0 0 auto;
+    width: calc(var(--u) * 4px);
+    height: calc(var(--u) * 4px);
+    box-shadow: inset 0 0 0 var(--px) currentColor;
+  }
+  .met .box {
+    background: currentColor;
+  }
+  .locked .key {
+    justify-self: start;
+    margin-top: calc(var(--u) * 2px);
+  }
+  .compact .locked .key {
+    justify-self: center;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

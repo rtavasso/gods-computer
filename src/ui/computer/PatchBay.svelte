@@ -3,6 +3,7 @@
   // where it goes. CC compiles its output into cycles; BIN keeps it as the
   // universe's material, to build the computer's parts; a pipe sends it into
   // another universe and tunes one of that universe's constants.
+  import { tip } from './tip.ts';
   import { gameColor } from '../px/kit.ts';
   import type { Game } from '../game.svelte.ts';
   import Dialog from './Dialog.svelte';
@@ -54,7 +55,7 @@
           <span class="plug" aria-hidden="true"></span>
           <strong>{c.name}</strong>
           <span class="dim">{c.file}</span>
-          <span class="stock" title="Kept in the bin">{c.stock}</span>
+          <span class="stock" use:tip={'Material kept in its bin'}>{c.stock}</span>
         </div>
         <div class="jacks" role="group" aria-label={`Where ${c.name}'s stdout goes`}>
           <button class="key jack" class:on={c.route === 'compiler'} type="button" aria-pressed={c.route === 'compiler'} disabled={!bay.open} onclick={() => route(c.id, 'compiler')}>
@@ -92,7 +93,7 @@
                   type="button"
                   aria-pressed={editing.to === t.id}
                   disabled={t.problem !== null}
-                  title={t.problem ?? `Pipe into ${t.name}`}
+                  use:tip={t.problem ?? `Pipe into ${t.name}`}
                   onclick={() => editing && (editing = { from: editing.from, to: t.id })}>{t.file}</button
                 >
               {/each}

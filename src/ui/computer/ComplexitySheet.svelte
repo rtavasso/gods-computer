@@ -4,6 +4,7 @@
   // wired them into: the computer's parts and its pipes. Each row is one
   // universe, what it adds against the most it could, and the part its
   // growth lets you build; the last row is the computer itself.
+  import { tip } from './tip.ts';
   import { format } from '../../core/bignum.ts';
   import { gameColor } from '../px/kit.ts';
   import type { Game } from '../game.svelte.ts';
@@ -33,7 +34,7 @@
         aria-valuenow={Math.floor(sheet.god)}
       >
         <i style:width={pct(sheet.god, sheet.most)}></i>
-        <b class="mark" style:left={pct(sheet.reflectAt, sheet.most)} title="Reflection"></b>
+        <b class="mark" style:left={pct(sheet.reflectAt, sheet.most)} use:tip={'Reflection opens here'}></b>
       </div>
       <p class="dim">
         {#if sheet.canReflect}Reflection is open.{:else}Reflection opens at {sheet.reflectAt}.{/if}

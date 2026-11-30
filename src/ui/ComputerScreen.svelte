@@ -1,10 +1,13 @@
 <script lang="ts">
   // God's Computer: its own screen (D-024), in the approved round 6 pixel art
-  // (design/computer-looks, px2). A cream console with the cartridge bay, the
-  // shared-constant faders and the big red RESUME; a corkboard of unlocks;
-  // saved builds on the desk. A universe never shares the screen with it:
-  // when one is open, this screen is summoned over it and dismissed to go
-  // back, and the build on the faders is compiled on the way in.
+  // (design/computer-looks, px2). A cream console with the currencies, the
+  // universes (written and still to write), the shared-constant faders and
+  // the big red RESUME; the computer's subsystems on a corkboard; saved
+  // builds on the desk. Organized by what each thing is (D-034): a universe
+  // opens its own screen, and each panel appears once it is unlocked. A
+  // universe never shares the screen with it: when one is open, this screen
+  // is summoned over it and dismissed to go back, and the build on the
+  // faders is compiled on the way in.
   import { untrack } from 'svelte';
   import { mug, scenery } from './px/art.ts';
   import Sprite from './px/Sprite.svelte';
@@ -13,13 +16,15 @@
   import Faders from './computer/Faders.svelte';
   import Floppies from './computer/Floppies.svelte';
   import ComplexitySheet from './computer/ComplexitySheet.svelte';
-  import Inspector from './computer/Inspector.svelte';
+  import GameScreen from './computer/GameScreen.svelte';
+  import Ledger from './computer/Ledger.svelte';
   import Mirror from './computer/Mirror.svelte';
   import PatchBay from './computer/PatchBay.svelte';
   import Printout from './computer/Printout.svelte';
   import Recompile from './computer/Recompile.svelte';
   import Strip from './computer/Strip.svelte';
-  import { corkboard } from './computer/view.ts';
+  import { computerBoard, universesReady } from './computer/board.ts';
+  import { godConfWritten } from '../core/engine.ts';
   import { gameColor } from './px/kit.ts';
   import type { Game } from './game.svelte.ts';
   import type { Dialog, Tab } from './tabs.ts';
@@ -47,7 +52,11 @@
   } = $props();
 
   let tab = $state<Tab>(untrack(() => initialTab));
-  let inspecting = $state<string | null>(null);
+  /** The universe whose screen is open. */
+  let opened = $state<string | null>(
+    untrack(() => (initialDialog === 'game' ? (game.state.focus ?? Object.keys(game.state.universes).find((id) => game.state.universes[id]?.unlocked) ?? null) : null)),
+  );
+  let ledgerOpen = $state(untrack(() => initialDialog === 'ledger'));
   let printout = $state(false);
   /** The patch bay, open at one universe's cable (or at none: the whole bay). */
   let patching = $state<{ at: string | null } | null>(untrack(() => (initialDialog === 'patch' ? { at: null } : null)));
@@ -70,9 +79,16 @@
     return snapped >= raw * 0.9 ? snapped : raw;
   });
 
+  /** Things ready on each phone tab: universes to write or with something to buy, and the computer's board. */
   const ready = $derived.by(() => {
     void game.frame;
-    return corkboard(game.state, gameColor).ready;
+    return { universes: universesReady(game.state), board: computerBoard(game.state, gameColor).ready };
+  });
+
+  /** The faders, recompile cost and saved builds appear once god.conf is written (D-034). */
+  const build = $derived.by(() => {
+    void game.frame;
+    return godConfWritten(game.state);
   });
 
   /** Jump into a game: compile the build on the faders on the way (D-027). */
@@ -82,7 +98,7 @@
   }
 
   function play(id: string): void {
-    inspecting = null;
+    opened = null;
     enter();
     if (game.state.focus !== id) game.act({ type: 'focus', universe: id });
     onback();
@@ -114,63 +130,89 @@
     {#if cw > 0}<Sprite w={sky.w} h={sky.h} key={`${sky.w}x${sky.h}`} draw={(p) => scenery(p, null)} />{/if}
   </div>
   <div class="scroller">
+    {#snippet strip()}
+      <Strip
+        {game}
+        {onmenu}
+        onlog={() => (printout = true)}
+        onsheet={() => (sheet = true)}
+        onledger={() => (ledgerOpen = true)}
+        onpatch={() => (patching = { at: null })}
+        onmirror={() => (looking = true)}
+      />
+    {/snippet}
+    {#snippet board()}
+      <Corkboard {game} onmirror={() => (looking = true)} onpatch={() => (patching = { at: null })} />
+    {/snippet}
     {#if layout === 'desktop'}
       <div class="room desktop">
         <main class="console raised">
-          <Strip {game} {onmenu} onlog={() => (printout = true)} onsheet={() => (sheet = true)} />
-          <Bay {game} onplay={play} oninspect={(id) => (inspecting = id)} onpatch={(at) => (patching = { at })} />
-          <div class="lower">
-            <Faders {game} />
-            <Recompile {game} onresume={resume} />
+          {@render strip()}
+          <Bay {game} onopen={(id) => (opened = id)} />
+          <div class="lower" class:bare={!build}>
+            {#if build}<Faders {game} />{/if}
+            <Recompile {game} bare={!build} onresume={resume} />
           </div>
         </main>
-        <aside class="side" aria-label="Unlocks">
-          <Corkboard {game} onmirror={() => (looking = true)} />
+        <aside class="side" aria-label="The computer">
+          {@render board()}
         </aside>
         <div class="desk">
           <span class="mug"><Sprite w={30} h={36} key="mug" draw={(p) => mug(p, 2, 12)} /></span>
-          <Floppies {game} />
+          {#if build}<Floppies {game} />{/if}
         </div>
       </div>
     {:else if layout === 'tablet'}
       <div class="room tablet">
         <main class="console raised">
-          <Strip {game} {onmenu} onlog={() => (printout = true)} onsheet={() => (sheet = true)} />
-          <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} onpatch={(at) => (patching = { at })} />
-          <Faders {game} />
-          <Recompile {game} onresume={resume} />
-          <Floppies {game} />
+          {@render strip()}
+          <Bay {game} compact onopen={(id) => (opened = id)} />
+          {#if build}<Faders {game} />{/if}
+          <Recompile {game} bare={!build} onresume={resume} />
+          {#if build}<Floppies {game} />{/if}
         </main>
-        <aside class="side" aria-label="Unlocks">
-          <Corkboard {game} onmirror={() => (looking = true)} />
+        <aside class="side" aria-label="The computer">
+          {@render board()}
         </aside>
       </div>
     {:else}
       <div class="room phone">
         <main class="console raised">
-          <Strip {game} {onmenu} onlog={() => (printout = true)} onsheet={() => (sheet = true)} />
+          {@render strip()}
           {#if tab === 'computer'}
-            <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} onpatch={(at) => (patching = { at })} />
-            <Faders {game} />
-            <Recompile {game} onresume={resume} />
-            <Floppies {game} />
+            <Bay {game} compact onopen={(id) => (opened = id)} />
+            {#if build}<Faders {game} />{/if}
+            <Recompile {game} bare={!build} onresume={resume} />
+            {#if build}<Floppies {game} />{/if}
           {:else}
-            <Corkboard {game} onmirror={() => (looking = true)} />
+            {@render board()}
           {/if}
         </main>
         <nav class="bottom" aria-label="Panels">
           <button class="key" type="button" class:active={tab === 'computer'} aria-current={tab === 'computer' ? 'page' : undefined} onclick={() => (tab = 'computer')}>
-            Computer
+            Universes{#if ready.universes > 0}<span class="badge">{ready.universes} READY</span>{/if}
           </button>
           <button class="key" type="button" class:active={tab === 'unlocks'} aria-current={tab === 'unlocks' ? 'page' : undefined} onclick={() => (tab = 'unlocks')}>
-            Unlocks{#if ready > 0}<span class="badge">{ready} READY</span>{/if}
+            Computer{#if ready.board > 0}<span class="badge">{ready.board} READY</span>{/if}
           </button>
         </nav>
       </div>
     {/if}
   </div>
-  {#if inspecting}
-    <Inspector {game} id={inspecting} onclose={() => (inspecting = null)} onplay={play} />
+  {#if opened}
+    <GameScreen
+      {game}
+      id={opened}
+      onclose={() => (opened = null)}
+      onplay={play}
+      onpatch={(at) => {
+        opened = null;
+        patching = { at };
+      }}
+    />
+  {/if}
+  {#if ledgerOpen}
+    <Ledger {game} onclose={() => (ledgerOpen = false)} />
   {/if}
   {#if printout}
     <Printout {game} onclose={() => (printout = false)} />
@@ -236,6 +278,9 @@
     /* A fixed width, so the panel doesn't shift as its status text changes. */
     grid-template-columns: minmax(0, 1fr) calc(var(--u) * 150px);
     gap: calc(var(--u) * 6px);
+  }
+  .lower.bare {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Desktop: the console and the corkboard stand on a desk that runs the

@@ -34,10 +34,10 @@ function button(text: string | RegExp): HTMLButtonElement {
   return b as HTMLButtonElement;
 }
 
-/** Open a cartridge's config dialog. */
+/** Open a universe's screen from its cartridge in the grid. */
 function inspect(name: string): void {
-  const b = document.querySelector(`button[aria-label^="Config for ${name}"]`) as HTMLButtonElement | null;
-  if (!b) throw new Error(`no Config key for ${name}`);
+  const b = [...document.querySelectorAll('button.tile')].find((el) => el.getAttribute('aria-label')?.startsWith(name)) as HTMLButtonElement | undefined;
+  if (!b) throw new Error(`no cartridge for ${name}`);
   b.click();
   flushSync();
 }
@@ -102,17 +102,18 @@ describe('two screens: the game full screen, the computer on its own (D-024)', (
 
   it('closing the program leaves the computer on screen', () => {
     const game = setup('early', 1366, { tab: 'computer' });
-    button(/^Close$/).click();
+    inspect('Hello, World');
+    button(/^Close program$/).click();
     flushSync();
     expect(game.state.focus).toBeNull();
     expect(screen()).toBe('computer');
     expect(document.querySelector('[data-testid="back-to-universe"]')).toBeNull();
   });
 
-  it('opening a program from the computer goes straight into it', async () => {
+  it('a program’s screen plays it, straight into the game', async () => {
     const game = setup('two-universes', 1366, { tab: 'computer' });
-    const row = document.querySelector('article[data-universe="hello-world"]')!;
-    (row.querySelector('button') as HTMLButtonElement).click();
+    inspect('Hello, World');
+    button(/^(Play|Back to) Hello, World/).click();
     flushSync();
     expect(game.state.focus).toBe('hello-world');
     expect(screen()).toBe('universe');
@@ -138,7 +139,7 @@ describe('App', () => {
   it('every scrolling region can take focus and is named, so a keyboard can scroll it (axe: scrollable-region-focusable)', () => {
     setup('two-universes', 1280, { tab: 'computer' });
     const regions = [...document.querySelectorAll('.scroll')];
-    expect(regions.length).toBeGreaterThanOrEqual(2);
+    expect(regions.length).toBeGreaterThanOrEqual(1);
     for (const r of regions) {
       expect(r.getAttribute('tabindex')).toBe('0');
       const named = r.getAttribute('aria-label') || document.getElementById(r.getAttribute('aria-labelledby') ?? '')?.textContent;
@@ -208,17 +209,17 @@ describe('App', () => {
     }
   });
 
-  it('phone layout puts the computer and its unlocks on two bottom tabs', () => {
+  it('phone layout puts the universes and the computer on two bottom tabs', () => {
     setup('early', 360, { tab: 'computer' });
     expect(document.querySelector('[data-layout="phone"]')).toBeTruthy();
     const tabs = [...document.querySelectorAll('nav.bottom button')].map((b) => b.textContent?.trim() ?? '');
-    expect(tabs[0]).toBe('Computer');
-    expect(tabs[1]).toMatch(/^Unlocks/);
+    expect(tabs[0]).toMatch(/^Universes/);
+    expect(tabs[1]).toMatch(/^Computer/);
     expect(document.querySelector('[data-card^="hw-"]')).toBeNull();
-    button(/^Unlocks/).click();
+    button(/^Computer/).click();
     flushSync();
     expect(document.querySelector('[data-card="hw-cpu"]')).toBeTruthy();
-    button('Computer').click();
+    button(/^Universes/).click();
     flushSync();
     inspect('Hello, World');
     expect(document.querySelector('[data-testid="const-OUTPUT_RATE"]')).toBeTruthy();
@@ -317,7 +318,7 @@ describe('the build on the faders (D-027: paid when you jump in)', () => {
     expect(game.draft?.TIME ?? game.state.shared.TIME).toBe(game.state.shared.TIME);
   });
 
-  it('the corkboard buys hardware and writes the next program', () => {
+  it('the computer buys hardware, and the universes grid writes the next program', () => {
     const game = setup('two-universes', 1366, { tab: 'computer' });
     game.state.computer.compute = new Decimal(1e9);
     game.bump();
@@ -327,11 +328,59 @@ describe('the build on the faders (D-027: paid when you jump in)', () => {
     (card.querySelector('button') as HTMLButtonElement).click();
     flushSync();
     expect(game.state.computer.upgrades.cpu).toBe(level + 1);
-    const write = [...document.querySelectorAll('[data-card^="w-"] button')].find((b) => !(b as HTMLButtonElement).disabled) as HTMLButtonElement | undefined;
+    const write = [...document.querySelectorAll('.tile.locked button')].find((b) => !(b as HTMLButtonElement).disabled) as HTMLButtonElement | undefined;
+    expect(document.querySelector('[data-card^="w-"]')).toBeNull();
     if (write) {
       write.click();
       flushSync();
       expect(Object.values(game.state.universes).filter((u) => u.unlocked).length).toBe(3);
     }
+  });
+});
+
+describe('the computer, organized (D-034)', () => {
+  it('a cartridge opens one screen: play, output, upgrades and config.h', () => {
+    const game = setup('earning', 1366, { tab: 'computer' });
+    expect(document.querySelector('button[aria-label^="Config for"]')).toBeNull();
+    inspect('Hello, World');
+    const dlg = document.querySelector('[role="dialog"]')!;
+    expect(dlg.textContent).toContain('OUTPUT');
+    expect(dlg.textContent).toContain('UPGRADES');
+    expect(dlg.querySelector('[data-testid^="const-"]')).toBeTruthy();
+    const play = [...dlg.querySelectorAll('button')].find((b) => /^Play Hello, World/.test(b.textContent?.trim() ?? '')) as HTMLButtonElement;
+    play.click();
+    flushSync();
+    expect(game.state.focus).toBe('hello-world');
+  });
+
+  it('locked universes sit in the grid with what they need', () => {
+    setup('earning', 1366, { tab: 'computer' });
+    const locked = [...document.querySelectorAll('.tile.locked')];
+    expect(locked.length).toBe(4);
+    expect(locked[0]!.textContent).toMatch(/complexity/);
+    expect(locked[0]!.textContent).toMatch(/cycles/);
+  });
+
+  it('the cycles readout opens where the cycles come from', () => {
+    setup('earning', 1366, { tab: 'computer' });
+    (document.querySelector('[data-testid="cycles"]') as HTMLButtonElement).click();
+    flushSync();
+    const dlg = document.querySelector('[role="dialog"]')!;
+    expect(dlg.textContent).toContain('EARNING NOW');
+    expect(dlg.textContent).toContain('The CPU');
+    expect(dlg.textContent).toContain('SPENT ON');
+  });
+
+  it('panels appear as they are unlocked: no faders or patch bay before their installs', () => {
+    const game = setup('earning', 1366, { tab: 'computer' });
+    expect(document.querySelector('[data-testid^="fader-"]')).toBeNull();
+    expect(document.querySelector('[data-group="patch"]')).toBeTruthy();
+    expect(document.querySelector('[data-group="parts"]')).toBeNull();
+    game.state.computer.upgrades.godconf = 1;
+    game.state.computer.upgrades.bin = 1;
+    game.bump();
+    flushSync();
+    expect(document.querySelector('[data-group="parts"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="material"]')).toBeTruthy();
   });
 });

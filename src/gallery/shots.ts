@@ -10,7 +10,7 @@ export const WIDTHS = [
   { id: 'desktop', w: 1366, h: 820 },
 ] as const;
 
-/** Extra phone frames for the computer's unlocks tab (the console is the default tab). */
+/** Extra phone frames for the computer's own tab (the universes are the default tab). */
 export const PHONE_TABS: Record<string, string[]> = {
   'first-launch': ['unlocks'],
   early: ['unlocks'],
@@ -22,12 +22,14 @@ export const PHONE_TABS: Record<string, string[]> = {
 
 /** Frames with one of the computer's dialogs open (?dialog=), at every width. */
 export const DIALOGS: Record<string, string[]> = {
-  'idle-layer': ['patch', 'sheet'],
+  early: ['game'],
+  earning: ['ledger', 'game'],
+  'idle-layer': ['patch', 'sheet', 'game'],
   'reflection-ready': ['sheet', 'mirror'],
   'after-reflection': ['mirror'],
 };
 
-const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror' };
+const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror', ledger: 'cycles ledger', game: 'a universe’s screen' };
 
 export interface Shot {
   sample: string;

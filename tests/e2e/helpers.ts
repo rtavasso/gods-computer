@@ -62,23 +62,24 @@ export async function backToUniverse(page: Page): Promise<void> {
   await expect(page.locator('[data-screen="universe"]')).toBeVisible();
 }
 
-/** Show one half of the computer: the console or the corkboard of unlocks (tabs on a phone; both on screen elsewhere). */
-export async function openTab(page: Page, name: 'Computer' | 'Unlocks'): Promise<void> {
+/** Show one half of the computer screen: the universes or the computer's own parts (tabs on a phone; both on screen elsewhere). */
+export async function openTab(page: Page, name: 'Universes' | 'Computer'): Promise<void> {
   await openComputer(page);
   if (!(await isPhone(page))) return;
   await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: new RegExp('^' + name) }).click();
 }
 
-/** Open a cartridge's config.h dialog. */
+/** Open a universe's own screen (its output, upgrades and config.h) from its tile. */
 export async function openConfig(page: Page, universe: string): Promise<void> {
-  await openTab(page, 'Computer');
-  await page.getByRole('button', { name: new RegExp('^Config for ' + universe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).click();
+  await openTab(page, 'Universes');
+  const name = new RegExp('^' + universe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  await page.getByRole('button', { name }).and(page.locator('button.tile')).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
 /** Open the whole log from the display at the top of the console. */
 export async function openLog(page: Page): Promise<void> {
-  await openTab(page, 'Computer');
+  await openTab(page, 'Universes');
   await page.getByRole('button', { name: /^Log:/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 }

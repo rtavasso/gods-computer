@@ -1,8 +1,8 @@
 // Momentum renderer: flat vector silhouettes on a sky that warms with speed.
 // The canvas draws the course, the runner, ghosts and speed lines; the HUD,
 // track select, results and pause menu are DOM on top (readable, testable,
-// tappable). The view only reads state and sends actions: buttons go to the
-// sim the moment they change, stamped by the host.
+// tappable), styled and drawn in ui.ts. The view only reads state and sends
+// actions: buttons go to the sim the moment they change, stamped by the host.
 //
 // Input: arrows or A/D to run, W, Up or Space to jump, S, Down or Shift to
 // slide, J or the mouse to grapple, R to restart, Esc to pause. A gamepad
@@ -17,75 +17,11 @@ import { isOver, newRun, press, runTime, stepRun, type Run } from './race.sim.ts
 import { Follower } from './route.sim.ts';
 import { clockSpeed, rulesFrom, unlocked, type MomentumState } from './sim.ts';
 import type { Track } from './track.sim.ts';
+import { CSS, GLYPH, SegLine, courseSvg, medalBadge as badge, medalIcon, seg, tachCells } from './ui.ts';
 
-const CSS = `
-.mo { position:relative; width:100%; height:100%; min-height:0; overflow:hidden; background:#0b1222; color:#eef3ff;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select:none; -webkit-user-select:none; }
-.mo canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
-.mo-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
-.mo-hud { position:absolute; left:0; right:0; top:0; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;
-  padding:10px 12px 0 64px; pointer-events:none; }
-.mo-clock { font-size:30px; font-weight:800; letter-spacing:.02em; text-shadow:0 2px 0 rgba(0,0,0,.35); }
-.mo-delta { font-size:15px; font-weight:700; min-height:1.2em; }
-.mo-delta.ahead { color:#7dffb0; } .mo-delta.behind { color:#ff9a8a; }
-.mo-speed { text-align:right; }
-.mo-speed b { font-size:28px; font-weight:800; }
-.mo-speed small { font-size:13px; opacity:.8; }
-.mo-target { font-size:13px; opacity:.85; margin-top:2px; }
-.mo-keys { display:flex; gap:4px; justify-content:flex-end; margin-top:6px; }
-.mo-key { font-size:11px; font-weight:700; padding:2px 6px; border-radius:4px; border:1px solid rgba(238,243,255,.35); opacity:.45; }
-.mo-key.on { opacity:1; background:#eef3ff; color:#0b1222; border-color:#eef3ff; }
-.mo-count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none;
-  font-size:min(26vw, 140px); font-weight:900; text-shadow:0 6px 0 rgba(0,0,0,.35); }
-.mo-panel { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:56px 12px 16px;
-  background:rgba(6,10,20,.62); overflow:auto; }
-.mo-card { width:min(560px, 100%); background:#121a2e; border:2px solid #2c3a5e; border-radius:14px; padding:16px; box-shadow:0 10px 0 rgba(0,0,0,.3); }
-.mo-card h2 { margin:0 0 4px; font-size:22px; }
-.mo-card p { margin:4px 0; color:#c5cee6; font-size:14px; line-height:1.4; }
-.mo-btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
-.mo-btn { appearance:none; font:inherit; font-size:15px; font-weight:700; color:#0b1222; background:#eef3ff; border:none; border-radius:10px;
-  min-height:48px; padding:0 16px; cursor:pointer; touch-action:manipulation; }
-.mo-btn.alt { background:transparent; color:#eef3ff; border:2px solid #4a5a84; }
-.mo-btn:focus-visible, .mo-track:focus-visible, .mo-pad:focus-visible { outline:3px solid #ffd24a; outline-offset:2px; }
-.mo-btn kbd { font: 600 11px ui-monospace, Menlo, monospace; opacity:.7; margin-left:6px; }
-.mo-select { position:absolute; inset:0; overflow:auto; padding:58px 12px 16px; background:linear-gradient(#0b1222, #18203a); }
-.mo-select h1 { margin:0; font-size:26px; letter-spacing:.01em; }
-.mo-select .mo-sub { margin:2px 0 12px; color:#aab6d6; font-size:14px; }
-.mo-tracks { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px; }
-.mo-track { appearance:none; text-align:left; font:inherit; color:#eef3ff; background:#141d33; border:2px solid #2c3a5e; border-radius:12px;
-  padding:10px 12px; min-height:116px; cursor:pointer; display:grid; gap:4px; touch-action:manipulation; }
-.mo-track:disabled { cursor:default; opacity:.55; }
-.mo-track.sel { border-color:#ffd24a; }
-.mo-track .mo-tn { display:flex; justify-content:space-between; gap:8px; font-weight:800; font-size:17px; }
-.mo-track .mo-tb { font-size:13px; color:#aab6d6; line-height:1.35; }
-.mo-track .mo-tt { font-size:13px; color:#dfe6fa; }
-.mo-medal { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:800; padding:1px 8px 1px 4px; border-radius:999px; white-space:nowrap; }
-.mo-medal i { display:inline-block; width:14px; height:14px; border-radius:50%; border:2px solid rgba(0,0,0,.35); }
-.m0 { background:#26304a; color:#aab6d6; } .m0 i { background:transparent; border-color:#56627f; }
-.m1 { background:#5a3a1f; color:#ffd8b0; } .m1 i { background:#c98a4b; }
-.m2 { background:#3b4552; color:#eef3ff; } .m2 i { background:#c9d3de; }
-.m3 { background:#5a4a12; color:#ffe9a0; } .m3 i { background:#ffcf3a; }
-.m4 { background:#13424a; color:#a9fff3; } .m4 i { background:#45e6d0; border-radius:3px; transform:rotate(45deg); }
-.mo-res-time { font-size:44px; font-weight:900; margin:4px 0; }
-.mo-splits { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:13px; color:#c5cee6; margin-top:6px; }
-.mo-top { position:absolute; top:8px; left:8px; display:flex; gap:6px; }
-.mo-top .mo-btn { min-height:40px; font-size:14px; padding:0 12px; }
-.mo-pads { position:absolute; left:0; right:0; bottom:0; display:none; justify-content:space-between; align-items:flex-end; padding:12px; gap:10px; pointer-events:none; }
-.mo.touch .mo-pads { display:flex; }
-.mo-pad { pointer-events:auto; appearance:none; border:2px solid rgba(238,243,255,.55); background:rgba(11,18,34,.45); color:#eef3ff;
-  font:inherit; font-weight:800; font-size:16px; border-radius:50%; width:84px; height:84px; touch-action:none; cursor:pointer; }
-.mo-pad.big { width:104px; height:104px; font-size:18px; }
-.mo-pad.on { background:#eef3ff; color:#0b1222; }
-.mo-pads .mo-right { display:flex; gap:10px; align-items:flex-end; }
-.mo-hint { position:absolute; left:0; right:0; bottom:10px; text-align:center; font-size:13px; color:#c5cee6; pointer-events:none; }
-.mo.touch .mo-hint { display:none; }
-.mo-pausebtn { position:absolute; top:8px; left:8px; width:44px; height:44px; border-radius:10px; border:2px solid rgba(238,243,255,.45);
-  background:rgba(11,18,34,.5); color:#eef3ff; font:inherit; font-weight:900; font-size:16px; cursor:pointer; }
-@media (max-width: 520px) {
-  .mo-clock { font-size:24px; } .mo-speed b { font-size:22px; }
-  .mo-res-time { font-size:36px; }
-}
-`;
+/** The HUD's tach: cells, and the speed that fills it (m/s). */
+const TACH_CELLS = 24;
+const TACH_TOP = 40;
 
 /** World metres → the look of a speed: 0 cool .. 1 warm. Warmth starts climbing well before 25 m/s and is full by 38. */
 function warmth(speed: number): number {
@@ -116,7 +52,7 @@ export function formatTime(t: number | null): string {
 }
 
 function medalBadge(m: number): string {
-  return `<span class="mo-medal m${m}"><i></i>${m === 0 ? 'No medal' : MEDALS[m]}</span>`;
+  return badge(m, MEDALS);
 }
 
 /** A recorded path, one position per run tick from "go". */
@@ -207,6 +143,11 @@ export default function createMomentumView(): UniverseView {
   let cam = { x: 0, y: 0, zoom: 1, init: false };
   let lastFrame = 0;
   let dustT = 0;
+  // HUD displays
+  let clockSeg: SegLine | null = null;
+  let speedSeg: SegLine | null = null;
+  let tach: HTMLElement[] = [];
+  let tachLit = -1;
   // Sound
   let beatAt = 0;
   let beatN = 0;
@@ -382,19 +323,34 @@ export default function createMomentumView(): UniverseView {
 
   // ---- panels (DOM) -------------------------------------------------------
 
+  function cups(): { cup: number; tracks: number[] }[] {
+    const out: { cup: number; tracks: number[] }[] = [];
+    for (let i = 0; i < TRACK_COUNT; i++) {
+      const c = trackData(i).cup;
+      let g = out.find((x) => x.cup === c);
+      if (!g) out.push((g = { cup: c, tracks: [] }));
+      g.tracks.push(i);
+    }
+    return out;
+  }
+
   function trackCard(s: MomentumState, i: number, r: Rules): string {
     const d = trackData(i);
     const rec = s.records[i]!;
     const open = unlocked(s, i);
     const t = medalTimes(i, r);
-    const best = rec.best ? formatTime(rec.best.time) : 'no time yet';
+    const best = rec.best ? formatTime(rec.best.time) : '--:--.--';
     const next = rec.medal >= DEV ? null : rec.medal + 1;
-    const goal = next === null ? 'Every medal earned' : `${MEDALS[next]}: ${formatTime(t[next]!)}`;
-    const lock = open ? '' : `<span class="mo-tb">Silver on ${trackData(i - 1).name} opens this.</span>`;
+    const goal = next === null ? '<span>All medals</span>' : `<span class="mo-medal m${next}">${medalIcon(next)}${MEDALS[next]} <b>${formatTime(t[next]!)}</b></span>`;
+    const foot = open
+      ? `${medalBadge(rec.medal)}<span>Best <b>${best}</b></span>${goal}`
+      : `<span class="mo-lock">${GLYPH.lock}Silver on ${trackData(i - 1).name} opens it</span>`;
     return `<button class="mo-track${i === selected ? ' sel' : ''}" data-track="${i}" ${open ? '' : 'disabled aria-disabled="true"'} aria-label="${d.name}${open ? '' : ', locked'}">
-      <span class="mo-tn"><span>${i + 1}. ${d.name}</span>${medalBadge(rec.medal)}</span>
+      <span class="mo-num">${seg(String(i + 1).padStart(2, '0'))}</span>
+      <span class="mo-tn">${d.name}</span>
       <span class="mo-tb">${d.blurb}</span>
-      ${open ? `<span class="mo-tt mo-mono">Best ${best} · ${goal}</span>` : lock}
+      <span class="mo-course">${courseSvg(i)}</span>
+      <span class="mo-foot">${foot}</span>
     </button>`;
   }
 
@@ -415,10 +371,15 @@ export default function createMomentumView(): UniverseView {
       const points = s.records.reduce((a, rec) => a + [0, 1, 2, 3, 5][rec.medal]!, 0);
       setHtml(
         'select',
-        `<div class="mo-top"><button class="mo-btn alt" data-act="computer">← ${corner}</button></div>
-        <h1>Momentum</h1>
-        <p class="mo-sub">Keep your speed. Silver opens the next track. Medals earned: ${points} of 30 points.</p>
-        <div class="mo-tracks">${Array.from({ length: TRACK_COUNT }, (_, i) => trackCard(s, i, r)).join('')}</div>`,
+        `<div class="mo-back"><button class="mo-btn alt" data-act="computer">${GLYPH.left}${corner}</button></div>
+        <div class="mo-head">
+          <div><h1>Momentum</h1><span class="mo-file">momentum.c · keep your speed</span></div>
+          <div class="mo-points"><span class="mo-cap">Medal points <b style="color:var(--chalk)">${points}</b> / 30</span><span class="mo-tach">${tachCells(30, points)}</span></div>
+        </div>
+        <p class="mo-sub">Silver opens the next track. Gold takes a few tries. Developer is the line God's own bot drew.</p>
+        ${cups()
+          .map((c) => `<div class="mo-cup"><span class="mo-cap">Cup ${c.cup}</span></div><div class="mo-tracks">${c.tracks.map((i) => trackCard(s, i, r)).join('')}</div>`)
+          .join('')}`,
       );
     }
     const panel = el.panel!;
@@ -440,25 +401,39 @@ export default function createMomentumView(): UniverseView {
       const goal = next === null ? 'You matched the developer.' : `Next: ${MEDALS[next]} at ${formatTime(t[next]!)}.`;
       const opened = L.unlocked !== null ? `<p><b>${trackData(L.unlocked).name}</b> is open.</p>` : '';
       const canNext = L.track + 1 < TRACK_COUNT && unlocked(s, L.track + 1);
+      const prevSplit = (k: number) => (k > 0 ? L.splits[k - 1]! : 0);
+      const bestSplits = rec.best?.splits ?? [];
       panel.innerHTML = `<div class="mo-card" role="dialog" aria-label="Results">
-        <p>${d.name}</p>
-        <div class="mo-res-time mo-mono" data-testid="mo-result-time">${formatTime(L.time)}</div>
-        <p>${medalBadge(L.medal)} ${line}</p>
-        <p>${goal} Top speed ${L.topSpeed.toFixed(1)} m/s${L.falls ? `, ${L.falls} fall${L.falls > 1 ? 's' : ''}` : ''}.</p>
+        <div class="mo-cap">Track ${L.track + 1} · ${d.name}</div>
+        <div class="mo-res-time" data-testid="mo-result-time">${seg(formatTime(L.time))}<span class="mo-sr">${formatTime(L.time)}</span></div>
+        <div class="mo-res-line">${medalBadge(L.medal)}<span>${line}</span></div>
+        <p>${goal}</p>
         ${opened}
-        <div class="mo-splits mo-mono">${L.splits
-          .slice(0, -1)
-          .map((x, i) => `<span>CP${i + 1} ${formatTime(x)}</span>`)
-          .join('')}</div>
+        <div class="mo-tele">
+          <div><span class="mo-cap">Top speed</span><b>${L.topSpeed.toFixed(1)} m/s</b></div>
+          <div><span class="mo-cap">Falls</span><b>${L.falls}</b></div>
+          <div><span class="mo-cap">Best</span><b>${formatTime(rec.best?.time ?? null)}</b></div>
+        </div>
+        ${
+          L.time === null
+            ? ''
+            : `<div class="mo-splits" aria-label="Splits">${L.splits
+                .map((x, k) => {
+                  const ahead = bestSplits[k] !== undefined && !L.newBest ? x <= bestSplits[k]! : true;
+                  const name = k === L.splits.length - 1 ? 'Fin' : `CP${k + 1}`;
+                  return `<span style="flex-grow:${Math.max(0.5, x - prevSplit(k)).toFixed(2)};--c:${ahead ? 'var(--cyan)' : 'var(--stop)'}" title="${name} ${formatTime(x)}">${name}</span>`;
+                })
+                .join('')}</div>`
+        }
         <div class="mo-btns">
           <button class="mo-btn" data-act="restart">Race again<kbd>R</kbd></button>
-          ${canNext ? `<button class="mo-btn" data-act="next">Next track<kbd>N</kbd></button>` : ''}
+          ${canNext ? `<button class="mo-btn alt" data-act="next">Next track<kbd>N</kbd></button>` : ''}
           <button class="mo-btn alt" data-act="menu">Tracks<kbd>T</kbd></button>
         </div></div>`;
       panel.hidden = false;
     } else if (s.screen === 'race' && menu) {
       panel.innerHTML = `<div class="mo-card" role="dialog" aria-label="Paused">
-        <h2>Paused</h2><p>${trackData(s.track).name}</p>
+        <div class="mo-cap">Track ${s.track + 1} · ${trackData(s.track).name}</div><h2>Paused</h2>
         <div class="mo-btns">
           <button class="mo-btn" data-act="resume">Resume<kbd>Esc</kbd></button>
           <button class="mo-btn alt" data-act="restart">Restart<kbd>R</kbd></button>
@@ -468,7 +443,7 @@ export default function createMomentumView(): UniverseView {
       panel.hidden = false;
     } else if (s.screen === 'race' && s.paused) {
       panel.innerHTML = `<div class="mo-card" role="dialog" aria-label="Paused">
-        <h2>Paused</h2><p>The race stopped when you looked away. Press a key or tap to carry on.</p>
+        <div class="mo-cap">${trackData(s.track).name}</div><h2>Paused</h2><p>The race stopped when you looked away. Press a key or tap to carry on.</p>
         <div class="mo-btns"><button class="mo-btn" data-act="resume">Carry on</button>
         <button class="mo-btn alt" data-act="restart">Restart<kbd>R</kbd></button></div></div>`;
       panel.hidden = false;
@@ -809,20 +784,29 @@ export default function createMomentumView(): UniverseView {
     if (s.screen === 'race' && run) {
       const rt = runTime(run);
       const count = run.countdown - run.tick;
-      setText('clock', formatTime(Math.max(0, rt)));
+      const clock = formatTime(Math.max(0, rt));
+      setText('clock', clock);
+      clockSeg?.set(clock);
       const best = s.records[run.track]?.best;
       if (run.splits.length > 0 && best && best.splits.length >= run.splits.length) {
         const i = run.splits.length - 1;
         const d = run.splits[i]! - best.splits[i]!;
         setText('delta', `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)} at CP${i + 1}`);
-        el.delta!.className = `mo-delta mo-mono ${d <= 0 ? 'ahead' : 'behind'}`;
+        el.delta!.className = `mo-delta ${d <= 0 ? 'ahead' : 'behind'}`;
       } else setText('delta', run.gate > 0 ? `CP${run.gate}` : '');
       setText('speed', speed.toFixed(1));
+      speedSeg?.set(speed.toFixed(1));
+      const lit = Math.min(TACH_CELLS, Math.round((speed / TACH_TOP) * TACH_CELLS));
+      if (lit !== tachLit) {
+        tachLit = lit;
+        tach.forEach((c, k) => c.classList.toggle('on', k < lit));
+      }
       const rec = s.records[run.track]!;
       const next = Math.min(DEV, Math.max(BRONZE, rec.medal + 1));
-      setText('target', `${MEDALS[next]} ${formatTime(medalTimes(run.track, run.rules)[next]!)}`);
-      setText('count', count > 0 ? String(Math.ceil(count / HZ)) : rt < 0.6 && rt >= 0 && run.tick > 0 ? 'GO' : '');
-      if (s.hold > 0) setText('count', 'READY');
+      setHtml('target', `<span class="mo-medal m${next}">${medalIcon(next)}${MEDALS[next]}</span><span>${formatTime(medalTimes(run.track, run.rules)[next]!)}</span>`);
+      const word = (w: string, small = false) => `<span class="mo-word${small ? ' small' : ''}">${w}</span>`;
+      if (s.hold > 0) setHtml('count', word('Ready', true));
+      else setHtml('count', count > 0 ? `${seg(String(Math.ceil(count / HZ)))}<span class="mo-sr">${Math.ceil(count / HZ)}</span>` : rt < 0.6 && rt >= 0 && run.tick > 0 ? word('Go') : '');
     }
   }
 
@@ -925,29 +909,35 @@ export default function createMomentumView(): UniverseView {
       root.innerHTML = `
         <canvas aria-label="Momentum race" role="img"></canvas>
         <div class="mo-hud" data-k="hud" hidden>
-          <div><div class="mo-clock mo-mono" data-k="clock" data-testid="mo-clock">0:00.00</div><div class="mo-delta mo-mono" data-k="delta"></div></div>
-          <div class="mo-speed"><b class="mo-mono" data-k="speed">0.0</b> <small>m/s</small>
-            <div class="mo-target mo-mono" data-k="target"></div>
+          <div><div class="mo-clock" data-k="clockseg" data-testid="mo-clock"><span class="mo-sr" data-k="clock">0:00.00</span></div><div class="mo-delta" data-k="delta"></div></div>
+          <div class="mo-speed">
+            <div class="mo-speedrow"><div class="mo-speednum" data-k="speedseg"><span class="mo-sr" data-k="speed">0.0</span></div><span class="mo-unit">m/s</span></div>
+            <div class="mo-tach" data-k="tach" aria-hidden="true">${tachCells(TACH_CELLS)}</div>
+            <div class="mo-target" data-k="target"></div>
             <div class="mo-keys" aria-hidden="true">
-              <span class="mo-key" data-k="k-left">◀</span><span class="mo-key" data-k="k-right">▶</span>
+              <span class="mo-key" data-k="k-left">${GLYPH.left}</span><span class="mo-key" data-k="k-right">${GLYPH.right}</span>
               <span class="mo-key" data-k="k-jump" data-testid="mo-key-jump">JUMP</span><span class="mo-key" data-k="k-slide">SLIDE</span><span class="mo-key" data-k="k-grapple">HOOK</span>
             </div>
           </div>
         </div>
-        <div class="mo-count mo-mono" data-k="count" aria-live="polite"></div>
-        <button class="mo-pausebtn" data-k="pausebtn" data-act="pause" aria-label="Pause" hidden>II</button>
-        <div class="mo-hint" data-k="hint" hidden>← → run · Space jump · Shift slide · J or mouse grapple · R restart · Esc pause</div>
+        <div class="mo-count" data-k="count" aria-live="polite"></div>
+        <button class="mo-pausebtn" data-k="pausebtn" data-act="pause" aria-label="Pause" hidden>${GLYPH.pause}</button>
+        <div class="mo-hint" data-k="hint" hidden><span><b>← →</b> run</span><span><b>Space</b> jump</span><span><b>Shift</b> slide</span><span><b>J</b> or <b>mouse</b> hook</span><span><b>R</b> restart</span><span><b>Esc</b> pause</span></div>
         <div class="mo-pads" data-k="pads" hidden>
-          <button class="mo-pad" data-k="pad-slide" aria-label="Slide">SLIDE</button>
+          <button class="mo-pad" data-k="pad-slide" aria-label="Slide">${GLYPH.slide}<span>SLIDE</span></button>
           <div class="mo-right">
-            <button class="mo-pad" data-k="pad-grapple" aria-label="Grapple">HOOK</button>
-            <button class="mo-pad big" data-k="pad-jump" aria-label="Jump">JUMP</button>
+            <button class="mo-pad" data-k="pad-grapple" aria-label="Grapple">${GLYPH.hook}<span>HOOK</span></button>
+            <button class="mo-pad big" data-k="pad-jump" aria-label="Jump">${GLYPH.jump}<span>JUMP</span></button>
           </div>
         </div>
         <div class="mo-select" data-k="select" hidden></div>
         <div class="mo-panel" data-k="panel" hidden></div>`;
       host.appendChild(root);
       root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (el[e.dataset.k!] = e));
+      clockSeg = new SegLine(el.clockseg!, '9:99.99');
+      speedSeg = new SegLine(el.speedseg!, '999.9');
+      tach = Array.from(el.tach!.children) as HTMLElement[];
+      tachLit = -1;
       canvas = root.querySelector('canvas');
       g2 = canvas!.getContext('2d');
       const s = st();

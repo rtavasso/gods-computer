@@ -130,6 +130,9 @@ export const CSS = `
 .cd.touch .cd-bar b { font-size:8.5px; line-height:10px; }
 .cd.touch .cd-bar.xp { height:3px; }
 .cd.touch .cd-util { left:6px; top:56px; flex-direction:column; }
+/* On a phone the top row belongs to the vitals and the map; the score sits under them, beside the buttons. */
+.cd.touch .cd-score { top:56px; left:82px; transform:none; height:36px; }
+.cd.touch .cd-score .sub { display:none; }
 .cd.touch .cd-items { display:none; }
 .cd.touch .cd-abrow { position:absolute; right:0; bottom:0; width:0; height:0; }
 .cd.touch .cd-ab { width:56px; height:56px; }
@@ -243,6 +246,7 @@ export const CSS = `
 .cd-end .promo { color:var(--heal); margin:0 0 10px; font-size:13px; letter-spacing:0.02em; }
 .cd-row { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
 .cd-row .cd-btn { flex:1; min-width:128px; min-height:50px; }
+.cd-row .cd-btn[data-play].primary { flex:1 1 100%; }
 .cd-menu { background:${HATCH}, rgba(5,7,11,0.72); }
 .cd-menu h2 { margin:2px 0 12px; display:flex; justify-content:center; color:#f4f6fb; }
 .cd-menu .col { display:grid; gap:6px; }

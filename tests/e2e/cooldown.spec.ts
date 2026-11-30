@@ -77,9 +77,22 @@ test('cooldown: a match on the single-universe page, with keyboard and mouse', a
   await page.getByTestId('cd-resume').click();
   await printShot(page, 'live-desktop');
 
-  // Frame rate with a full lane, under a 4x CPU slowdown.
-  const deadline = Date.now() + 110_000;
-  while ((await units(page)) < 40 && Date.now() < deadline) await page.waitForTimeout(1000);
+  // Frame rate with a full lane, under a 4x CPU slowdown. A lane rarely holds 40 units at
+  // once, so once both waves are out, copies of the minions crowd it to 40.
+  const deadline = Date.now() + 60_000;
+  while ((await units(page)) < 22 && Date.now() < deadline) await page.waitForTimeout(1000);
+  await page.evaluate(() => {
+    const m = (window as any).__play.solo.slot.state.match;
+    const minions = m.units.filter((u: any) => u.alive && (u.kind === 'melee' || u.kind === 'caster' || u.kind === 'siege'));
+    let i = 0;
+    while (m.units.filter((u: any) => u.alive).length < 40 && minions.length > 0) {
+      const c = JSON.parse(JSON.stringify(minions[i++ % minions.length]));
+      c.id = m.nextId++;
+      c.x += (c.team === 0 ? -1 : 1) * (60 + 40 * Math.floor(i / minions.length));
+      c.target = 0;
+      m.units.push(c);
+    }
+  });
   const n = await units(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -103,7 +116,8 @@ test('cooldown: a match on the single-universe page, with keyboard and mouse', a
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`CDPERF units=${n} fps=${fps.fps.toFixed(1)} worstFrameMs=${fps.worst.toFixed(1)} (4x CPU slowdown)`);
   await printShot(page, 'live-desktop-busy');
-  expect(n).toBeGreaterThanOrEqual(30);
+  expect(n).toBeGreaterThanOrEqual(40);
+  expect(fps.fps).toBeGreaterThan(50);
   expect(errors).toEqual([]);
 });
 

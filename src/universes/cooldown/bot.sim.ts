@@ -59,13 +59,17 @@ export interface BotMem {
   recall: boolean;
   /** What it decided last, for tests and debugging. */
   why: string;
+  /** The minion an Intern has picked to swing at, kept until it dies. */
+  pick: number;
 }
 
 export function newMem(): BotMem {
-  return { next: 0, seen: new Map(), judged: new Set(), dodge: null, goal: null, allIn: 0, recall: false, why: '' };
+  return { next: 0, seen: new Map(), judged: new Set(), dodge: null, goal: null, allIn: 0, recall: false, why: '', pick: 0 };
 }
 
 const rnd = (rng: RngState) => nextFloat(rng);
+/** Share of an Intern's decisions spent farming; the rest it drifts and looks around. */
+const INTERN_FOCUS = 0.5;
 const dirOf = (team: Team) => (team === 0 ? 1 : -1);
 
 /** The commands a bot at `tier` gives its hero this tick. */
@@ -107,7 +111,7 @@ export function think(m: Match, team: Team, tier: number, mem: BotMem, rng: RngS
 
   if (m.tick < mem.next) {
     // Good farmers watch the wave every tick, not just when they think.
-    if (cfg.lastHit >= 0.6 && (mem.why === 'farm' || mem.why === 'thin wave' || mem.why === 'push structure' || mem.why === 'last hit') && me.windup <= 0) {
+    if (cfg.lastHit >= 0.6 && (mem.why === 'farm' || mem.why === 'thin wave' || mem.why === 'push structure' || mem.why === 'last hit' || mem.why === 'siege') && me.windup <= 0) {
       const near = m.units.filter((u) => u.alive && isMinion(u) && u.team !== team && gap(me, u) < 700);
       const { now } = lastHits(m, me, cfg, near, rng);
       const cur = h.cmd.kind === 'attack' ? h.cmd.target : 0;
@@ -115,6 +119,13 @@ export function think(m: Match, team: Team, tier: number, mem: BotMem, rng: RngS
         mem.why = 'last hit';
         mem.goal = null;
         out.push({ type: 'attack', target: now.id });
+      } else if (!now && cur && cfg.smart) {
+        // Wearing a minion down is fine until it gets low; then wait for the last hit instead of handing it to the wave.
+        const t = unitById(m, cur);
+        if (t && t.alive && isMinion(t) && t.hp - incoming(m, t, 2, team) <= mitigated(t, heroStats(me).ad, 'phys') * 2.4) {
+          mem.goal = null;
+          out.push({ type: 'stop' });
+        }
       }
     }
     return out;
@@ -442,11 +453,15 @@ function decide(m: Match, me: Unit, foe: Unit, cfg: TierDef, mem: BotMem, rng: R
 
   // Fight.
   const brave = cfg.aggression * (cfg.smart ? 1 : 0.9 + 0.3 * rnd(rng));
-  const diveRisk = foeUnderTheirTower && cfg.smart && reward < foeEhp * 1.5;
-  if (kill && (!lose || brave > 1.05) && !diveRisk) mem.allIn = m.tick + 3 * HZ;
+  // A dive is worth it only if they drop before the tower's ramping shots drop me.
+  const diveRisk = !!foeUnderTheirTower && !towerTanked(m, foeUnderTheirTower, me.team) && (cfg.smart || rnd(rng) < 0.5) &&
+    foeBurst + towerTake(m, foeUnderTheirTower, me, foeEhp / Math.max(1, myDps) + 1.5) > myEhp * 0.9;
+  if (kill && (!lose || (brave > 1.05 && !foeUnderTheirTower)) && !diveRisk) mem.allIn = m.tick + 3 * HZ;
   // Smart bots call it off when the target slips under its tower or out of reach.
   if (m.tick < mem.allIn && cfg.smart && (diveRisk || !reachable)) mem.allIn = 0;
-  if (jumped && m.tick >= mem.allIn && (edge > 0.75 || hpPct > 0.5 || !cfg.smart)) mem.allIn = m.tick + 2 * HZ;
+  // Being jumped under their tower is a reason to leave, not to stand and trade.
+  const stand = !meUnderFoeTower || edge > (cfg.smart ? 1.6 : 1.2);
+  if (jumped && stand && m.tick >= mem.allIn && (edge > 0.75 || hpPct > 0.5 || !cfg.smart)) mem.allIn = m.tick + 2 * HZ;
   if (foeAlive && m.tick < mem.allIn && !(lose && hpPct < 0.3)) {
     mem.why = 'all in';
     allIn(m, me, foe, cfg, mem, rng, out);
@@ -480,6 +495,15 @@ function decide(m: Match, me: Unit, foe: Unit, cfg: TierDef, mem: BotMem, rng: R
   farm(m, me, foe, cfg, lane, mem, rng, out);
 }
 
+/** What a tower deals to `on` over `seconds` of shots in a row, ramp included. */
+function towerTake(m: Match, tower: Unit, on: Unit, seconds: number): number {
+  const shots = Math.max(1, Math.ceil(seconds / TOWER.period));
+  const hit = mitigated(on, attackDamage(m, tower), 'phys');
+  let sum = 0;
+  for (let k = 0; k < shots; k++) sum += hit * (1 + Math.min(TOWER.rampCap, TOWER.ramp * k));
+  return sum;
+}
+
 /** Push while the enemy hero can't answer: keep my wave alive, hit the structure whenever it's shooting something else. */
 function siege(m: Match, me: Unit, cfg: TierDef, lane: Lane, mem: BotMem, rng: RngState, out: Command[]): void {
   const h = me.h!;
@@ -490,7 +514,15 @@ function siege(m: Match, me: Unit, cfg: TierDef, lane: Lane, mem: BotMem, rng: R
   const tanked = s.kind === 'core' || towerTanked(m, s, me.team);
   // Clear their minions first: they kill my wave, and my wave is what lets me hit the tower.
   const theirs = lane.foeMinions.filter((u) => gap(me, u) < st.range + 1200).sort((a, b) => gap(me, a) - gap(me, b));
-  if (theirs.length > 0) {
+  // A minion about to die is gold: take it first, even mid-push.
+  const { now, soon } = cfg.lastHit > 0 ? lastHits(m, me, cfg, theirs, rng) : { now: null, soon: null };
+  if (now && !unsafeFor(m, me, now, cfg, rng)) {
+    attack(me, mem, out, now);
+    return;
+  }
+  // Interns forget their spells most of the time.
+  const spells = cfg.lastHit > 0 || rnd(rng) < 0.25;
+  if (theirs.length > 0 && spells) {
     if (h.def === 'aster' && canCast(m, me, 1) && theirs.length >= 2 && gap(me, theirs[0]!) < HEROES.aster.abilities[1].range) {
       const c = theirs[0]!;
       out.push({ type: 'cast', slot: 1, x: c.x, y: c.y });
@@ -501,10 +533,19 @@ function siege(m: Match, me: Unit, cfg: TierDef, lane: Lane, mem: BotMem, rng: R
       out.push({ type: 'cast', slot: 0, x: c.x, y: c.y });
       return;
     }
-    const { now } = lastHits(m, me, cfg, theirs, rng);
-    const t = now ?? theirs.reduce((a, b) => (a.hp <= b.hp ? a : b));
-    if (!unsafeFor(m, me, t, cfg, rng)) {
+  }
+  if (theirs.length > 0) {
+    // Interns swing at their pick; the rest wear down the healthy ones and leave the low ones for the last hit.
+    const myHit = mitigated(theirs[0]!, st.ad, 'phys');
+    const big = theirs.filter((u) => u.hp - incoming(m, u, 2, me.team) > myHit * 2.4);
+    const t = cfg.lastHit === 0 ? (rnd(rng) < INTERN_FOCUS ? internPick(mem, theirs, rng) : null) : soon ? null : (big[0] ?? null);
+    if (t && !unsafeFor(m, me, t, cfg, rng)) {
       attack(me, mem, out, t);
+      return;
+    }
+    if (soon && !(tanked && wave.length > 0)) {
+      const cur = h.cmd.kind === 'attack' ? h.cmd.target : 0;
+      if (cur !== soon.id) moveTo(me, mem, out, soon.x - lane.dir * (st.range * 0.8 + soon.r + me.r), soon.y);
       return;
     }
   }
@@ -788,8 +829,8 @@ function farm(m: Match, me: Unit, foe: Unit, cfg: TierDef, lane: Lane, mem: BotM
 
   // Wave clear with spare mana.
   // Everyone spams abilities on a wave; smarter bots keep mana for the hero.
-  const spare = cfg.smart ? (h.def === 'aster' ? 0.5 : 0.65) : 0.35;
-  if (h.mana > st.maxMana * spare && near.length >= (h.def === 'aster' ? 2 : 3)) {
+  const spare = cfg.smart ? (h.def === 'aster' ? 0.4 : 0.65) : 0.35;
+  if (h.mana > st.maxMana * spare && near.length >= (h.def === 'aster' ? 2 : 3) && (cfg.lastHit > 0 || rnd(rng) < 0.25)) {
     if (h.def === 'rook' && canCast(m, me, 0)) {
       const c = near.reduce<[number, number]>((a, u) => [a[0] + u.x, a[1] + u.y], [0, 0]);
       const ang = Math.atan2(c[1] / near.length - me.y, c[0] / near.length - me.x);
@@ -817,9 +858,16 @@ function farm(m: Match, me: Unit, foe: Unit, cfg: TierDef, lane: Lane, mem: BotM
     attack(me, mem, out, killNow);
     return;
   }
-  // Interns swing at whatever is nearest.
+  // Interns drift about part of the time instead of farming.
+  if (cfg.lastHit === 0 && near.length > 0 && rnd(rng) > INTERN_FOCUS) {
+    const [hx, hy] = holdPoint(m, me, foe, cfg, lane, null, rng);
+    mem.why = 'drift';
+    moveTo(me, mem, out, hx - lane.dir * 150 * rnd(rng), hy);
+    return;
+  }
+  // Interns pick a minion, any minion, and keep swinging at it until it drops.
   if (cfg.lastHit === 0 && near.length > 0) {
-    const t = near.reduce((a, b) => (gap(me, a) <= gap(me, b) ? a : b));
+    const t = internPick(mem, near, rng);
     if (!unsafe(t)) {
       attack(me, mem, out, t);
       return;
@@ -864,6 +912,15 @@ function farm(m: Match, me: Unit, foe: Unit, cfg: TierDef, lane: Lane, mem: BotM
   moveTo(me, mem, out, hx, hy);
 }
 
+/** An Intern's target: often the one it picked before, often a fresh one at random, never the one about to die on purpose. */
+function internPick(mem: BotMem, near: Unit[], rng: RngState): Unit {
+  const kept = near.find((u) => u.id === mem.pick);
+  if (kept && rnd(rng) < 0.5) return kept;
+  const t = near[Math.floor(rnd(rng) * near.length)] ?? near[0]!;
+  mem.pick = t.id;
+  return t;
+}
+
 function holdPoint(m: Match, me: Unit, foe: Unit, cfg: TierDef, lane: Lane, soon: Unit | null, rng: RngState): [number, number] {
   const st = heroStats(me);
   const dir = lane.dir;
@@ -872,8 +929,10 @@ function holdPoint(m: Match, me: Unit, foe: Unit, cfg: TierDef, lane: Lane, soon
   else if (lane.foeMinions.length > 0) x = lane.foeFront - dir * (st.range * 0.85 + me.r + 30);
   else if (lane.myMinions.length > 0) x = lane.myFront - dir * 120;
   else x = (lane.myStructure?.x ?? MAP.core[me.team]) + dir * 250;
-  // Ranged heroes stay behind their front line.
+  // Ranged heroes stay behind their front line; nobody walks far ahead of it.
   if (HEROES[me.h!.def].projSpeed > 0 && lane.myMinions.length > 0) x = dir > 0 ? Math.min(x, lane.myFront - 40) : Math.max(x, lane.myFront + 40);
+  const ahead = lane.myMinions.length > 0 ? lane.myFront + dir * 250 : (lane.myStructure?.x ?? MAP.core[me.team]) + dir * 500;
+  if (dir * x > dir * ahead) x = ahead;
   // Respect the enemy tower unless my minions are soaking it.
   const tw = towerAt(m, me.team, x, 0, me.r, 80);
   if (tw && (cfg.smart || rnd(rng) < 0.6) && !towerTanked(m, tw, me.team)) x = tw.x - dir * (TOWER.range + tw.r + me.r + 90);

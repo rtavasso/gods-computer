@@ -11,6 +11,7 @@ import {
   ASTER,
   BREACH_STRUCTURE_MULT,
   HERO_VS_STRUCTURE,
+  STRUCTURE_AP_RATIO,
   CORE,
   CRIT_MULT,
   DT,
@@ -639,7 +640,11 @@ export function dealDamage(m: Match, src: Unit | null, dst: Unit, raw: number, t
       amount *= MINIONS[src.kind as MinionKind].vsStructure * (breached(m, dst.team) ? BREACH_STRUCTURE_MULT : 1);
       const over = minutes(m) - OVERTIME.from;
       if (over > 0) amount *= 1 + OVERTIME.perMinute * over;
-    } else if (src.h) amount *= HERO_VS_STRUCTURE;
+    } else if (src.h) {
+      // Basic attacks on structures add half the hero's ability power, so a mage can take a tower too.
+      if (opts.source === 'auto' && type === 'phys') amount += STRUCTURE_AP_RATIO * heroStats(src).ap;
+      amount *= HERO_VS_STRUCTURE;
+    }
     if (opts.source !== 'decay') {
       const covered = m.units.some((u) => u.alive && isMinion(u) && u.team === src.team && between(u, dst) <= TOWER.backdoorRadius);
       if (!covered) amount *= TOWER.backdoor;
@@ -1464,8 +1469,13 @@ function updateMinion(m: Match, u: Unit): void {
     aimVelocity(u, target.x, target.y);
     return;
   }
-  // March down the lane toward the enemy core.
+  // March down the lane toward the enemy core, and wait at it while it can't be hit yet.
   const goalX = MAP.core[enemy(u.team)];
+  if (Math.abs(u.x - goalX) < CORE.r + u.r + 40) {
+    u.vx = 0;
+    u.vy = 0;
+    return;
+  }
   aimVelocity(u, goalX, u.lane);
 }
 
@@ -1574,9 +1584,16 @@ function moveUnits(m: Match): void {
         const ny = d > 0.01 ? dy / d : u.lane >= 0 ? 1 : -1;
         u.x = s.x + nx * min;
         u.y = s.y + ny * min;
-        // Nudge sideways so a unit walking straight at a tower goes round it.
-        const side = u.lane !== 0 ? Math.sign(u.lane) : u.id % 2 === 0 ? 1 : -1;
-        if (Math.abs(ny) < 0.35) u.y += side * moveSpeed(u) * DT * 0.8;
+        // Walking into it: slide along its edge instead, so a unit headed straight at a tower goes round it.
+        if (!u.h?.dash && u.vx * nx + u.vy * ny < 0) {
+          const tx = -ny;
+          const ty = nx;
+          const vt = u.vx * tx + u.vy * ty;
+          const side = Math.abs(vt) > 1 ? Math.sign(vt) : (u.lane !== 0 ? Math.sign(u.lane) : u.id % 2 === 0 ? 1 : -1) * (ty >= 0 ? 1 : -1);
+          const step = moveSpeed(u) * DT * 0.9;
+          u.x += tx * side * step;
+          u.y += ty * side * step;
+        }
       }
     }
     const [x, y] = walkable(u.x, u.y, u.r);

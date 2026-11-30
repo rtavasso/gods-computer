@@ -184,6 +184,8 @@ export function respawnSeconds(level: number): number {
 export const BREACH_STRUCTURE_MULT = 1.5;
 /** Heroes hit structures harder than their auto attack says, so a won fight turns into a tower. */
 export const HERO_VS_STRUCTURE = 1.5;
+/** A hero's basic attack on a structure adds this share of its ability power, before the multiplier above. */
+export const STRUCTURE_AP_RATIO = 0.5;
 export const RECALL_SECONDS = 6;
 export const START_GOLD = 500;
 export const PASSIVE_GOLD = 2.2;
@@ -208,7 +210,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     hpRegen: { base: 1.2, per: 0.12 },
     mana: { base: 400, per: 40 },
     manaRegen: { base: 5, per: 0.4 },
-    ad: { base: 48, per: 2.8 },
+    ad: { base: 54, per: 3 },
     as: 0.66,
     asPer: 0.02,
     range: 525,
@@ -216,11 +218,11 @@ export const HEROES: Record<HeroId, HeroDef> = {
     mr: { base: 30, per: 1.2 },
     ms: 335,
     r: 52,
-    projSpeed: 1600,
+    projSpeed: 2200,
     passive: { name: 'Afterglow', text: 'Abilities mark enemy heroes for 4 s. Her next basic attack on a marked hero deals 20 + 6 per level (+25% AP) extra magic damage.' },
     abilities: [
       { name: 'Starbolt', text: 'A bolt that stops at the first enemy it hits.', cd: [5, 4.5, 4], mana: [55, 60, 65], base: [90, 135, 180], ratio: 0.65, windup: 0.2, range: 1050, aim: 'line', size: 60 },
-      { name: 'Gravity Well', text: 'A well opens at a point and bursts after 0.65 s, slowing by 35% for 1.5 s.', cd: [9, 8, 7], mana: [70, 75, 80], base: [70, 110, 150], ratio: 0.5, windup: 0.15, range: 850, aim: 'circle', size: 210 },
+      { name: 'Gravity Well', text: 'A well opens at a point and bursts after 0.65 s, slowing by 35% for 1.5 s.', cd: [9, 8, 7], mana: [70, 75, 80], base: [90, 140, 190], ratio: 0.5, windup: 0.15, range: 850, aim: 'circle', size: 210 },
       { name: 'Phase Step', text: 'Blink a short distance toward the cursor.', cd: [16, 14, 12], mana: [60, 60, 60], base: [0, 0, 0], ratio: 0, windup: 0, range: 420, aim: 'dash', size: 52 },
       { name: 'Supernova', text: 'Rooted for 0.7 s, then a beam burns everything in a long line.', cd: [60, 45], mana: [100, 100], base: [230, 360], ratio: 0.9, windup: 0.7, range: 1400, aim: 'line', size: 120 },
     ],

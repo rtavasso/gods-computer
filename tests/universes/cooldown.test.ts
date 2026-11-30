@@ -14,13 +14,18 @@ function quiet(heroes: [HeroId, HeroId] = ['aster', 'rook']): Match {
 
 describe('Cooldown match', () => {
   it('the same seed and inputs reproduce the same match at minute 10', () => {
-    const run = runBot(cooldown, { seed: 5 }, senior, 615);
-    const a = run.solo.state.match!;
-    expect(a).not.toBeNull();
-    const again = replay(cooldown, { seed: 5 }, run.inputs, 615);
-    const b = again.state.match!;
-    expect(seconds(a)).toBeGreaterThan(600);
-    expect(matchHash(b)).toBe(matchHash(a));
+    // The Senior bot playing for the player often wins before minute 10, so take the
+    // first seed whose opening match is still going at 10:15.
+    let found = 0;
+    for (let seed = 1; seed <= 20 && !found; seed++) {
+      const run = runBot(cooldown, { seed }, senior, 615);
+      const a = run.solo.state.match;
+      if (!a || seconds(a) < 600) continue;
+      found = seed;
+      const again = replay(cooldown, { seed }, run.inputs, 615);
+      expect(matchHash(again.state.match!)).toBe(matchHash(a));
+    }
+    expect(found).toBeGreaterThan(0);
   });
 
   it('a match saved mid-lane loads back to the same tick and plays on the same', () => {

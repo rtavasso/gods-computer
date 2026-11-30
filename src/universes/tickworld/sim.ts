@@ -36,6 +36,7 @@ import {
 } from './data.sim.ts';
 import { doOp, type Op } from './ops.sim.ts';
 import {
+  TABS,
   advanceWorld,
   createState,
   fitInventory,
@@ -46,6 +47,7 @@ import {
   type Item,
   type Mob,
   type Rules,
+  type Tab,
   type Task,
   type TwState,
   type WorldInput,
@@ -332,6 +334,8 @@ export function parseAction(raw: unknown): TwAction | null {
       return typeof a.s === 'string' && (STYLES as readonly string[]).includes(a.s) ? { t: 'style', s: a.s as Style } : null;
     case 'make':
       return typeof a.id === 'string' && (SMELTING.some((d) => d.bar === a.id) || SMITHING.some((d) => d.id === a.id)) ? { t: 'make', id: a.id } : null;
+    case 'tab':
+      return a.tab === null || (typeof a.tab === 'string' && (TABS as readonly string[]).includes(a.tab)) ? { t: 'tab', tab: a.tab as Tab | null } : null;
     case 'afk': {
       if (a.task === 'auto') return { t: 'afk', task: 'auto' };
       const task = parseAfk(a.task);
@@ -376,6 +380,7 @@ export function saveState(s: TwState): Json {
     dialog: s.dialog ? { npc: s.dialog.npc, node: s.dialog.node } : null,
     afk: s.afk ? ({ ...s.afk } as unknown as Json) : null,
     afkAuto: s.afkAuto,
+    tab: s.tab,
     pend: recJ(s.pend),
     away: s.away ? { sec: z(s.away.sec), xp0: s.away.xp0.map(z), items: recJ(s.away.items) } : null,
     report: s.report === null ? null : s.report.slice(0, TEXT_CAP),
@@ -464,6 +469,7 @@ export function loadState(data: Json): TwState {
   s.dialog = dg && isInt(dg.npc, 0, NPCS.length - 1) && typeof dg.node === 'string' && DIALOG_NODES.has(dg.node) ? { npc: dg.npc, node: dg.node } : null;
   s.afk = parseAfk(d.afk);
   s.afkAuto = d.afkAuto !== false;
+  s.tab = d.tab === null ? null : typeof d.tab === 'string' && (TABS as readonly string[]).includes(d.tab) ? (d.tab as Tab) : 'pack';
   s.pend = rec(d.pend, (k) => !!ITEMS[k], -1e12, 1e12, false);
   const aw = isObj(d.away) ? (d.away as Record<string, unknown>) : null;
   if (aw) {

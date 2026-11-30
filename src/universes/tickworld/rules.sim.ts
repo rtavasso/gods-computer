@@ -150,6 +150,9 @@ export interface Away {
 }
 
 export type Ui = 'bank' | 'store' | 'smelt' | 'smith';
+/** The side panel's tabs (where you left it is saved, like the rest of your screen). */
+export const TABS = ['pack', 'skills', 'gear', 'quest', 'afk'] as const;
+export type Tab = (typeof TABS)[number];
 
 export interface Dialog {
   npc: number;
@@ -202,6 +205,8 @@ export interface TwState {
   afk: AfkTask | null;
   /** The AFK task follows whatever you last did, until you pick one yourself. */
   afkAuto: boolean;
+  /** The side panel tab you left open (null: closed). */
+  tab: Tab | null;
   /** Fractional items from the background rate model, committed when you come back. */
   pend: Record<string, number>;
   away: Away | null;
@@ -311,6 +316,7 @@ export function createState(seed: number, version: number, makeRng: (seed: numbe
     dialog: null,
     afk: null,
     afkAuto: true,
+    tab: 'pack',
     pend: {},
     away: null,
     report: null,

@@ -41,9 +41,11 @@ export function dialogView(s: TwState, npcIndex: number, node: string, cap: numb
   const n = NPCS[npcIndex];
   if (!n) return null;
   const bye: DialogOption = { label: 'Goodbye.', go: '!end' };
-  const idle = IDLE[n.type] ?? ['Lovely weather for it.'];
+  // Villagers are told apart by who they are (Bram is the smith, Nessa the cook...).
+  const kind = n.type === 'villager' ? n.id : n.type;
+  const idle = IDLE[kind] ?? ['Lovely weather for it.'];
   const chat = (): DialogView => ({ speaker: n.name, text: gossipLine(s) ?? idle[s.tick % idle.length]!, options: [bye] });
-  switch (n.type) {
+  switch (kind) {
     case 'banker':
       if (node === 'chat') return chat();
       return { speaker: n.name, text: 'Good day. Would you like to use your bank?', options: [{ label: 'Open my bank.', go: '!bank' }, { label: 'Heard any news?', go: 'chat' }, bye] };

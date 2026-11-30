@@ -17,7 +17,7 @@ import {
   type Style,
 } from './data.sim.ts';
 import { afkRate } from './afk.sim.ts';
-import { addItem, bankAdd, countItem, freeSlots, hasRoomFor, removeItem, say, skillLevel, type AfkTask, type Rules, type TwState } from './rules.sim.ts';
+import { addItem, bankAdd, countItem, freeSlots, hasRoomFor, removeItem, say, skillLevel, type AfkTask, type Rules, type Tab, type TwState } from './rules.sim.ts';
 import { choose } from './talk.sim.ts';
 import { OBJECTS, cheb } from './world.sim.ts';
 
@@ -38,7 +38,8 @@ export type Op =
   | { t: 'style'; s: Style }
   | { t: 'make'; id: string }
   | { t: 'afk'; task: AfkTask | 'auto' }
-  | { t: 'dismiss' };
+  | { t: 'dismiss' }
+  | { t: 'tab'; tab: Tab | null };
 
 export type OpResult = { ok: true } | { ok: false; reason: string };
 const OK: OpResult = { ok: true };
@@ -229,6 +230,9 @@ export function doOp(s: TwState, op: Op, r: Rules): OpResult {
     }
     case 'dismiss':
       s.report = null;
+      return OK;
+    case 'tab':
+      s.tab = op.tab;
       return OK;
   }
 }

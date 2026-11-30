@@ -38,7 +38,7 @@
 <section class="cork" aria-labelledby="cork-h" style:background-image={tile}>
   <h2 id="cork-h" class="head label">THE COMPUTER</h2>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="list scroll" tabindex="0" role="region" aria-labelledby="cork-h">
+  <div class="list scroll" tabindex="0" role="region" aria-label="The computer’s parts, by subsystem">
     {#each board.groups as g (g.id)}
       <section class="group" data-group={g.id} aria-labelledby={`grp-${g.id}`}>
         <h3 class="label small" id={`grp-${g.id}`}>{g.name}</h3>

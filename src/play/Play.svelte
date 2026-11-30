@@ -8,6 +8,8 @@
   import { SHARED_CONSTANTS } from '../core/build.ts';
   import type { UniverseSim } from '../core/universe.ts';
   import { sharedAudio } from '../ui/audio.ts';
+  import Stepper from '../ui/controls/Stepper.svelte';
+  import Toggle from '../ui/controls/Toggle.svelte';
   import type { Device } from '../ui/device.ts';
   import { VIEWS, type UniverseView } from '../universes/view.ts';
   import type { SoloGame } from './solo-game.svelte.ts';
@@ -203,28 +205,26 @@
       <section>
         <h2>The build</h2>
         {#each info.shared as c (c.def.id)}
-          <label class="const">
+          <div class="const">
             <span class="mono">{c.def.name}</span>
-            <input
-              type="range"
+            <Stepper
+              label={c.def.name}
+              value={c.value}
               min={c.def.min}
               max={c.def.max}
               step={c.def.step}
-              value={c.value}
-              aria-label={c.def.name}
-              oninput={(e) => setShared(c.def.id, Number((e.currentTarget as HTMLInputElement).value))}
-            />
-            <span class="num">{c.def.display ? c.def.display(c.value) : c.value}</span>
-          </label>
+              format={(v) => (c.def.display ? c.def.display(v) : String(v))}
+              onchange={(v) => setShared(c.def.id, v)} />
+          </div>
         {/each}
       </section>
 
       <section>
         <h2>Sound on this device</h2>
         <div class="row">
-          <label class="field">Volume <input type="range" min="0" max="100" step="5" bind:value={volume} aria-label="Volume" /></label>
-          <label class="field"><input type="checkbox" bind:checked={muted} /> Mute</label>
-          <label class="field">Audio delay <input class="ms" type="number" min="-500" max="500" step="5" bind:value={offset} aria-label="Audio delay in milliseconds" /> ms</label>
+          <span class="field">Volume <Stepper label="Volume" bind:value={volume} min={0} max={100} step={5} format={(v) => `${v}%`} /></span>
+          <Toggle label="Mute" bind:on={muted} />
+          <span class="field">Audio delay <Stepper label="Audio delay" bind:value={offset} min={-500} max={500} step={5} format={(v) => `${v > 0 ? '+' : ''}${v} ms`} /></span>
         </div>
       </section>
 
@@ -367,20 +367,6 @@
     align-items: center;
     gap: 8px;
     min-height: 44px;
-  }
-  .field input[type='checkbox'] {
-    width: 20px;
-    height: 20px;
-  }
-  .ms {
-    width: 80px;
-    min-height: 36px;
-    font-family: var(--mono);
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 4px 8px;
   }
   .links {
     display: flex;

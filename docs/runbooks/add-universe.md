@@ -26,6 +26,7 @@ The contract is `src/core/universe.ts`; read its comments, they're the spec.
 ## The view (`view.ts`)
 
 - It only draws state and sends actions with `api.dispatch` (stamped for you). It never changes state.
+- **Its look is its own, never a website's** (Riley, taste.md 2026-11-30: "We need bespoke assets and stylings, not a generic web look"). Draw your controls, menus, HUD, icons and type treatment in your universe's style, made in code. No native browser controls (`<select>`, range, checkbox or number inputs), no component-kit look (one-radius rounded cards, pill buttons, stock toggles, tabs or toasts), and no system UI font as the game's face. If something looks the way it does because that's how the browser draws it, redraw it.
 - **It gets the whole window (D-024).** Either leave the top-left corner (`HOST_CORNER`, 48 px) to the host's button back to the computer, or set `ownsPause: true` and draw your own pause button and menu, with "Back to God's Computer" calling `api.toComputer()` and `api.setPaused(on)` while your menu is open. With `ownsPause`, Escape is yours; without it, leave Escape alone.
 - Draw between steps with `api.sinceTick()` (0 when paused or frozen). Ignore keys while `api.visible()` is false. `api.frozen` means draw one still frame and stop.
 - **Sound:** `api.audio()` gives the page's shared `AudioContext`; connect to `out` (volume and mute apply) and schedule with `latency()` in mind. It is null in tests and stills.

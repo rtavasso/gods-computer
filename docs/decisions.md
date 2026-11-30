@@ -46,6 +46,8 @@ A dark workstation where everything God edits reads as source: constants are `#d
 
 This is a placeholder good enough to test with; the brief calls the computer the brand, so its real identity is Riley's.
 
+*Amended 2026-11-30 (taste.md, round 3 of the look):* Riley rejected the stand-in as reading like an AI-made website built from familiar React ingredients. The rule for the computer and every universe's UI is now bespoke assets and an intentional style of their own; no native browser controls or stock component styling in anything a player sees, and no system font as the game's face. Until the identity is chosen, the shell's chrome is built only from its own primitives (`src/ui/controls/`), themed from `src/ui/theme.css`, so the chosen look replaces it in one place.
+
 ## D-008 Hello, World design (2026-11-29, Duet; universe concepts are Riley's to approve, and the brief names this one first)
 
 Details and numbers in `docs/universes/hello-world.md`. A teletype on green-bar paper. Type (keys or taps) to print "Hello, World!" one character at a time; finished lines go to stdout. Characters are bytes, spent on a better keyboard and on a for loop that types by itself. Constants: PRINT_SPEED, OUTPUT_RATE, LINE_LENGTH. Pushback against overpowered upgrades: fine-tuning (PRINT_SPEED is stable to 6; past that it builds instability and segfaults at 100%, and God restarts it by hand).

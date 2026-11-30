@@ -80,6 +80,15 @@ What it changed (D-026):
 
 What it changed: optimizing the build across games is a core part of the idle layer, with each game's cost coming from its own rules (D-025); changing the build now costs cycles (D-027).
 
+**2026-11-30**, on the computer-look mockups, round 3:
+> "This looks like AI generated website. Like it isn't stylized in an intentional way with its own assets. It feels like generic web dev stuff because it uses all the familiar react components and ingredients. We need bespoke assets and stylings, not a generic web look"
+
+What it changed (a rule for the computer and for every universe's UI):
+- **Nothing should read as a website.** No stock component look: no native browser controls (sliders, checkboxes, number boxes, selects) in anything a player sees, no component-library ingredients (rounded cards with one radius, pill buttons, toggles, tabs, toasts, modals that look like any web app's), no system UI font as the face of the game.
+- **Bespoke assets, made for this game.** Its own drawn controls, frames, icons, cursors, type treatment and sound, made in code where that suits (taste.md, "styles that suit code-made assets"). Each universe's UI, menus included, is drawn in that universe's own style, not in shared web chrome.
+- **Intentional styling:** every visual choice should come from the game's fiction (God's machine, the universe's world), not from a web default. If a piece looks the way it does because that's how the browser or a component kit draws it, it's wrong.
+- The shell's chrome is built only from the game's own primitives (one set of drawn controls, themed from one place) so the identity Riley picks can replace the placeholder without touching every panel.
+
 ## From the brief (Riley, 2026-11-29)
 
 - The computer's interface is the brand: it appears in every screenshot, trailer and store page, so it needs a real identity even though its job is menus and numbers.

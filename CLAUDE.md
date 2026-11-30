@@ -5,6 +5,7 @@ An idle game where you play God on his computer, writing, running and refactorin
 - Design brief (Riley's, verbatim): `docs/brief.md`. Changes to it go through `docs/decisions.md`, never edits to the brief.
 - Where things stand: `docs/progress.md` (newest first) and `docs/features.json`.
 - Riley's taste and patterns to avoid: `docs/taste.md`. Per-universe design: `docs/universes/<id>.md`.
+- **Nothing a player sees may look like a generic website** (Riley, 2026-11-30): bespoke, code-made assets and an intentional style, no native browser controls or stock component styling, no system font as the game's face. The shell uses only its own controls (`src/ui/controls/`, styled in `src/ui/theme.css`); a test fails on native controls outside dev tools.
 
 ## Run and verify
 

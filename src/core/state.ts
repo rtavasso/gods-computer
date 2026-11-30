@@ -23,8 +23,8 @@ export interface UniverseSlot {
   background: boolean;
   /** Kept in memory: with `background`, it runs when not open. */
   resident: boolean;
-  /** Refactors (including patch refactors past the latest version): each adds output. */
-  knowledge: number;
+  /** Refactors this run, including patch refactors past the latest version. Each is a point of knowledge. */
+  refactors: number;
   /** Best complexity reached since the last Reflection (D-013). */
   peak: number;
   /** Seconds left of corruption leaked in from a crashed universe upstream. */

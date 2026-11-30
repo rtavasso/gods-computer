@@ -124,3 +124,13 @@ Riley: "he is writing a game. And then there's progression within the game from 
 ## D-020 Bots or leaderboards (2026-11-30, Riley: an idea, not planned)
 
 Riley: "We could create bots or potentially leaderboards. That could be fun." Not scheduled. The deterministic core (D-003) makes both cheaper later: a replay of seed plus actions can be verified, and bots can play through the same engine as the balance scripts.
+
+## D-021 Answers passed on for Riley (2026-11-30, the main chat answering on Riley's behalf, at his request)
+
+Riley asked the main chat to answer Duet's open questions for him. From what he'd said:
+- **Second universe:** not picked. Game ideas are being drafted now; a separate thread is writing specs for about five universe games, to hand to builders (possibly in parallel) once Riley approves. So: don't deepen any stand-in, and keep the universe contract and module boundaries clean so a specced game drops in without touching the wrapper.
+- **Hands or head:** both. His favourites are mostly mastery and skill games plus long-progression worlds (taste.md).
+- **Deep or many:** quality per game matters more than count; no deadline.
+- **What God wants:** complexity (D-013). The main chat suggested complexity could replace cycles as what universes produce, "if that's cleaner". Duet keeps two numbers: cycles are what the computer spends (means), complexity is what God wants and keeps (the end, never spent). A score you spend from would fall every time you used it, which reads wrong for "what God has made".
+- **Sound:** not a goal to build around. Riley's own words were "I don't need my audio ML work to show". Universes still get whatever sound their game needs; a rhythm game needs music.
+- **The computer's look** stays Duet's stand-in (D-007) until Riley weighs in.

@@ -1,4 +1,8 @@
-// Hello, World v1 ("putchar"): God's first program. Almost nothing in it.
+// Hello, World: God's first program. Almost nothing in it.
+//
+// Versions (Refactor): v1 "putchar" prints one character at a time; v2
+// "printf" prints a word per keystroke; v3 "interpreter" also runs a second of
+// the loop on every keystroke.
 //
 // Core play: press keys (or tap) to print "Hello, World!" one character at a
 // time. Every finished line goes to stdout, which the computer compiles into
@@ -28,6 +32,8 @@ export const INSTABILITY_DECAY = 20;
 export const MAX_KEYS_PER_ACTION = 30;
 
 export interface HelloState {
+  /** Refactor version this state was written for. */
+  version: number;
   /** Spendable in-universe currency: one byte per character typed. */
   bytes: Decimal;
   /** Lifetime characters typed. */
@@ -116,8 +122,12 @@ function outputRateOf(ctx: UniverseContext): number {
   return ctx.constants.OUTPUT_RATE ?? 1;
 }
 
+/** v2 "printf" prints a word per keystroke ("Hello," is six characters). */
+export const PRINTF_CHARS = 6;
+
 export function charsPerKey(state: HelloState, ctx: UniverseContext): number {
-  return (1 + state.keyboard) * speedOf(ctx);
+  const base = (1 + state.keyboard) * speedOf(ctx);
+  return state.version >= 2 ? base * PRINTF_CHARS : base;
 }
 export function loopCharsPerSec(state: HelloState, ctx: UniverseContext): number {
   return state.loop * speedOf(ctx);
@@ -162,19 +172,36 @@ function crash(state: HelloState, ctx: UniverseContext): void {
   ctx.log(`Bug #${state.crashes} filed by an inhabitant of hello.c: "${pick(ctx.rng, BUG_REPORTS)}"`, 'bug');
 }
 
+/** Complexity cap per version: a sentence, then a phrase book, then a language. */
+export const COMPLEXITY_CAP = [16, 32, 48];
+
 export const helloWorld: UniverseSim<HelloState, HelloAction> = {
   id: 'hello-world',
   name: 'Hello, World',
   file: 'hello.c',
   tagline: "God's first program. Almost nothing in it.",
+  tier: 1,
+  unlock: { cycles: 5, complexity: 0 },
+  backgroundCost: 15000,
+  memory: 1,
   outputUnit: 'lines',
-  latestVersion: 1,
-  stateVersion: 1,
+  cyclesPerOutput: 2,
+  versions: [
+    { version: 1, name: 'putchar', summary: 'One character at a time.', refactorAt: 16 },
+    { version: 2, name: 'printf', summary: 'A whole word per keystroke.', refactorAt: 28 },
+    { version: 3, name: 'interpreter', summary: 'Every keystroke also runs a second of the loop.', refactorAt: 44 },
+  ],
+  stateVersion: 2,
   constants: CONSTANTS,
-  sharedResponses: {},
+  sharedResponses: {
+    // Likes time running fast; noise garbles the text, badly past 0.7.
+    TIME: { ideal: 1, width: 1.25, peak: 1.6, floor: 0.6 },
+    ENTROPY: { ideal: 0.1, width: 0.3, peak: 1.5, floor: 0.5, cliff: { at: 0.7, side: 'above', mult: 0.5 } },
+  },
 
-  create(): HelloState {
+  create(_seed, version): HelloState {
     return {
+      version: Math.max(1, Math.min(3, Math.floor(version) || 1)),
       bytes: new Decimal(0),
       chars: new Decimal(0),
       lines: new Decimal(0),
@@ -216,7 +243,9 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
         const n = Math.max(0, Math.min(MAX_KEYS_PER_ACTION, Math.floor(action.count)));
         if (n === 0) return { ok: false, reason: 'no keys' };
         state.keystrokes += n;
-        return { ok: true, output: addChars(state, n * charsPerKey(state, ctx), ctx) };
+        // v3 "interpreter": each keystroke also runs one second of the loop.
+        const extra = state.version >= 3 ? n * loopCharsPerSec(state, ctx) : 0;
+        return { ok: true, output: addChars(state, n * charsPerKey(state, ctx) + extra, ctx) };
       }
       case 'buy': {
         const def = UPGRADES[action.upgrade];
@@ -248,6 +277,11 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
     }
   },
 
+  complexity(state): number {
+    const cap = COMPLEXITY_CAP[Math.min(COMPLEXITY_CAP.length, state.version) - 1]!;
+    return Math.min(cap, Math.log2(1 + state.lines.toNumber()));
+  },
+
   status(state, ctx): UniverseStatus {
     const outputPerSec = new Decimal(loopCharsPerSec(state, ctx) / lineLengthOf(ctx)).mul(outputRateOf(ctx));
     if (state.crashed) return { outputPerSec: new Decimal(0), health: 'crashed', detail: 'segfault: restart needed' };
@@ -272,6 +306,7 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
 
   save(state): Json {
     return {
+      version: state.version,
       bytes: toSaved(state.bytes),
       chars: toSaved(state.chars),
       lines: toSaved(state.lines),
@@ -285,10 +320,12 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
     };
   },
 
+  // stateVersion 1 had no version field: it was always v1.
   load(data): HelloState {
     const d = (typeof data === 'object' && data !== null && !Array.isArray(data) ? data : {}) as Record<string, Json>;
     const num = (v: Json | undefined, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
     return {
+      version: Math.max(1, Math.min(3, Math.floor(num(d.version, 1)))),
       bytes: fromSaved(d.bytes),
       chars: fromSaved(d.chars),
       lines: fromSaved(d.lines),

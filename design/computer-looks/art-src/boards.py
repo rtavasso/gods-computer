@@ -1,0 +1,51 @@
+"""Thin design-canvas boards around the drawn PNGs."""
+import os, sys
+OUT = sys.argv[1]
+TPL = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{{margin:0;background:#000}}
+.art{{display:block;width:{w}px;height:{h}px;{render}}}
+</style>
+</helmet>
+<img class="art" src="./{img}" width="{w}" height="{h}" alt="{alt}">
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{{"$preview":{{"width":{w},"height":{h}}}}}'>
+class Component extends DCLogic {{
+  renderVals() {{
+    return {{}};
+  }}
+}}
+</script>
+</body>
+</html>
+"""
+PIX = "image-rendering:pixelated;image-rendering:crisp-edges"
+BOARDS = [
+    ("px-desktop", "px-desktop.png", 1440, 900, PIX, "God's Computer in pixel art, desktop",
+     "Pixel art: God's computer, a cream console on a desk in the sky. Four game cartridges with lamps for how the build plays in each, three faders for Time, Gravity and Entropy with colored bands where each game plays best, a recompile meter showing 6,000 cycles and a Resume button, unlock cards on a corkboard and saved builds as floppy disks."),
+    ("px-phone", "px-phone.png", 390, 844, PIX, "God's Computer in pixel art, phone",
+     "Pixel art, phone: the same console stacked: cartridges, three faders side by side, recompile and Resume, saved-build floppies, and Computer and Unlocks keys."),
+    ("px-phone-unlocks", "px-phone-unlocks.png", 390, 844, PIX, "God's Computer in pixel art, phone unlocks",
+     "Pixel art, phone: the unlocks corkboard, three from your play and three from the computer."),
+]
+if len(sys.argv) > 2 and sys.argv[2] == "illo":
+    BOARDS = [
+        ("il-desktop", "il-desktop.png", 1440, 900, "", "God's Computer as an illustration, desktop",
+         "Flat-shaded illustration: God's computer, a walnut cabinet on a marble desk at dusk."),
+        ("il-phone", "il-phone.png", 390, 844, "", "God's Computer as an illustration, phone",
+         "Flat-shaded illustration, phone."),
+        ("il-phone-unlocks", "il-phone-unlocks.png", 390, 844, "", "God's Computer as an illustration, phone unlocks",
+         "Flat-shaded illustration, phone: the unlock tags."),
+    ]
+for name, img, w, h, render, title, alt in BOARDS:
+    open(os.path.join(OUT, name + ".dc.html"), "w").write(TPL.format(title=title, img=img, w=w, h=h, render=render, alt=alt))
+print("boards ok")

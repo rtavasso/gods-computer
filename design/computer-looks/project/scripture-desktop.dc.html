@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scripture, desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&amp;family=UnifrakturMaguntia&amp;family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f4ede0}
+a{color:#a8281e}a:hover{color:#7d1d16}
+.sc{position:relative;width:1440px;height:900px;overflow:hidden;background:#f4ede0;color:#1f1a14;font-family:'EB Garamond',Garamond,Georgia,serif;font-size:17px;line-height:1.35;font-variant-numeric:lining-nums tabular-nums}
+.sc *{box-sizing:border-box}
+.sc .sm{font-variant:small-caps;letter-spacing:.06em}
+.sc .red{color:#a8281e}
+.sc .blue{color:#1f4e8c}
+.sc .faint{color:#5c5246}
+.sc .head{position:absolute;left:40px;right:40px;top:18px;height:46px;display:flex;align-items:baseline;gap:28px;border-bottom:1px solid #a8281e}
+.sc .head .mark{font-weight:600;font-size:19px;letter-spacing:.14em;text-transform:uppercase;color:#a8281e}
+.sc .head .fig{font-size:24px;font-weight:600}
+.sc .head .r{margin-left:auto;display:flex;gap:28px;align-items:baseline}
+.sc .col{position:absolute;top:84px;bottom:22px;display:flex;flex-direction:column;gap:14px}
+.sc .rule-l{border-right:1px solid #c9b89a;padding-right:22px}
+.sc .rule-r{border-left:1px solid #c9b89a;padding-left:22px}
+.sc h2{margin:0;font-weight:600;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:#a8281e}
+.sc h1{margin:0;font-family:'UnifrakturMaguntia',serif;font-weight:400;font-size:46px;line-height:1.05}
+.sc p{margin:0}
+.sc .book{display:grid;grid-template-columns:30px 1fr auto;gap:0 8px;align-items:baseline;padding:5px 0}
+.sc .book .rn{color:#a8281e;font-weight:600}
+.sc .book .nm{font-weight:600;font-size:18px}
+.sc .book .d{grid-column:2/-1;font-style:italic;font-size:15.5px;color:#5c5246}
+.sc .book.open .nm{color:#a8281e}
+.sc .book .fig{font-size:17px}
+.sc button{font-family:'EB Garamond',Garamond,Georgia,serif;font-size:16px;font-variant:small-caps;letter-spacing:.06em;color:#a8281e;background:transparent;border:1.5px solid #a8281e;border-radius:0;height:34px;padding:0 12px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+.sc button .fig{font-variant:normal;letter-spacing:0;font-weight:600}
+.sc button:disabled{color:#5c5246;border:1.5px dashed #8a7d6a;cursor:default}
+.sc .verse{display:grid;grid-template-columns:34px 1fr auto;gap:2px 10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #e0d3bb}
+.sc .verse:last-child{border-bottom:0}
+.sc .verse .vn{color:#a8281e;font-size:13px;font-weight:600}
+.sc .verse .g{grid-column:2/-1;font-style:italic;font-size:15px;color:#5c5246}
+.sc .law{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid #e0d3bb}
+.sc .law .t{font-size:20px}
+.sc .law .t b{font-weight:600;font-variant:small-caps;letter-spacing:.05em;font-size:21px}
+.sc .gloss{display:grid;grid-template-columns:1fr auto;gap:1px 10px;font-size:16px}
+.sc .gloss .fig{font-weight:600}
+.sc .gloss i{color:#5c5246}
+.sc .chron{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:15.5px}
+.sc .chron li{display:grid;grid-template-columns:44px 1fr;gap:8px}
+.sc .chron .tm{color:#a8281e;font-weight:600}
+.sc .illum{border:6px double #a8281e;padding:5px;outline:1px solid #1f4e8c;outline-offset:-15px}
+.sc .illum svg{display:block;width:100%;height:auto}
+.sc .initial{float:left;font-family:'UnifrakturMaguntia',serif;font-size:58px;line-height:.8;color:#a8281e;margin:4px 8px 0 0}
+.sc input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0}
+.sc input[type=range]::-webkit-slider-runnable-track{height:1px;background:#1f1a14}
+.sc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-7px;background:#a8281e;border:0;transform:rotate(45deg)}
+.sc input[type=range]::-moz-range-track{height:1px;background:#1f1a14}
+.sc input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:0;background:#a8281e}
+.sc .ticks{display:flex;justify-content:space-between;font-size:13px;color:#5c5246;margin-top:-4px}
+</style>
+</helmet>
+<div class="sc">
+  <header class="head">
+    <span class="mark">God's Computer</span>
+    <span class="faint" style="font-style:italic">the source, as it stands in the second hour of Day 0</span>
+    <span class="r">
+      <span><span class="sm faint">complexity </span><span class="fig">184</span><span class="faint" style="font-size:15px"> of 250 to Reflect</span></span>
+      <span><span class="sm faint">cycles </span><span class="fig">842K</span><span class="faint" style="font-size:15px"> · +31.5K a second</span></span>
+    </span>
+  </header>
+
+  <aside class="col rule-l" style="left:40px;width:368px" aria-label="Universes and hardware">
+    <section style="display:flex;flex-direction:column;gap:2px">
+      <h2>The Books</h2>
+      <div class="book"><span class="rn">I.</span><span class="nm">Hello, World</span><span class="fig">+412</span><span class="d">hello.c · second edition · runs in the background</span></div>
+      <div class="book open"><span class="rn">¶ II.</span><span class="nm">Number Line</span><span class="fig red">+31.1K</span><span class="d">numberline.c · first edition · open before you</span></div>
+      <div class="book"><span class="rn">III.</span><span class="nm">Automaton</span><span class="fig faint">0</span><span class="d">life.c · first edition · resting, for want of memory</span></div>
+      <div class="book"><span class="rn">IV.</span><span class="nm faint">Little Computer</span><span><button type="button" disabled>Write <span class="fig">2.50M</span></button></span><span class="d">little.c · not yet written</span></div>
+      <div class="book"><span class="rn">V.</span><span class="nm faint">Open World</span><span></span><span class="d">world.c · sealed until complexity 1,000</span></div>
+      <p class="faint" style="font-size:15px;font-style:italic;padding-top:4px">Two books may run at once, and two are running.</p>
+    </section>
+    <section style="display:flex;flex-direction:column">
+      <h2>Of the Machine</h2>
+      <div class="verse"><span class="vn">I:1</span><span>Overclock the CPU <span class="faint">(23)</span></span><button type="button">Upgrade <span class="fig">358K</span></button><span class="g">24 → 25 cycles a second</span></div>
+      <div class="verse"><span class="vn">I:2</span><span>Optimize the compiler <span class="faint">(11)</span></span><button type="button">Upgrade <span class="fig">123K</span></button><span class="g">×3.75 → ×4 from all output</span></div>
+      <div class="verse"><span class="vn">I:3</span><span>Install RAM <span class="faint">(1)</span></span><button type="button" disabled>Install <span class="fig">1.00M</span></button><span class="g">room for a third book to run</span></div>
+      <div class="verse"><span class="vn">I:4</span><span>The profiler is installed.</span><span></span><span class="g">so God sees how each book takes the laws</span></div>
+      <div class="verse"><span class="vn">I:5</span><span>Install /bin/sh</span><button type="button" disabled>Install <span class="fig">1.00M</span></button><span class="g">so one book's output may feed another</span></div>
+    </section>
+  </aside>
+
+  <main class="col" style="left:432px;width:576px" aria-label="Number Line">
+    <div style="display:flex;align-items:baseline;gap:14px">
+      <h1>The Book of Number Line</h1>
+    </div>
+    <p class="faint" style="font-style:italic;margin-top:-8px">numberline.c, first edition · open · +31.1K cycles a second</p>
+    <div class="illum">
+      <svg viewBox="0 0 640 360" role="img" aria-label="Number Line: notes travel along a line toward zero; combo 37, accuracy 96.2%">
+        <rect width="640" height="360" fill="#0e1621"></rect>
+        <g font-family="'Geist Mono',monospace">
+          <text x="28" y="44" fill="#8fa0b3" font-size="12" letter-spacing="2">COMBO</text>
+          <text x="28" y="84" fill="#f4f1e8" font-size="40" font-weight="600">37</text>
+          <text x="612" y="44" fill="#8fa0b3" font-size="12" letter-spacing="2" text-anchor="end">ACCURACY</text>
+          <text x="612" y="76" fill="#f4f1e8" font-size="26" font-weight="600" text-anchor="end">96.2%</text>
+          <text x="320" y="166" fill="#ffd23f" font-size="13" letter-spacing="3" text-anchor="middle">PERFECT</text>
+          <text x="32" y="242" fill="#8fa0b3" font-size="12" text-anchor="middle">−8</text>
+          <text x="176" y="242" fill="#8fa0b3" font-size="12" text-anchor="middle">−4</text>
+          <text x="320" y="248" fill="#f4f1e8" font-size="13" text-anchor="middle">0</text>
+          <text x="464" y="242" fill="#8fa0b3" font-size="12" text-anchor="middle">4</text>
+          <text x="608" y="242" fill="#8fa0b3" font-size="12" text-anchor="middle">8</text>
+          <text x="320" y="326" fill="#8fa0b3" font-size="12" letter-spacing="1" text-anchor="middle">tap on the beat</text>
+        </g>
+        <g fill="#f4f1e8"><rect x="290" y="34" width="12" height="12"></rect></g>
+        <g fill="none" stroke="#5b6b7d" stroke-width="1.5"><rect x="306" y="34" width="12" height="12"></rect><rect x="322" y="34" width="12" height="12"></rect><rect x="338" y="34" width="12" height="12"></rect></g>
+        <path d="M32 210H608" stroke="#f4f1e8" stroke-width="2"></path>
+        <path d="M32 203v14M68 206v8M104 206v8M140 206v8M176 203v14M212 206v8M248 206v8M284 206v8M356 206v8M392 206v8M428 206v8M464 203v14M500 206v8M536 206v8M572 206v8M608 203v14" stroke="#f4f1e8" stroke-width="1.5"></path>
+        <circle cx="320" cy="210" r="17" fill="none" stroke="#f4f1e8" stroke-width="2"></circle>
+        <path d="M320 182v-8M320 238v8M292 210h-8M348 210h8M300 190l-6-6M340 190l6-6M300 230l-6 6M340 230l6 6" stroke="#ffd23f" stroke-width="2"></path>
+        <circle cx="392" cy="210" r="7" fill="#ff6b3d"></circle>
+        <circle cx="464" cy="210" r="7" fill="#ff6b3d"></circle>
+        <circle cx="572" cy="210" r="7" fill="#ff6b3d"></circle>
+        <rect x="205" y="203" width="14" height="14" transform="rotate(45 212 210)" fill="#4cc9f0"></rect>
+        <rect x="97" y="203" width="14" height="14" transform="rotate(45 104 210)" fill="#4cc9f0"></rect>
+      </svg>
+    </div>
+    <section style="display:flex;flex-direction:column">
+      <div class="verse"><span class="vn">II:1</span><span><span class="initial">L</span>et the <span class="sm">hit_window</span> be <b>90 ms</b>.</span><button type="button">Amend to 110 <span class="fig">412K</span></button><span class="g">How early or late a tap still counts. Past 140 ms the people stop trying.</span></div>
+      <div class="verse"><span class="vn">II:2</span><span>Let the <span class="sm">bpm</span> be <b>128</b>.</span><button type="button">Amend to 136 <span class="fig">96.0K</span></button><span class="g">More beats, more output, less time to react.</span></div>
+      <div class="verse"><span class="vn">II:3</span><span>And there shall be one <span class="sm">lane</span>, until the second edition.</span><span></span></div>
+    </section>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:auto">
+      <span class="sm faint">complexity</span><span style="font-weight:600">61 of 100</span>
+      <div style="flex:1;height:1px;background:#1f1a14;position:relative" role="img" aria-label="61 of 100"><i style="position:absolute;left:0;top:-2px;height:5px;width:61%;background:#a8281e"></i></div>
+      <button type="button" disabled>Refactor to v2</button>
+    </div>
+  </main>
+
+  <aside class="col rule-r" style="left:1032px;width:368px" aria-label="Build and change log">
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <h2>The Laws of All Creation</h2>
+      <p class="faint" style="font-style:italic;font-size:15.5px;margin-top:-4px">build.h. Every running book obeys them. To amend them is to recompile, and every book pauses 8 s.</p>
+      <div class="law">
+        <span class="t">Let <b>time</b> run at ×0.71 <span class="faint">(−½)</span></span>
+        <input type="range" min="-2" max="2" step="0.25" value="-0.5" aria-label="TIME">
+        <div class="ticks"><span>−2</span><span>−1</span><span>0</span><span>+1</span><span>+2</span></div>
+        <div class="gloss"><span>Number Line rejoices</span><span class="fig">×1.34</span><span>Hello, World languishes</span><span class="fig">×0.68</span><i>Automaton would suffer (resting)</i><span class="fig faint">×0.59</span></div>
+      </div>
+      <div class="law">
+        <span class="t">Let <b>entropy</b> be 0.35</span>
+        <input type="range" min="0" max="1" step="0.05" value="0.35" aria-label="ENTROPY">
+        <div class="gloss"><i>Automaton would thrive (resting)</i><span class="fig faint">×1.43</span><span>Number Line frets</span><span class="fig">×0.87</span><span>Hello, World heeds it not</span><span></span></div>
+      </div>
+      <p><b class="sm">Gravity</b> <span class="faint" style="font-style:italic">is sealed until the fourth book is written.</span></p>
+      <div style="display:flex;align-items:center;gap:12px"><button type="button" disabled>Recompile</button><span class="faint" style="font-style:italic;font-size:15.5px">Nothing amended.</span></div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:8px;border-top:1px solid #a8281e;padding-top:12px">
+      <h2>Chronicle</h2>
+      <ol class="chron">
+        <li><span class="tm">1:52</span><span>TIME was moved from 0 to −½. The people of Number Line say the beat feels roomier.</span></li>
+        <li><span class="tm">1:47</span><span>Hello, World was refactored into its second edition, keeping all 38 complexity.</span></li>
+        <li><span class="tm">1:31</span><span>Hello, World fell at PRINT_SPEED 9. Its people filed bug #12: “the H keeps happening.”</span></li>
+      </ol>
+    </section>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

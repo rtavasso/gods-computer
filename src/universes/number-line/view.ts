@@ -63,7 +63,7 @@ const CSS = `
 /* Setlist: a masthead and the twelve songs. */
 .nl-back { appearance:none; background:none; border:none; padding:12px 0; min-height:44px; display:inline-flex; align-items:center; gap:8px;
   font-size:12px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
-.nl-back svg { width:26px; height:10px; }
+.nl-back svg:not(.nl-gl) { width:26px; height:10px; }
 .nl-mast { padding:6px 0 8px; }
 .nl-h1 { margin:6px 0 0; font-size:clamp(56px, 17vw, 112px); line-height:.8; font-weight:800; letter-spacing:-.055em; }
 .nl-h1 > span { display:block; }
@@ -169,7 +169,7 @@ const CSS = `
 .nl-pausebtn::before, .nl-pausebtn::after { content:""; position:absolute; top:12px; width:6px; height:20px; background:${INK}; }
 .nl-pausebtn::before { left:14px; } .nl-pausebtn::after { right:14px; }
 /* Calibration. */
-.nl-cells { display:grid; grid-template-columns:repeat(16, minmax(0,1fr)); align-items:end; gap:3px; height:28px; margin:10px 0 0;
+.nl-cells { display:grid; grid-template-columns:repeat(16, minmax(0,1fr)); align-items:end; gap:3px; height:28px; margin:10px 0 0; max-width:640px;
   border-bottom:5px solid ${INK}; }
 .nl-cells i { display:block; height:9px; background:${INK}; opacity:.25; }
 .nl-cells i.on { height:24px; opacity:1; }

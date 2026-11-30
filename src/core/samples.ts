@@ -58,6 +58,29 @@ const COMPUTER_SAMPLES: Sample[] = [
     build: () => ({ state: twoUniverses() }),
   },
   {
+    id: 'earning',
+    title: 'Earning the computer',
+    checks: 'Nothing is handed over: the corkboard offers mkdir /bin and /etc/god.conf to install, the second program shows one constant with the next surfacing, and the next universe needs beats from a bin.',
+    build: () => {
+      const s = withUniverses(['hello-world', SECOND], 7, { earned: false });
+      s.time = 640;
+      const h = hello(s);
+      h.keyboard = 4;
+      h.loop = 3;
+      h.lines = new Decimal(900);
+      h.chars = new Decimal(11_700);
+      h.bytes = new Decimal(180);
+      s.computer.upgrades.cpu = 6;
+      s.computer.upgrades.compiler = 2;
+      s.computer.compute = new Decimal(6200);
+      s.computer.totalCompute = new Decimal(14_000);
+      s.universes[SECOND]!.ran = 150;
+      s.focus = null;
+      advance(s, 0.1);
+      return { state: s };
+    },
+  },
+  {
     id: 'recompiling',
     title: 'Recompiling a new build, with the profiler',
     checks: 'The recompile is obvious and says universes are paused; curves show each universe’s ideal.',

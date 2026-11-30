@@ -1,0 +1,26 @@
+{
+  "_doc": "Whole-run pacing targets checked by `npm run whole-run` (scripts/whole-run.ts, D-032 §7 and D-033). Minutes of game time. Too slow for every commit, so it runs by hand and before a balance change is merged. Change a target only with a decisions.md entry.",
+  "players": {
+    "engaged": {
+      "install:bin": { "max": 15 },
+      "firstExposeMin": { "max": 20 },
+      "firstPartMin": { "max": 35 },
+      "firstPipeMin": { "max": 100 },
+      "firstRefactorMin": { "min": 30, "max": 90 },
+      "firstReflectionMin": { "min": 75, "max": 120 },
+      "secondReflectionMin": { "max": 90 },
+      "longestDryMin": { "max": 15 }
+    },
+    "no-idle-layer": {
+      "firstReflectionMin": { "min": 130 }
+    },
+    "evenings": {
+      "firstReflectionMin": { "max": 600 },
+      "secondReflectionMin": { "max": 450 }
+    },
+    "idle": {
+      "install:bin": { "max": 240 },
+      "firstReflectionMin": { "max": 2880 }
+    }
+  }
+}

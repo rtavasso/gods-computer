@@ -15,6 +15,7 @@ export const PHONE_TABS: Record<string, string[]> = {
   'first-launch': ['unlocks'],
   early: ['unlocks'],
   'two-universes': ['unlocks'],
+  earning: ['unlocks'],
   'idle-layer': ['unlocks'],
   late: ['unlocks'],
 };

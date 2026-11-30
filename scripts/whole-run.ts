@@ -52,6 +52,7 @@ import {
   visibleParts,
   visibleUpgrades,
   writeCheck,
+  universeComplexity,
   type Action,
 } from '../src/core/engine.ts';
 import { META_CONSTANTS, REFLECT_AT, insightFor } from '../src/core/meta.ts';
@@ -64,6 +65,8 @@ import { createRng } from '../src/core/rng.ts';
 import { botInputs } from '../src/core/solo.ts';
 import type { GameState } from '../src/core/state.ts';
 import { UPGRADES, type HelloState, type HelloUpgradeId } from '../src/universes/hello-world/sim.ts';
+import { timingBot } from '../src/universes/number-line/bot.sim.ts';
+import { trackOpen, type NLState } from '../src/universes/number-line/sim.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const HELLO = 'hello-world';
@@ -149,10 +152,33 @@ const BOT_BY_SKILL: Record<Player['skill'], Record<string, string>> = {
   good: { 'number-line': 'timing-20ms', momentum: 'mid', strata: 'progress', cooldown: 'senior', tickworld: 'plan' },
 };
 
+/**
+ * Number Line's stock bots retry the track they just played, forever (they were made to measure one track).
+ * A player moves on to the next track once one is cleared, so the run plays it that way.
+ */
+function nlPlayer(sigma: number): UniverseBot {
+  const hands = timingBot({ sigma, retry: false }, trackOpen);
+  return {
+    id: `player-${sigma}ms`,
+    label: `A player, σ ${sigma} ms`,
+    decide(state, ctx, rng, view) {
+      const st = state as NLState;
+      // Retry a track for an A (it's what counts), three tries at most; then on to the next.
+      if (st.result) {
+        const rec = st.records[st.result.track]!;
+        const good = rec.bestGrade === 'S' || rec.bestGrade === 'A';
+        if (!good && rec.attempts < 3) return [{ action: { type: 'retry' } }];
+      }
+      return hands.decide(st, ctx, rng, view);
+    },
+  };
+}
+const NL_PLAYER: Record<Player['skill'], UniverseBot> = { casual: nlPlayer(40), good: nlPlayer(20) };
+
 function seatFor(id: string, p: Player, seed: number): Seat {
   const bots = universeById(id)!.bots ?? [];
   const want = BOT_BY_SKILL[p.skill][id];
-  const bot = bots.find((b) => b.id === want) ?? bots[0] ?? null;
+  const bot = id === 'number-line' ? NL_PLAYER[p.skill] : (bots.find((b) => b.id === want) ?? bots[0] ?? null);
   return { bot, rng: createRng(seed * 7919 + id.length), played: 0, lastPeak: 0, stale: 0 };
 }
 
@@ -214,14 +240,16 @@ function computerOptions(s: GameState): Option[] {
         const v = def.value(cs.level + 1);
         if (v < def.stable.min || v > def.stable.max) continue;
       }
-      const gain =
-        idleWith(s, () => {
-          const was = { ...cs };
-          cs.level += 1;
-          cs.setting = cs.level;
-          return () => Object.assign(cs, was);
-        }) - base;
-      if (gain < 0) continue;
+      // A player buys a constant for what it does: more idle, or a higher rating. One that costs either, or
+      // changes nothing, waits (a wider TIMING_WINDOW, say, makes clears easier and every rating lower).
+      const was = { ...cs };
+      const before = universeComplexity(s, sim.id);
+      cs.level += 1;
+      cs.setting = cs.level;
+      const idle = cyclesPerSec(s).toNumber();
+      const after = universeComplexity(s, sim.id);
+      Object.assign(cs, was);
+      if (idle < base - 1e-9 || after < before - 1e-9 || (idle <= base * 1.001 && after <= before + 1e-9)) continue;
       opts.push({ label: `${def.id} ${cs.level + 1}`, cost: constantCost(s, def, cs.level), action: { type: 'buyConstant', universe: sim.id, constant: def.id } });
     }
   }
@@ -309,9 +337,14 @@ function tendBuild(s: GameState, ev: RunEvent[]): void {
   for (let v = -2; v <= 2 + 1e-9; v += 0.25) {
     const build = { ...s.shared, TIME: v };
     if (pastStableEdge(s, build).length) continue;
+    const ratings = () => UNIVERSES.map((u) => (s.universes[u.id]?.unlocked ? universeComplexity(s, u.id) : 0));
+    const before = ratings();
     s.shared.TIME = v;
     const idle = cyclesPerSec(s).toNumber();
+    const after = ratings();
     s.shared.TIME = was;
+    // Not at the cost of a universe's rating: complexity is what the run is for.
+    if (after.some((c, i) => c < before[i]! - 1e-9)) continue;
     if (idle > best.idle * 1.02) best = { v, idle };
   }
   if (best.v === was) return;

@@ -14,7 +14,8 @@
     "e2e": "playwright test",
     "balance": "node --experimental-strip-types --no-warnings scripts/balance.ts",
     "check": "bash scripts/check.sh",
-    "report": "bash scripts/report.sh"
+    "report": "bash scripts/report.sh",
+    "whole-run": "node --experimental-strip-types --no-warnings scripts/whole-run.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

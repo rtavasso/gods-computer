@@ -237,3 +237,16 @@ Riley: "Now that we have rough versions of games, let's stop developing them for
 - **Lamps:** stability from declared ranges; with the profiler, Helps or Hurts from the game's unattended output measured under the build against default physics.
 - Details and the order of work: docs/idle-design.md.
 - Rejected: per-universe multipliers from the build (D-025); cross-game rules that need each game to read new inputs (the games are paused); a separate respec currency (cycles stay the one spendable, D-027).
+
+## D-033 Everything in the idle game is earned (2026-11-30, Riley asked for it; the numbers are Duet's, PROVISIONAL)
+
+Riley: "The idle game should be a real idle game too. You have to earn unlocks and subsystems like constants and games and everything. Right now its all just handed to you."
+
+- **A run starts with the CPU and hello.c.** The corkboard shows only what the run has earned the right to see, and each thing costs cycles or material to take.
+- **Games:** only the next universe to write is shown, and from the third one on, writing it also takes material from an older game's bin (Momentum 400 beats, Strata 2,500 metres, Cooldown 2,000 lines, Tickworld 5,000 gold).
+- **Constants:** one is shown when a universe is written; the next surfaces after the universe has run a while or reached a share of its complexity, and exposing it costs cycles. Hidden constants can't be bought, piped into or tuned.
+- **Subsystems are a chain of installs:** mkdir /bin (patch bay), Open the case (parts), /etc/god.conf and then each fader, a profiler, /bin/sh (pipes). The old automatic unlocks (patch bay with the second universe, faders at a written count) are gone.
+- **Reflection** resets installs and exposed constants; whatever was installed or exposed before costs half the next time (meta.known).
+- **Save schema 4:** a schema 3 save is granted the installs, faders and exposed constants it had already reached, so nobody loses progress.
+- **Pacing** is measured by `npm run whole-run` (four simulated players through the real engine) against balance/run-targets.json; numbers in docs/idle-design.md §0. REFLECT_AT is 400.
+- Rejected: a separate unlock currency (cycles and material are enough); hiding the CPU and compiler (the first minutes stay as they were, so the early balance targets still hold).

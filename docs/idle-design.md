@@ -11,6 +11,40 @@ This is the design Duet is building toward that (D-032). The connection mechanic
 - **The build** (TIME, ENTROPY, GRAVITY) is physics every game reads in its own rules (D-025). Changing it costs cycles and a recompile (D-027), paid when you jump back in (D-031).
 - **Refactor** (one universe: next version, +1 knowledge) and **Reflection** (everything: insight for God's own constants).
 
+## 0. Everything is earned (D-033)
+
+Riley, 2026-11-30: "The idle game should be a real idle game too. You have to earn unlocks and subsystems like constants and games and everything. Right now its all just handed to you."
+
+A new game starts with the CPU and hello.c. Everything else appears when the run has earned it, and costs cycles (or material) to take:
+
+- **Games.** Only the next universe to write is shown. From the third one on, writing it also takes material from an older game's bin, so the patch bay is how the third game gets written:
+
+  | Universe | Also needs |
+  |---|---|
+  | Hello, World; Number Line | cycles and complexity only |
+  | Momentum | 400 beats from Number Line's bin |
+  | Strata | 2,500 metres from Momentum's bin |
+  | Cooldown | 2,000 lines from Hello, World's bin |
+  | Tickworld | 5,000 gold from Cooldown's bin |
+
+- **Constants.** A universe shows its first constant when it is written; the rest stay hidden in its source. The next one surfaces after the universe has run a while (4, 6, 8 or 12 minutes a constant, by tier, counted while it is played or idles) or once its peak reaches a share of what it can add (30% spread across its constants), whichever comes first. Exposing it costs cycles (5 times its first level, at least 250). The config panel says how many constants still hide.
+- **Subsystems are installs.** Each is one purchase on the corkboard, shown once the one before it is in:
+
+  | Install | Shown when | Cycles | Opens |
+  |---|---|---|---|
+  | Faster CPU, Better compiler | from the start, after hello.c | levels | more cycles |
+  | mkdir /bin | 2 universes written | 3,000 | the patch bay: cables, bins |
+  | Open the case | mkdir /bin | 8,000 | the workbench: parts |
+  | Write /etc/god.conf | 2 universes written | 5,000 | the build panel |
+  | The TIME, ENTROPY, GRAVITY faders | god.conf, and a written universe reads it | 6,000; 20,000; 50,000 | that fader |
+  | Install a profiler | god.conf | 60,000 | measured Helps or Hurts |
+  | Install /bin/sh | mkdir /bin and 3 universes written | 120,000 | pipes |
+
+- **Reflection** resets the installs and the exposed constants with everything else, but God remembers them: what he installed or exposed before costs half the next time.
+- An old save (schema 3) keeps what it had: installs and faders are granted from what it had already reached, and every constant of a written universe is exposed.
+
+Pacing is measured by `npm run whole-run` against balance/run-targets.json. With the engaged player: second universe at 4 minutes, mkdir /bin at 10, the first constant exposed at 13, the first part at 24, the first Refactor at 67, the first pipe at 85, the first Reflection at 98 and the second 67 minutes later, never more than 13 minutes without something new. Without parts or pipes the first Reflection takes 162 minutes; evenings of 45 minutes reach it on the third evening; an idle player (5 minutes every 2 hours) in about 31 hours.
+
 ## 1. Flows out of the games: materials on cables
 
 Every universe's output is a material of its own: lines, beats, metres, blocks, gold, XP. Each universe has one cable on the computer's patch bay, and the player chooses where it goes:
@@ -19,7 +53,7 @@ Every universe's output is a material of its own: lines, beats, metres, blocks, 
 - **BIN**: kept as that universe's material, to build the computer's parts (§2). Those cycles are given up.
 - **Another universe**: piped in as its stdin (§3). Those cycles are given up too.
 
-So every game's output is a choice between spending power now (cycles) and building something lasting. The patch bay opens with the second universe; until then Hello, World's lines just compile, so the tutorial is unchanged. Output from playing a game follows its cable, except that a piped game's own play still pays cycles (as now), so playing is never wasted.
+So every game's output is a choice between spending power now (cycles) and building something lasting. The patch bay opens with the install mkdir /bin (§0), offered once a second universe is written; until then Hello, World's lines just compile, so the tutorial is unchanged. Output from playing a game follows its cable, except that a piped game's own play still pays cycles (as now), so playing is never wasted.
 
 ## 2. Subsystems: the computer is built from what the universes make
 
@@ -44,7 +78,7 @@ A pipe sends one universe's stdout into another and **tunes one of the target's 
 
 That is an influence on play, not a bonus on a number: Number Line piped into Cooldown's COOLDOWN makes the heroes' cooldowns shorter in the match. A grant can push a constant past its stable range, and then the target's own rules decide what breaks (fine-tuning, the brief's pushback 5). If the source crashes, garbage leaks through and the target runs at half output for 30 s (interference, as now).
 
-Pipes need /bin/sh (cycles); the number of pipes is 1 plus the Bus level. No loops, one stdin per universe.
+Pipes need /bin/sh (an install, §0); the number of pipes is 1 plus the Bus level. No loops, one stdin per universe.
 
 ## 4. The build, read back: Helps or Hurts
 
@@ -58,11 +92,11 @@ What the build does to play (harder, faster) is each game's effect line. The pro
 
 ## 5. Complexity: the spine
 
-A complexity sheet shows God's complexity, what each universe adds (its peak against what it could add), and what comes next: the next universe and the complexity it needs, how many levels each part allows, and when Reflection opens (250).
+A complexity sheet shows God's complexity, what each universe adds (its peak against what it could add), and what comes next: the next universe and the complexity it needs, how many levels each part allows, and when Reflection opens (400). Built parts and pipes count toward God's complexity too (8 a part level, 15 a pipe and 15 more for each level it grants): the computer is part of what he made.
 
 ## 6. Reflection
 
-The mirror shows the insight a Reflection would pay now, what it resets (cycles, parts, materials, cables and pipes, the build, every universe) and what it keeps (God's own constants and his best complexity), and the meta-constants to spend insight on. Reflecting takes two presses.
+The mirror shows the insight a Reflection would pay now, what it resets (cycles, hardware and installs, parts, materials, cables and pipes, the build, every universe) and what it keeps (God's own constants, his best complexity, and what he installed and exposed, which cost half the next time), and the meta-constants to spend insight on. BLUEPRINTS starts each part at a level the moment its universe is written. Reflecting takes two presses.
 
 ## Order of work
 
@@ -70,3 +104,4 @@ The mirror shows the insight a Reflection would pay now, what it resets (cycles,
 2. The core: materials, cables, parts, pipes as tuning, with save migration and tests.
 3. The screens: patch bay, parts, complexity sheet, mirror (pixel art, desktop, tablet and phone).
 4. A whole-run balance harness (the computer's strategies plus each game's bots) and pacing targets for parts, pipes, the first Refactor and the first Reflection.
+5. Earned progression (§0, D-033): installs, constant exposure, material to write games, Reflection that remembers.

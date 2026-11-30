@@ -253,3 +253,23 @@ describe('Reflection: God remembers what he built', () => {
     expect(state.meta.known).toEqual([]);
   });
 });
+
+describe('the earning sample (gallery)', () => {
+  it('hands nothing over: installs to buy, a constant surfacing, and a bin to fill for the next universe', async () => {
+    const { sampleById } = await import('../../src/core/samples.ts');
+    const { corkboard } = await import('../../src/ui/computer/view.ts');
+    const s = sampleById('earning')!.build().state;
+    expect(s.computer.upgrades.bin ?? 0).toBe(0);
+    expect(s.computer.upgrades.godconf ?? 0).toBe(0);
+    const board = corkboard(s, () => '#fff');
+    const all = [...board.play, ...board.computer];
+    const installs = all.filter((c) => c.upgrade === 'bin' || c.upgrade === 'godconf');
+    expect(installs.map((c) => c.upgrade).sort()).toEqual(['bin', 'godconf']);
+    expect(installs.every((c) => c.action?.enabled)).toBe(true);
+    const second = Object.keys(s.universes).find((id) => id !== 'hello-world' && s.universes[id]!.unlocked)!;
+    const expose = all.find((c) => c.kind === 'expose' && c.universe === second);
+    expect(expose?.title).toMatch(/hides/);
+    const write = all.find((c) => c.kind === 'write');
+    expect(write?.sub ?? '').toMatch(/bin/);
+  });
+});

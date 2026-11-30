@@ -9,7 +9,22 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Decimal } from '../src/core/bignum.ts';
-import { advance, constantValues, cyclesPerOutput, cyclesPerSecFromCpu, dispatch, newGame, outputMult, upgradeLevel, visibleUpgrades, type Action } from '../src/core/engine.ts';
+import {
+  advance,
+  constantCost,
+  constantValues,
+  cyclesPerOutput,
+  cyclesPerSecFromCpu,
+  dispatch,
+  exposeCheck,
+  exposedConstants,
+  newGame,
+  outputMult,
+  upgradeCost,
+  upgradeLevel,
+  visibleUpgrades,
+  type Action,
+} from '../src/core/engine.ts';
 import { catchUp } from '../src/core/offline.ts';
 import { universeById } from '../src/core/registry.ts';
 import type { GameState } from '../src/core/state.ts';
@@ -94,10 +109,22 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
     s.computer.upgrades[u.id] = lvl + 1;
     const gain = incomeRate(s, st.tapsPerSec) - base;
     s.computer.upgrades[u.id] = lvl;
-    opts.push({ label: `${u.id} ${lvl + 1}`, cost: u.cost(lvl), action: { type: 'buyUpgrade', id: u.id }, gain });
+    opts.push({ label: `${u.id} ${lvl + 1}`, cost: upgradeCost(s, u, lvl), action: { type: 'buyUpgrade', id: u.id }, gain });
   }
   const sim = universeById(U)!;
-  for (const def of sim.constants) {
+  // A constant the universe hasn't shown yet can't be bought; once it surfaces, exposing it is worth what its first level is.
+  const ex = exposeCheck(s, U);
+  if (ex.def && ex.surfaced) {
+    const cs = slot.constants[ex.def.id]!;
+    const { level, setting } = cs;
+    cs.level = level + 1;
+    cs.setting = level + 1;
+    const gain = incomeRate(s, st.tapsPerSec) - base;
+    cs.level = level;
+    cs.setting = setting;
+    opts.push({ label: `expose ${ex.def.id}`, cost: ex.cost, action: { type: 'expose', universe: U }, gain });
+  }
+  for (const def of exposedConstants(s, U)) {
     const cs = slot.constants[def.id]!;
     if (cs.level >= def.maxLevel) continue;
     // Bots stay inside the stable range: they don't babysit crashes.
@@ -108,7 +135,7 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
     const gain = incomeRate(s, st.tapsPerSec) - base;
     cs.level = level;
     cs.setting = setting;
-    opts.push({ label: `${def.id} ${level + 1}`, cost: def.cost(level), action: { type: 'buyConstant', universe: U, constant: def.id }, gain });
+    opts.push({ label: `${def.id} ${level + 1}`, cost: constantCost(s, def, level), action: { type: 'buyConstant', universe: U, constant: def.id }, gain });
   }
   if (!slot.background) {
     const cost = new Decimal(universeById(U)!.backgroundCost);

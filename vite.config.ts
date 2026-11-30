@@ -28,6 +28,7 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         gallery: resolve(import.meta.dirname, 'gallery.html'),
         play: resolve(import.meta.dirname, 'play.html'),
+        economy: resolve(import.meta.dirname, 'economy.html'),
       },
     },
   },

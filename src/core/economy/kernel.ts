@@ -16,8 +16,8 @@
 //
 // Every step names the nodes it reads, and helpers build the read and the
 // name from the same Source object, so a declaration can't read one thing
-// and claim another. docs/ARCHITECTURE.md and the economy map explain the
-// whole picture; src/core/economy/defs.ts declares today's economy.
+// and claim another. src/core/economy/defs.ts declares today's economy in
+// these terms; graph.ts draws the map from it (docs/economy.md, economy.html).
 import { Decimal } from '../bignum.ts';
 import type { GameState } from '../state.ts';
 

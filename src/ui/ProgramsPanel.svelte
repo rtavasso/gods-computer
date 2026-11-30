@@ -93,7 +93,9 @@
 
 <section class="panel" aria-labelledby="programs-h">
   <header><h2 id="programs-h">~/universes</h2><span class="num">memory {memory.used}/{memory.total}</span></header>
-  <div class="body">
+  <!-- A scrolling list must take focus, so a keyboard can scroll it before any button in it is enabled (axe: scrollable-region-focusable). -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="body" tabindex="0">
     {#each rows as r (r.id)}
       <article class="prog" class:focused={r.focused} data-universe={r.id}>
         <div class="line1">

@@ -43,7 +43,8 @@ test('developer tools: add cycles, warp, time away, load a sample', async ({ pag
   await dev.getByRole('button', { name: '+1K' }).click();
   await expect.poll(() => cycles(page)).toBeGreaterThanOrEqual(before + 1000);
   await dev.getByRole('button', { name: '+10m' }).click();
-  await expect.poll(() => page.evaluate(() => (window as any).__game.state.time)).toBeGreaterThanOrEqual(600);
+  // Time is a sum of 0.1 s steps, so 600 s lands a hair under 600.
+  await expect.poll(() => page.evaluate(() => (window as any).__game.state.time)).toBeGreaterThan(599.9);
   await dev.getByRole('button', { name: '8h' }).click();
   await expect(page.getByTestId('offline-report')).toBeVisible();
   await page.getByTestId('offline-report').getByRole('button', { name: 'Back to work' }).click();

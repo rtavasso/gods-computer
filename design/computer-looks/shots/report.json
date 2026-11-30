@@ -1,0 +1,38 @@
+{
+  "Main.dc.html": {
+    "width": 1440,
+    "height": 900,
+    "fonts": [
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 loaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 loaded",
+      "Pixelify Sans 400 unloaded",
+      "Pixelify Sans 400 unloaded",
+      "Pixelify Sans 400 loaded",
+      "Pixelify Sans 600 unloaded",
+      "Pixelify Sans 600 unloaded",
+      "Pixelify Sans 600 unloaded",
+      "Pixelify Sans 700 unloaded",
+      "Pixelify Sans 700 unloaded",
+      "Pixelify Sans 700 loaded",
+      "VT323 400 unloaded",
+      "VT323 400 unloaded",
+      "VT323 400 loaded"
+    ],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      1440,
+      900
+    ]
+  }
+}

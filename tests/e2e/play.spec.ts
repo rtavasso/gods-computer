@@ -95,6 +95,8 @@ test('coming back after two hours shows what was earned', async ({ page }) => {
   await page.evaluate(() => {
     const g = (window as any).__game;
     g.state.universes['hello-world'].state.loop = 5; // something to run while away
+    // Running in the background needs memory installed first (D-037).
+    g.act({ type: 'buyUpgrade', id: 'memory' });
     g.act({ type: 'setBackground', universe: 'hello-world', on: true });
   });
   await page.evaluate(() => (window as any).__game.save());

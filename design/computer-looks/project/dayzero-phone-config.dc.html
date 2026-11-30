@@ -75,7 +75,7 @@ a{color:#000}a:hover{color:#000}
           <div class="hd"><span class="nm">TIME</span><span class="num">−0.75</span><span class="r">time runs ×0.59</span></div>
           <input type="range" min="-2" max="2" step="0.25" value="-0.75" style="--v:31.25%" aria-label="TIME">
           <div class="scale"><span>−2 slow</span><span>0</span><span>+2 fast</span></div>
-          <svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="How each universe responds to TIME; the old setting is dotted" style="border:1px solid #000;display:block;width:100%;height:78px">
+          <svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="How each universe responds to TIME; the old setting is dotted" style="border:1px solid #000;display:block;width:100%;height:96px">
             <path d="M0 36H300" stroke="#000" stroke-dasharray="1 3"></path>
             <path d="M0 36 L15 27 L30 19 L45 13 L60 8 L75 6 L90 8 L105 13 L120 19 L135 27 L150 36 L165 44 L180 50 L195 55 L210 59 L225 62 L240 64 L255 65 L270 66 L285 66 L300 66" fill="none" stroke="#000" stroke-width="2"></path>
             <path d="M0 65 L15 65 L30 65 L45 64 L60 62 L75 61 L90 59 L105 57 L120 54 L135 51 L150 47 L165 44 L180 40 L195 35 L210 31 L225 26 L240 22 L255 17 L270 13 L285 10 L300 8" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 3"></path>
@@ -98,7 +98,10 @@ a{color:#000}a:hover{color:#000}
           </div>
         </div>
         <div class="lock"><span><strong>GRAVITY</strong> unlocks with the 4th universe</span></div>
-        <div class="row" style="margin-top:auto"><button class="go" type="button">Recompile</button><span style="font-size:14px;flex:1">Pauses Number Line and Hello, World for 8 s.</span></div>
+        <pre style="margin:auto 0 0;font-family:'VT323',ui-monospace,monospace;font-size:19px;line-height:1.1;border:1px solid #000;padding:6px 8px" aria-label="Changes since the last build">build.h, 1 change
+- #define TIME -0.5
++ #define TIME -0.75</pre>
+        <div class="row"><button class="go" type="button">Recompile</button><span style="font-size:14px;flex:1">Pauses Number Line and Hello, World for 8 s.</span></div>
       </div>
     </section>
   </div>

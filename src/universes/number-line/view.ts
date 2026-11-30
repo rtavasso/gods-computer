@@ -14,17 +14,15 @@
 // exactly when its sound reaches the player.
 import type { UniverseView, ViewApi } from '../view.ts';
 import { Synth, busOf } from './audio.ts';
-import { HIST_BINS, multiplier, noteTime, runLength, SPEED_STABLE, accuracy, type Run, type Result } from './play.sim.ts';
+import { multiplier, noteTime, runLength, SPEED_STABLE, accuracy, type Run, type Result } from './play.sim.ts';
 import { CAL_BPM, CAL_LEAD_BEATS, SongScheduler, calibrationError, frame as audioFrame } from './scheduler.ts';
 import { BANDS, CLEARS_TO_OPEN, TRACKS_PER_BAND, TRACK_COUNT, chartFor, starsUnder, titles, track } from './setlist.sim.ts';
 import { CAL_MIN_TAPS, CAL_TAPS, bandOpen, calibratedOffset, clearedIn, complexityOf, idleRate, rulesFrom, type NLState } from './sim.ts';
 import type { SongEvent } from './song.sim.ts';
 import type { Chart } from './chart.sim.ts';
+import { GREY, INK, PAPER, RED, backArrow, calibrationLedger, histogramLine, paperGrain, pressMarks, scoreStrip, setlistRuler, starMark, starSticks } from './art.ts';
+import { drawGlyphs, glyphSvg } from './glyphs.ts';
 
-const PAPER = '#f2eee4';
-const INK = '#121212';
-const RED = '#e4002b';
-const GREY = '#8a857a';
 const FAINT = 'rgba(18,18,18,0.12)';
 const SANS = '"Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Liberation Sans", system-ui, sans-serif';
 
@@ -36,88 +34,151 @@ const OFFSET_LIMIT = 300;
 const WORD_S = 0.55;
 
 const CSS = `
-.nl { position:relative; height:100%; min-height:0; overflow:hidden; background:${PAPER}; color:${INK};
+.nl { position:relative; height:100%; min-height:0; overflow:hidden; background-color:${PAPER}; color:${INK};
   font-family:${SANS}; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 .nl-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; user-select:none; -webkit-user-select:none; }
-.nl-screen { position:absolute; inset:0; overflow-y:auto; background:${PAPER}; padding:0 16px 32px; }
+.nl-screen { position:absolute; inset:0; overflow-y:auto; overflow-x:hidden; padding:0 20px 40px; }
 .nl-screen[hidden], .nl-pause[hidden], .nl-pausebtn[hidden] { display:none; }
 .nl button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
-.nl button:focus-visible { outline:3px solid ${INK}; outline-offset:2px; }
-.nl kbd { font: 600 11px ${SANS}; border:1px solid currentColor; border-radius:3px; padding:0 4px; margin-left:6px; opacity:.7; }
-.nl-wrap { max-width:760px; margin:0 auto; }
-.nl-head { padding:8px 0 0; }
-.nl-back { appearance:none; background:none; border:none; padding:10px 0; min-height:44px; font-size:13px; font-weight:700; letter-spacing:.04em; }
-.nl-back::before { content:"← "; }
-.nl-head h1 { margin:0; font-size:40px; line-height:1; font-weight:800; letter-spacing:-.02em; }
-.nl-head p { margin:6px 0 0; font-size:14px; color:#4a473f; }
-.nl-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin:16px 0 0; padding:8px 0; border-top:2px solid ${INK}; border-bottom:1px solid ${INK};
-  font-size:13px; }
-.nl-bar b { font-weight:700; }
-.nl-bar .nl-warn { color:${RED}; font-weight:700; }
-.nl-link { appearance:none; background:none; border:none; padding:6px 0; text-decoration:underline; text-underline-offset:3px; font-weight:700; }
-.nl-msg { margin:10px 0 0; font-size:14px; font-weight:700; }
-.nl-band { margin-top:22px; }
-.nl-band h2 { display:flex; align-items:baseline; gap:10px; margin:0 0 6px; font-size:13px; letter-spacing:.14em; text-transform:uppercase; font-weight:800; }
-.nl-band h2 em { font-style:normal; letter-spacing:0; text-transform:none; font-weight:400; color:#4a473f; }
-.nl-band ol { list-style:none; margin:0; padding:0; border-top:1px solid ${INK}; }
-.nl-row { display:grid; grid-template-columns: minmax(0,1fr) auto; border-bottom:1px solid ${INK}; }
-.nl-play { appearance:none; background:none; border:none; text-align:left; padding:10px 8px 10px 0; min-height:56px;
-  display:grid; grid-template-columns: 2.2em minmax(0,1fr) 3.6em 1.4em; align-items:center; gap:0 10px; }
-.nl-play:hover .nl-title { text-decoration:underline; text-underline-offset:3px; }
-.nl-num { font-size:13px; font-weight:700; color:#4a473f; }
-.nl-title { font-size:18px; font-weight:700; line-height:1.15; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.nl-note { display:block; font-size:12px; font-weight:400; color:#4a473f; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.nl-stars { font-size:15px; font-weight:700; text-align:right; }
-.nl-grade { font-size:20px; font-weight:800; text-align:center; }
+.nl button:focus-visible { outline:3px solid ${RED}; outline-offset:2px; }
+.nl svg { flex:none; }
+.nl-gl { display:block; overflow:visible; }
+.nl kbd { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 4px; margin-left:8px; font:700 10px ${SANS};
+  letter-spacing:.04em; border:1.5px solid currentColor; border-radius:0; opacity:.8; }
+.nl-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+/* Print furniture: crop marks at the corners, a colophon up the right edge. */
+.nl-marks { position:absolute; inset:0; pointer-events:none; z-index:3; }
+.nl-marks i { position:absolute; width:22px; height:22px; }
+.nl-marks i::before, .nl-marks i::after { content:""; position:absolute; background:${INK}; opacity:.55; }
+.nl-marks i::before { left:0; top:8px; width:6px; height:1px; }
+.nl-marks i::after { left:8px; top:0; width:1px; height:6px; }
+.nl-marks .tl { left:2px; top:2px; } .nl-marks .tr { right:2px; top:2px; transform:scaleX(-1); }
+.nl-marks .bl { left:2px; bottom:2px; transform:scaleY(-1); } .nl-marks .br { right:2px; bottom:2px; transform:scale(-1,-1); }
+.nl[data-screen="play"] .nl-colo { display:none; }
+.nl-colo { position:absolute; right:7px; top:50%; transform:translateY(-50%) rotate(180deg); writing-mode:vertical-rl; font:700 9px ${SANS};
+  letter-spacing:.22em; text-transform:uppercase; opacity:.45; white-space:nowrap; }
+.nl-wrap { max-width:1180px; margin:0 auto; }
+/* Setlist: a masthead and the twelve songs. */
+.nl-back { appearance:none; background:none; border:none; padding:12px 0; min-height:44px; display:inline-flex; align-items:center; gap:8px;
+  font-size:12px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.nl-back svg { width:26px; height:10px; }
+.nl-mast { padding:6px 0 8px; }
+.nl-h1 { margin:6px 0 0; font-size:clamp(56px, 17vw, 112px); line-height:.8; font-weight:800; letter-spacing:-.055em; }
+.nl-h1 span { display:block; }
+.nl-lede { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 18px; margin:16px 0 0; padding-top:10px; border-top:5px solid ${INK}; font-size:13px; line-height:1.35; }
+.nl-lede b { font-weight:800; white-space:nowrap; }
+.nl-lede p { margin:0; }
+.nl-ruler { display:block; width:100%; max-width:560px; height:auto; margin:22px 0 4px; }
+.nl-specs { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); margin:14px 0 0; border-top:1px solid ${INK}; }
+.nl-specs > div { padding:8px 8px 9px 0; border-bottom:1px solid ${INK}; min-height:58px; }
+.nl-specs dt { font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+.nl-specs dd { margin:7px 0 0; display:flex; align-items:flex-end; gap:5px; font-size:11px; font-weight:700; }
+.nl-specs .warn { color:${RED}; }
+.nl-tools { display:flex; flex-wrap:wrap; gap:0 18px; margin-top:4px; }
+.nl-link { appearance:none; background:none; border:none; padding:10px 0; min-height:40px; font-size:13px; font-weight:800; text-decoration:underline;
+  text-decoration-thickness:2px; text-underline-offset:4px; }
+.nl-msg { margin:12px 0 0; padding:8px 0 8px 12px; border-left:5px solid ${INK}; font-size:14px; font-weight:700; }
+.nl-band { margin-top:30px; }
+.nl-bandh { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:end; gap:0 12px; margin:0 0 8px; font-size:13px; font-weight:400; }
+.nl-bandh b { display:block; font-size:12px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+.nl-bandh em { font-style:normal; }
+.nl-band ol { list-style:none; margin:0; padding:0; border-top:5px solid ${INK}; }
+.nl-band.locked ol { border-top-style:dashed; border-top-width:3px; }
+.nl-row { display:grid; grid-template-columns:minmax(0,1fr) auto; border-bottom:1px solid ${INK}; }
+.nl-play { appearance:none; background:none; border:none; text-align:left; padding:10px 8px 10px 4px; min-height:64px;
+  display:grid; grid-template-columns:40px minmax(0,1fr) 62px 34px; align-items:center; gap:0 12px; }
+.nl-idx { align-self:start; padding-top:3px; }
+.nl-mid { display:block; min-width:0; }
+.nl-figs .nl-gl, .nl-counts .nl-gl, .nl-specs .nl-gl { max-width:100%; height:auto; }
+.nl-title { display:block; font-size:19px; font-weight:800; line-height:1.1; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nl-note { display:block; font-size:12px; font-weight:400; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nl-fp { display:block; width:100%; height:12px; margin-top:7px; }
+.nl-stars { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+.nl-stars svg.nl-sticks { width:55px; height:9px; }
+.nl-stars span { display:flex; align-items:flex-end; gap:3px; }
+.nl-grade { display:flex; justify-content:center; }
 .nl-grade.s { color:${RED}; }
-.nl-prac { appearance:none; background:none; border:none; border-left:1px solid ${FAINT}; padding:0 4px 0 12px; font-size:12px; font-weight:700; min-width:64px; }
-.nl-row.cur { background: rgba(18,18,18,.05); }
-.nl-row.cur .nl-num { color:${INK}; }
-.nl-row.locked .nl-play, .nl-row.locked .nl-prac { cursor:default; color:${GREY}; }
+.nl-prac { appearance:none; background:none; border:none; border-left:1px solid ${INK}; padding:0 4px 0 12px; min-width:70px;
+  font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.nl-row.cur { background:${INK}; color:${PAPER}; border-bottom-color:${INK}; }
+.nl-row.cur .nl-prac { border-left-color:rgba(242,238,228,.35); }
+.nl-row.cur .nl-grade.s { color:${RED}; }
+.nl-row:not(.cur):not(.locked):hover { background:rgba(18,18,18,.06); }
+.nl-row.locked { color:${GREY}; background-image:repeating-linear-gradient(-45deg, rgba(18,18,18,.07) 0 1px, transparent 1px 7px); }
+.nl-row.locked.cur { background-color:${GREY}; color:${PAPER}; }
+.nl-row.locked .nl-play, .nl-row.locked .nl-prac { cursor:default; }
 .nl-row.locked .nl-title { font-weight:400; }
-.nl-foot { margin-top:22px; font-size:13px; color:#4a473f; line-height:1.5; }
-.nl-res .nl-wrap, .nl-cal .nl-wrap, .nl-crash .nl-wrap { padding-top:56px; }
-.nl-kicker { margin:0; font-size:13px; letter-spacing:.14em; text-transform:uppercase; font-weight:800; }
+.nl-foot { margin-top:30px; padding-top:10px; border-top:5px solid ${INK}; font-size:13px; line-height:1.5; max-width:620px; }
+.nl-foot p { margin:0 0 8px; }
+.nl-press { display:flex; align-items:center; gap:10px; margin-top:16px; font-size:9px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; }
+.nl-press i { width:14px; height:14px; display:block; }
+/* Results, calibration and the crash. */
+.nl-sheet { padding-top:52px; }
+.nl-kicker { margin:0; font-size:12px; letter-spacing:.16em; text-transform:uppercase; font-weight:800; }
 .nl-kicker.bad { color:${RED}; }
-.nl-big { font-size:132px; line-height:.86; font-weight:800; letter-spacing:-.04em; margin:14px 0 10px; }
-.nl-big.s { color:${RED}; }
-.nl-big.small { font-size:64px; line-height:1; }
-.nl-sub2 { margin:0 0 18px; font-size:15px; }
-.nl-figs { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:0; margin:0; border-top:2px solid ${INK}; }
-.nl-figs div { padding:10px 10px 10px 0; border-bottom:1px solid ${INK}; }
-.nl-figs dt { font-size:11px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; }
-.nl-figs dd { margin:4px 0 0; font-size:24px; font-weight:800; }
-.nl-counts { display:flex; flex-wrap:wrap; gap:4px 18px; list-style:none; margin:12px 0 0; padding:0; font-size:14px; }
-.nl-counts b { font-weight:800; }
-.nl-counts .p b { color:${RED}; }
-.nl-hist { margin:18px 0 0; }
-.nl-hist svg { display:block; width:100%; height:72px; }
-.nl-hist figcaption { display:flex; justify-content:space-between; font-size:12px; margin-top:4px; color:#4a473f; }
-.nl-hist figcaption b { color:${INK}; font-size:14px; }
-.nl-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
-.nl-btn { appearance:none; border:2px solid ${INK}; background:${INK}; color:${PAPER} !important; font-weight:800; font-size:16px; padding:0 18px; min-height:48px; border-radius:0; }
+.nl-hero { display:flex; align-items:flex-end; gap:14px; margin:14px 0 8px; }
+.nl-hero .nl-gl { height:clamp(120px, 34vw, 260px); width:auto; }
+.nl-hero.small .nl-gl { height:clamp(84px, 20vw, 150px); }
+.nl-hero.s { color:${RED}; }
+.nl-hero small { font-size:14px; font-weight:800; padding-bottom:4px; }
+.nl-restitle { margin:0; font-size:clamp(26px, 5vw, 40px); line-height:1; font-weight:800; letter-spacing:-.03em; }
+.nl-sub2 { margin:6px 0 20px; font-size:14px; }
+.nl-figs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); margin:0; border-top:5px solid ${INK}; }
+.nl-figs > div { padding:9px 10px 12px 0; border-bottom:1px solid ${INK}; min-width:0; }
+.nl-figs dt { font-size:10px; letter-spacing:.16em; text-transform:uppercase; font-weight:800; }
+.nl-figs dd { margin:9px 0 0; }
+.nl-counts { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); list-style:none; margin:0; padding:0; }
+.nl-counts li { padding:9px 8px 12px 0; border-bottom:1px solid ${INK}; font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+.nl-counts li .nl-gl { margin-bottom:7px; }
+.nl-counts .p { color:${RED}; }
+.nl-holds { margin:8px 0 0; font-size:13px; }
+.nl-hist { margin:22px 0 0; }
+.nl-hist svg { display:block; width:100%; height:auto; }
+.nl-hist figcaption { margin-top:6px; font-size:13px; font-weight:800; }
+.nl-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
+.nl-btn { appearance:none; border:3px solid ${INK}; background:${INK}; color:${PAPER} !important; font-weight:800; font-size:15px; letter-spacing:.02em;
+  padding:0 18px; min-height:50px; border-radius:0; display:inline-flex; align-items:center; justify-content:space-between; gap:12px; }
 .nl-btn.alt { background:transparent; color:${INK} !important; }
-.nl-btn:disabled { opacity:.4; cursor:default; }
-.nl-pause { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(242,238,228,.94); padding:16px; }
-.nl-pause .nl-panel { max-width:420px; width:100%; }
-.nl-pause h2 { margin:0 0 4px; font-size:44px; font-weight:800; letter-spacing:-.02em; }
-.nl-pause p { margin:0 0 14px; font-size:14px; color:#4a473f; }
-.nl-pause .nl-actions { flex-direction:column; align-items:stretch; }
-.nl-pausebtn { position:absolute; top:6px; right:8px; width:44px; height:44px; appearance:none; border:none; background:none; padding:0; }
-.nl-pausebtn::before, .nl-pausebtn::after { content:""; position:absolute; top:13px; width:5px; height:18px; background:${INK}; }
-.nl-pausebtn::before { left:15px; } .nl-pausebtn::after { right:15px; }
-.nl-cells { display:grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap:4px; margin:18px 0 10px; }
-.nl-cells i { display:block; height:28px; border:1px solid ${INK}; position:relative; }
-.nl-cells i.on { background:${INK}; }
-.nl-cal p { font-size:15px; line-height:1.45; margin:0 0 8px; }
-.nl-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size:18px; font-weight:700; color:${RED}; margin:0 0 10px; }
-@media (max-width: 520px) {
-  .nl-head h1 { font-size:32px; }
+.nl-btn:not(:disabled):hover { background:${RED}; border-color:${RED}; color:${PAPER} !important; }
+.nl-btn:disabled { opacity:.35; cursor:default; }
+@media (min-width: 980px) {
+  .nl-setgrid { display:grid; grid-template-columns:minmax(300px, 400px) minmax(0,1fr); gap:0 64px; align-items:start; }
+  .nl-mast { position:sticky; top:0; }
+  .nl-setgrid .nl-band:first-child { margin-top:18px; }
+  .nl-resgrid { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 6fr); gap:0 64px; align-items:end; }
+  .nl-resgrid .nl-hero { margin-bottom:0; }
+}
+/* The pause menu: a black band across the page. */
+.nl-pause { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; justify-content:center; background:rgba(242,238,228,.9); }
+.nl-pband { background:${INK}; color:${PAPER}; padding:26px 20px 28px; }
+.nl-pband .nl-panel { max-width:1180px; margin:0 auto; }
+.nl-pband h2 { margin:0; font-size:clamp(48px, 12vw, 96px); line-height:.85; font-weight:800; letter-spacing:-.05em; }
+.nl-pband p { margin:12px 0 0; font-size:14px; }
+.nl-pband .nl-btn { background:${PAPER}; border-color:${PAPER}; color:${INK} !important; }
+.nl-pband .nl-btn.alt { background:transparent; color:${PAPER} !important; }
+.nl-pband .nl-btn:hover { background:${RED}; border-color:${RED}; color:${PAPER} !important; }
+.nl-pausebtn { position:absolute; z-index:4; top:8px; right:10px; width:44px; height:44px; appearance:none; border:none; background:none; padding:0; }
+.nl-pausebtn::before, .nl-pausebtn::after { content:""; position:absolute; top:12px; width:6px; height:20px; background:${INK}; }
+.nl-pausebtn::before { left:14px; } .nl-pausebtn::after { right:14px; }
+/* Calibration. */
+.nl-cells { display:grid; grid-template-columns:repeat(16, minmax(0,1fr)); align-items:end; gap:3px; height:28px; margin:10px 0 0;
+  border-bottom:5px solid ${INK}; }
+.nl-cells i { display:block; height:9px; background:${INK}; opacity:.25; }
+.nl-cells i.on { height:24px; opacity:1; }
+.nl-ledger { display:block; width:100%; max-width:640px; height:auto; margin:18px 0 0; }
+.nl-cal p { font-size:15px; line-height:1.45; margin:0 0 8px; max-width:560px; }
+.nl-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size:16px; font-weight:700; margin:16px 0 0;
+  text-shadow: 2px 1px 0 ${RED}; }
+.nl-misprint { margin:12px 0 10px; font-size:clamp(64px, 18vw, 150px); line-height:.82; font-weight:800; letter-spacing:-.05em;
+  text-shadow: 5px 3px 0 ${RED}; }
+@media (max-width: 560px) {
+  .nl-screen { padding:0 16px 32px; }
   .nl-title { font-size:16px; }
-  .nl-play { grid-template-columns: 1.9em minmax(0,1fr) 3.3em 1.2em; gap:0 8px; }
-  .nl-prac { min-width:56px; padding-left:8px; }
-  .nl-big { font-size:104px; }
-  .nl-figs dd { font-size:19px; }
+  .nl-play { grid-template-columns:30px minmax(0,1fr) 50px 26px; gap:0 9px; padding-right:6px; }
+  .nl-stars svg.nl-sticks { width:46px; height:8px; }
+  .nl-prac { min-width:58px; padding-left:8px; font-size:10px; letter-spacing:.08em; }
+  .nl-counts { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .nl-colo { display:none; }
 }
 `;
 
@@ -180,6 +241,7 @@ export default function createNumberLineView(): UniverseView {
 
   // Star ratings, worked out one per frame (a new setlist composes its songs).
   const stars = new Map<string, number>();
+  const strips = new Map<string, string>();
 
   // Per-run drawing state.
   let runKey = -1;
@@ -251,18 +313,26 @@ export default function createNumberLineView(): UniverseView {
     return `${s.seed}|${i}|${r.rate}|${r.good}|${r.approach}|${r.gravity}|${r.entropy}`;
   }
 
-  /** Work out at most `budget` missing star ratings (all of them when frozen). */
+  /** A song's score strip depends on its chart, so on the seed and ENTROPY's ghosts. */
+  function stripKey(s: NLState, i: number): string {
+    return `${s.seed}|${i}|${Math.round(rules().entropy * 20)}`;
+  }
+
+  /** Work out at most `budget` missing ratings and score strips (all of them when frozen). */
   function fillStars(budget: number): boolean {
     const s = st();
     let added = false;
     for (let i = 0; i < TRACK_COUNT && budget > 0; i++) {
       const k = starsKey(s, i);
-      if (stars.has(k)) continue;
-      stars.set(k, starsUnder(s.seed, i, rules()));
+      const sk = stripKey(s, i);
+      if (stars.has(k) && strips.has(sk)) continue;
+      if (!stars.has(k)) stars.set(k, starsUnder(s.seed, i, rules()));
+      if (!strips.has(sk)) strips.set(sk, scoreStrip(chartFor(s.seed, i, rules().entropy), track(s.seed, i).song));
       budget--;
       added = true;
     }
     if (stars.size > 240) stars.clear();
+    if (strips.size > 96) strips.clear();
     return added;
   }
 
@@ -270,20 +340,36 @@ export default function createNumberLineView(): UniverseView {
     const s = st();
     const r = rules();
     const names = titles(s.seed);
-    const sig = JSON.stringify([s.seed, s.records, cursor, message, r, offsetMs(), [...stars.keys()].length, s.version]);
+    const sig = JSON.stringify([s.seed, s.records, cursor, message, r, offsetMs(), stars.size, strips.size, s.version]);
     if (sig === setlistSig) return;
     setlistSig = sig;
-    const parts: string[] = [];
     const speed = r.rate;
     const fast = speed > SPEED_STABLE + 1e-9;
-    parts.push(`<div class="nl-wrap"><header class="nl-head"><button type="button" class="nl-back" data-act="computer">${backLabel()}</button><h1>Number Line</h1>
-      <p>${api!.host === 'solo' ? 'line.c' : 'line.c, version 1'}. Tap, or press any key, as each note reaches 0.</p></header>`);
-    const off = offsetMs();
-    parts.push(`<div class="nl-bar"><span>speed <b>×${speed.toFixed(2)}</b>${fast ? ' <span class="nl-warn">unstable</span>' : ''}</span>
-      <span>window <b>±${r.perfect} ms</b></span><span>preview <b>${r.approach} s</b></span>
-      <span>audio <b>${off >= 0 ? '+' : '−'}${Math.abs(Math.round(off))} ms</b></span>
-      <button type="button" class="nl-link" data-act="calibrate">Calibrate</button>${off !== 0 ? '<button type="button" class="nl-link" data-act="reset-offset">Reset</button>' : ''}</div>`);
-    if (message) parts.push(`<p class="nl-msg" role="status">${esc(message)}</p>`);
+    const off = Math.round(offsetMs());
+    const marks = s.records.map((rec, i) => ({
+      open: bandOpen(s, Math.floor(i / TRACKS_PER_BAND)),
+      cleared: rec.clears > 0,
+      tried: rec.attempts > 0,
+      s: rec.bestGrade === 'S',
+    }));
+    const spec = (label: string, value: string, unit: string, cls = '') =>
+      `<div><dt>${label}</dt><dd class="${cls}">${glyphSvg(value, 20, { label: `${value} ${unit}`.trim() })}${unit ? `<span>${unit}</span>` : ''}</dd></div>`;
+    const parts: string[] = [];
+    parts.push(`<div class="nl-wrap nl-setgrid"><header class="nl-mast">
+      <button type="button" class="nl-back" data-act="computer">${backArrow()}${backLabel()}</button>
+      <h1 class="nl-h1"><span>Number</span><span>Line</span></h1>
+      <div class="nl-lede"><b>line.c${api!.host === 'solo' ? '' : ' v1'}</b><p>Twelve songs the universe wrote for itself. Tap, or press any key, as each note reaches 0.</p></div>
+      ${setlistRuler(marks, TRACKS_PER_BAND, cursor)}
+      <dl class="nl-specs">${spec('Speed', `×${speed.toFixed(2)}`, fast ? 'unstable' : '', fast ? 'warn' : '')}${spec('Window', `±${Math.round(r.perfect)}`, 'ms')}${spec(
+        'Preview',
+        r.approach.toFixed(1),
+        's',
+      )}${spec('Audio', `${off >= 0 ? '+' : '-'}${Math.abs(off)}`, 'ms')}</dl>
+      <div class="nl-tools"><button type="button" class="nl-link" data-act="calibrate">Calibrate audio<kbd>C</kbd></button>${
+        off !== 0 ? '<button type="button" class="nl-link" data-act="reset-offset">Reset audio</button>' : ''
+      }</div>
+      ${message ? `<p class="nl-msg" role="status">${esc(message)}</p>` : ''}
+    </header><div class="nl-list">`);
     for (let b = 0; b < BANDS; b++) {
       const open = bandOpen(s, b);
       const done = clearedIn(s, b);
@@ -292,7 +378,8 @@ export default function createNumberLineView(): UniverseView {
           ? `${done} of ${TRACKS_PER_BAND} cleared${done < CLEARS_TO_OPEN ? `, ${CLEARS_TO_OPEN} open band ${b + 2}` : ''}`
           : `${done} of ${TRACKS_PER_BAND} cleared`
         : `clear ${CLEARS_TO_OPEN} in band ${b} to open (${clearedIn(s, b - 1)} of ${CLEARS_TO_OPEN})`;
-      parts.push(`<section class="nl-band"><h2><span>Band ${b + 1}</span> <em>${note}</em></h2><ol>`);
+      parts.push(`<section class="nl-band${open ? '' : ' locked'}"><h2 class="nl-bandh">${glyphSvg(String(b + 1), 40, { label: `Band ${b + 1}` })}
+        <span><b aria-hidden="true">Band</b><em>${note}</em></span></h2><ol>`);
       for (let i = b * TRACKS_PER_BAND; i < (b + 1) * TRACKS_PER_BAND; i++) {
         const rec = s.records[i]!;
         const k = stars.get(starsKey(s, i));
@@ -305,21 +392,23 @@ export default function createNumberLineView(): UniverseView {
               ? `${rec.attempts} ${rec.attempts === 1 ? 'try' : 'tries'}, not cleared yet`
               : 'not played';
         const cls = ['nl-row', open ? '' : 'locked', i === cursor ? 'cur' : ''].filter(Boolean).join(' ');
-        parts.push(`<li class="${cls}"><button type="button" class="nl-play" data-play="${i}" ${open ? '' : 'aria-disabled="true"'}
-          aria-label="${open ? 'Play' : 'Locked:'} ${esc(names[i]!)}${k !== undefined ? `, ${k.toFixed(1)} stars` : ''}">
-          <span class="nl-num">${String(i + 1).padStart(2, '0')}</span>
-          <span class="nl-title">${esc(names[i]!)}<span class="nl-note">${sub}</span></span>
-          <span class="nl-stars">${k !== undefined ? starText(k) : '·'}</span>
-          <span class="nl-grade${grade === 'S' ? ' s' : ''}">${grade}</span></button>
+        const label = `${open ? 'Play' : 'Locked:'} ${names[i]!}${k !== undefined ? `, ${k.toFixed(1)} stars` : ''}${grade ? `, best grade ${grade}` : ''}`;
+        parts.push(`<li class="${cls}"><button type="button" class="nl-play" data-play="${i}" ${open ? '' : 'aria-disabled="true"'} aria-label="${esc(label)}">
+          <span class="nl-idx" aria-hidden="true">${glyphSvg(String(i + 1).padStart(2, '0'), 17, { label: '' })}</span>
+          <span class="nl-mid"><span class="nl-title">${esc(names[i]!)}</span><span class="nl-note">${sub}</span>${strips.get(stripKey(s, i)) ?? ''}</span>
+          <span class="nl-stars" aria-hidden="true" data-stars="${k !== undefined ? k.toFixed(1) : ''}">${
+            k !== undefined ? `${starSticks(k)}<span>${glyphSvg(k.toFixed(1), 14, { label: '' })}${starMark(12)}</span>` : ''
+          }</span>
+          <span class="nl-grade${grade === 'S' ? ' s' : ''}" aria-hidden="true">${grade ? glyphSvg(grade, 24, { label: '' }) : ''}</span></button>
           <button type="button" class="nl-prac" data-prac="${i}" ${open ? '' : 'aria-disabled="true"'} aria-label="Practice ${esc(names[i]!)}, no fail">Practice</button></li>`);
       }
       parts.push('</ol></section>');
     }
     const idle = idleRate(s, r);
     const cx = complexityOf(s, r);
-    parts.push(`<p class="nl-foot">Hardest clear at A or better: <b>${cx > 0 ? starText(cx) : 'none yet'}</b>.
-      ${idle > 0 ? `In the background it plays its best band to itself: <b>${idle.toFixed(1)} beats a second</b>.` : 'Clear a track and it plays its best band to itself in the background.'}
-      Practice has no fail and doesn't count.</p></div>`);
+    parts.push(`<footer class="nl-foot"><p>Hardest clear at A or better: <b>${cx > 0 ? starText(cx) : 'none yet'}</b>.
+      ${idle > 0 ? `In the background it plays its best band to itself, <b>${idle.toFixed(1)} beats a second</b>.` : 'Clear a song and it plays its best band to itself in the background.'}</p>
+      <p>Practice has no fail and doesn't count. <kbd>↑</kbd><kbd>↓</kbd> choose, <kbd>Enter</kbd> play, <kbd>P</kbd> practice.</p>${pressMarks()}</footer></div></div>`);
     el.setlist!.innerHTML = parts.join('');
   }
 
@@ -330,39 +419,33 @@ export default function createNumberLineView(): UniverseView {
     resultShown = res;
     const s = st();
     const name = titles(s.seed)[res.track]!;
+    const info = track(s.seed, res.track);
+    const rr = s.run && s.run.track === res.track ? s.run.rules : rules();
     const cleared = res.end === 'cleared';
     const head = cleared ? 'Cleared' : res.end === 'crashed' ? 'Crashed' : 'Failed';
-    const big = cleared ? (res.grade ?? '') : `${Math.round(res.progress * 100)}%`;
+    const prog = Math.round(res.progress * 100);
+    const hero = cleared
+      ? `<div class="nl-hero${res.grade === 'S' ? ' s' : ''}">${glyphSvg(res.grade ?? '', 200, { weight: 16, label: `Grade ${res.grade ?? ''}` })}</div>`
+      : `<div class="nl-hero small">${glyphSvg(`${prog}%`, 120, { label: `${prog}% of the way through` })}</div>`;
     const sub = cleared
-      ? `${esc(name)}, ${starText(res.stars)}${res.practice ? ', practice' : ''}`
-      : `${esc(name)}: ${res.end === 'crashed' ? 'the scheduler crashed' : 'health ran out'} ${Math.round(res.progress * 100)}% of the way through.`;
-    const max = Math.max(1, ...res.hist);
-    const bw = 100 / HIST_BINS;
-    const bars = res.hist
-      .map((n, i) => {
-        const h = (n / max) * 64;
-        const mid = i === (HIST_BINS - 1) / 2;
-        return `<rect x="${(i * bw + 0.6).toFixed(2)}" y="${(70 - h).toFixed(2)}" width="${(bw - 1.2).toFixed(2)}" height="${h.toFixed(2)}" fill="${mid ? RED : INK}"/>`;
-      })
-      .join('');
+      ? `${starText(res.stars)} · ${Math.round(info.song.bpm * rr.rate)} bpm${res.practice ? ' · practice' : ''}`
+      : `${res.end === 'crashed' ? 'The scheduler crashed' : 'Health ran out'} ${prog}% of the way through.`;
     const m = Math.round(res.meanErr);
-    const lean = Math.abs(m) < 1 ? 'on the beat on average' : `${Math.abs(m)} ms ${m < 0 ? 'early' : 'late'} on average`;
+    const lean = Math.abs(m) < 1 ? 'On the beat on average' : `${Math.abs(m)} ms ${m < 0 ? 'early' : 'late'} on average`;
     const hits = res.counts[0] + res.counts[1] + res.counts[2];
     const holds = res.tails + res.broken;
-    el.results!.innerHTML = `<div class="nl-wrap">
-      <p class="nl-kicker${cleared ? '' : ' bad'}">${head}${res.practice ? ' · practice' : ''}${res.best ? ' · new best' : ''}</p>
-      <div class="nl-big${res.grade === 'S' ? ' s' : ''}${cleared ? '' : ' small'}">${big}</div>
-      <p class="nl-sub2">${sub}</p>
-      <dl class="nl-figs"><div><dt>Score</dt><dd>${res.score.toLocaleString('en-US')}</dd></div>
-        <div><dt>Accuracy</dt><dd>${pct(res.accuracy)}</dd></div><div><dt>Max combo</dt><dd>${res.maxCombo}</dd></div></dl>
-      <ul class="nl-counts"><li class="p"><b>${res.counts[0]}</b> Perfect</li><li><b>${res.counts[1]}</b> Great</li><li><b>${res.counts[2]}</b> Good</li>
-        <li><b>${res.counts[3]}</b> Miss</li>${holds > 0 ? `<li><b>${res.tails}/${holds}</b> holds</li>` : ''}</ul>
-      ${hits > 0 ? `<figure class="nl-hist"><svg viewBox="0 0 100 72" preserveAspectRatio="none" role="img" aria-label="Timing: ${lean}">
-        <rect x="0" y="70.4" width="100" height="1.6" fill="${INK}"/>${bars}</svg>
-        <figcaption><span>early</span><b>${lean}</b><span>late</span></figcaption></figure>` : ''}
-      ${Math.abs(m) >= 15 && hits >= 20 ? `<p class="nl-msg">Hits lean ${m < 0 ? 'early' : 'late'}. If that's your speakers, Calibrate on the setlist.</p>` : ''}
+    const fig = (label: string, value: string) => `<div><dt>${label}</dt><dd>${glyphSvg(value, 26)}</dd></div>`;
+    const count = (cls: string, n: number, label: string) => `<li class="${cls}">${glyphSvg(String(n), 30, { label: `${n} ${label}` })}<span aria-hidden="true">${label}</span></li>`;
+    el.results!.innerHTML = `<div class="nl-wrap nl-sheet"><div class="nl-resgrid"><div>
+      <p class="nl-kicker${cleared ? '' : ' bad'}">${head}${res.practice ? ' · practice' : ''}${res.best ? ' · new best' : ''}</p>${hero}</div>
+      <div><h2 class="nl-restitle">${esc(name)}</h2><p class="nl-sub2">${sub}</p>
+      <dl class="nl-figs">${fig('Score', res.score.toLocaleString('en-US'))}${fig('Accuracy', pct(res.accuracy))}${fig('Max combo', String(res.maxCombo))}</dl>
+      <ol class="nl-counts">${count('p', res.counts[0], 'Perfect')}${count('', res.counts[1], 'Great')}${count('', res.counts[2], 'Good')}${count('', res.counts[3], 'Miss')}</ol>
+      ${holds > 0 ? `<p class="nl-holds"><b>${res.tails} of ${holds}</b> holds kept down to the end.</p>` : ''}
+      ${hits > 0 ? `<figure class="nl-hist">${histogramLine(res.hist, rr.good, rr.perfect, res.meanErr)}<figcaption>${lean}</figcaption></figure>` : ''}
+      ${Math.abs(m) >= 15 && hits >= 20 ? `<p class="nl-msg">Hits lean ${m < 0 ? 'early' : 'late'}. If that's your speakers, calibrate the audio from the setlist.</p>` : ''}
       <div class="nl-actions"><button type="button" class="nl-btn" data-act="retry">Retry<kbd>R</kbd></button>
-        <button type="button" class="nl-btn alt" data-act="close">Setlist<kbd>Esc</kbd></button></div></div>`;
+        <button type="button" class="nl-btn alt" data-act="close">Setlist<kbd>Esc</kbd></button></div></div></div></div>`;
   }
 
   // ------------------------------------------------------------------ calibration
@@ -373,18 +456,21 @@ export default function createNumberLineView(): UniverseView {
     const sig = `${taps.join(',')}|${hasAudio}`;
     if (sig === calSig) return;
     calSig = sig;
+    const recent = taps.slice(-CAL_TAPS);
     const n = Math.min(CAL_TAPS, taps.length);
-    const med = Math.round(calibratedOffset(taps.slice(-CAL_TAPS)));
+    const med = Math.round(calibratedOffset(recent));
     const cells = Array.from({ length: CAL_TAPS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
-    el.calibrate!.innerHTML = `<div class="nl-wrap">
-      <p class="nl-kicker">Calibrate</p>
-      <div class="nl-big small">${n > 0 ? `${med >= 0 ? '+' : '−'}${Math.abs(med)} ms` : `${CAL_TAPS} taps`}</div>
+    const said = n > 0 ? `${med >= 0 ? '+' : '−'}${Math.abs(med)} ms` : `${CAL_TAPS} taps`;
+    el.calibrate!.innerHTML = `<div class="nl-wrap nl-sheet">
+      <p class="nl-kicker">Calibrate audio</p>
+      <div class="nl-hero small nl-big" role="img" aria-label="${said}">${glyphSvg(n > 0 ? `${med >= 0 ? '+' : '-'}${Math.abs(med)}` : String(CAL_TAPS), 110, { label: '' })}<small aria-hidden="true">${n > 0 ? 'ms' : 'taps'}</small></div>
       ${
         hasAudio
           ? `<p>Tap anywhere, or press any key, on each click. Listen rather than watch.</p>
              <p>${n > 0 ? `${n} of ${CAL_TAPS}: your taps land ${Math.abs(med)} ms ${med < 0 ? 'before' : 'after'} the clicks you hear.` : 'The clicks start after two silent beats.'}</p>`
           : '<p>There is no sound on this device yet, so there is nothing to calibrate. Tap once to wake the audio.</p>'
       }
+      ${calibrationLedger(recent, n > 0 ? med : null)}
       <div class="nl-cells" aria-hidden="true">${cells}</div>
       <div class="nl-actions"><button type="button" class="nl-btn" data-act="cal-done" ${n >= CAL_MIN_TAPS ? '' : 'disabled'}>Use this</button>
         <button type="button" class="nl-btn alt" data-act="cal-stop">Cancel<kbd>Esc</kbd></button></div></div>`;
@@ -431,20 +517,20 @@ export default function createNumberLineView(): UniverseView {
     if (sig === pauseSig) return;
     pauseSig = sig;
     const name = titles(st().seed)[run.track]!;
-    el.pause!.innerHTML = `<div class="nl-panel"><h2>Paused</h2><p>${esc(name)}${run.practice ? ', practice' : ''}. The song picks up after a short count.</p>
+    el.pause!.innerHTML = `<div class="nl-pband"><div class="nl-panel"><h2>Paused</h2><p>${esc(name)}${run.practice ? ', practice' : ''}. The song picks up after a short count.</p>
       <div class="nl-actions"><button type="button" class="nl-btn" data-act="resume">Resume<kbd>Space</kbd></button>
       <button type="button" class="nl-btn alt" data-act="retry">Retry<kbd>R</kbd></button>
       <button type="button" class="nl-btn alt" data-act="quit">Setlist<kbd>Q</kbd></button>
       <button type="button" class="nl-btn alt" data-act="calibrate">Calibrate<kbd>C</kbd></button>
-      <button type="button" class="nl-btn alt" data-act="computer">${api!.host === 'solo' ? 'Menu' : "Back to God's Computer"}</button></div></div>`;
+      <button type="button" class="nl-btn alt" data-act="computer">${api!.host === 'solo' ? 'Menu' : "God's Computer"}</button></div></div></div>`;
   }
 
   function renderCrash(): void {
     if (el.crash!.dataset.done) return;
     el.crash!.dataset.done = '1';
-    el.crash!.innerHTML = `<div class="nl-wrap"><p class="nl-kicker bad">line.c</p>
+    el.crash!.innerHTML = `<div class="nl-wrap nl-sheet"><p class="nl-kicker bad">line.c</p>
       <p class="nl-mono">Segmentation fault (core dumped)</p>
-      <div class="nl-big small">Crashed</div>
+      <div class="nl-misprint">Crashed</div>
       <p class="nl-sub2">Past ×${SPEED_STABLE} the scheduler can't keep up: notes drift off the beat, and in the end the line comes apart.
         Bring TEMPO and TIME back inside ×${SPEED_STABLE} together, then restart.</p>
       <div class="nl-actions"><button type="button" class="nl-btn" data-act="restart">Restart line.c</button>
@@ -459,6 +545,7 @@ export default function createNumberLineView(): UniverseView {
     screen = next;
     for (const id of ['setlist', 'results', 'calibrate', 'crash'] as const) el[id]!.hidden = id !== next;
     canvas!.style.visibility = next === 'play' ? 'visible' : 'hidden';
+    root!.dataset.screen = next;
     el.pause!.hidden = true;
     el.pauseBtn!.hidden = next !== 'play';
     if (next !== 'crash') delete el.crash!.dataset.done;
@@ -800,8 +887,8 @@ export default function createNumberLineView(): UniverseView {
     }
     const c = g;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = PAPER;
-    c.fillRect(0, 0, W, H);
+    // The paper is the page behind the canvas; the canvas holds only ink.
+    c.clearRect(0, 0, W, H);
 
     const chart = chartFor(s.seed, run.track, run.rules.entropy);
     const info = track(s.seed, run.track);
@@ -823,38 +910,46 @@ export default function createNumberLineView(): UniverseView {
     const phase = (((t / beat) % 1) + 1) % 1;
     const pulse = live ? (1 - phase) ** 4 : 0;
 
-    // The line, its ticks and their numbers.
+    // The song's number on the setlist, huge and faint, cropped by the bottom-right corner.
+    const big = Math.round(Math.min(W * 0.9, H * (small ? 0.34 : 0.62)));
     c.fillStyle = INK;
-    c.fillRect(x0 - 28, lineY - 2, span + 40, 4);
+    c.globalAlpha = 0.055;
+    drawGlyphs(c, String(run.track + 1).padStart(2, '0'), W + big * 0.06, H + big * 0.16, big, { align: 'right' });
+    c.globalAlpha = 1;
+
+    // The line: a heavy rule with an arrowhead, a tick and an integer at each
+    // beat ahead, a short tick at each half beat.
+    c.fillStyle = INK;
+    c.fillRect(x0 - 28, lineY - 3, span + 40, 6);
     c.beginPath();
-    c.moveTo(x0 + span + 22, lineY);
-    c.lineTo(x0 + span + 10, lineY - 7);
-    c.lineTo(x0 + span + 10, lineY + 7);
+    c.moveTo(x0 + span + 26, lineY);
+    c.lineTo(x0 + span + 10, lineY - 9);
+    c.lineTo(x0 + span + 10, lineY + 9);
     c.closePath();
     c.fill();
     const ticks = Math.floor(ahead / beat + 1e-6);
-    c.textAlign = 'center';
-    c.textBaseline = 'top';
+    const label = small ? 11 : 13;
     for (let k = 1; k <= ticks; k++) {
       const x = pos((k * beat) / ahead);
-      c.fillRect(Math.round(x) - 1, lineY - 9, 2, 18);
-      c.font = `400 ${small ? 12 : 14}px ${SANS}`;
-      c.fillStyle = GREY;
-      c.fillText(String(k), x, lineY + 16);
       c.fillStyle = INK;
+      c.fillRect(Math.round(x) - 1, lineY - 11, 3, 22);
+      const xh = pos(((k - 0.5) * beat) / ahead);
+      c.fillRect(Math.round(xh) - 0.5, lineY - 7, 1.5, 14);
+      c.fillStyle = GREY;
+      drawGlyphs(c, String(k), x + 0.5, lineY + 22 + label, label, { align: 'center', weight: 15 });
     }
     // Zero: the heavy rule, pulsing on the beat.
-    const zw = 4 + 5 * pulse;
-    c.fillRect(Math.round(x0 - zw / 2), lineY - 44, Math.round(zw), 88);
-    c.font = `800 ${small ? 22 : 28}px ${SANS}`;
-    c.fillText('0', x0, lineY + 50);
+    c.fillStyle = INK;
+    const zw = 6 + 6 * pulse;
+    c.fillRect(Math.round(x0 - zw / 2), lineY - 48, Math.round(zw), 96);
+    drawGlyphs(c, '0', x0, lineY + 58 + (small ? 22 : 28), small ? 22 : 28, { align: 'center' });
 
     // Notes.
     const r = small ? 7 : 9;
+    const numSize = small ? 17 : 22;
     let i0 = Math.max(0, run.cursor - 12);
     if (run.hold) i0 = Math.min(i0, run.hold.note);
     let lastBucket = -1;
-    c.textBaseline = 'alphabetic';
     for (let i = i0; i < chart.notes.length; i++) {
       const n = chart.notes[i]!;
       const nt = noteTime(chart, run, i);
@@ -865,7 +960,7 @@ export default function createNumberLineView(): UniverseView {
         if (run.hold?.note === i) {
           // A hold being held: the bar runs down into 0.
           const ue = Math.min(1, (n.end - t) / ahead);
-          if (ue > 0) c.fillRect(x0, lineY - 6, pos(ue) - x0, 12);
+          if (ue > 0) c.fillRect(x0, lineY - 7, pos(ue) - x0, 14);
           c.beginPath();
           c.arc(x0, lineY, r + 3 + 3 * pulse, 0, Math.PI * 2);
           c.fill();
@@ -885,7 +980,7 @@ export default function createNumberLineView(): UniverseView {
       const x = pos(Math.max(u, -0.2));
       if (n.hold) {
         const ue = Math.min(1.03, (n.end - t) / ahead);
-        c.fillRect(x, lineY - 6, Math.max(0, pos(ue) - x), 12);
+        c.fillRect(x, lineY - 7, Math.max(0, pos(ue) - x), 14);
       }
       c.beginPath();
       c.arc(x, lineY, r, 0, Math.PI * 2);
@@ -901,9 +996,7 @@ export default function createNumberLineView(): UniverseView {
       const bucket = Math.ceil((nt - t) / beat - 1e-6);
       if (bucket >= 1 && bucket !== lastBucket) {
         lastBucket = bucket;
-        c.font = `800 ${small ? 20 : 26}px ${SANS}`;
-        c.textAlign = 'center';
-        c.fillText(String(bucket), x, lineY - r - 10);
+        drawGlyphs(c, String(bucket), x, lineY - r - 12, numSize, { align: 'center', weight: 18 });
       }
       c.globalAlpha = 1;
     }
@@ -920,31 +1013,34 @@ export default function createNumberLineView(): UniverseView {
       c.stroke();
     }
     c.globalAlpha = 1;
+    c.fillStyle = INK;
 
     // The last judgement, over 0.
-    const wordY = lineY - (small ? 92 : 112);
+    const wordY = lineY - (small ? 96 : 118);
+    const wordX = x0 + (small ? 70 : 0);
     c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
     const age = (now - wordAt) / 1000;
     if (t < 0 && live) {
       const left = Math.ceil(-t / beat - 1e-6);
-      c.font = `800 ${small ? 40 : 54}px ${SANS}`;
-      c.fillText(left <= 4 ? String(left) : '', x0 + (small ? 70 : 0), wordY);
+      if (left <= 4) drawGlyphs(c, String(left), wordX, wordY, small ? 40 : 56, { align: 'center' });
       c.textAlign = 'left';
-      c.font = `800 ${small ? 24 : 34}px ${SANS}`;
       const tx = small ? 16 : x0 + 70;
-      c.fillText(titles(s.seed)[run.track]!, tx, wordY - (small ? 64 : 0));
+      const ty = wordY - (small ? 70 : 0);
+      c.font = `800 ${small ? 26 : 38}px ${SANS}`;
+      c.fillText(titles(s.seed)[run.track]!, tx, ty, W - tx - 16);
       c.font = `400 ${small ? 13 : 15}px ${SANS}`;
-      c.fillText(`${Math.round(info.song.bpm * rate)} bpm · tap anywhere or press any key as each note reaches 0`, tx, wordY - (small ? 64 : 0) + 22, W - tx - 16);
+      c.fillText(`${Math.round(info.song.bpm * rate)} bpm. Tap anywhere, or press any key, as each note reaches 0.`, tx, ty + 24, W - tx - 16);
     } else if (word >= 0 && age < WORD_S) {
       const k = Math.min(1, age / 0.08);
-      const size = (small ? 30 : 40) * (1.12 - 0.12 * k);
+      const size = (small ? 30 : 42) * (1.12 - 0.12 * k);
       c.globalAlpha = age < WORD_S - 0.15 ? 1 : (WORD_S - age) / 0.15;
       c.font = `800 ${size.toFixed(1)}px ${SANS}`;
       c.fillStyle = word === 0 ? RED : word === 3 || word >= 5 ? GREY : INK;
-      c.fillText(WORDS[word]!, x0 + (small ? 70 : 0), wordY);
+      c.fillText(WORDS[word]!, wordX, wordY);
       if ((word === 1 || word === 2) && Math.abs(wordErr) >= 1) {
         c.font = `700 ${small ? 12 : 14}px ${SANS}`;
-        c.fillText(`${Math.abs(Math.round(wordErr))} ms ${wordErr < 0 ? 'early' : 'late'}`, x0 + (small ? 70 : 0), wordY + 22);
+        c.fillText(`${Math.abs(Math.round(wordErr))} ms ${wordErr < 0 ? 'early' : 'late'}`, wordX, wordY + 22);
       }
       c.globalAlpha = 1;
       c.fillStyle = INK;
@@ -952,58 +1048,61 @@ export default function createNumberLineView(): UniverseView {
 
     // Resume count.
     if (run.countdown > 0 && !run.paused) {
-      c.font = `800 ${small ? 72 : 96}px ${SANS}`;
-      c.textAlign = 'center';
-      c.fillText(String(Math.ceil(run.countdown - 1e-6)), W / 2, lineY - (small ? 120 : 140));
+      drawGlyphs(c, String(Math.ceil(run.countdown - 1e-6)), W / 2, lineY - (small ? 110 : 130), small ? 72 : 104, { align: 'center' });
     }
 
-    // Health along the top, clear of the host's corner and the pause button.
+    // Health along the top, a rule with a notch every tenth, clear of the pause button.
     const hx = 16;
     const hw = Math.max(40, W - hx - 64);
     c.fillStyle = FAINT;
     c.fillRect(hx, 20, hw, 8);
     c.fillStyle = run.health < 0.3 ? RED : INK;
     c.fillRect(hx, 20, hw * Math.max(0, Math.min(1, run.health)), 8);
+    c.fillStyle = INK;
+    for (let k = 0; k <= 10; k++) c.fillRect(Math.round(hx + (hw * k) / 10) - (k % 5 === 0 ? 1 : 0.5), 28, k % 5 === 0 ? 2 : 1, k % 5 === 0 ? 7 : 4);
     if (run.rules.rate > SPEED_STABLE + 1e-9) {
       c.fillStyle = RED;
-      c.fillRect(hx, 32, hw * run.instability, 3);
+      c.fillRect(hx, 38, hw * run.instability, 3);
       c.font = `700 11px ${SANS}`;
       c.textAlign = 'left';
       c.textBaseline = 'top';
-      c.fillText(`×${rate.toFixed(2)} is past ×${SPEED_STABLE}: scheduler ${Math.floor(run.instability * 100)}% to a crash`, hx, 38);
+      c.fillText(`×${rate.toFixed(2)} is past ×${SPEED_STABLE}: scheduler ${Math.floor(run.instability * 100)}% to a crash`, hx, 44);
       c.textBaseline = 'alphabetic';
     }
 
-    // Score, accuracy, title.
+    // Score and accuracy, top right; title, top left.
     c.fillStyle = INK;
-    c.textAlign = 'right';
-    c.font = `800 ${small ? 20 : 26}px ${SANS}`;
-    c.fillText(Math.round(run.score).toLocaleString('en-US'), W - 16, 80);
-    c.font = `700 ${small ? 13 : 15}px ${SANS}`;
-    c.fillText(pct(accuracy(run)), W - 16, 100);
+    const scoreSize = small ? 18 : 24;
+    drawGlyphs(c, Math.round(run.score).toLocaleString('en-US'), W - 16, 66 + scoreSize, scoreSize, { align: 'right' });
+    drawGlyphs(c, pct(accuracy(run)), W - 16, 66 + scoreSize + 10 + (small ? 11 : 13), small ? 11 : 13, { align: 'right', weight: 16 });
     if (!(t < 0 && live)) {
       c.textAlign = 'left';
-      c.font = `700 ${small ? 13 : 15}px ${SANS}`;
-      c.fillText(titles(s.seed)[run.track]!, 16, 80, W * 0.5);
-      if (run.practice) {
-        c.font = `400 ${small ? 12 : 13}px ${SANS}`;
-        c.fillText('practice: no fail', 16, 100);
-      }
+      c.font = `800 ${small ? 13 : 15}px ${SANS}`;
+      c.fillText(titles(s.seed)[run.track]!, 16, 66 + scoreSize, W * 0.5);
+      c.font = `700 ${small ? 9 : 10}px ${SANS}`;
+      const meta = `BAND ${Math.floor(run.track / TRACKS_PER_BAND) + 1}   ${Math.round(info.song.bpm * rate)} BPM${run.practice ? '   PRACTICE, NO FAIL' : ''}`;
+      c.fillText(meta.split('').join(String.fromCharCode(8202)), 16, 66 + scoreSize + 19, W * 0.55);
     }
 
     // Combo and multiplier, bottom left.
-    c.textAlign = 'left';
     const mult = multiplier(run);
-    c.font = `800 ${small ? 44 : 64}px ${SANS}`;
-    c.fillText(String(run.combo), 16, H - (small ? 40 : 52));
-    c.font = `700 ${small ? 13 : 15}px ${SANS}`;
+    const comboSize = small ? 40 : 60;
+    drawGlyphs(c, String(run.combo), 16, H - (small ? 40 : 50), comboSize, { weight: 16 });
+    c.textAlign = 'left';
+    c.font = `800 ${small ? 11 : 12}px ${SANS}`;
     c.fillStyle = mult >= run.rules.comboCap && mult > 1 ? RED : INK;
-    c.fillText(`combo · ×${mult}${mult >= run.rules.comboCap ? ' max' : ''}`, 16, H - (small ? 20 : 26));
+    c.fillText(`COMBO  ×${mult}${mult >= run.rules.comboCap ? '  MAX' : ''}`, 16, H - (small ? 20 : 26));
+    c.fillStyle = INK;
 
-    // Progress hairline.
+    // The song's form along the bottom: a mark at each section, the part heard in ink.
     const len = runLength(chart, run.rules);
     c.fillStyle = FAINT;
     c.fillRect(0, H - 3, W, 3);
+    const barSec = info.song.stepSec * 16;
+    for (const sec of info.song.sections) {
+      const x = Math.round((W * sec.bar * barSec) / len);
+      if (x > 0) c.fillRect(x - 1, H - 10, 2, 7);
+    }
     c.fillStyle = INK;
     c.fillRect(0, H - 3, W * Math.max(0, Math.min(1, t / len)), 3);
   }
@@ -1036,13 +1135,17 @@ export default function createNumberLineView(): UniverseView {
       }
       root = document.createElement('div');
       root.className = 'nl';
+      const grain = paperGrain();
+      if (grain) root.style.backgroundImage = `url(${grain})`;
       root.innerHTML = `<canvas class="nl-canvas" role="img" aria-label="Number Line: notes ride the line toward 0"></canvas>
         <button type="button" class="nl-pausebtn" data-act="pause" aria-label="Pause" hidden></button>
         <div class="nl-pause" hidden></div>
         <div class="nl-screen nl-set" hidden></div>
         <div class="nl-screen nl-res" hidden></div>
         <div class="nl-screen nl-cal" hidden></div>
-        <div class="nl-screen nl-crash" hidden></div>`;
+        <div class="nl-screen nl-crash" hidden></div>
+        <div class="nl-marks" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>
+          <span class="nl-colo">Number Line · line.c · printed in black and red</span></div>`;
       host.appendChild(root);
       const q = (sel: string) => root!.querySelector(sel) as HTMLElement;
       canvas = q('.nl-canvas') as HTMLCanvasElement;

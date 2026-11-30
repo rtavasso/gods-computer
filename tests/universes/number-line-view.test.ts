@@ -75,9 +75,17 @@ describe('Number Line view', () => {
     expect(document.querySelectorAll('.nl-band').length).toBe(4);
     expect(document.querySelectorAll('[data-play]').length).toBe(12);
     expect(document.querySelectorAll('[data-play][aria-disabled="true"]').length).toBe(9);
-    const stars = [...document.querySelectorAll('.nl-stars')].map((e) => e.textContent);
-    expect(stars.every((s) => /^\d\.\d★$/.test(s ?? ''))).toBe(true);
+    // Each row's rating, drawn as a ruler and numerals, is also in its label.
+    const stars = [...document.querySelectorAll('.nl-stars')].map((e) => e.getAttribute('data-stars'));
+    expect(stars.every((s) => /^\d\.\d$/.test(s ?? ''))).toBe(true);
+    const labels = [...document.querySelectorAll('[data-play]')].map((e) => e.getAttribute('aria-label') ?? '');
+    expect(labels.every((l) => /, \d\.\d stars/.test(l))).toBe(true);
+    // Every song has its score strip, a tick for each note.
+    expect(document.querySelectorAll('.nl-fp').length).toBe(12);
+    // The setlist as a number line of its twelve songs.
+    expect(document.querySelector('.nl-ruler')).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/NaN|undefined|Infinity/);
+    expect(document.body.innerHTML).not.toMatch(/NaN|undefined|Infinity/);
   });
 
   it('Play starts the song with the device lag; a key presses with its song time', async () => {
@@ -160,6 +168,7 @@ describe('Number Line view', () => {
     await frame();
     expect(q('.nl-res')!.hidden).toBe(false);
     expect(q('.nl-res')!.textContent).toMatch(/Failed/);
+    expect(q('.nl-res .nl-hero svg')!.getAttribute('aria-label')).toMatch(/^\d+% of the way through$/);
     key('r', 'KeyR');
     expect(h.solo.state.run).not.toBeNull();
     for (let i = 0; i < 40_000 && !h.solo.state.result; i++) h.solo.step(h.solo.stepSize);
@@ -176,7 +185,9 @@ describe('Number Line view', () => {
       },
     });
     expect(q('.nl-cal')!.hidden).toBe(false);
-    expect(q('.nl-cal .nl-big')!.textContent).toBe('+24 ms');
+    expect(q('.nl-cal .nl-big')!.getAttribute('aria-label')).toBe('+24 ms');
+    // The ledger: a tick for each of the nine taps, on a ruler of milliseconds.
+    expect(document.querySelectorAll('.nl-ledger rect[opacity]').length).toBe(9);
     expect(document.querySelectorAll('.nl-cells i.on').length).toBe(9);
     expect((q('[data-act="cal-done"]') as HTMLButtonElement).disabled).toBe(false);
   });

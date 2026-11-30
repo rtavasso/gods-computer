@@ -119,6 +119,14 @@ export interface UniverseSim<S = unknown, A = unknown> {
    */
   realtime?: { hz: number };
   /**
+   * On its own page (play.html), keep running while the player is away: on
+   * return the time away (capped like the computer's offline time) is played
+   * unattended, as background running would inside God's Computer, and then
+   * `onFocusChange(true)` lets the universe report it. Leave out for games
+   * that wait for the player, like a song or a race.
+   */
+  awayProgress?: boolean;
+  /**
    * Bot players, playing only through `act` (balance scripts, CI, e2e,
    * ratings). Their runs must replay exactly; the contract test checks.
    */

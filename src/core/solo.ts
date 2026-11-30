@@ -8,10 +8,14 @@
 import { Decimal } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
 import type { BotInput, UniverseBot } from './bot.ts';
+import { OFFLINE_CAP_SECONDS } from './computer.ts';
 import { createRng, deriveSeed, type RngState } from './rng.ts';
 import type { UniverseSlot } from './state.ts';
 import { TICK, simulateUniverse, sinceStepFor, stepSizeFor } from './stepping.ts';
 import type { ActResult, Json, LogKind, UniverseContext, UniverseSim } from './universe.ts';
+
+/** Most steps a catch-up takes (as offline.ts), so a long absence loads fast. */
+const CATCH_UP_STEPS = 20_000;
 
 export interface SoloSetup {
   seed: number;
@@ -149,6 +153,30 @@ export class Solo<S = unknown, A = unknown> {
   actRaw(raw: unknown, at = 0): ActResult {
     const a = this.sim.parseAction(raw);
     return a === null ? { ok: false, reason: 'bad action' } : this.act(a, at);
+  }
+
+  /**
+   * Time away played unattended (the single-universe page, `awayProgress`):
+   * capped like the computer's offline time, in at most 20,000 steps, with
+   * the universe unfocused and then focused again so it can report.
+   */
+  catchUp(awaySeconds: number, cap = OFFLINE_CAP_SECONDS): { simulated: number; capped: boolean; output: Decimal } {
+    const away = Number.isFinite(awaySeconds) ? Math.max(0, awaySeconds) : 0;
+    const simulated = Math.min(away, cap);
+    const before = this.output;
+    if (simulated > 0) {
+      const was = this.focused;
+      this.setFocused(false);
+      const h = Math.max(TICK, simulated / CATCH_UP_STEPS);
+      let left = simulated;
+      while (left > 1e-9) {
+        const dt = Math.min(h, left);
+        this.step(dt);
+        left -= dt;
+      }
+      this.setFocused(was);
+    }
+    return { simulated, capped: away > cap, output: this.output.sub(before) };
   }
 
   setFocused(on: boolean): void {

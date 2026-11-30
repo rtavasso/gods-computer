@@ -49,13 +49,13 @@ const INSTABILITY_DRAIN = 1 / 40;
 /** How far a stamped press may sit from the song's own clock, in real seconds. */
 export const STAMP_SLACK = 0.25;
 /** TIME stays stable up to here with TEMPO at ×1 (2^TIME = ×1.5). */
-const STABLE_TIME = Math.floor(Math.log2(SPEED_STABLE) * 4) / 4;
+export const STABLE_TIME = Math.floor(Math.log2(SPEED_STABLE) * 4) / 4;
 /** Most key ids an input can use (keyboard keys and touch points). */
 export const KEY_LIMIT = 64;
 /** Calibration: taps asked for, taps needed to give an offset, and the most kept. */
 export const CAL_TAPS = 16;
 export const CAL_MIN_TAPS = 8;
-const CAL_KEEP = 32;
+export const CAL_KEEP = 32;
 /** Calibration taps further than this from a beat are ignored, ms. */
 export const CAL_LIMIT = 400;
 

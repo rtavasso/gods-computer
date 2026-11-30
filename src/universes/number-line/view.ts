@@ -3,7 +3,7 @@
 // fixed integer ticks, 0 at the left. Notes ride in from the right as bold
 // numerals counting down the beats left, and land on 0 with the music. The
 // setlist, results, pause, calibration and crash screens are plain DOM over
-// it.
+// it. It draws its own pause button and menu (ownsPause), so Escape is its own.
 //
 // Timing (D-023): the simulation steps at 100 Hz and its run clock is the
 // judge. The view draws and stamps presses between steps with
@@ -45,7 +45,9 @@ const CSS = `
 .nl button:focus-visible { outline:3px solid ${INK}; outline-offset:2px; }
 .nl kbd { font: 600 11px ${SANS}; border:1px solid currentColor; border-radius:3px; padding:0 4px; margin-left:6px; opacity:.7; }
 .nl-wrap { max-width:760px; margin:0 auto; }
-.nl-head { padding:12px 0 0 52px; min-height:48px; }
+.nl-head { padding:8px 0 0; }
+.nl-back { appearance:none; background:none; border:none; padding:10px 0; min-height:44px; font-size:13px; font-weight:700; letter-spacing:.04em; }
+.nl-back::before { content:"← "; }
 .nl-head h1 { margin:0; font-size:40px; line-height:1; font-weight:800; letter-spacing:-.02em; }
 .nl-head p { margin:6px 0 0; font-size:14px; color:#4a473f; }
 .nl-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin:16px 0 0; padding:8px 0; border-top:2px solid ${INK}; border-bottom:1px solid ${INK};
@@ -173,6 +175,8 @@ export default function createNumberLineView(): UniverseView {
   let pauseSig = '';
   let cursor = 0;
   let message = '';
+  /** Our pause menu is open (the host stops the universe while it is). */
+  let menuOpen = false;
 
   // Star ratings, worked out one per frame (a new setlist composes its songs).
   const stars = new Map<string, number>();
@@ -200,6 +204,10 @@ export default function createNumberLineView(): UniverseView {
 
   const st = (): NLState => api!.slot().state as NLState;
   const rules = () => rulesFrom({ constants: api!.constants(), shared: api!.shared() });
+
+  function backLabel(): string {
+    return api!.host === 'solo' ? 'Menu' : "God's Computer";
+  }
 
   function offsetMs(): number {
     const v = Number(api!.settings().offsetMs);
@@ -268,7 +276,7 @@ export default function createNumberLineView(): UniverseView {
     const parts: string[] = [];
     const speed = r.rate;
     const fast = speed > SPEED_STABLE + 1e-9;
-    parts.push(`<div class="nl-wrap"><header class="nl-head"><h1>Number Line</h1>
+    parts.push(`<div class="nl-wrap"><header class="nl-head"><button type="button" class="nl-back" data-act="computer">${backLabel()}</button><h1>Number Line</h1>
       <p>${api!.host === 'solo' ? 'line.c' : 'line.c, version 1'}. Tap, or press any key, as each note reaches 0.</p></header>`);
     const off = offsetMs();
     parts.push(`<div class="nl-bar"><span>speed <b>×${speed.toFixed(2)}</b>${fast ? ' <span class="nl-warn">unstable</span>' : ''}</span>
@@ -410,6 +418,12 @@ export default function createNumberLineView(): UniverseView {
 
   // ------------------------------------------------------------------ pause and crash
 
+  function syncMenu(open: boolean): void {
+    if (open === menuOpen || api!.frozen) return;
+    menuOpen = open;
+    api!.setPaused(open);
+  }
+
   function renderPause(run: Run): void {
     const sig = `${run.paused}|${run.practice}`;
     el.pause!.hidden = !run.paused;
@@ -421,8 +435,8 @@ export default function createNumberLineView(): UniverseView {
       <div class="nl-actions"><button type="button" class="nl-btn" data-act="resume">Resume<kbd>Space</kbd></button>
       <button type="button" class="nl-btn alt" data-act="retry">Retry<kbd>R</kbd></button>
       <button type="button" class="nl-btn alt" data-act="quit">Setlist<kbd>Q</kbd></button>
-      <button type="button" class="nl-btn alt" data-act="calibrate">Calibrate<kbd>C</kbd></button></div>
-      <p style="margin-top:12px">${api!.host === 'solo' ? 'Esc opens the menu.' : "Esc goes back to God's Computer."}</p></div>`;
+      <button type="button" class="nl-btn alt" data-act="calibrate">Calibrate<kbd>C</kbd></button>
+      <button type="button" class="nl-btn alt" data-act="computer">${api!.host === 'solo' ? 'Menu' : "Back to God's Computer"}</button></div></div>`;
   }
 
   function renderCrash(): void {
@@ -433,7 +447,8 @@ export default function createNumberLineView(): UniverseView {
       <div class="nl-big small">Crashed</div>
       <p class="nl-sub2">Past ×${SPEED_STABLE} the scheduler can't keep up: notes drift off the beat, and in the end the line comes apart.
         Bring TEMPO and TIME back inside ×${SPEED_STABLE} together, then restart.</p>
-      <div class="nl-actions"><button type="button" class="nl-btn" data-act="restart">Restart line.c</button></div></div>`;
+      <div class="nl-actions"><button type="button" class="nl-btn" data-act="restart">Restart line.c</button>
+        <button type="button" class="nl-btn alt" data-act="computer">${backLabel()}</button></div></div>`;
   }
 
   // ------------------------------------------------------------------ the screens
@@ -473,6 +488,7 @@ export default function createNumberLineView(): UniverseView {
     else if (next === 'calibrate') renderCalibration(s);
     else if (next === 'crash') renderCrash();
     else if (next === 'play') renderPause(s.run!);
+    syncMenu(next === 'play' && s.run!.paused);
   }
 
   // ------------------------------------------------------------------ audio
@@ -577,8 +593,7 @@ export default function createNumberLineView(): UniverseView {
     if (sc === 'play') {
       const run = s.run!;
       if (run.paused) {
-        if (e.key === ' ' || e.key === 'Enter') {
-          if (onButton) return;
+        if (e.key === 'Escape' || ((e.key === ' ' || e.key === 'Enter') && !onButton)) {
           e.preventDefault();
           api.dispatch({ type: 'resume' });
         } else if (e.key === 'r' || e.key === 'R') retry();
@@ -619,11 +634,17 @@ export default function createNumberLineView(): UniverseView {
       return;
     }
     if (sc === 'crash') {
-      if (!onButton && e.key === 'Enter') api.dispatch({ type: 'restart' });
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        api.toComputer();
+      } else if (!onButton && e.key === 'Enter') api.dispatch({ type: 'restart' });
       return;
     }
     // Setlist.
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      api.toComputer();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       cursor = Math.max(0, Math.min(TRACK_COUNT - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1)));
       renderSetlist();
@@ -710,6 +731,9 @@ export default function createNumberLineView(): UniverseView {
         break;
       case 'pause':
         api.dispatch({ type: 'pause' });
+        break;
+      case 'computer':
+        api.toComputer();
         break;
     }
   }
@@ -934,8 +958,8 @@ export default function createNumberLineView(): UniverseView {
     }
 
     // Health along the top, clear of the host's corner and the pause button.
-    const hx = 60;
-    const hw = Math.max(40, W - hx - 60);
+    const hx = 16;
+    const hw = Math.max(40, W - hx - 64);
     c.fillStyle = FAINT;
     c.fillRect(hx, 20, hw, 8);
     c.fillStyle = run.health < 0.3 ? RED : INK;
@@ -1052,8 +1076,12 @@ export default function createNumberLineView(): UniverseView {
       raf = requestAnimationFrame(frame);
     },
 
+    ownsPause: true,
+
     unmount() {
       cancelAnimationFrame(raf);
+      if (menuOpen && api) api.setPaused(false);
+      menuOpen = false;
       resizeObs?.disconnect();
       resizeObs = null;
       for (const c of cleanups.splice(0)) c();

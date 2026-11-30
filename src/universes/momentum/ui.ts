@@ -18,6 +18,8 @@ export const CSS = `
   font-family: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
 .mo *, .mo *::before, .mo *::after { box-sizing:border-box; }
+/* Layers set their own display; hidden has to win, or a hidden overlay eats every click. */
+.mo [hidden] { display:none !important; }
 .mo canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
 .mo-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .mo-seg { display:block; overflow:visible; }

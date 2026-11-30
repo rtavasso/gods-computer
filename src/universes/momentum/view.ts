@@ -143,6 +143,9 @@ export default function createMomentumView(): UniverseView {
   let cam = { x: 0, y: 0, zoom: 1, init: false };
   let lastFrame = 0;
   let dustT = 0;
+  /** Canvas pixels per CSS pixel: starts sharp, drops as far as the frame rate needs (never below 1). */
+  let res = 0;
+  const gaps: number[] = [];
   // HUD displays
   let clockSeg: SegLine | null = null;
   let speedSeg: SegLine | null = null;
@@ -246,6 +249,13 @@ export default function createMomentumView(): UniverseView {
     }
     menu = on;
     api.setPaused(on);
+    // The host pausing for the menu reads, to the race, like looking away;
+    // closing the menu is the player carrying on, so carry on (after the
+    // usual get-ready beat) instead of showing "the race stopped".
+    if (!on) {
+      const s = st();
+      if (s.screen === 'race' && s.paused) api.dispatch({ type: 'resume' });
+    }
     renderPanels(true);
   }
 
@@ -506,14 +516,34 @@ export default function createMomentumView(): UniverseView {
       if (canvas && g2) draw(now);
       sound();
     }
+    adapt(now - lastFrame);
     lastFrame = now;
     if (!api.frozen) raf = requestAnimationFrame(frame);
+  }
+
+  /**
+   * Dynamic resolution. Filling the canvas is most of a frame's cost on a
+   * phone (a 2.6x screen is 2 million pixels), so when frames run slow the
+   * canvas renders at fewer pixels, scaled by the cost (pixels go as the
+   * square of the scale), in quarter steps down to 1. It never climbs back
+   * within a mount, so it can't oscillate; a hitch is ignored (median).
+   */
+  function adapt(gap: number): void {
+    if (gap <= 0 || gap > 250 || res <= 1) return;
+    gaps.push(gap);
+    if (gaps.length < 12) return;
+    const sorted = gaps.splice(0).sort((a, b) => a - b);
+    const med = sorted[sorted.length >> 1]!;
+    if (med < 21) return;
+    res = Math.max(1, Math.floor(res * Math.sqrt(14 / med) * 4) / 4);
   }
 
   function draw(now: number): void {
     const c = canvas!;
     const g = g2!;
-    const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const full = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    if (res === 0) res = full;
+    const dpr = Math.min(full, res);
     const w = c.clientWidth || 360;
     const h = c.clientHeight || 640;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {

@@ -225,3 +225,15 @@ Riley approved the round 6 design (the pixel-art desk computer, design/computer-
 - The faders set a draft build. Nothing is paid or applied while you move them; RESUME (or opening a cartridge, or Escape) recompiles with the D-027 price. Short of cycles, you go back on the old build and are told so. Undo puts the faders back on the running build.
 - Each cartridge's lamp comes from the stable ranges its game declares: stable, mixed, past the edge, or untouched (it reads no unlocked constant). Whether a setting helps or hurts a game would need a new contract field and waits for the builders.
 - The faders are drawn controls with slider semantics (keyboard, pointer, screen reader), keeping Riley's rule against stock controls.
+
+## D-032 The idle layer for the beta: materials, parts, pipes that tune, lamps that measure (2026-11-30, Riley asked for it; the mechanics are Duet's proposal, PROVISIONAL until Riley approves)
+
+Riley: "Now that we have rough versions of games, let's stop developing them for now and focus on the idle game itself, how things flow into and out of subgames, cross-connections and influences, subsystems, and actually interesting idle game complexity. I want to get the idle game in a completed beta state next."
+
+- **The games are paused** as rough proofs of concept. The idle layer works through the contract as it stands (output, status, complexity, local constants, the build), so no game's code changes.
+- **Out of the games:** each universe's output is its own material. Its cable on the patch bay goes to the compiler (cycles), to its bin (material), or into another universe (a pipe).
+- **Subsystems:** each universe opens one part of the computer, built from cycles plus its material: Toolchain (lines), Clock (beats), Bus (metres), RAM (blocks), Cooling (gold), Scheduler (XP). How high a part goes depends on its universe's peak complexity, so playing a game well is what unlocks its part.
+- **Into the games:** a pipe tunes one constant of the target (the port the player picks) past what was bought, more for a stronger flow and a better Bus. That changes play through the target's own rules, and can push it past its stable range. Crashes still leak corruption downstream.
+- **Lamps:** stability from declared ranges; with the profiler, Helps or Hurts from the game's unattended output measured under the build against default physics.
+- Details and the order of work: docs/idle-design.md.
+- Rejected: per-universe multipliers from the build (D-025); cross-game rules that need each game to read new inputs (the games are paused); a separate respec currency (cycles stay the one spendable, D-027).

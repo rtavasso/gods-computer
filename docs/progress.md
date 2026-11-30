@@ -23,6 +23,6 @@ Next
 - Milestone 3 once Riley has weighed in on the core loop and the second universe.
 
 Open issues
-- Pages needs its source set to "GitHub Actions" in the repo settings (Riley).
+- (fixed 2026-11-30) Pages enabled by Riley; deploys work.
 - Core loop, the computer's look and the beta roster are placeholders (D-005, D-007).
 - After ~30 minutes Hello, World runs out of decisions by design, until Refactor (M4) and a second universe (M3).

@@ -4,7 +4,12 @@ Riley's feedback goes here in his own words, dated, with what it changed. Read t
 
 ## Riley's feedback
 
-None yet. The first playable preview goes to him at the end of Milestone 2.
+**2026-11-30**, after Milestones 1–2 (before playing the preview):
+> "I want each game to feel like an actual game that you would just buy standalone, not like a shallow minigame. [...] Can you work autonomously to build this app completely, leaving the complexity of the actual games as scaffold we can develop on, just so you aren't sitting idle while we are working out the subgame ideas"
+
+What it changed:
+- The bar for every universe is a standalone game someone would pay for: its own progression, depth, look and versions. A minigame is a failure, even a polished one.
+- Build the whole wrapper now (computer, shared constants, connections, Refactor, versions, libraries, Reflection, saves, balance, gallery). Universes are scaffolds behind the contract, designed so each can grow into a full game without changing the wrapper. Their real designs are worked out with Riley.
 
 ## From the brief (Riley, 2026-11-29)
 

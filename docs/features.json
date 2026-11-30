@@ -133,8 +133,8 @@
         "Push to main deploys the game to GitHub Pages",
         "The review report is published at /_ci/"
       ],
-      "passes": false,
-      "verifiedBy": "Workflow builds and packages the site (CI run 46324471796 (74a04c6)); deploy step fails until Pages source is set to GitHub Actions"
+      "passes": true,
+      "verifiedBy": "CI run 46331539302 deployed to https://rtavasso.github.io/gods-computer/ (2026-11-30); opened in a real browser, first-launch screen renders. Earlier deploy failures were runs from before Pages was enabled."
     },
     {
       "id": "M1-orientation",

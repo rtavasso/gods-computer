@@ -81,8 +81,8 @@ A day lasts DAY_LENGTH minutes, sped up by 2^TIME. Day until 0.58 of the way thr
 | Bite | 2 damage at 0.8 tiles, once a second; with REACH above 8 they bite from REACH − 8 tiles |
 | Path | A* toward the player, at most 600 cells, again every 0.5 s; never through doors or light 6 and up |
 | Light | they burn in light 6 and up: 2 health a second |
-| Spawn | once a second, at a dark cell (light 3 or less) 12–30 tiles from the player: chance 0.5 at night, 0.15 underground (more than 15 below the surface) by day; never more than 6 |
-| Leave | despawn past 40 tiles; drop 1 glow dust when killed |
+| Spawn | once a second, at a dark cell (light 3 or less) 12–30 tiles from the player: chance 0.5 at night, 0.15 underground (more than 15 below the surface) by day; never more than 6. At night above ground they come over the land (on top of the ground in that column); underground, out of any dark cell within 10 rows |
+| Leave | despawn past 40 tiles, or after 15 s with no way toward the player; drop 1 glow dust when killed |
 
 ## Player
 

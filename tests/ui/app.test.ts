@@ -127,6 +127,16 @@ describe('App', () => {
     expect(game.state.universes['hello-world']!.unlocked).toBe(true);
   });
 
+  it('every panel body can take focus and is named, so a keyboard can scroll it (axe: scrollable-region-focusable)', () => {
+    setup('first-launch', 1280, { tab: 'programs' });
+    const bodies = [...document.querySelectorAll('.panel .body')];
+    expect(bodies.length).toBeGreaterThanOrEqual(3);
+    for (const b of bodies) {
+      expect(b.getAttribute('tabindex')).toBe('0');
+      expect(document.getElementById(b.getAttribute('aria-labelledby') ?? '')?.textContent).toBeTruthy();
+    }
+  });
+
   it('hello.c opens a teletype that types on press', async () => {
     const game = setup('first-program');
     const key = (await waitFor('.hw-key')) as HTMLButtonElement;

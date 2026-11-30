@@ -27,7 +27,9 @@
 
 <section class="panel" aria-labelledby="log-h">
   <header><h2 id="log-h">git log</h2><span>changelog</span></header>
-  <ol class="body log" aria-live="polite">
+  <!-- Scrolling panel bodies take focus, so a keyboard can scroll them even when nothing in them is enabled yet (axe: scrollable-region-focusable). -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <ol class="body log" aria-live="polite" tabindex="0" aria-labelledby="log-h">
     {#each entries as e (e.key)}
       <li class={e.kind}><span class="t num">{e.at}</span><span class="msg">{e.text}</span></li>
     {/each}

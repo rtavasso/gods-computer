@@ -425,10 +425,9 @@ export default function createNumberLineView(): UniverseView {
               ? `${rec.attempts} ${rec.attempts === 1 ? 'try' : 'tries'}, not cleared yet`
               : 'not played';
         const cls = ['nl-row', open ? '' : 'locked', i === cursor ? 'cur' : ''].filter(Boolean).join(' ');
-        const label = `${open ? 'Play' : 'Locked:'} ${names[i]!}${k !== undefined ? `, ${k.toFixed(1)} stars` : ''}${grade ? `, best grade ${grade}` : ''}`;
-        parts.push(`<li class="${cls}"><button type="button" class="nl-play" data-play="${i}" ${open ? '' : 'aria-disabled="true"'} aria-label="${esc(label)}">
+        parts.push(`<li class="${cls}"><button type="button" class="nl-play" data-play="${i}" ${open ? '' : 'aria-disabled="true"'}>
           <span class="nl-idx" aria-hidden="true">${glyphSvg(String(i + 1).padStart(2, '0'), 17, { label: '' })}</span>
-          <span class="nl-mid"><span class="nl-title">${caps(names[i]!, 14)}</span><span class="nl-note">${sub}</span>${strips.get(stripKey(s, i)) ?? ''}</span>
+          <span class="nl-mid"><span class="nl-sr">${open ? 'Play' : 'Locked:'} </span><span class="nl-title">${caps(names[i]!, 14)}</span><span class="nl-sr">, </span><span class="nl-note">${sub}</span>${k !== undefined ? `<span class="nl-sr">, ${k.toFixed(1)} stars</span>` : ''}${grade ? `<span class="nl-sr">, best grade ${grade}</span>` : ''}${strips.get(stripKey(s, i)) ?? ''}</span>
           <span class="nl-stars" aria-hidden="true" data-stars="${k !== undefined ? k.toFixed(1) : ''}">${
             k !== undefined ? `${starSticks(k)}<span>${glyphSvg(k.toFixed(1), 14, { label: '' })}${starMark(12)}</span>` : ''
           }</span>

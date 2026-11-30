@@ -77,11 +77,15 @@ describe('Number Line view', () => {
     expect(document.querySelectorAll('.nl-band').length).toBe(4);
     expect(document.querySelectorAll('[data-play]').length).toBe(12);
     expect(document.querySelectorAll('[data-play][aria-disabled="true"]').length).toBe(9);
-    // Each row's rating, drawn as a ruler and numerals, is also in its label.
+    // Each row's rating, drawn as a ruler and numerals, is also in its name.
     const stars = [...document.querySelectorAll('.nl-stars')].map((e) => e.getAttribute('data-stars'));
     expect(stars.every((s) => /^\d\.\d$/.test(s ?? ''))).toBe(true);
-    const labels = [...document.querySelectorAll('[data-play]')].map((e) => e.getAttribute('aria-label') ?? '');
-    expect(labels.every((l) => /, \d\.\d stars/.test(l))).toBe(true);
+    // The button is named by its content, so every word on screen is in its name.
+    const rows = [...document.querySelectorAll('[data-play]')];
+    expect(rows.every((b) => !b.hasAttribute('aria-label'))).toBe(true);
+    const names = rows.map((b) => (b.textContent ?? '').replace(/\s+/g, ' ').trim());
+    expect(names[0]).toMatch(/^Play .+, not played, \d\.\d stars$/);
+    expect(names[11]).toMatch(/^Locked: .+, locked, \d\.\d stars$/);
     // Every song has its score strip, a tick for each note.
     expect(document.querySelectorAll('.nl-fp').length).toBe(12);
     // The setlist as a number line of its twelve songs.

@@ -79,6 +79,9 @@ const hitRate = (runs: readonly Attempt[]) => {
 };
 const firstClear = (runs: readonly Attempt[]) => runs.findIndex((r) => r.cleared) + 1;
 
+// Each check plays dozens of full songs; a CI machine takes several seconds.
+const SLOW = 60_000;
+
 describe.each(SEEDS)('setlist from seed %i', (seed) => {
   const stateSeed = new Solo<NLState, NLAction>(numberLine, { seed }).state.seed;
   const stars = Array.from({ length: TRACK_COUNT }, (_, i) => starsUnder(stateSeed, i, TARGET_RULES));
@@ -87,7 +90,7 @@ describe.each(SEEDS)('setlist from seed %i', (seed) => {
     for (let i = 0; i < TRACK_COUNT; i++) {
       expect(firstClear(campaign(seed, 20, i, ATTEMPTS)), `track ${i + 1}, ${stars[i]!.toFixed(2)}★`).toBeGreaterThan(0);
     }
-  });
+  }, SLOW);
 
   it('σ70 clears every 1★ track with at least 80% hits, and fails at least one 4★ track', () => {
     let failedFour = 0;
@@ -104,7 +107,7 @@ describe.each(SEEDS)('setlist from seed %i', (seed) => {
       }
     }
     expect(failedFour).toBeGreaterThan(0);
-  });
+  }, SLOW);
 
   it('σ40 hits less as the stars rise, and needs 2 to 6 tries at each 3★ track', () => {
     const rates: number[] = [];
@@ -119,5 +122,5 @@ describe.each(SEEDS)('setlist from seed %i', (seed) => {
     }
     expect(stars.filter((s) => s >= 2.5 && s < 3.5).length).toBeGreaterThanOrEqual(2);
     expect(spearman(stars, rates)).toBeLessThanOrEqual(-0.8);
-  });
+  }, SLOW);
 });

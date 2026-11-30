@@ -2,8 +2,8 @@
   // The corkboard of unlocks: what your play has earned or is working
   // toward (running games in the background, their next versions), the
   // computer's parts built from what the universes make (D-032), and what the
-  // computer offers (programs to write, faders still sealed, hardware, and
-  // the mirror for Reflection).
+  // computer offers (programs to write, the next installs, hardware, and the
+  // mirror for Reflection). Everything here is earned (D-033).
   import { onMount } from 'svelte';
   import { cork, icon, pin } from '../px/art.ts';
   import { gameColor, pxCanvas } from '../px/kit.ts';
@@ -51,6 +51,9 @@
         confirming = null;
         game.act({ type: 'refactor', universe: card.universe! });
         return;
+      case 'expose':
+        game.act({ type: 'expose', universe: card.universe! });
+        return;
       case 'write':
         game.act({ type: 'write', universe: card.universe! });
         return;
@@ -62,8 +65,6 @@
         return;
       case 'reflect':
         onmirror();
-        return;
-      case 'fader':
         return;
     }
   }

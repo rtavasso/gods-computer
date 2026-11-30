@@ -1,6 +1,7 @@
 // The idle layer's screens, read through their view functions: the patch bay,
 // the parts on the corkboard, the complexity sheet and the mirror (D-032).
 import { describe, expect, it } from 'vitest';
+import { REFLECT_AT } from '../../src/core/meta.ts';
 import { dispatch, godComplexity, pipeFrom, routeOf } from '../../src/core/engine.ts';
 import { sampleById } from '../../src/core/samples.ts';
 import { UNIVERSES } from '../../src/core/registry.ts';
@@ -43,10 +44,10 @@ describe('the patch bay', () => {
     for (const c of bay.cables) expect(`${c.flow} ${c.stock}`).not.toMatch(/NaN|Infinity|undefined/);
   });
 
-  it('is closed with one universe and says when it opens', () => {
+  it('is closed until mkdir /bin is installed, and says so', () => {
     const bay = patchBay(sampleById('first-launch')!.build().state);
     expect(bay.open).toBe(false);
-    expect(bay.note).toMatch(/second universe/);
+    expect(bay.note).toMatch(/mkdir \/bin/);
   });
 
   it('lists targets with the reason a pipe is refused', () => {
@@ -106,9 +107,10 @@ describe('the complexity sheet', () => {
     const s = sampleById('reflection-ready')!.build().state;
     const sheet = complexitySheet(s);
     expect(sheet.god).toBe(godComplexity(s));
-    expect(sheet.rows.reduce((n, r) => n + r.adds, 0)).toBeCloseTo(sheet.god, 6);
+    expect(sheet.rows.reduce((n, r) => n + r.adds, 0) + sheet.wiring.parts + sheet.wiring.pipes).toBeCloseTo(sheet.god, 6);
+    expect(sheet.wiring.parts).toBeGreaterThan(0);
     expect(sheet.canReflect).toBe(true);
-    expect(sheet.reflectAt).toBe(250);
+    expect(sheet.reflectAt).toBe(REFLECT_AT);
     expect(sheet.most).toBeGreaterThan(sheet.reflectAt);
   });
 });

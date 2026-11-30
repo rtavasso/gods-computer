@@ -17,7 +17,7 @@ export const SHARED_CONSTANTS: readonly SharedConstantDef[] = [
     max: 2,
     default: 0,
     step: 0.25,
-    unlockAt: 2,
+    cost: 6_000,
     display: (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v)}  /* ×${round3(2 ** v)} */`,
   },
   {
@@ -28,7 +28,7 @@ export const SHARED_CONSTANTS: readonly SharedConstantDef[] = [
     max: 1,
     default: 0.3,
     step: 0.05,
-    unlockAt: 2,
+    cost: 20_000,
   },
   {
     id: 'GRAVITY',
@@ -38,7 +38,7 @@ export const SHARED_CONSTANTS: readonly SharedConstantDef[] = [
     max: 2,
     default: 1,
     step: 0.1,
-    unlockAt: 3,
+    cost: 50_000,
   },
 ];
 

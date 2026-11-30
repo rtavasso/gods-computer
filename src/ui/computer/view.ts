@@ -11,6 +11,12 @@ import {
   canRefactor,
   constantCost,
   cyclesPerOutput,
+  exposeCheck,
+  exposedConstants,
+  godConfWritten,
+  patchBayOpen,
+  sharedRead,
+  upgradeCost,
   cyclesPerSec,
   godComplexity,
   isRunning,
@@ -34,6 +40,7 @@ import {
 import { UNIVERSES, universeById } from '../../core/registry.ts';
 import { PRESET_SLOTS, type GameState } from '../../core/state.ts';
 import { REFLECT_AT, insightFor } from '../../core/meta.ts';
+import { isInstall } from '../../core/computer.ts';
 import { FIT_DEADBAND, fmtFit, partRows } from './idle-view.ts';
 
 export { FIT_DEADBAND, fmtFit };
@@ -152,7 +159,7 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
           ? `Feels the new ${changed.map((r) => r.id).join(', ')}`
           : `Reads ${live.map((r) => r.id).join(', ')}`;
     }
-    const ready = sim.constants.some((c) => {
+    const ready = exposedConstants(state, sim.id).some((c) => {
       const cs = slot.constants[c.id]!;
       return cs.level < c.maxLevel && state.computer.compute.gte(constantCost(state, c, cs.level));
     });
@@ -218,7 +225,8 @@ export interface Fader {
   shown: string;
   ticks: { at: number; label: string }[];
   locked: boolean;
-  unlockAt: number;
+  /** Why a locked fader is sealed, in a few words. */
+  sealed: string;
   bands: Band[];
 }
 
@@ -248,7 +256,7 @@ export function faders(state: GameState, build: Record<string, number>): Fader[]
       shown: fmtShared(def.id, build[def.id] ?? def.default),
       ticks: [def.max, mid, def.min].map((v) => ({ at: at(v), label: fmtShared(def.id, v) })),
       locked: !sharedUnlocked(state, def.id),
-      unlockAt: def.unlockAt,
+      sealed: !godConfWritten(state) ? 'Needs god.conf' : !sharedRead(state, def.id) ? 'Nothing reads it yet' : 'Install it',
       bands,
     };
   });
@@ -325,7 +333,7 @@ export function floppies(state: GameState, build: Record<string, number>): Flopp
 
 // ---------------------------------------------------------------- the corkboard
 
-export type CardKind = 'background' | 'refactor' | 'write' | 'fader' | 'hardware' | 'part' | 'reflect';
+export type CardKind = 'background' | 'expose' | 'refactor' | 'write' | 'hardware' | 'part' | 'reflect';
 
 export interface Card {
   key: string;
@@ -335,7 +343,7 @@ export interface Card {
   part?: string;
   /** The pin and the icon's colour. */
   color: string;
-  icon: 'clock' | 'loop' | 'quill' | 'sign' | 'chip' | 'lock' | 'gear' | 'mirror';
+  icon: 'clock' | 'loop' | 'quill' | 'sign' | 'chip' | 'lock' | 'gear' | 'mirror' | 'sheet' | 'cable';
   title: string;
   sub: string;
   /** Progress toward it, 0..1, with its words. */
@@ -412,6 +420,26 @@ export function corkboard(state: GameState, colors: (id: string) => string): Cor
         progress: { at: memTotal > 0 ? memUsed / memTotal : 0, text: `memory ${memUsed}/${memTotal}` },
       });
     }
+    // The next constant hidden in its source (D-033).
+    const ex = exposeCheck(state, sim.id);
+    if (ex.def) {
+      const left = Math.max(0, Math.ceil((ex.after - ex.ran) / 60));
+      play.push({
+        key: `x-${sim.id}`,
+        kind: 'expose',
+        universe: sim.id,
+        color,
+        icon: 'sheet',
+        title: ex.surfaced ? `Expose ${ex.def.name}` : `A constant hides in ${sim.file}`,
+        sub: ex.surfaced ? ex.def.description : `It surfaces as ${sim.name} runs, about ${left} more minute${left === 1 ? '' : 's'}, or at complexity ${format(ex.at)}`,
+        progress: ex.surfaced
+          ? { at: ex.cost.gt(0) ? Math.min(1, c.div(ex.cost).toNumber()) : 1, text: `${format(c.min(ex.cost))}/${format(ex.cost)}` }
+          : { at: ex.after > 0 ? Math.min(1, ex.ran / ex.after) : 1, text: `${fmtMinutes(ex.ran)}/${fmtMinutes(ex.after)}` },
+        action: ex.surfaced ? { label: `EXPOSE ${format(ex.cost)}`, enabled: ex.ok } : undefined,
+        badge: ex.ok ? 'READY' : undefined,
+        dim: !ex.surfaced,
+      });
+    }
     // The next version.
     const next = sim.versions[slot.version] ?? null;
     const at = refactorThreshold(state, sim.id);
@@ -441,6 +469,10 @@ export function corkboard(state: GameState, colors: (id: string) => string): Cor
     const sealed = god < needs;
     if (sealed && shownSealed) continue;
     if (sealed) shownSealed = true;
+    const mat = check.material;
+    const matSim = mat ? universeById(mat.from) : undefined;
+    const short = !sealed && mat !== null && mat.have.lt(mat.amount);
+    const matText = mat && matSim ? `${format(mat.amount)} ${matSim.outputUnit} from ${matSim.name}'s bin` : '';
     computer.push({
       key: `w-${sim.id}`,
       kind: 'write',
@@ -448,53 +480,43 @@ export function corkboard(state: GameState, colors: (id: string) => string): Cor
       color: colors(sim.id),
       icon: 'quill',
       title: sim.name,
-      sub: sealed ? `Written at complexity ${format(needs)}` : sim.tagline,
+      sub: sealed ? `Written at complexity ${format(needs)}` : mat ? `${sim.tagline}. Built from ${matText}` : sim.tagline,
       progress: sealed
         ? { at: needs > 0 ? Math.min(1, god / needs) : 1, text: `${format(god, { fraction: true })}/${format(needs)}` }
-        : { at: check.cycles.gt(0) ? Math.min(1, c.div(check.cycles).toNumber()) : 1, text: `${format(c.min(check.cycles))}/${format(check.cycles)}` },
-      action: sealed ? undefined : { label: `WRITE ${sim.file}`, enabled: check.ok },
+        : short
+          ? { at: Math.min(1, mat!.have.div(mat!.amount).toNumber()), text: `${format(mat!.have.min(mat!.amount))}/${format(mat!.amount)} ${matSim?.outputUnit ?? ''}` }
+          : { at: check.cycles.gt(0) ? Math.min(1, c.div(check.cycles).toNumber()) : 1, text: `${format(c.min(check.cycles))}/${format(check.cycles)}` },
+      action: sealed ? undefined : { label: `WRITE ${sim.file}`, enabled: check.ok, title: mat ? `${format(check.cycles)} cycles and ${matText}` : undefined },
       badge: check.ok ? 'READY' : undefined,
       dim: sealed,
+      note: short ? (patchBayOpen(state) ? `Bin ${matSim?.name ?? 'it'} in the patch bay to collect them` : 'Bins open with mkdir /bin') : undefined,
     });
   }
 
-  // Faders still sealed.
-  const written = writtenCount(state);
-  for (const def of SHARED_CONSTANTS) {
-    if (sharedUnlocked(state, def.id)) continue;
-    computer.push({
-      key: `f-${def.id}`,
-      kind: 'fader',
-      color: '#8c7656',
-      icon: 'lock',
-      title: `The ${def.name} fader`,
-      sub: `Unlocks once ${def.unlockAt} programs are written`,
-      progress: { at: Math.min(1, written / def.unlockAt), text: `${written}/${def.unlockAt}` },
-      dim: true,
-    });
-  }
-
-  // Hardware.
+  // Hardware, and the next installs: each shows once the step before it is done (D-033).
   for (const u of visibleUpgrades(state)) {
     const level = upgradeLevel(state, u.id);
+    const install = isInstall(u);
+    if (install && level > 0) continue;
     const maxed = level >= u.maxLevel;
-    const cost = u.cost(level);
+    const cost = upgradeCost(state, u, level);
     const can = !maxed && c.gte(cost);
     computer.push({
       key: `hw-${u.id}`,
       kind: 'hardware',
       upgrade: u.id,
       color: '#4cc3e0',
-      icon: 'chip',
-      title: `${u.name}  lv ${level}`,
-      sub: maxed ? `${u.effect(level)}` : `${u.effect(level)} → ${u.effect(level + 1)}`,
-      action: { label: maxed ? 'MAX' : `UPGRADE ${format(cost)}`, enabled: can },
+      icon: install ? (u.id.startsWith('fader:') ? 'sign' : u.id === 'bin' || u.id === 'shell' ? 'cable' : 'chip') : 'chip',
+      title: install ? u.name : `${u.name}  lv ${level}`,
+      sub: install ? u.description : maxed ? `${u.effect(level)}` : `${u.effect(level)} → ${u.effect(level + 1)}`,
+      action: { label: maxed ? 'MAX' : `${install ? 'INSTALL' : 'UPGRADE'} ${format(cost)}`, enabled: can },
       badge: can ? 'READY' : undefined,
+      note: install && state.meta.known.includes(`install:${u.id}`) ? 'Bought in an earlier run: half price' : undefined,
     });
   }
 
-  // Reflection: once there is a second universe, how close God is.
-  if (written >= 2 || state.counters.reflections > 0) {
+  // Reflection: once God is halfway there, how close he is.
+  if (godComplexity(state) >= REFLECT_AT / 2 || state.counters.reflections > 0) {
     const god = godComplexity(state);
     const can = canReflect(state);
     computer.push({
@@ -528,6 +550,12 @@ export function corkboard(state: GameState, colors: (id: string) => string): Cor
 
   const ready = [...play, ...parts, ...computer].filter((x) => x.badge === 'READY').length;
   return { play, parts, computer, ready };
+}
+
+/** Seconds as m:ss, for how long a universe has run. */
+function fmtMinutes(seconds: number): string {
+  const t = Math.floor(Math.max(0, seconds));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }
 
 /** Cycles a second, for the readout under the cycles wheels. */

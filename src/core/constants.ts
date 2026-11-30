@@ -39,8 +39,11 @@ export interface SharedConstantDef {
   max: number;
   default: number;
   step: number;
-  /** Editable once this many universes have been written. */
-  unlockAt: number;
+  /**
+   * Cycles to put its fader into /etc/god.conf (an install, D-033). Until
+   * then every universe reads the default.
+   */
+  cost: number;
   display?(value: number): string;
 }
 

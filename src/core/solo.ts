@@ -75,6 +75,8 @@ export class Solo<S = unknown, A = unknown> {
       unlocked: true,
       version,
       constants,
+      exposed: sim.constants.length,
+      ran: 0,
       background: false,
       resident: false,
       refactors: 0,

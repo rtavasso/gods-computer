@@ -1,6 +1,6 @@
 <script lang="ts">
   import { format } from '../core/bignum.ts';
-  import { upgradeLevel, visibleUpgrades } from '../core/engine.ts';
+  import { upgradeCost, upgradeLevel, visibleUpgrades } from '../core/engine.ts';
   import type { Game } from './game.svelte.ts';
 
   let { game }: { game: Game } = $props();
@@ -10,7 +10,7 @@
     const s = game.state;
     return visibleUpgrades(s).map((u) => {
       const level = upgradeLevel(s, u.id);
-      const cost = u.cost(level);
+      const cost = upgradeCost(s, u, level);
       const maxed = level >= u.maxLevel;
       return {
         id: u.id,

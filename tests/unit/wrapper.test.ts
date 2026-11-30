@@ -34,7 +34,7 @@ import { fromSaveFile, SAVE_SCHEMA, stateHash } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { helloWorld, PRINTF_CHARS } from '../../src/universes/hello-world/sim.ts';
 import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
-import { hello, startedGame, typeKeys } from '../helpers.ts';
+import { earnAll, hello, startedGame, typeKeys } from '../helpers.ts';
 
 const HW = 'hello-world';
 // A test universe stands in for a second game, so this file never depends on one.
@@ -50,7 +50,7 @@ function withComplexity(c: number, seed = 1): GameState {
 }
 
 function twoUniverses(seed = 1): GameState {
-  const s = withComplexity(10, seed);
+  const s = earnAll(withComplexity(10, seed));
   s.computer.compute = new Decimal(1e12);
   const r = dispatch(s, { type: 'write', universe: NL });
   if (!r.ok) throw new Error(r.reason);
@@ -122,9 +122,14 @@ describe('memory', () => {
 });
 
 describe('the build: shared constants (brief: Shared constants)', () => {
-  it('stays locked until a second universe is written', () => {
+  it('stays locked until god.conf and the constant’s fader are installed (D-033)', () => {
     const s = startedGame();
     expect(dispatch(s, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(false);
+    s.computer.upgrades.godconf = 1;
+    expect(dispatch(s, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(false);
+    s.computer.upgrades['fader:TIME'] = 1;
+    s.computer.compute = new Decimal(1e6);
+    expect(dispatch(s, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(true);
     const t = twoUniverses();
     expect(dispatch(t, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(true);
     expect(t.shared.TIME).toBe(1);
@@ -136,7 +141,8 @@ describe('the build: shared constants (brief: Shared constants)', () => {
     expect(s.shared.TIME).toBe(2);
     expect(s.shared.ENTROPY).toBe(0.35);
     expect(dispatch(s, { type: 'setBuild', values: { TIME: 2 } }).ok).toBe(false);
-    expect(dispatch(s, { type: 'setBuild', values: { GRAVITY: 1.5 } }).ok).toBe(false); // needs a third universe
+    s.computer.upgrades['fader:GRAVITY'] = 0;
+    expect(dispatch(s, { type: 'setBuild', values: { GRAVITY: 1.5 } }).ok).toBe(false); // its fader isn't installed
   });
 
   it('a respec costs cycles, by how far the build moves and what the computer earns (D-027)', () => {
@@ -221,7 +227,7 @@ describe('the build: shared constants (brief: Shared constants)', () => {
 describe('pipes and interference (brief: How universes connect)', () => {
   function piped(): GameState {
     const s = twoUniverses();
-    dispatch(s, { type: 'buyUpgrade', id: 'shell' });
+    s.computer.upgrades.shell = 1;
     s.parts.ram = 1;
     dispatch(s, { type: 'buyBackground', universe: HW });
     dispatch(s, { type: 'buyBackground', universe: NL });
@@ -235,7 +241,7 @@ describe('pipes and interference (brief: How universes connect)', () => {
   it('need /bin/sh, and refuse self-pipes, loops and a second stdin', () => {
     const s = twoUniverses();
     expect(dispatch(s, { type: 'pipe', from: HW, to: NL }).reason).toMatch(/bin\/sh/);
-    dispatch(s, { type: 'buyUpgrade', id: 'shell' });
+    s.computer.upgrades.shell = 1;
     expect(dispatch(s, { type: 'pipe', from: HW, to: HW }).ok).toBe(false);
     expect(dispatch(s, { type: 'pipe', from: HW, to: NL }).ok).toBe(true);
     expect(dispatch(s, { type: 'pipe', from: NL, to: HW }).reason).toMatch(/loop/);
@@ -361,7 +367,7 @@ describe('Reflection: God starts over, wiser', () => {
   it('needs complexity, pays insight, resets the run and moves the ideals', () => {
     const s = twoUniverses(5);
     expect(dispatch(s, { type: 'reflect' }).ok).toBe(false);
-    s.universes[HW]!.peak = 200;
+    s.universes[HW]!.peak = REFLECT_AT;
     s.universes[NL]!.peak = 100;
     const insight = insightFor(godComplexity(s));
     expect(insight).toBeGreaterThan(0);
@@ -372,7 +378,7 @@ describe('Reflection: God starts over, wiser', () => {
     expect(s.universes[HW]!.unlocked).toBe(false);
     expect(s.computer.compute.toNumber()).toBe(0);
     expect(godComplexity(s)).toBe(0);
-    expect(s.meta.bestComplexity).toBeGreaterThanOrEqual(300);
+    expect(s.meta.bestComplexity).toBeGreaterThanOrEqual(REFLECT_AT + 100);
   });
 
   it('meta-constants survive and change the next run', () => {
@@ -424,7 +430,7 @@ describe('save schemas', () => {
         counters: { refactors: {}, reflections: 0 },
       },
     };
-    expect(SAVE_SCHEMA).toBe(3);
+    expect(SAVE_SCHEMA).toBe(4);
     const { state } = fromSaveFile(v1);
     const slot = state.universes[HW]!;
     expect(slot.background).toBe(true);

@@ -19,6 +19,10 @@ export interface UniverseSlot {
   /** Refactor version in use. */
   version: number;
   constants: Record<string, ConstantSlot>;
+  /** How many of its local constants are exposed, in declaration order (D-033); the rest are hidden in its source. */
+  exposed: number;
+  /** Seconds it has run since it was written this run, open or in the background (surfaces its constants). */
+  ran: number;
   /** Earned upgrade: may keep running when not open, and offline. */
   background: boolean;
   /** Kept in memory: with `background`, it runs when not open. */
@@ -78,6 +82,8 @@ export interface MetaState {
   levels: Record<string, number>;
   /** Highest complexity God has ever reached. */
   bestComplexity: number;
+  /** Installs and constants bought in an earlier run (progression.ts keys): they come back cheaper. */
+  known: string[];
 }
 
 export interface GameState {

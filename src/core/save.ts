@@ -15,7 +15,7 @@ import { LOG_CAP, type GameState, type LogEntry, type Pipe } from './state.ts';
 import type { Json } from './universe.ts';
 
 export const SAVE_FORMAT = 'gods-computer-save';
-export const SAVE_SCHEMA = 3;
+export const SAVE_SCHEMA = 4;
 const EXPORT_PREFIX = 'GC1:';
 
 export interface SaveFile {
@@ -56,6 +56,29 @@ export const MIGRATIONS: Record<number, (game: any) => any> = {
     delete upgrades.ram;
     return { ...g, computer: { ...computer, upgrades }, parts: typeof ram === 'number' ? { ram } : {}, materials: {}, bins: [] };
   },
+  // 3 → 4 (2026-11-30): earned progression (D-033). What used to come free
+  // with the second and third universe is now an install; a save keeps what
+  // it had: /bin, the workbench and god.conf with two universes written,
+  // each fader a written universe read when it opened, and every constant
+  // of a written universe exposed.
+  3: (game) => {
+    const g = isObj(game) ? { ...game } : {};
+    const computer = isObj(g.computer) ? { ...g.computer } : {};
+    const upgrades: Record<string, unknown> = isObj(computer.upgrades) ? { ...computer.upgrades } : {};
+    const universes = isObj(g.universes) ? { ...g.universes } : {};
+    const written = UNIVERSES.filter((sim) => isObj(universes[sim.id]) && (universes[sim.id] as Record<string, unknown>).unlocked === true);
+    if (written.length >= 2) {
+      upgrades.bin = 1;
+      upgrades.workbench = 1;
+      upgrades.godconf = 1;
+      for (const [id, opensAt] of [['TIME', 2], ['ENTROPY', 2], ['GRAVITY', 3]] as const) {
+        if (written.length >= opensAt && written.some((sim) => sim.sharedEffects?.[id])) upgrades[`fader:${id}`] = 1;
+      }
+    }
+    for (const sim of written) universes[sim.id] = { ...(universes[sim.id] as Record<string, unknown>), exposed: sim.constants.length };
+    const meta = isObj(g.meta) ? { ...g.meta, known: [] } : { known: [] };
+    return { ...g, computer: { ...computer, upgrades }, universes, meta };
+  },
 };
 
 export function toSaveFile(state: GameState, savedAt: number): SaveFile {
@@ -66,6 +89,8 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
     universes[sim.id] = {
       unlocked: slot.unlocked,
       version: slot.version,
+      exposed: slot.exposed,
+      ran: slot.ran,
       constants: Object.fromEntries(
         Object.entries(slot.constants).map(([k, c]) => [k, { level: c.level, setting: c.setting }]),
       ),
@@ -113,6 +138,7 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
         insightTotal: state.meta.insightTotal,
         levels: { ...state.meta.levels },
         bestComplexity: state.meta.bestComplexity,
+        known: [...state.meta.known],
       },
     },
   };
@@ -151,6 +177,8 @@ function loadGame(g: Record<string, unknown>): GameState {
     if (!isObj(saved) || !slot) continue;
     slot.unlocked = saved.unlocked === true;
     slot.version = Math.max(1, Math.min(sim.versions.length, level(saved.version) || 1));
+    slot.exposed = Math.max(1, Math.min(sim.constants.length, level(saved.exposed) || 1));
+    slot.ran = nonNegNum(saved.ran);
     if (isObj(saved.constants)) {
       for (const def of sim.constants) {
         const c = saved.constants[def.id];
@@ -233,6 +261,9 @@ function loadGame(g: Record<string, unknown>): GameState {
   state.meta.insight = nonNegNum(meta.insight);
   state.meta.insightTotal = Math.max(state.meta.insight, nonNegNum(meta.insightTotal));
   state.meta.bestComplexity = nonNegNum(meta.bestComplexity);
+  if (Array.isArray(meta.known)) {
+    state.meta.known = [...new Set(meta.known.filter((x): x is string => typeof x === 'string' && x.length < 96))].sort().slice(0, 256);
+  }
   if (isObj(meta.levels)) {
     for (const def of META_CONSTANTS) {
       const l = Math.min(def.maxLevel, level(meta.levels[def.id]));

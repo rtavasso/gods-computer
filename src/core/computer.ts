@@ -7,12 +7,17 @@
 // All numbers here are provisional; balance/targets.json holds the pacing they
 // are tuned against (run `npm run balance`).
 import { Decimal } from './bignum.ts';
+import { SHARED_CONSTANTS } from './build.ts';
 import { geometricCost } from './constants.ts';
 
 /** What an upgrade can see to decide whether to show itself. */
 export interface ComputerView {
   /** Universes written so far. */
   written: number;
+  /** An upgrade's or install's level now. */
+  level(id: string): number;
+  /** Does a written universe read this shared constant? */
+  reads(shared: string): boolean;
 }
 
 export interface ComputerUpgradeDef {
@@ -24,12 +29,40 @@ export interface ComputerUpgradeDef {
   maxLevel: number;
   /** Human-readable effect at a level, e.g. "+3 cycles/s". */
   effect(level: number): string;
-  /** Hidden until it can matter. */
+  /**
+   * Hidden until it can matter: each install shows once the step before it
+   * is done (D-033), so the computer grows a piece at a time.
+   */
   visible?(view: ComputerView): boolean;
 }
 
 export const CPU_BASE = 1;
 
+/** An install's id for a shared constant's fader in god.conf. */
+export function faderId(shared: string): string {
+  return `fader:${shared}`;
+}
+
+/** A one-time install, bought once (maxLevel 1). */
+function install(def: Omit<ComputerUpgradeDef, 'cost' | 'maxLevel' | 'effect'> & { price: number; on: string; off: string }): ComputerUpgradeDef {
+  const { price, on, off, ...rest } = def;
+  return { ...rest, cost: () => new Decimal(price), maxLevel: 1, effect: (level) => (level > 0 ? on : off) };
+}
+
+/**
+ * Everything the computer can buy with cycles: two dials that climb (the CPU
+ * and the compiler) and a chain of installs, each shown once the one before
+ * it is bought (D-033: "You have to earn unlocks and subsystems"). The
+ * order, by what each needs:
+ *
+ *   CPU ─ (hello.c) ─ compiler
+ *   (a second universe) ─ /bin ─ the workbench (parts)
+ *                       │      └ (a third universe) ─ /bin/sh (pipes)
+ *                       └ god.conf ─ a fader for each shared constant a
+ *                                    written universe reads ─ the profiler
+ *
+ * PROVISIONAL prices, tuned by `npm run whole-run`.
+ */
 export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
   {
     id: 'cpu',
@@ -46,26 +79,70 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     cost: geometricCost(60, 2),
     maxLevel: 200,
     effect: (level) => `×${format1(compileMult(level))} cycles from output`,
+    visible: (v) => v.written >= 1,
   },
-  {
+  install({
+    id: 'bin',
+    name: 'mkdir /bin',
+    description: 'A patch bay: send a universe’s stdout to a bin, where it piles up as material instead of compiling into cycles.',
+    price: 3_000,
+    on: 'bins open',
+    off: 'no bins',
+    visible: (v) => v.written >= 2,
+  }),
+  install({
+    id: 'workbench',
+    name: 'Open the case',
+    description: 'A workbench: build parts for the computer from the material in the bins.',
+    price: 8_000,
+    on: 'parts can be built',
+    off: 'case closed',
+    visible: (v) => v.level('bin') > 0,
+  }),
+  install({
+    id: 'godconf',
+    name: 'Write /etc/god.conf',
+    description: 'One config every universe reads. Each of its faders is installed on its own.',
+    price: 5_000,
+    on: 'god.conf written',
+    off: 'no god.conf',
+    visible: (v) => v.written >= 2,
+  }),
+  ...SHARED_CONSTANTS.map((def) =>
+    install({
+      id: faderId(def.id),
+      name: `The ${def.name} fader`,
+      description: `Puts ${def.name} in god.conf, for you to set. ${def.description}`,
+      price: def.cost,
+      on: `${def.name} is yours to set`,
+      off: `${def.name} fixed at its default`,
+      visible: (v) => v.level('godconf') > 0 && v.reads(def.id),
+    }),
+  ),
+  install({
     id: 'profiler',
     name: 'Install a profiler',
     description: 'Shows how each universe responds to every setting of the build.',
-    cost: () => new Decimal(60_000),
-    maxLevel: 1,
-    effect: (level) => (level > 0 ? 'curves shown' : 'curves hidden'),
-    visible: (v) => v.written >= 2,
-  },
-  {
+    price: 60_000,
+    on: 'curves shown',
+    off: 'curves hidden',
+    visible: (v) => v.level('godconf') > 0,
+  }),
+  install({
     id: 'shell',
     name: 'Install /bin/sh',
     description: 'Pipes: send one universe’s stdout into another universe as its stdin.',
-    cost: () => new Decimal(120_000),
-    maxLevel: 1,
-    effect: (level) => (level > 0 ? 'pipes enabled' : 'no pipes'),
-    visible: (v) => v.written >= 2,
-  },
+    price: 120_000,
+    on: 'pipes enabled',
+    off: 'no pipes',
+    visible: (v) => v.level('bin') > 0 && v.written >= 3,
+  }),
 ];
+
+/** Is this a one-time install (as opposed to a dial that climbs)? */
+export function isInstall(def: ComputerUpgradeDef): boolean {
+  return def.maxLevel === 1;
+}
 
 export function cpuRate(level: number): number {
   return CPU_BASE + level;

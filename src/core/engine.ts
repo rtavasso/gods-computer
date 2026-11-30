@@ -13,10 +13,11 @@
 //  6. Each universe's best complexity is recorded: God's complexity (D-013).
 import { Decimal, clampNonNegative, format } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
-import { COMPUTER_UPGRADES, OFFLINE_CAP_SECONDS, RECOMPILE_SECONDS, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP, compileMult, cpuRate, type ComputerUpgradeDef } from './computer.ts';
+import { COMPUTER_UPGRADES, OFFLINE_CAP_SECONDS, faderId, isInstall, RECOMPILE_SECONDS, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP, compileMult, cpuRate, type ComputerUpgradeDef } from './computer.ts';
 import { PARTS, awayHours, backgroundMult, busMult, clockMult, coolingMult, memoryFrom, partById, pipeSlots, toolchainMult, type PartDef } from './parts.ts';
 import { clampShared, isStable, pastEdge, type LocalConstantDef, type SharedEffect } from './constants.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, insightFor, refactorMult, thinkingMult } from './meta.ts';
+import { REMEMBERED, WRITE_MATERIAL, exposeAfter, exposeAt, exposeBaseCost, knownConstant, knownInstall } from './progression.ts';
 import { UNIVERSES, universeById } from './registry.ts';
 import { createRng, deriveSeed, nextFloat, nextU32 } from './rng.ts';
 import { LOG_CAP, PRESET_SLOTS, type GameState, type Pipe, type Route, type UniverseSlot } from './state.ts';
@@ -52,6 +53,8 @@ function freshSlot(sim: UniverseSim, seed: number, label: string): UniverseSlot 
     unlocked: false,
     version: 1,
     constants,
+    exposed: 1,
+    ran: 0,
     background: false,
     resident: false,
     refactors: 0,
@@ -97,7 +100,7 @@ export function newGame(seed = 1): GameState {
     log: [{ t: 0, kind: 'system', text: 'God’s Computer booted. Nothing is running yet.' }],
     commits: 0,
     counters: { refactors: {}, reflections: 0 },
-    meta: { insight: 0, insightTotal: 0, levels: {}, bestComplexity: 0 },
+    meta: { insight: 0, insightTotal: 0, levels: {}, bestComplexity: 0, known: [] },
   };
 }
 
@@ -116,10 +119,21 @@ export function writtenCount(state: GameState): number {
   return Object.values(state.universes).filter((s) => s.unlocked).length;
 }
 
-/** Computer upgrades the player can see now (some wait until a second universe exists). */
+/** Does a written universe read this shared constant? */
+export function sharedRead(state: GameState, id: string): boolean {
+  return UNIVERSES.some((sim) => state.universes[sim.id]?.unlocked && sharedEffectsOf(sim)[id] !== undefined);
+}
+
+/** Computer upgrades and installs the player can see now: each shows once the step before it is done (D-033). */
 export function visibleUpgrades(state: GameState): readonly ComputerUpgradeDef[] {
-  const view = { written: writtenCount(state) };
-  return COMPUTER_UPGRADES.filter((u) => u.visible?.(view) ?? true);
+  const view = { written: writtenCount(state), level: (id: string) => upgradeLevel(state, id), reads: (id: string) => sharedRead(state, id) };
+  return COMPUTER_UPGRADES.filter((u) => upgradeLevel(state, u.id) > 0 || (u.visible?.(view) ?? true));
+}
+
+/** What an upgrade's next level costs: an install God bought in an earlier run comes back cheaper. */
+export function upgradeCost(state: GameState, def: ComputerUpgradeDef, level: number = upgradeLevel(state, def.id)): Decimal {
+  const base = def.cost(level);
+  return isInstall(def) && state.meta.known.includes(knownInstall(def.id)) ? base.mul(REMEMBERED).ceil() : base;
 }
 
 export function partLevel(state: GameState, id: string): number {
@@ -189,9 +203,14 @@ export function constantValues(state: GameState, universeId: string): Record<str
   return out;
 }
 
+/** Is god.conf written, so the build can be set at all? */
+export function godConfWritten(state: GameState): boolean {
+  return upgradeLevel(state, 'godconf') > 0;
+}
+
+/** Is a shared constant's fader installed in god.conf (D-033)? */
 export function sharedUnlocked(state: GameState, id: string): boolean {
-  const def = SHARED_CONSTANTS.find((s) => s.id === id);
-  return !!def && writtenCount(state) >= def.unlockAt;
+  return godConfWritten(state) && upgradeLevel(state, faderId(id)) > 0;
 }
 
 export function profilerInstalled(state: GameState): boolean {
@@ -207,9 +226,14 @@ export function pipeLimit(state: GameState): number {
   return pipeSlots(partLevel(state, 'bus'));
 }
 
-/** The patch bay opens with the second universe (D-032 §1). */
+/** The patch bay opens with /bin, an install (D-032 §1, D-033). */
 export function patchBayOpen(state: GameState): boolean {
-  return writtenCount(state) >= 2;
+  return upgradeLevel(state, 'bin') > 0;
+}
+
+/** Parts can be built once the case is open, an install (D-033). */
+export function workbenchOpen(state: GameState): boolean {
+  return upgradeLevel(state, 'workbench') > 0;
 }
 
 /** Where a universe's stdout goes: a pipe, the bin, or the compiler. */
@@ -567,6 +591,7 @@ export function step(state: GameState, dt: number): void {
       return [{ sim, slot, mult: outputMult(state, slot), ctx: contextFor(state, slot), health }];
     });
     for (const { sim, slot, mult, ctx } of plan) {
+      slot.ran += runDt;
       const output = simulateUniverse(sim, slot, runDt, ctx).mul(mult);
       if (output.gt(0)) slot.totalOutput = slot.totalOutput.add(output);
       deliver(state, sim, output, false);
@@ -629,6 +654,8 @@ export interface WriteCheck {
   ok: boolean;
   cycles: Decimal;
   complexity: number;
+  /** Material it takes from an older universe's bin, if any (D-033). */
+  material: { from: string; amount: Decimal; have: Decimal } | null;
   /** What's missing, in words, if anything. */
   missing: string | null;
 }
@@ -637,12 +664,74 @@ export function writeCheck(state: GameState, id: string): WriteCheck {
   const sim = universeById(id);
   const cycles = new Decimal(sim?.unlock.cycles ?? Infinity);
   const complexity = sim?.unlock.complexity ?? Infinity;
+  const need = WRITE_MATERIAL[id];
+  const material = need ? { from: need.from, amount: new Decimal(need.amount), have: materialOf(state, need.from) } : null;
+  const fromSim = need ? universeById(need.from) : undefined;
   let missing: string | null = null;
   if (!sim) missing = 'unknown universe';
   else if (state.universes[id]?.unlocked) missing = 'already written';
   else if (godComplexity(state) < complexity) missing = `needs complexity ${complexity}`;
+  else if (material && !state.universes[material.from]?.unlocked) missing = `needs ${fromSim?.name ?? material.from} written first`;
+  else if (material && material.have.lt(material.amount)) missing = `needs ${format(material.amount)} ${fromSim?.outputUnit ?? ''} from ${fromSim?.name ?? material.from}'s bin`.replace('  ', ' ');
   else if (state.computer.compute.lt(cycles)) missing = 'not enough cycles';
-  return { ok: missing === null, cycles, complexity, missing };
+  return { ok: missing === null, cycles, complexity, material, missing };
+}
+
+// ---------------------------------------------------------------- constants, exposed as a universe grows (D-033)
+
+/** A universe's local constants God can reach now (the rest are hidden in its source). */
+export function exposedConstants(state: GameState, id: string): readonly LocalConstantDef[] {
+  const sim = universeById(id);
+  const slot = state.universes[id];
+  if (!sim || !slot?.unlocked) return [];
+  return sim.constants.slice(0, Math.max(1, slot.exposed));
+}
+
+export function isExposed(state: GameState, id: string, constant: string): boolean {
+  return exposedConstants(state, id).some((c) => c.id === constant);
+}
+
+export interface ExposeCheck {
+  ok: boolean;
+  /** The next hidden constant, or null when all are exposed. */
+  def: LocalConstantDef | null;
+  /** Has it surfaced: run long enough, or grown enough? */
+  surfaced: boolean;
+  /** Seconds of running it surfaces after, and seconds run so far. */
+  after: number;
+  ran: number;
+  /** Or the universe's complexity it surfaces at, and its complexity now. */
+  at: number;
+  have: number;
+  cost: Decimal;
+  missing: string | null;
+}
+
+/** The next constant hidden in a universe's source, and whether it can be exposed now. */
+export function exposeCheck(state: GameState, id: string): ExposeCheck {
+  const sim = universeById(id);
+  const slot = state.universes[id];
+  const none: ExposeCheck = { ok: false, def: null, surfaced: false, after: 0, ran: 0, at: 0, have: 0, cost: new Decimal(0), missing: 'nothing to expose' };
+  if (!sim || !slot?.unlocked) return { ...none, missing: 'not written yet' };
+  const index = Math.max(1, slot.exposed);
+  const def = sim.constants[index] ?? null;
+  if (!def) return none;
+  const at = exposeAt(tierPoints(sim), index, sim.constants.length);
+  const after = exposeAfter(sim.tier, index);
+  const have = slot.peak;
+  const surfaced = slot.ran >= after || have >= at;
+  const base = exposeBaseCost(def);
+  const cost = state.meta.known.includes(knownConstant(sim.id, def.id)) ? base.mul(REMEMBERED).ceil() : base;
+  let missing: string | null = null;
+  if (!surfaced) missing = `${sim.name} must run longer, or reach complexity ${at}`;
+  else if (state.computer.compute.lt(cost)) missing = 'not enough cycles';
+  return { ok: missing === null, def, surfaced, after, ran: slot.ran, at, have, cost, missing };
+}
+
+/** God's complexity from a fully grown universe of this one's tier. */
+export function tierPoints(sim: UniverseSim): number {
+  const tier = Math.max(0, Math.min(COMPLEXITY_POINTS.length - 1, Math.floor(sim.tier) || 0));
+  return COMPLEXITY_POINTS[tier]!;
 }
 
 /** Complexity a universe must reach before God can refactor it again. */
@@ -698,8 +787,7 @@ export function partCap(state: GameState, def: PartDef): number {
   const sim = universeById(def.universe);
   const slot = state.universes[def.universe];
   if (!sim || !slot?.unlocked) return 0;
-  const tier = Math.max(0, Math.min(COMPLEXITY_POINTS.length - 1, Math.floor(sim.tier) || 0));
-  const share = Math.min(1, slot.peak / COMPLEXITY_POINTS[tier]!);
+  const share = Math.min(1, slot.peak / tierPoints(sim));
   return Math.min(def.maxLevel, 1 + Math.floor((def.maxLevel - 1) * share + 1e-9));
 }
 
@@ -708,8 +796,9 @@ export function partCost(state: GameState, def: PartDef, level: number): { cycle
   return { cycles: def.cost(level), material: def.material(level) };
 }
 
-/** The parts the player can see: those whose universe is written. */
+/** The parts the player can see: once the case is open, those whose universe is written. */
 export function visibleParts(state: GameState): readonly PartDef[] {
+  if (!workbenchOpen(state)) return [];
   return PARTS.filter((p) => state.universes[p.universe]?.unlocked);
 }
 
@@ -725,6 +814,8 @@ export type Action =
   | { type: 'focus'; universe: string | null }
   | { type: 'buyUpgrade'; id: string }
   | { type: 'buyConstant'; universe: string; constant: string }
+  /** Expose the next constant hidden in a universe's source (D-033). */
+  | { type: 'expose'; universe: string }
   | { type: 'setConstant'; universe: string; constant: string; setting: number }
   | { type: 'buyBackground'; universe: string }
   | { type: 'setResident'; universe: string; on: boolean }
@@ -794,6 +885,7 @@ function apply(state: GameState, action: Action): ActResult {
       const check = writeCheck(state, sim.id);
       if (!check.ok) return { ok: false, reason: check.missing ?? 'cannot write' };
       spend(state, check.cycles);
+      if (check.material) state.materials[check.material.from] = clampNonNegative(materialOf(state, check.material.from).sub(check.material.amount));
       slot.unlocked = true;
       // BLUEPRINTS: the universe's part comes already built to that level.
       const blueprints = metaLevel(state, 'BLUEPRINTS');
@@ -801,10 +893,7 @@ function apply(state: GameState, action: Action): ActResult {
         if (def.universe === sim.id && partLevel(state, def.id) < blueprints) state.parts[def.id] = Math.min(def.maxLevel, blueprints);
       }
       setFocus(state, sim.id);
-      commit(state, `add ${sim.file}: ${sim.tagline.toLowerCase()}`);
-      for (const def of SHARED_CONSTANTS) {
-        if (writtenCount(state) === def.unlockAt) log(state, `/etc/god.conf: ${def.name} is now yours to set. Every universe reads it.`, 'system');
-      }
+      commit(state, `add ${sim.file}: ${sim.tagline.toLowerCase()}${check.material ? `  (built from ${format(check.material.amount)} of ${universeById(check.material.from)?.name ?? check.material.from}'s ${universeById(check.material.from)?.outputUnit ?? 'material'})` : ''}`);
       return { ok: true };
     }
     case 'focus': {
@@ -828,9 +917,9 @@ function apply(state: GameState, action: Action): ActResult {
       if (!visibleUpgrades(state).includes(def)) return { ok: false, reason: 'not available yet' };
       const level = upgradeLevel(state, def.id);
       if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
-      if (!spend(state, def.cost(level))) return { ok: false, reason: 'not enough cycles' };
+      if (!spend(state, upgradeCost(state, def, level))) return { ok: false, reason: 'not enough cycles' };
       state.computer.upgrades[def.id] = level + 1;
-      commit(state, `${def.name.toLowerCase()}${def.maxLevel > 1 ? `: level ${level + 1}` : ''}`);
+      commit(state, isInstall(def) ? `${def.name}  (${def.effect(1)})` : `${def.name.toLowerCase()}: level ${level + 1}`);
       return { ok: true };
     }
     case 'buyConstant': {
@@ -840,6 +929,7 @@ function apply(state: GameState, action: Action): ActResult {
       const cslot = slot?.constants[action.constant];
       if (!sim || !slot || !def || !cslot) return { ok: false, reason: 'unknown constant' };
       if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
+      if (!isExposed(state, sim.id, def.id)) return { ok: false, reason: 'still hidden in its source' };
       if (cslot.level >= def.maxLevel) return { ok: false, reason: 'max level' };
       if (!spend(state, constantCost(state, def, cslot.level))) return { ok: false, reason: 'not enough cycles' };
       const before = def.value(effectiveLevel(state, sim.id, def));
@@ -848,6 +938,17 @@ function apply(state: GameState, action: Action): ActResult {
       const after = def.value(effectiveLevel(state, sim.id, def));
       commit(state, `${sim.file}: ${def.name} ${fmtConst(before)} → ${fmtConst(after)}`);
       sim.onConstantChange?.(slot.state, def.id, after, contextFor(state, slot));
+      return { ok: true };
+    }
+    case 'expose': {
+      const sim = universeById(action.universe);
+      const slot = state.universes[action.universe];
+      if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
+      const check = exposeCheck(state, sim.id);
+      if (!check.ok || !check.def) return { ok: false, reason: check.missing ?? 'cannot expose' };
+      spend(state, check.cost);
+      slot.exposed = Math.max(1, slot.exposed) + 1;
+      commit(state, `${sim.file}: expose ${check.def.name} in the config  (${check.def.description.replace(/\.$/, '').toLowerCase()})`);
       return { ok: true };
     }
     case 'setConstant': {
@@ -920,6 +1021,7 @@ function apply(state: GameState, action: Action): ActResult {
       const port = action.port ?? pipeInto(state, action.to)?.port ?? b.constants[0]?.id;
       const def = b.constants.find((c) => c.id === port);
       if (!def) return { ok: false, reason: `${b.name} has no constant ${port ?? ''}`.trim() };
+      if (!isExposed(state, b.id, def.id)) return { ok: false, reason: `${def.name} is still hidden in ${b.file}` };
       const old = pipeFrom(state, action.from);
       if (old?.to === action.to && old.port === def.id) return { ok: false, reason: 'unchanged' };
       unpipe(state, action.from);
@@ -942,7 +1044,7 @@ function apply(state: GameState, action: Action): ActResult {
       const slot = state.universes[action.universe];
       if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
       if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
-      if (!patchBayOpen(state)) return { ok: false, reason: 'the patch bay opens with the second universe' };
+      if (!patchBayOpen(state)) return { ok: false, reason: 'install mkdir /bin first' };
       if (routeOf(state, sim.id) === action.to) return { ok: false, reason: 'unchanged' };
       unpipe(state, sim.id);
       state.bins = state.bins.filter((id) => id !== sim.id);
@@ -960,6 +1062,7 @@ function apply(state: GameState, action: Action): ActResult {
       const def = partById(action.id);
       if (!def) return { ok: false, reason: 'unknown part' };
       const sim = universeById(def.universe);
+      if (!workbenchOpen(state)) return { ok: false, reason: 'open the case first' };
       if (!sim || !state.universes[def.universe]?.unlocked) return { ok: false, reason: `write ${sim?.file ?? def.universe} first` };
       const level = partLevel(state, def.id);
       if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
@@ -1046,6 +1149,11 @@ function reflect(state: GameState): void {
   state.meta.bestComplexity = Math.max(state.meta.bestComplexity, complexity);
   state.counters.reflections += 1;
   const n = state.counters.reflections;
+  // God remembers what he built: installs and exposed constants come back cheaper (D-033).
+  const known = new Set(state.meta.known);
+  for (const def of COMPUTER_UPGRADES) if (isInstall(def) && upgradeLevel(state, def.id) > 0) known.add(knownInstall(def.id));
+  for (const sim of UNIVERSES) for (const def of exposedConstants(state, sim.id).slice(1)) known.add(knownConstant(sim.id, def.id));
+  state.meta.known = [...known].sort();
   for (const sim of UNIVERSES) state.universes[sim.id] = freshSlot(sim, state.seed, `${sim.id}#${n}`);
   state.computer = { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades: freshUpgrades() };
   if (metaLevel(state, 'FORESIGHT') > 0) state.computer.upgrades.profiler = 1;
@@ -1076,6 +1184,8 @@ export function parseAction(raw: unknown): Action | null {
       return a.universe === null || str(a.universe) ? { type: 'focus', universe: a.universe } : null;
     case 'buyUpgrade':
       return str(a.id) ? { type: 'buyUpgrade', id: a.id } : null;
+    case 'expose':
+      return str(a.universe) ? { type: 'expose', universe: a.universe } : null;
     case 'buyConstant':
       return str(a.universe) && str(a.constant) ? { type: 'buyConstant', universe: a.universe, constant: a.constant } : null;
     case 'setConstant':

@@ -17,6 +17,7 @@ import {
   partCap,
   partCost,
   partLevel,
+  exposedConstants,
   patchBayOpen,
   pipeFlow,
   pipeFrom,
@@ -113,7 +114,7 @@ export function patchBay(state: GameState): PatchBay {
   const open = patchBayOpen(state);
   const enabled = pipesEnabled(state);
   const note = !open
-    ? 'The patch bay opens with the second universe.'
+    ? 'The patch bay opens with mkdir /bin, an install on the corkboard.'
     : !enabled
       ? 'Every cable goes to the compiler (cycles) or the bin (material for parts). Install /bin/sh to pipe one universe into another.'
       : 'A pipe sends a universe’s stdout into another and tunes one of its constants past what you’ve bought.';
@@ -163,7 +164,7 @@ export function portOptions(state: GameState, from: string, to: string): Port[] 
   const grant = Math.floor(grantValue(state, pipeFlow(state, { from })));
   const into = pipeInto(state, to);
   const measured = profilerInstalled(state);
-  return sim.constants.map((c) => {
+  return exposedConstants(state, to).map((c) => {
     const setting = slot.constants[c.id]?.setting ?? 0;
     const level = Math.min(c.maxLevel, setting + grant);
     const show = (v: number) => (c.display ? c.display(v).trim() : fmtVal(v));
@@ -355,7 +356,7 @@ export interface Mirror {
 export function mirror(state: GameState): Mirror {
   const god = godComplexity(state);
   const gain = insightFor(god);
-  // Complexity for one more insight: 250·((g+1)/3)².
+  // Complexity for one more insight: REFLECT_AT·((g+1)/3)².
   const nextAt = Math.ceil(REFLECT_AT * ((Math.max(gain, 0) + 1) / 3) ** 2);
   return {
     god,
@@ -365,8 +366,8 @@ export function mirror(state: GameState): Mirror {
     nextAt: Number.isFinite(nextAt) ? Math.max(nextAt, REFLECT_AT) : null,
     insight: state.meta.insight,
     reflections: state.counters.reflections,
-    resets: ['cycles and hardware', 'every universe and its constants', 'parts, materials, cables and pipes', 'the build'],
-    keeps: ['God’s own constants (below)', `his best complexity (${format(Math.floor(Math.max(state.meta.bestComplexity, god)))})`, 'the log'],
+    resets: ['cycles, hardware and installs', 'every universe and its constants', 'parts, materials, cables and pipes', 'the build'],
+    keeps: ['God’s own constants (below)', 'what he installed and exposed, at half price next time', `his best complexity (${format(Math.floor(Math.max(state.meta.bestComplexity, god)))})`, 'the log'],
     meta: META_CONSTANTS.map((def) => {
       const level = metaLevel(state, def.id);
       const maxed = level >= def.maxLevel;

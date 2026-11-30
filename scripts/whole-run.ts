@@ -22,6 +22,8 @@ import {
   cyclesPerSec,
   cyclesPerSecFromCpu,
   dispatch,
+  exposeCheck,
+  exposedConstants,
   godComplexity,
   grantValue,
   newGame,
@@ -36,12 +38,16 @@ import {
   pipeLimit,
   pipeProblem,
   pipesEnabled,
+  patchBayOpen,
+  respecPlan,
+  sharedUnlocked,
   materialOf,
   memoryTotal,
   metaLevel,
   routeOf,
   stepSize,
   tuneFit,
+  upgradeCost,
   upgradeLevel,
   visibleParts,
   visibleUpgrades,
@@ -50,6 +56,8 @@ import {
 } from '../src/core/engine.ts';
 import { META_CONSTANTS, REFLECT_AT, insightFor } from '../src/core/meta.ts';
 import { backgroundMult, clockMult, type PartDef } from '../src/core/parts.ts';
+import { faderId, isInstall } from '../src/core/computer.ts';
+import { WRITE_MATERIAL } from '../src/core/progression.ts';
 import { catchUp } from '../src/core/offline.ts';
 import { UNIVERSES, universeById } from '../src/core/registry.ts';
 import { createRng } from '../src/core/rng.ts';
@@ -72,7 +80,7 @@ export interface Player {
   taps: number;
   /** How well the player plays the games: which of each game's bots plays it (BOT_BY_SKILL). */
   skill: 'casual' | 'good';
-  /** Uses the idle layer: bins for parts, pipes. */
+  /** Uses the idle layer: bins for parts (the workbench), pipes (/bin/sh). Every player bins what a write needs. */
   bins: boolean;
   pipes: boolean;
   /** Reflections before the run stops (0: never reflect). */
@@ -81,7 +89,7 @@ export interface Player {
 
 export const PLAYERS: Player[] = [
   { id: 'engaged', label: 'Engaged: always playing, uses everything', session: 1e9, away: 0, duration: 8 * 3600, taps: 4, skill: 'good', bins: true, pipes: true, reflections: 2 },
-  { id: 'no-idle-layer', label: 'Engaged, never touches bins or pipes', session: 1e9, away: 0, duration: 8 * 3600, taps: 4, skill: 'good', bins: false, pipes: false, reflections: 1 },
+  { id: 'no-idle-layer', label: 'Engaged, bins only to write games; no parts or pipes', session: 1e9, away: 0, duration: 8 * 3600, taps: 4, skill: 'good', bins: false, pipes: false, reflections: 1 },
   { id: 'evenings', label: 'Evenings: 45 min, then 3 h away', session: 2700, away: 3 * 3600, duration: 3 * 86400, taps: 3, skill: 'good', bins: true, pipes: true, reflections: 2 },
   { id: 'idle', label: 'Idle: 5 min every 2 h', session: 300, away: 7200, duration: 4 * 86400, taps: 3, skill: 'casual', bins: true, pipes: true, reflections: 1 },
 ];
@@ -157,6 +165,8 @@ function choosePlay(s: GameState, seats: Map<string, Seat>): string | null {
   const written = UNIVERSES.filter((u) => s.universes[u.id]?.unlocked);
   if (!written.length) return null;
   const growing = written.filter((u) => (seats.get(u.id)?.stale ?? 0) < STALE_AFTER);
+  // Gathering material for the next universe: play the one it comes from.
+  if (gathering && s.universes[gathering]?.unlocked) return gathering;
   const pool = growing.length ? growing : written;
   // The one played least so far (newest first on a tie): a player tries every game they write.
   let best = pool[pool.length - 1]!;
@@ -186,7 +196,7 @@ function computerOptions(s: GameState): Option[] {
   for (const u of visibleUpgrades(s)) {
     const lvl = upgradeLevel(s, u.id);
     if (lvl >= u.maxLevel) continue;
-    opts.push({ label: `${u.id} ${lvl + 1}`, cost: u.cost(lvl), action: { type: 'buyUpgrade', id: u.id } });
+    opts.push({ label: `${u.id} ${lvl + 1}`, cost: upgradeCost(s, u, lvl), action: { type: 'buyUpgrade', id: u.id } });
   }
   for (const sim of UNIVERSES) {
     const slot = s.universes[sim.id];
@@ -194,7 +204,9 @@ function computerOptions(s: GameState): Option[] {
     if (!slot.background) {
       opts.push({ label: `background ${sim.id}`, cost: new Decimal(sim.backgroundCost), action: { type: 'buyBackground', universe: sim.id } });
     }
-    for (const def of sim.constants) {
+    const ex = exposeCheck(s, sim.id);
+    if (ex.def && ex.surfaced) opts.push({ label: `expose ${sim.id} ${ex.def.id}`, cost: ex.cost, action: { type: 'expose', universe: sim.id } });
+    for (const def of exposedConstants(s, sim.id)) {
       const cs = slot.constants[def.id]!;
       if (cs.level >= def.maxLevel) continue;
       // Stay inside the stable range, and only buy what helps it idle (or plays the same).
@@ -216,10 +228,23 @@ function computerOptions(s: GameState): Option[] {
   return opts;
 }
 
-function buyComputer(s: GameState, ev: RunEvent[]): void {
+/** The next universe to write: the unwritten one that unlocks soonest. */
+function nextToWrite(s: GameState) {
+  return UNIVERSES.filter((u) => !s.universes[u.id]?.unlocked).sort((a, b) => a.unlock.complexity - b.unlock.complexity)[0] ?? null;
+}
+
+/** The installs a player buys: what they use. */
+function wantsInstall(id: string, p: Player): boolean {
+  if (id === 'workbench') return p.bins;
+  if (id === 'shell' || id === 'profiler') return p.pipes;
+  if (id.startsWith('fader:')) return id === faderId('TIME');
+  return true;
+}
+
+function buyComputer(s: GameState, p: Player, ev: RunEvent[]): void {
   for (let guard = 0; guard < 40; guard++) {
     // Writing the next universe comes first.
-    const next = UNIVERSES.find((u) => !s.universes[u.id]?.unlocked);
+    const next = nextToWrite(s);
     if (next && writeCheck(s, next.id).ok) {
       if (dispatch(s, { type: 'write', universe: next.id }).ok) {
         ev.push({ t: s.time, what: `write ${next.id}` });
@@ -231,9 +256,10 @@ function buyComputer(s: GameState, ev: RunEvent[]): void {
         ev.push({ t: s.time, what: `refactor ${sim.id} v${s.universes[sim.id]!.version}` });
       }
     }
-    // One-off unlocks (the profiler, /bin/sh) and backgrounds are bought as soon as the bank covers them twice.
+    // Installs the player uses, exposed constants and backgrounds are bought as soon as the bank covers them twice.
     const bank = s.computer.compute;
-    const unlock = computerOptions(s).find((o) => (/^(profiler|shell) /.test(o.label) || o.label.startsWith('background ')) && o.cost.mul(2).lte(bank));
+    const installs = new Set(visibleUpgrades(s).filter((u) => isInstall(u) && wantsInstall(u.id, p)).map((u) => `${u.id} 1`));
+    const unlock = computerOptions(s).find((o) => (installs.has(o.label) || o.label.startsWith('background ') || o.label.startsWith('expose ')) && o.cost.mul(2).lte(bank));
     if (unlock && dispatch(s, unlock.action).ok) {
       ev.push({ t: s.time, what: unlock.label });
       continue;
@@ -241,12 +267,57 @@ function buyComputer(s: GameState, ev: RunEvent[]): void {
     // Save up for the next universe when it's within reach.
     const saving = next && writeCheck(s, next.id).missing === 'not enough cycles' ? new Decimal(next.unlock.cycles) : new Decimal(0);
     const free = bank.sub(saving.mul(0.5));
-    const opts = computerOptions(s).filter((o) => o.cost.lte(free.mul(0.5)));
+    const opts = computerOptions(s).filter((o) => o.cost.lte(free.mul(0.5)) && !(o.action.type === 'buyUpgrade' && isInstall(visibleUpgrades(s).find((u) => u.id === (o.action as { id: string }).id)!)));
     const pick = opts.sort((a, b) => a.cost.cmp(b.cost))[0];
     if (!pick) return;
     if (!dispatch(s, pick.action).ok) return;
     ev.push({ t: s.time, what: pick.label });
   }
+}
+
+/** The universe whose output goes to the bin for the next write (D-033), if any. */
+let gathering: string | null = null;
+
+/** Bin what the next universe is built from, once it's in sight; back to the compiler once it's in. */
+function tendWrite(s: GameState, ev: RunEvent[]): void {
+  const next = nextToWrite(s);
+  const need = next ? WRITE_MATERIAL[next.id] : undefined;
+  if (gathering && (!need || need.from !== gathering || materialOf(s, need.from).gte(need.amount))) {
+    if (routeOf(s, gathering) === 'bin' && binning?.universe !== gathering) dispatch(s, { type: 'route', universe: gathering, to: 'compiler' });
+    gathering = null;
+  }
+  if (!next || !need || !patchBayOpen(s) || !s.universes[need.from]?.unlocked) return;
+  if (godComplexity(s) < 0.6 * next.unlock.complexity || materialOf(s, need.from).gte(need.amount)) return;
+  if (routeOf(s, need.from) === 'pipe') dispatch(s, { type: 'unpipe', from: need.from });
+  if (routeOf(s, need.from) === 'bin') {
+    gathering = need.from;
+    return;
+  }
+  if (dispatch(s, { type: 'route', universe: need.from, to: 'bin' }).ok) {
+    gathering = need.from;
+    ev.push({ t: s.time, what: `bin ${need.from} to write ${next.id}` });
+  }
+}
+
+/** The build: TIME as high as every written universe stays stable and idle rises, every ten minutes. */
+let nextBuild = 0;
+function tendBuild(s: GameState, ev: RunEvent[]): void {
+  if (s.time < nextBuild || !sharedUnlocked(s, 'TIME')) return;
+  nextBuild = s.time + 600;
+  const was = s.shared.TIME ?? 0;
+  let best = { v: was, idle: cyclesPerSec(s).toNumber() };
+  for (let v = -2; v <= 2 + 1e-9; v += 0.25) {
+    const build = { ...s.shared, TIME: v };
+    if (pastStableEdge(s, build).length) continue;
+    s.shared.TIME = v;
+    const idle = cyclesPerSec(s).toNumber();
+    s.shared.TIME = was;
+    if (idle > best.idle * 1.02) best = { v, idle };
+  }
+  if (best.v === was) return;
+  const plan = respecPlan(s, { TIME: best.v });
+  if (plan.cost.gt(s.computer.compute.mul(0.2))) return;
+  if (dispatch(s, { type: 'setBuild', values: { TIME: best.v } }).ok) ev.push({ t: s.time, what: `build TIME ${best.v}` });
 }
 
 /** Cycles earned a second lately, play included (kept by the run loop). */
@@ -278,7 +349,7 @@ function partValue(s: GameState, def: PartDef): number {
 /** Longest a part may take to pay for itself (its cycles plus the cycles its material gave up) before a player builds it. */
 const PAYBACK = 1200;
 
-let binning: { part: string; until: number } | null = null;
+let binning: { part: string; universe: string; until: number } | null = null;
 
 /** Parts: build what the bin can pay for; send one universe to the bin for the cheapest part in reach. */
 function tendParts(s: GameState, p: Player, ev: RunEvent[]): void {
@@ -287,7 +358,8 @@ function tendParts(s: GameState, p: Player, ev: RunEvent[]): void {
     const level = partLevel(s, def.id);
     if (level >= partCap(s, def)) continue;
     const { cycles, material } = partCost(s, def, level);
-    if (s.computer.compute.gte(cycles) && materialOf(s, def.universe).gte(material)) {
+    const kept = def.universe === gathering ? new Decimal(WRITE_MATERIAL[nextToWrite(s)?.id ?? '']?.amount ?? 0) : new Decimal(0);
+    if (s.computer.compute.gte(cycles) && materialOf(s, def.universe).sub(kept).gte(material)) {
       if (dispatch(s, { type: 'buyPart', id: def.id }).ok) ev.push({ t: s.time, what: `part ${def.id} ${level + 1}` });
     }
   }
@@ -295,7 +367,7 @@ function tendParts(s: GameState, p: Player, ev: RunEvent[]): void {
   // A cable left in the bin (from time away) goes back to the compiler once its part's material is in.
   if (!binning) {
     for (const def of parts) {
-      if (routeOf(s, def.universe) !== 'bin') continue;
+      if (routeOf(s, def.universe) !== 'bin' || def.universe === gathering) continue;
       const level = partLevel(s, def.id);
       if (level >= partCap(s, def) || materialOf(s, def.universe).gte(partCost(s, def, level).material)) dispatch(s, { type: 'route', universe: def.universe, to: 'compiler' });
     }
@@ -305,7 +377,7 @@ function tendParts(s: GameState, p: Player, ev: RunEvent[]): void {
     const def = parts.find((d) => d.id === binning!.part)!;
     const need = partCost(s, def, partLevel(s, def.id)).material;
     if (materialOf(s, def.universe).gte(need) || s.time > binning.until || routeOf(s, def.universe) === 'pipe') {
-      if (routeOf(s, def.universe) === 'bin') dispatch(s, { type: 'route', universe: def.universe, to: 'compiler' });
+      if (routeOf(s, def.universe) === 'bin' && def.universe !== gathering) dispatch(s, { type: 'route', universe: def.universe, to: 'compiler' });
       binning = null;
     } else return;
   }
@@ -313,7 +385,7 @@ function tendParts(s: GameState, p: Player, ev: RunEvent[]): void {
   // material comes soon (from playing it now, or from 20 minutes of it idling).
   const income = Math.max(1, cyclesPerSec(s).toNumber());
   const want = parts
-    .filter((d) => partLevel(s, d.id) < partCap(s, d) && routeOf(s, d.universe) !== 'pipe')
+    .filter((d) => partLevel(s, d.id) < partCap(s, d) && routeOf(s, d.universe) !== 'pipe' && d.universe !== gathering)
     .map((d) => {
       const cost = partCost(s, d, partLevel(s, d.id));
       const sim = universeById(d.universe)!;
@@ -331,7 +403,7 @@ function tendParts(s: GameState, p: Player, ev: RunEvent[]): void {
     })
     .sort((a, b) => a.payback - b.payback)[0];
   if (want && dispatch(s, { type: 'route', universe: want.d.universe, to: 'bin' }).ok) {
-    binning = { part: want.d.id, until: s.time + 1200 };
+    binning = { part: want.d.id, universe: want.d.universe, until: s.time + 1200 };
     ev.push({ t: s.time, what: `bin ${want.d.universe} for ${want.d.id}` });
   }
 }
@@ -364,13 +436,13 @@ function tendPipes(s: GameState, ev: RunEvent[]): void {
   if (s.pipes.length >= pipeLimit(s)) return;
   let best: { from: string; to: string; port: string; net: number } | null = null;
   for (const from of UNIVERSES) {
-    if (!s.universes[from.id]?.unlocked || pipeFrom(s, from.id)) continue;
+    if (!s.universes[from.id]?.unlocked || pipeFrom(s, from.id) || from.id === gathering) continue;
     const flow = pipeFlow(s, { from: from.id });
     const grant = Math.floor(grantValue(s, flow));
     if (grant < 1) continue;
     for (const to of UNIVERSES) {
       if (to.id === from.id || pipeProblem(s, from.id, to.id)) continue;
-      for (const c of to.constants) {
+      for (const c of exposedConstants(s, to.id)) {
         const fit = tuneFit(s, to.id, c.id, grant);
         if (fit === null || fit <= 1.05) continue;
         const net = gainOf(s, to.id, fit) - flow;
@@ -438,6 +510,8 @@ export function setProbe(f: ((s: GameState) => void) | null): void {
 export function runPlayer(p: Player, seed = 1): RunResult {
   const s = newGame(seed);
   binning = null;
+  gathering = null;
+  nextBuild = 0;
   const ev: RunEvent[] = [];
   const samples: Sample[] = [];
   let seats = new Map<string, Seat>();
@@ -506,7 +580,9 @@ export function runPlayer(p: Player, seed = 1): RunResult {
       advance(s, h, h);
       if (s.time >= nextBuy) {
         if (s.universes[HELLO]!.unlocked) buyBytes(s);
-        buyComputer(s, ev);
+        buyComputer(s, p, ev);
+        tendWrite(s, ev);
+        tendBuild(s, ev);
         tendParts(s, p, ev);
         if (s.time >= nextMemory) {
           tendMemory(s);
@@ -536,6 +612,8 @@ export function runPlayer(p: Player, seed = 1): RunResult {
           stalledSince = null;
           seats = new Map();
           binning = null;
+          gathering = null;
+          nextBuild = 0;
           playing = null;
           nextPlan = 0;
           buyMeta(s, ev);
@@ -571,6 +649,31 @@ export function runPlayer(p: Player, seed = 1): RunResult {
   const mins = (t: number | null) => (t === null ? null : Math.round(t / 60));
   const metrics: Record<string, number | null> = {};
   for (const u of UNIVERSES) metrics[`write:${u.id}`] = mins(first(new RegExp(`^write ${u.id}$`)));
+  for (const id of ['compiler', 'bin', 'workbench', 'godconf', 'profiler', 'shell']) metrics[`install:${id}`] = mins(first(new RegExp(`^${id} 1$`)));
+  metrics.firstExposeMin = mins(first(/^expose /));
+  metrics.exposes = ev.filter((e) => e.what.startsWith('expose ')).length;
+  // The longest stretch before the first Reflection with nothing new: no write, install, exposed constant, first part of a kind, refactor or background.
+  const end = reflects[0]?.t ?? s.time;
+  const seen = new Set<string>();
+  const news = ev
+    .filter((e) => e.t <= end)
+    .filter((e) => {
+      const m = /^(write|refactor|expose|background) |^(\S+) 1$|^part (\S+) 1$/.exec(e.what);
+      if (!m) return false;
+      const key = m[3] ? `part ${m[3]}` : e.what;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((e) => e.t);
+  let dry = 0;
+  for (let i = 0, prev = 0; i <= news.length; i++) {
+    const t = i < news.length ? news[i]! : end;
+    dry = Math.max(dry, t - prev);
+    prev = t;
+  }
+  metrics.longestDryMin = mins(dry);
+  metrics.newThings = news.length;
   metrics.firstBinMin = mins(first(/^bin /));
   metrics.firstPartMin = mins(first(/^part /));
   metrics.firstPipeMin = mins(first(/^pipe /));
@@ -627,7 +730,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       for (const e of r.events) if (!/^(cpu|compiler|[A-Z_]+ )\d*/.test(e.what) || e.what.startsWith('reflect')) console.log(`  ${fmtT(e.t).padStart(6)}  ${e.what}`);
     }
   }
-  const out = join(ROOT, 'reports', 'out', 'whole-run.json');
+  const out = join(ROOT, 'reports', 'out', only ? `whole-run-${only}.json` : 'whole-run.json');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(results.map((r) => ({ ...r, samples: r.samples.filter((_, i) => i % 5 === 0) })), null, 1));
   let targets: Targets | null = null;

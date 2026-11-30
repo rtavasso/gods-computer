@@ -142,10 +142,16 @@ const COMPUTER_SAMPLES: Sample[] = [
     checks: 'The mirror shows complexity, the insight a Reflection pays, and exactly what resets.',
     build: () => {
       const s = twoUniverses();
+      s.universes[THIRD]!.unlocked = true;
+      s.universes[THIRD]!.exposed = UNIVERSES.find((u) => u.id === THIRD)!.constants.length;
       s.universes['hello-world']!.peak = 100;
       s.universes['hello-world']!.version = 3;
       s.universes[SECOND]!.peak = 150;
       s.universes[SECOND]!.version = SECOND_FINAL;
+      s.universes[THIRD]!.peak = 120;
+      s.parts.toolchain = 2;
+      s.parts.ram = 2;
+      s.parts.clock = 2;
       s.focus = null;
       return { state: s };
     },
@@ -157,7 +163,7 @@ const COMPUTER_SAMPLES: Sample[] = [
     build: () => {
       const s = newGame(7);
       s.counters.reflections = 1;
-      s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290 };
+      s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290, known: [] };
       advance(s, 3.2);
       return { state: s };
     },

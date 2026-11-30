@@ -293,14 +293,14 @@ describe('the build on the faders (D-027: paid when you jump in)', () => {
     expect(game.draft).toBeNull();
   });
 
-  it('Undo puts the faders back; a sealed fader says when it opens', () => {
+  it('Undo puts the faders back; a sealed fader says what opens it', () => {
     const game = setup('two-universes', 1366, { tab: 'computer' });
     nudge('ENTROPY', 'ArrowUp', 6);
     expect(game.draft?.ENTROPY).toBe(0.6);
     button('Undo').click();
     flushSync();
     expect(game.draft).toBeNull();
-    expect(document.querySelector('[data-testid="fader-GRAVITY"]')?.textContent).toContain('Unlocks at 3 programs');
+    expect(document.querySelector('[data-testid="fader-GRAVITY"]')?.textContent).toContain('Install it');
   });
 
   it('a floppy saves the running build and loads it back onto the faders', () => {

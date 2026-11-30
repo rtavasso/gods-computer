@@ -135,7 +135,7 @@
       <div class="fader" class:locked={f.locked} data-testid={`fader-${f.id}`}>
         <p class="head name">{f.name}</p>
         {#if f.locked}
-          <p class="sealed">Unlocks at {f.unlockAt} programs</p>
+          <p class="sealed">{f.sealed}</p>
           <Sprite w={W} h={H} key="sealed" draw={drawSealed} />
         {:else}
           <Sprite w={sevenWidth(f.shown)} h={19} key={f.shown} label={`${f.name} ${f.shown}`} draw={(p) => seven(p, 0, 0, f.shown)} />

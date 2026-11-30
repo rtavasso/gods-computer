@@ -27,11 +27,12 @@ import {
   visibleParts,
 } from '../../src/core/engine.ts';
 import { COMPLEXITY_POINTS } from '../../src/core/engine.ts';
-import { PARTS, partById } from '../../src/core/parts.ts';
+import { PARTS, clockMult, partById } from '../../src/core/parts.ts';
+import { REFLECT_AT } from '../../src/core/meta.ts';
 import { SAVE_SCHEMA, fromSaveFile, toSaveFile } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
-import { hello, startedGame, typeKeys } from '../helpers.ts';
+import { earnAll, hello, startedGame, typeKeys } from '../helpers.ts';
 
 useFixtures();
 const HW = 'hello-world';
@@ -39,7 +40,7 @@ const P = 'pulse';
 
 /** hello.c and Pulse written, both idling, plenty of cycles. */
 function bay(): GameState {
-  const s = startedGame();
+  const s = earnAll(startedGame());
   hello(s).lines = new Decimal(2 ** 10 - 1);
   advance(s, 0.1);
   s.computer.compute = new Decimal(1e12);
@@ -58,10 +59,12 @@ function pulseState(s: GameState): PulseState {
 }
 
 describe('cables: where each universe’s output goes (D-032 §1)', () => {
-  it('opens with the second universe; until then hello.c just compiles', () => {
+  it('opens with mkdir /bin, an install; until then hello.c just compiles', () => {
     const s = startedGame();
     expect(routeOf(s, HW)).toBe('compiler');
-    expect(dispatch(s, { type: 'route', universe: HW, to: 'bin' }).reason).toMatch(/second universe/);
+    expect(dispatch(s, { type: 'route', universe: HW, to: 'bin' }).reason).toMatch(/mkdir \/bin/);
+    s.computer.upgrades.bin = 1;
+    expect(dispatch(s, { type: 'route', universe: HW, to: 'bin' }).ok).toBe(true);
   });
 
   it('the bin keeps output as material instead of cycles', () => {
@@ -95,7 +98,7 @@ describe('cables: where each universe’s output goes (D-032 §1)', () => {
 
   it('a pipe takes the cable out of the bin, and the bin takes it off the pipe', () => {
     const s = bay();
-    dispatch(s, { type: 'buyUpgrade', id: 'shell' });
+    s.computer.upgrades.shell = 1;
     dispatch(s, { type: 'route', universe: HW, to: 'bin' });
     dispatch(s, { type: 'pipe', from: HW, to: P });
     expect(routeOf(s, HW)).toBe('pipe');
@@ -107,8 +110,11 @@ describe('cables: where each universe’s output goes (D-032 §1)', () => {
 });
 
 describe('parts: the computer built from what the universes make (D-032 §2)', () => {
-  it('a part shows once its universe is written', () => {
+  it('a part shows once the case is open and its universe is written', () => {
     const s = startedGame();
+    expect(visibleParts(s)).toEqual([]);
+    expect(dispatch(s, { type: 'buyPart', id: 'toolchain' }).reason).toBe('open the case first');
+    s.computer.upgrades.workbench = 1;
     expect(visibleParts(s).map((p) => p.id)).toEqual(['toolchain']);
     s.universes['strata']!.unlocked = true;
     expect(visibleParts(s).map((p) => p.id)).toEqual(['toolchain', 'ram']);
@@ -162,8 +168,9 @@ describe('parts: the computer built from what the universes make (D-032 §2)', (
     const cpu = cyclesPerSecFromCpu(s);
     const all = cyclesPerSec(s).toNumber();
     s.parts.clock = 5;
-    expect(cyclesPerSecFromCpu(s)).toBeCloseTo(cpu * 2, 9);
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(all * 2, 6);
+    expect(clockMult(5)).toBeGreaterThan(2);
+    expect(cyclesPerSecFromCpu(s)).toBeCloseTo(cpu * clockMult(5), 9);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(all * clockMult(5), 6);
   });
 
   it('RAM: one more universe in the background per level, and memory is 1 before it', () => {
@@ -205,7 +212,7 @@ describe('parts: the computer built from what the universes make (D-032 §2)', (
 describe('pipes tune constants (D-032 §3)', () => {
   function piped(): GameState {
     const s = bay();
-    dispatch(s, { type: 'buyUpgrade', id: 'shell' });
+    s.computer.upgrades.shell = 1;
     return s;
   }
 
@@ -300,7 +307,7 @@ describe('Reflection and saves', () => {
     dispatch(s, { type: 'route', universe: HW, to: 'bin' });
     s.materials[HW] = new Decimal(500);
     s.parts.toolchain = 2;
-    s.universes[HW]!.peak = 300;
+    s.universes[HW]!.peak = REFLECT_AT;
     expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
     expect(s.bins).toEqual([]);
     expect(s.materials).toEqual({});
@@ -310,7 +317,7 @@ describe('Reflection and saves', () => {
 
   it('round-trips materials, parts, bins and tuned pipes', () => {
     const s = bay();
-    dispatch(s, { type: 'buyUpgrade', id: 'shell' });
+    s.computer.upgrades.shell = 1;
     dispatch(s, { type: 'pipe', from: HW, to: P });
     dispatch(s, { type: 'route', universe: P, to: 'bin' });
     s.materials[P] = new Decimal('1.5e40');
@@ -332,7 +339,7 @@ describe('Reflection and saves', () => {
     delete file.game.bins;
     file.game.computer.upgrades.ram = 2;
     file.game.pipes = [{ from: HW, to: P }];
-    expect(SAVE_SCHEMA).toBe(3);
+    expect(SAVE_SCHEMA).toBe(4);
     const { state } = fromSaveFile(file);
     expect(state.parts.ram).toBe(2);
     expect(state.computer.upgrades.ram).toBeUndefined();

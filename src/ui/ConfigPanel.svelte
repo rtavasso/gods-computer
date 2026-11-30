@@ -1,7 +1,7 @@
 <script lang="ts">
   import { format } from '../core/bignum.ts';
   import { isStable } from '../core/constants.ts';
-  import { constantCost, effectiveLevel, pipeInto } from '../core/engine.ts';
+  import { constantCost, effectiveLevel, exposeCheck, exposedConstants, pipeInto } from '../core/engine.ts';
   import { UNIVERSES, universeById } from '../core/registry.ts';
   import type { Game } from './game.svelte.ts';
 
@@ -17,10 +17,14 @@
     if (!sim || !slot || !slot.unlocked) return null;
     const pipe = pipeInto(s, sim.id);
     const from = pipe ? universeById(pipe.from) : undefined;
+    const shown = exposedConstants(s, sim.id);
+    const hidden = sim.constants.length - shown.length;
+    const ex = exposeCheck(s, sim.id);
     return {
       id: sim.id,
       file: sim.file,
-      rows: sim.constants.map((c) => {
+      hidden: hidden > 0 ? `${hidden} more ${hidden === 1 ? 'constant hides' : 'constants hide'} in ${sim.file}. ${ex.surfaced ? 'The next has surfaced: expose it from the corkboard.' : `The next surfaces as ${sim.name} runs, or at complexity ${format(ex.at)}.`}` : null,
+      rows: shown.map((c) => {
         const cs = slot.constants[c.id]!;
         const level = effectiveLevel(s, sim.id, c);
         const value = c.value(level);
@@ -101,6 +105,7 @@
           {#if r.edge}<div class="edge comment">// {r.edge}</div>{/if}
         </div>
       {/each}
+      {#if view.hidden}<p class="comment" data-testid="const-hidden">// {view.hidden}</p>{/if}
     {/if}
   </div>
 </section>

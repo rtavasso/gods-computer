@@ -72,7 +72,7 @@ interface Plan {
 const planCache = new Map<string, Plan>();
 
 function planFor(key: number, attempt: number, sigma: number, prior: number, chart: Chart, run: Run): Plan {
-  const id = `${key}|${attempt}|${sigma}|${prior}|${run.track}|${run.rules.rate}|${run.rules.good}|${run.rules.approach}|${chart.notes.length}|${run.jitterSeed}|${run.rules.tempo}`;
+  const id = `${key}|${attempt}|${sigma}|${prior}|${run.track}|${run.rules.rate}|${run.rules.good}|${run.rules.approach}|${run.rules.gravity}|${run.rules.entropy}|${chart.notes.length}|${run.jitterSeed}`;
   const hit = planCache.get(id);
   if (hit) return hit;
   const n = chart.notes.length;

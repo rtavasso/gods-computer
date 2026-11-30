@@ -45,6 +45,8 @@ export interface RatingRules {
   good: number;
   /** Seconds a note is visible before it lands. */
   approach: number;
+  /** Shared GRAVITY: notes accelerate toward 0. 1 as first written. */
+  gravity: number;
 }
 
 export const STARS_PER_DOUBLING = 2.1;
@@ -247,7 +249,7 @@ export function buildChart(song: Song, d: number, entropy: number): Chart {
 export function noteFactors(chart: Chart, rules: RatingRules): Float64Array {
   const notes = chart.notes;
   const out = new Float64Array(notes.length);
-  const read = Math.pow(1.2 / Math.max(0.2, rules.approach), 0.3);
+  const read = Math.pow(1.2 / Math.max(0.2, rules.approach), 0.3) * gravityRead(rules.gravity);
   const beatReal = (chart.stepSec * 4) / rules.rate;
   let lo = 0;
   let hi = 0;
@@ -274,6 +276,14 @@ export function noteFactors(chart: Chart, rules: RatingRules): Float64Array {
     out[i] = m * read;
   }
   return out;
+}
+
+/**
+ * Reading cost of GRAVITY: notes that rush in at the end are harder to time
+ * than notes that glide at one speed. 0.9× with no pull, 1.11× at 2.
+ */
+export function gravityRead(gravity: number): number {
+  return 2 ** (0.15 * (Math.max(0, Math.min(2, gravity)) - 1));
 }
 
 /** Fastest gap (ms) a player of this σ can keep up with. */

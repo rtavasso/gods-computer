@@ -2,6 +2,7 @@
 // the universe composes. Everything is made in code (oscillators, filtered
 // noise), so there are no samples to license. Each voice family has its own
 // bus, so a missed note can duck the instrument it was charted from.
+import type { SharedAudio } from '../view.ts';
 import type { SongEvent, Voice } from './song.sim.ts';
 
 export type Bus = 'drums' | 'bass' | 'lead' | 'pad';
@@ -17,25 +18,29 @@ function hz(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
 }
 
-type Ctor = typeof AudioContext;
+/** Master level of the synth, under the page's own volume. */
+const LEVEL = 0.7;
 
 export class Synth {
   readonly ctx: AudioContext;
   private readonly master: GainNode;
+  private readonly comp: DynamicsCompressorNode;
   private readonly buses: Record<Bus, GainNode>;
   private readonly noise: AudioBuffer;
   private readonly live = new Set<AudioScheduledSourceNode>();
 
-  private constructor(ctx: AudioContext) {
+  /** Built on the page's shared audio: everything goes to `out`, so the device's volume and mute apply. */
+  constructor(audio: SharedAudio) {
+    const ctx = audio.ctx;
     this.ctx = ctx;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.2;
+    this.comp = ctx.createDynamicsCompressor();
+    this.comp.threshold.value = -14;
+    this.comp.ratio.value = 4;
+    this.comp.attack.value = 0.004;
+    this.comp.release.value = 0.2;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.7;
-    this.master.connect(comp).connect(ctx.destination);
+    this.master.gain.value = LEVEL;
+    this.master.connect(this.comp).connect(audio.out);
     const bus = () => {
       const g = ctx.createGain();
       g.connect(this.master);
@@ -55,35 +60,8 @@ export class Synth {
     }
   }
 
-  /** A synth, or null where the browser has no WebAudio. */
-  static create(): Synth | null {
-    const w = globalThis as unknown as { AudioContext?: Ctor; webkitAudioContext?: Ctor };
-    const C = w.AudioContext ?? w.webkitAudioContext;
-    if (!C) return null;
-    try {
-      return new Synth(new C({ latencyHint: 'interactive' }));
-    } catch {
-      return null;
-    }
-  }
-
-  /** Audio starts only after a user gesture on most browsers: call this from one. */
-  resume(): void {
-    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
-  }
-
-  get running(): boolean {
-    return this.ctx.state === 'running';
-  }
-
   get now(): number {
     return this.ctx.currentTime;
-  }
-
-  /** Output latency the device reports, seconds (0 if unknown). */
-  get latency(): number {
-    const c = this.ctx as AudioContext & { outputLatency?: number };
-    return (c.outputLatency ?? 0) + (c.baseLatency ?? 0);
   }
 
   private track(src: AudioScheduledSourceNode): void {
@@ -218,12 +196,19 @@ export class Synth {
     g.linearRampToValueAtTime(1, t + 0.45);
   }
 
-  /** Stop everything scheduled (pause, quit, a re-anchor). */
-  stopAll(): void {
+  /** Stop everything scheduled (pause, quit, a re-anchor), over `fade` seconds. */
+  stopAll(fade = 0): void {
     const t = this.ctx.currentTime;
+    const g = this.master.gain;
+    if (fade > 0) {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0.0001, t + fade);
+      g.setValueAtTime(LEVEL, t + fade + 0.02);
+    }
     for (const src of this.live) {
       try {
-        src.stop(t);
+        src.stop(t + fade);
       } catch {
         // Already stopped.
       }
@@ -231,8 +216,14 @@ export class Synth {
     this.live.clear();
   }
 
+  /** Free this synth's nodes. The page's audio stays open for the next game. */
   close(): void {
     this.stopAll();
-    void this.ctx.close().catch(() => undefined);
+    try {
+      this.comp.disconnect();
+      this.master.disconnect();
+    } catch {
+      // Already disconnected.
+    }
   }
 }

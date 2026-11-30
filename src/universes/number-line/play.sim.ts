@@ -1,5 +1,9 @@
 // One play of one chart: judgement, combo, health, score and grades.
 //
+// Judging happens at "heard" time: song time less the device's audio lag
+// (`run.lag`), so a player whose speakers are 80 ms late is judged against
+// what they hear, and a note isn't swept as a miss before they've heard it.
+//
 // Time is song seconds (`run.t`), which runs `rules.rate` times faster than
 // real time; every window is in real milliseconds, so a faster song is as
 // strict per press but busier. Notes are judged strictly in order: a press
@@ -35,12 +39,15 @@ export const TAIL_REGEN = 0.03;
 export const COMBO_PER_MULT = 10;
 /** Real seconds of countdown after resuming a paused song. */
 export const RESUME_SECONDS = 1.5;
-/** Where TEMPO stops being stable, and how fast instability fills past it. */
-export const TEMPO_STABLE = 1.5;
+/** Playback speed (TEMPO × 2^TIME) past which the scheduler starves, and how fast instability fills past it. */
+export const SPEED_STABLE = 1.5;
 /** Real seconds to crash at ×2.0. */
 export const CRASH_SECONDS_AT_MAX = 40;
-/** Note jitter, real ms, per 0.5× of TEMPO past stable. */
+/** Note jitter, real ms, per 0.5× of speed past stable. */
 export const JITTER_MS_PER_HALF = 40;
+/** ENTROPY past which notes drift off the music, and the drift at ENTROPY 1, real ms. */
+export const ENTROPY_STABLE = 0.6;
+export const ENTROPY_DRIFT_MS = 60;
 /** Song seconds after the last note before results. */
 const TAIL_PAD = 0.6;
 /** Real seconds of count-in before the first beat: at least 2, and long enough to see the first note travel. */
@@ -61,7 +68,7 @@ export interface Rules {
   /** Real seconds a note is visible before it lands. */
   approach: number;
   comboCap: number;
-  /** Shared GRAVITY setting: notes accelerate toward 0 (drawing only). */
+  /** Shared GRAVITY setting: notes accelerate toward 0, which makes them harder to read. */
   gravity: number;
   /** Shared ENTROPY setting: ghost notes in the chart. */
   entropy: number;
@@ -127,6 +134,8 @@ export interface Run {
   end: RunEnd | null;
   /** No-fail practice: health can't run out, and the result doesn't count toward the setlist. */
   practice: boolean;
+  /** The device's audio lag in song seconds: everything is judged at `t - lag`, what the player hears. */
+  lag: number;
 }
 
 export interface Result {
@@ -162,7 +171,11 @@ export function leadIn(rules: Pick<Rules, 'rate' | 'approach'>): number {
   return Math.max(LEAD_IN_S, rules.approach + 0.6) * rules.rate;
 }
 
-export function startRun(track: number, rules: Rules, jitterSeed: number, practice = false): Run {
+/** Audio lag a run accepts, real ms. */
+export const LAG_LIMIT_MS = 800;
+
+export function startRun(track: number, rules: Rules, jitterSeed: number, practice = false, lagMs = 0): Run {
+  const lag = (Math.max(-LAG_LIMIT_MS, Math.min(LAG_LIMIT_MS, Number.isFinite(lagMs) ? lagMs : 0)) / 1000) * rules.rate;
   return {
     track,
     rules,
@@ -191,6 +204,7 @@ export function startRun(track: number, rules: Rules, jitterSeed: number, practi
     instability: 0,
     end: null,
     practice,
+    lag,
   };
 }
 
@@ -203,21 +217,28 @@ export function missDamage(mult: number): number {
   return MISS_BASE + ((MISS_MAX - MISS_BASE) * Math.max(0, Math.min(15, mult - 1))) / 15;
 }
 
-/** Instability gained per real second at a TEMPO (0 when stable). */
-export function instabilityRate(tempo: number): number {
-  return tempo > TEMPO_STABLE ? (tempo - TEMPO_STABLE) / 0.5 / CRASH_SECONDS_AT_MAX : 0;
+/** Instability gained per real second at a playback speed (0 when stable). */
+export function instabilityRate(rate: number): number {
+  return rate > SPEED_STABLE + 1e-9 ? (rate - SPEED_STABLE) / 0.5 / CRASH_SECONDS_AT_MAX : 0;
+}
+
+/** How far notes may drift off the music, real ms: from speed past ×1.5 and ENTROPY past 0.6. */
+export function driftMs(rules: Pick<Rules, 'rate' | 'entropy'>): number {
+  const fast = Math.max(0, rules.rate - SPEED_STABLE);
+  const noisy = Math.max(0, rules.entropy - ENTROPY_STABLE);
+  return (JITTER_MS_PER_HALF * fast) / 0.5 + (ENTROPY_DRIFT_MS * noisy) / (1 - ENTROPY_STABLE);
 }
 
 /**
- * Where note `i` is judged, in song seconds. Past TEMPO's stable range the
- * scheduler starves and notes drift off the music, up to ±40 ms per 0.5×
- * over (never so far that two notes swap order).
+ * Where note `i` is judged, in song seconds. Past ×1.5 the scheduler starves
+ * and notes drift off the music, up to ±40 ms per 0.5× over; past ENTROPY
+ * 0.6 noise does the same. Never so far that two notes swap order.
  */
 export function noteTime(chart: Chart, run: Pick<Run, 'rules' | 'jitterSeed'>, i: number): number {
   const n = chart.notes[i]!;
-  const over = run.rules.tempo - TEMPO_STABLE;
-  if (over <= 0) return n.t;
-  const amp = ((JITTER_MS_PER_HALF * over) / 0.5 / 1000) * run.rules.rate;
+  const ms = driftMs(run.rules);
+  if (ms <= 0) return n.t;
+  const amp = (ms / 1000) * run.rules.rate;
   const prev = i > 0 ? n.t - chart.notes[i - 1]!.t : Infinity;
   const next = i + 1 < chart.notes.length ? chart.notes[i + 1]!.t - n.t : Infinity;
   const room = Math.min(amp, 0.4 * prev, 0.4 * next);
@@ -246,7 +267,7 @@ function hurt(run: Run, at: number): void {
   else if (run.health <= 1e-12) {
     run.health = 0;
     run.end = 'failed';
-    run.t = at;
+    run.t = at + run.lag;
   }
 }
 
@@ -316,7 +337,7 @@ export function sweep(run: Run, chart: Chart, t: number): void {
   }
 }
 
-/** A press at song time `t` (already corrected for the audio offset). */
+/** A press at heard time `t` (song time less the run's lag). */
 export function press(run: Run, chart: Chart, key: number, t: number): void {
   if (run.end || run.paused || run.countdown > 0) return;
   const at = Math.max(t, run.lastPress);
@@ -368,12 +389,12 @@ export function advanceRun(run: Run, chart: Chart, dt: number): void {
     if (!(left > 1e-12)) return;
   }
   // A crash lands at the exact moment instability fills.
-  const rate = instabilityRate(run.rules.tempo);
+  const rate = instabilityRate(run.rules.rate);
   let crashAfter = Infinity;
   if (rate > 0) crashAfter = (1 - run.instability) / rate;
   const real = Math.min(left, crashAfter);
   const target = run.t + real * run.rules.rate;
-  sweep(run, chart, target);
+  sweep(run, chart, target - run.lag);
   if (run.end) return;
   run.t = target;
   run.played += real;
@@ -383,13 +404,13 @@ export function advanceRun(run: Run, chart: Chart, dt: number): void {
     run.end = 'crashed';
     return;
   }
-  if (run.t >= runLength(chart, run.rules) && run.cursor >= chart.notes.length && !run.hold) run.end = 'cleared';
+  if (run.t - run.lag >= runLength(chart, run.rules) && run.cursor >= chart.notes.length && !run.hold) run.end = 'cleared';
 }
 
 /** The player left: freeze the song. A hold in progress counts as completed, so leaving never costs a note. */
 export function pauseRun(run: Run): void {
   if (run.end || run.paused) return;
-  if (run.hold) finishTail(run, true, run.t);
+  if (run.hold) finishTail(run, true, run.t - run.lag);
   run.keys = [];
   run.paused = true;
 }
@@ -448,7 +469,7 @@ export function resultOf(run: Run, chart: Chart, stars: number): Result {
     broken: run.broken,
     meanErr: run.errs.length > 0 ? Math.round((sum / run.errs.length) * 100) / 100 : 0,
     hist,
-    progress: end === 'cleared' ? 1 : Math.max(0, Math.min(1, run.t / length)),
+    progress: end === 'cleared' ? 1 : Math.max(0, Math.min(1, (run.t - run.lag) / length)),
     stars,
     output: run.output,
     best: false,

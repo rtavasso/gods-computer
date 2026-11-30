@@ -20,6 +20,7 @@ import { CLEARS_TO_OPEN, TRACK_COUNT, TRACKS_PER_BAND, bandOf, chartFor, notesPe
 import {
   advanceRun,
   gradeAtLeast,
+  driftMs,
   instabilityRate,
   pauseRun,
   press,
@@ -28,7 +29,9 @@ import {
   resumeRun,
   startRun,
   windows,
+  ENTROPY_STABLE,
   NEVER,
+  SPEED_STABLE,
   HIST_BINS,
   type Grade,
   type Result,
@@ -45,11 +48,11 @@ export const IDLE_SHARE = 0.25;
 const INSTABILITY_DRAIN = 1 / 40;
 /** How far a stamped press may sit from the song's own clock, in real seconds. */
 export const STAMP_SLACK = 0.25;
-/** Audio offset range, ms. */
-export const OFFSET_LIMIT = 300;
+/** TIME stays stable up to here with TEMPO at ×1 (2^TIME = ×1.5). */
+const STABLE_TIME = Math.floor(Math.log2(SPEED_STABLE) * 4) / 4;
 /** Most key ids an input can use (keyboard keys and touch points). */
 export const KEY_LIMIT = 64;
-/** Calibration: taps asked for, taps needed to set the offset, and the most kept. */
+/** Calibration: taps asked for, taps needed to give an offset, and the most kept. */
 export const CAL_TAPS = 16;
 export const CAL_MIN_TAPS = 8;
 const CAL_KEEP = 32;
@@ -78,8 +81,6 @@ export interface NLState {
   records: TrackRecord[];
   /** Runs started, ever (seeds each run's jitter and the bots' error). */
   runs: number;
-  /** Audio offset from calibration, real ms: presses are judged this much earlier. */
-  offsetMs: number;
   crashed: boolean;
   crashes: number;
   /** Background instability, 0..1. */
@@ -93,23 +94,26 @@ export interface NLState {
 }
 
 export type NLAction =
-  /** `practice`: no-fail, and the result doesn't count. */
-  | { type: 'start'; track: number; practice?: boolean }
+  /** `practice`: no-fail, and the result doesn't count. `lagMs`: the device's audio lag (from the view). */
+  | { type: 'start'; track: number; practice?: boolean; lagMs?: number }
   /** `t`: song seconds the view measured; without it, the step plus ctx.sinceStep. */
   | { type: 'press'; key: number; t?: number }
   | { type: 'release'; key: number; t?: number }
   | { type: 'pause' }
   | { type: 'resume' }
   | { type: 'quit' }
-  | { type: 'retry' }
+  | { type: 'retry'; lagMs?: number }
   | { type: 'close' }
   | { type: 'restart' }
-  | { type: 'offset'; ms: number }
-  /** Calibration: start, record one tap (ms from its beat), finish (sets the offset), cancel. */
+  /**
+   * Calibration: start, record one tap (ms from where its click was heard),
+   * stop. The offset it finds is the device's, not the save's: the view
+   * keeps it with the device's settings (a phone's speakers and a laptop's
+   * are different) and sends presses already corrected.
+   */
   | { type: 'calibrate' }
   | { type: 'calTap'; ms: number }
-  | { type: 'calDone' }
-  | { type: 'calCancel' };
+  | { type: 'calStop' };
 
 export const WINDOW_LEVELS = [25, 30, 36, 44, 54, 66, 80, 100, 120] as const;
 export const TEMPO_LEVELS = [1, 1.125, 1.25, 1.375, 1.5, 1.625, 1.75, 1.875, 2] as const;
@@ -133,7 +137,7 @@ export const CONSTANTS: readonly LocalConstantDef[] = [
   {
     id: 'TEMPO',
     name: 'TEMPO',
-    description: 'Every song faster: more notes a second, higher ratings. Stable to ×1.5; past it notes drift off the beat and the scheduler crashes.',
+    description: 'Every song faster: more notes a second, higher ratings. Stable to ×1.5 (with TIME); past it notes drift off the beat and the scheduler crashes.',
     value: (l) => level(TEMPO_LEVELS, l),
     cost: geometricCost(600, 3.2),
     maxLevel: TEMPO_LEVELS.length - 1,
@@ -299,18 +303,13 @@ function finishRun(state: NLState, ctx: UniverseContext): void {
   state.run = null;
 }
 
-/** Song time of a press: the view's stamp (kept near the song's clock), or the step plus sinceStep; less the audio offset. */
-export function pressTime(run: Pick<Run, 't' | 'rules'>, offsetMs: number, t: number | undefined, sinceStep: number): number {
+/** Song time of a press: the view's stamp (kept near the song's clock), or the step plus sinceStep. */
+export function pressTime(run: Pick<Run, 't' | 'rules'>, t: number | undefined, sinceStep: number): number {
   const r = run.rules.rate;
-  const at = t === undefined ? run.t + Math.max(0, sinceStep) * r : Math.max(run.t - STAMP_SLACK * r, Math.min(run.t + STAMP_SLACK * r, t));
-  return at - (offsetMs / 1000) * r;
+  return t === undefined ? run.t + Math.max(0, sinceStep) * r : Math.max(run.t - STAMP_SLACK * r, Math.min(run.t + STAMP_SLACK * r, t));
 }
 
-function clampOffset(ms: number): number {
-  return Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, Math.round(ms * 10) / 10));
-}
-
-/** The offset calibration sets: the median tap (robust to a stray tap or two). */
+/** The offset a calibration gives: the median tap (robust to a stray tap or two). */
 export function calibratedOffset(taps: readonly number[]): number {
   if (taps.length === 0) return 0;
   const s = [...taps].sort((a, b) => a - b);
@@ -318,8 +317,8 @@ export function calibratedOffset(taps: readonly number[]): number {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 }
 
-function begin(state: NLState, track: number, ctx: UniverseContext, practice = false): void {
-  state.run = startRun(track, rulesFrom(ctx), deriveSeed(state.seed, `run:${state.runs}`), practice);
+function begin(state: NLState, track: number, ctx: UniverseContext, practice = false, lagMs = 0): void {
+  state.run = startRun(track, rulesFrom(ctx), deriveSeed(state.seed, `run:${state.runs}`), practice, lagMs);
   state.runs++;
   if (!practice) state.records[track]!.attempts++;
   state.result = null;
@@ -385,7 +384,7 @@ function loadRun(v: unknown, seed: number): Run | null {
   const track = int(r.track, -1);
   if (!rules || track < 0 || track >= TRACK_COUNT) return null;
   const notes = chartFor(seed, track, rules.entropy).notes;
-  const run = startRun(track, rules, int(r.jitterSeed, 0, 0, 2 ** 32 - 1), r.practice === true);
+  const run = startRun(track, rules, int(r.jitterSeed, 0, 0, 2 ** 32 - 1), r.practice === true, (num(r.lag) / rules.rate) * 1000);
   const counts = Array.isArray(r.counts) ? r.counts : [];
   const hold = obj(r.hold);
   const holdNote = hold ? int(hold.note, -1) : -1;
@@ -468,12 +467,19 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
   realtime: { hz: HZ },
   bots: BOTS,
   constants: CONSTANTS,
-  sharedResponses: {
-    // It likes time a little slow.
-    TIME: { ideal: -0.5, width: 0.75 },
-    GRAVITY: { ideal: 0.6, width: 0.5 },
-    // A little noise makes ghost notes; too much and the line falls apart.
-    ENTROPY: { ideal: 0.1, width: 0.25, cliff: { at: 0.6, side: 'above', mult: 0.5 } },
+  // D-025: the build is physics here, not a multiplier.
+  sharedEffects: {
+    TIME: {
+      effect: 'Songs play at 2^TIME speed: more notes a second, higher ratings. Past ×1.5 in all (with TEMPO), notes drift and the scheduler crashes.',
+      stable: { min: -2, max: STABLE_TIME },
+    },
+    ENTROPY: {
+      effect: 'Ghost notes: quiet off-beat snares in the music and the chart. Past 0.6 the line comes apart and notes drift off the beat.',
+      stable: { min: 0, max: ENTROPY_STABLE },
+    },
+    GRAVITY: {
+      effect: 'Notes accelerate toward 0. More pull makes them rush in late: harder to read, and worth more stars.',
+    },
   },
 
   create(seed) {
@@ -484,7 +490,6 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
       result: null,
       records: Array.from({ length: TRACK_COUNT }, freshRecord),
       runs: 0,
-      offsetMs: 0,
       crashed: false,
       crashes: 0,
       instability: 0,
@@ -511,7 +516,7 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
     if (state.crashed) return { output: new Decimal(0) };
     const rules = rulesFrom(ctx);
     const rate = idleRate(state, rules);
-    const grow = instabilityRate(rules.tempo);
+    const grow = instabilityRate(rules.rate);
     if (grow > 0) {
       const fillIn = (1 - state.instability) / grow;
       if (fillIn <= dt) {
@@ -533,7 +538,7 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
         if (state.crashed) return { ok: false, reason: 'crashed' };
         if (!trackOpen(state, action.track)) return { ok: false, reason: 'locked' };
         if (run && !run.end) return { ok: false, reason: 'playing' };
-        begin(state, action.track, ctx, action.practice === true);
+        begin(state, action.track, ctx, action.practice === true, action.lagMs ?? 0);
         return { ok: true };
       }
       case 'retry': {
@@ -544,7 +549,8 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
         // Retrying mid-song abandons it: an attempt, no result.
         if (run) state.played += run.played;
         state.run = null;
-        begin(state, track, ctx, practice);
+        const lagMs = action.lagMs ?? (run ? (run.lag / run.rules.rate) * 1000 : 0);
+        begin(state, track, ctx, practice, lagMs);
         return { ok: true };
       }
       case 'press':
@@ -552,7 +558,7 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
         if (!run || run.end || run.paused || run.countdown > 0) return { ok: false, reason: 'not playing' };
         const chart = chartFor(state.seed, run.track, run.rules.entropy);
         const before = run.output;
-        const t = pressTime(run, state.offsetMs, action.t, ctx.sinceStep);
+        const t = pressTime(run, action.t, ctx.sinceStep) - run.lag;
         if (action.type === 'press') press(run, chart, action.key, t);
         else release(run, chart, action.key, t);
         const out = run.output - before;
@@ -588,10 +594,6 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
         ctx.log('$ ./line  (restarted)', 'system');
         return { ok: true };
       }
-      case 'offset': {
-        state.offsetMs = clampOffset(action.ms);
-        return { ok: true };
-      }
       case 'calibrate': {
         if (run && !run.end && !run.paused) return { ok: false, reason: 'playing' };
         state.calib = [];
@@ -604,15 +606,7 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
         if (state.calib.length > CAL_KEEP) state.calib.shift();
         return { ok: true };
       }
-      case 'calDone': {
-        if (!state.calib) return { ok: false, reason: 'not calibrating' };
-        if (state.calib.length < CAL_MIN_TAPS) return { ok: false, reason: 'too few taps' };
-        state.offsetMs = clampOffset(calibratedOffset(state.calib));
-        state.calib = null;
-        ctx.log(`line.c: audio offset set to ${state.offsetMs} ms.`, 'system');
-        return { ok: true };
-      }
-      case 'calCancel': {
+      case 'calStop': {
         if (!state.calib) return { ok: false, reason: 'not calibrating' };
         state.calib = null;
         return { ok: true };
@@ -633,7 +627,7 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
   status(state, ctx) {
     if (state.crashed) return { outputPerSec: new Decimal(0), health: 'crashed', detail: 'segfault: restart needed' };
     const rules = rulesFrom(ctx);
-    const fragile = state.instability > 0 || instabilityRate(rules.tempo) > 0;
+    const fragile = state.instability > 0 || instabilityRate(rules.rate) > 0 || driftMs(rules) > 0;
     const health = fragile ? 'fragile' : 'ok';
     const run = state.run;
     if (ctx.focused && run && !run.paused) {
@@ -657,7 +651,13 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
       case 'start': {
         const t = a.track;
         if (!(typeof t === 'number' && Number.isInteger(t) && t >= 0 && t < TRACK_COUNT)) return null;
-        return a.practice === true ? { type: 'start', track: t, practice: true } : { type: 'start', track: t };
+        const out: NLAction = { type: 'start', track: t };
+        if (a.practice === true) out.practice = true;
+        if (a.lagMs !== undefined) {
+          if (typeof a.lagMs !== 'number' || !Number.isFinite(a.lagMs)) return null;
+          out.lagMs = a.lagMs;
+        }
+        return out;
       }
       case 'press':
       case 'release': {
@@ -666,19 +666,19 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
         if (a.t === undefined) return { type: a.type, key: k };
         return typeof a.t === 'number' && Number.isFinite(a.t) ? { type: a.type, key: k, t: a.t } : null;
       }
+      case 'retry':
+        if (a.lagMs === undefined) return { type: 'retry' };
+        return typeof a.lagMs === 'number' && Number.isFinite(a.lagMs) ? { type: 'retry', lagMs: a.lagMs } : null;
       case 'pause':
       case 'resume':
       case 'quit':
-      case 'retry':
       case 'close':
       case 'restart':
         return { type: a.type };
-      case 'offset':
       case 'calTap':
-        return typeof a.ms === 'number' && Number.isFinite(a.ms) ? { type: a.type, ms: a.ms } : null;
+        return typeof a.ms === 'number' && Number.isFinite(a.ms) ? { type: 'calTap', ms: a.ms } : null;
       case 'calibrate':
-      case 'calDone':
-      case 'calCancel':
+      case 'calStop':
         return { type: a.type };
       default:
         return null;
@@ -696,7 +696,6 @@ export const numberLine: UniverseSim<NLState, NLAction> = {
     s.run = loadRun(d.run, s.seed);
     s.result = loadResult(d.result);
     s.runs = int(d.runs, 0, 0);
-    s.offsetMs = clampOffset(num(d.offsetMs));
     s.crashed = d.crashed === true;
     s.crashes = int(d.crashes, 0, 0);
     s.instability = Math.max(0, Math.min(1, num(d.instability)));

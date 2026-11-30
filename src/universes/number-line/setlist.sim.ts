@@ -17,7 +17,7 @@ export const CLEARS_TO_OPEN = 2;
 /** Ratings each track aims for at the default build (ENTROPY 0.3, base constants). */
 export const TARGET_STARS: readonly number[] = [1.0, 1.05, 1.1, 1.6, 1.9, 2.25, 2.85, 3.05, 3.2, 3.7, 4.05, 4.4];
 /** Rules the targets are set under. */
-export const TARGET_RULES: RatingRules & { entropy: number } = { rate: 1, good: 85, approach: 1.2, entropy: 0.3 };
+export const TARGET_RULES: RatingRules & { entropy: number } = { rate: 1, good: 85, approach: 1.2, gravity: 1, entropy: 0.3 };
 /** Difficulties tried for each song, and songs tried for each track. */
 const D_STEPS = 9;
 const SONG_TRIES = 4;
@@ -47,7 +47,7 @@ const TITLES: readonly string[] = [
   'Bit Flip',
   'Cache Miss',
   'Kernel Panic',
-  'NaN',
+  'Not a Number',
   'Undefined Behaviour',
 ];
 
@@ -147,14 +147,14 @@ export function chartFor(seed: number, index: number, entropy: number): Chart {
   return chart;
 }
 
-export function ratingRules(rules: Pick<Rules, 'rate' | 'good' | 'approach'>): RatingRules {
-  return { rate: rules.rate, good: rules.good, approach: rules.approach };
+export function ratingRules(rules: Pick<Rules, 'rate' | 'good' | 'approach' | 'gravity'>): RatingRules {
+  return { rate: rules.rate, good: rules.good, approach: rules.approach, gravity: rules.gravity };
 }
 
 /** The track's star rating under these rules (cached). */
-export function starsUnder(seed: number, index: number, rules: Pick<Rules, 'rate' | 'good' | 'approach' | 'entropy'>): number {
+export function starsUnder(seed: number, index: number, rules: Pick<Rules, 'rate' | 'good' | 'approach' | 'gravity' | 'entropy'>): number {
   const c = cached(seed, index);
-  const key = `${rules.rate.toFixed(4)}|${rules.good.toFixed(3)}|${rules.approach.toFixed(3)}|${entropyKey(rules.entropy)}`;
+  const key = `${rules.rate.toFixed(4)}|${rules.good.toFixed(3)}|${rules.approach.toFixed(3)}|${rules.gravity.toFixed(3)}|${entropyKey(rules.entropy)}`;
   let s = c.stars.get(key);
   if (s === undefined) {
     s = starsFor(chartFor(seed, index, rules.entropy), ratingRules(rules));

@@ -247,13 +247,19 @@ function load(data: Json, _fromStateVersion: number): StrataState {
     .map((v): Bag | null => {
       const b = obj(v);
       const items = arr(b.items)
-        .map(readStack)
-        .filter((it): it is NonNullable<typeof it> => it !== null);
+        .map((it) => {
+          const v = arr(it);
+          const id = v[0];
+          if (typeof id !== 'string' || !ITEMS[id]) return null;
+          const n = int(v[1], 0, 0, 1e6);
+          return n > 0 ? { id, n } : null;
+        })
+        .filter((it): it is { id: string; n: number } => it !== null);
       if (!items.length) return null;
       return { id: int(b.id, 0, 0, 2 ** 31), x: num(b.x, 0, 0, W), y: num(b.y, 0, 0, H), items };
     })
     .filter((b): b is Bag => b !== null)
-    .slice(0, 200);
+    .slice(-64);
   s.nextId = int(d.nextId, 1, 1, 2 ** 31);
   s.crafted = [...new Set(arr(d.crafted).filter((id): id is string => typeof id === 'string' && CRAFTABLE.includes(id)))];
   s.rooms = int(d.rooms, 0, 0, 1000);

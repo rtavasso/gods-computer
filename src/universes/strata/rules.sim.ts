@@ -186,10 +186,24 @@ function hurt(s: StrataState, n: number): void {
   s.player.regenT = 0;
 }
 
+/** Most bags lying around; past this, the oldest are merged into the newest. */
+export const BAG_CAP = 64;
+
 function dropBag(s: StrataState, x: number, y: number, items: Stack[]): void {
   const list = items.filter((it) => it.n > 0 && ITEMS[it.id]);
   if (!list.length) return;
-  s.bags.push({ id: s.nextId++, x, y, items: list.map((it) => ({ ...it })) });
+  // Things dropped in the same spot share a bag.
+  let bag = s.bags.find((b) => Math.abs(b.x - x) <= 1.5 && Math.abs(b.y - y) <= 1.5);
+  if (!bag) {
+    bag = { id: s.nextId++, x, y, items: [] };
+    s.bags.push(bag);
+  }
+  for (const it of list) {
+    const same = bag.items.find((b) => b.id === it.id);
+    if (same) same.n += it.n;
+    else bag.items.push({ ...it });
+  }
+  if (s.bags.length > BAG_CAP) s.bags.splice(0, s.bags.length - BAG_CAP);
 }
 
 /** Give the player items, dropping what doesn't fit in a bag at their feet. */

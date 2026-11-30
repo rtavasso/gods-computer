@@ -1,0 +1,52 @@
+# Screenshots of the computer-look mockups in design/computer-looks/, for
+# review from a session without a browser. Runs only on this design branch,
+# deploys nothing, and commits the PNGs and an overflow report back to the
+# same branch under design/computer-looks/shots/.
+name: Design shots
+
+on:
+  push:
+    branches: [claude/project-thread-ok0jrp]
+    paths:
+      - 'design/computer-looks/project/**'
+      - 'design/computer-looks/shoot.mjs'
+      - '.github/workflows/design-shots.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to commit the screenshots back to this branch
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and Chromium
+        working-directory: /tmp
+        run: |
+          mkdir shoot && cd shoot
+          npm init -y > /dev/null
+          npm i playwright@1.65.1
+          npx playwright install --with-deps chromium
+
+      - name: Screenshot every artboard
+        run: SHOOT_DIR=/tmp/shoot node design/computer-looks/shoot.mjs
+
+      - name: Commit the screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add design/computer-looks/shots
+          git commit -q -m "Mockup screenshots for ${GITHUB_SHA::7}" || exit 0
+          git push -q origin "HEAD:${GITHUB_REF_NAME}"

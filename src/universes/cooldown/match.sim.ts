@@ -210,6 +210,8 @@ export interface Rules {
   gold: number;
   /** ENTROPY: crits and damage spread. */
   entropy: number;
+  /** Share of hits that never land (packet loss, past ENTROPY's stable edge). */
+  drop?: number;
 }
 
 export const DEFAULT_RULES: Rules = { cd: 1, mana: 1, gold: 1, entropy: 0.3 };
@@ -626,6 +628,10 @@ interface DamageOpts {
 export function dealDamage(m: Match, src: Unit | null, dst: Unit, raw: number, type: DamageType, opts: DamageOpts): number {
   if (!dst.alive || raw <= 0) return 0;
   if (src && isStructure(dst) && !structureOpen(m, dst)) return 0;
+  if (src && m.rules.drop && opts.source !== 'decay' && opts.source !== 'burn' && rand(m) < m.rules.drop) {
+    pushEvent(m, { tick: m.tick, kind: 'dmg', unit: dst.id, x: dst.x, y: dst.y, amount: 0, dtype: type, crit: false, byHero: !!src.h });
+    return 0;
+  }
   let amount = raw;
   if (opts.source !== 'decay' && opts.source !== 'burn' && m.rules.entropy > 0) amount *= 1 + (rand(m) * 2 - 1) * 0.25 * m.rules.entropy;
   if (src && isStructure(dst)) {

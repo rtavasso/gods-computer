@@ -15,7 +15,7 @@ import { numberLine } from '../universes/number-line/sim.ts';
 
 import { strata } from '../universes/strata/sim.ts';
 
-// cooldown: import { cooldown } from '../universes/cooldown/sim.ts';
+import { cooldown } from '../universes/cooldown/sim.ts';
 
 // tickworld: import { tickworld } from '../universes/tickworld/sim.ts';
 
@@ -31,7 +31,7 @@ export const UNIVERSES: readonly UniverseSim<any, any>[] = [
 
   strata,
 
-  // cooldown: cooldown,
+  cooldown,
 
   // tickworld: tickworld,
 ];

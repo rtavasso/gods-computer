@@ -11,13 +11,13 @@ import { helloWorld } from '../universes/hello-world/sim.ts';
 
 import { numberLine } from '../universes/number-line/sim.ts';
 
-// momentum: import { momentum } from '../universes/momentum/sim.ts';
+import { momentum } from '../universes/momentum/sim.ts';
 
 import { strata } from '../universes/strata/sim.ts';
 
 import { cooldown } from '../universes/cooldown/sim.ts';
 
-// tickworld: import { tickworld } from '../universes/tickworld/sim.ts';
+import { tickworld } from '../universes/tickworld/sim.ts';
 
 export { SHARED_CONSTANTS, sharedById } from './build.ts';
 
@@ -27,13 +27,13 @@ export const UNIVERSES: readonly UniverseSim<any, any>[] = [
 
   numberLine,
 
-  // momentum: momentum,
+  momentum,
 
   strata,
 
   cooldown,
 
-  // tickworld: tickworld,
+  tickworld,
 ];
 
 export function universeById(id: string): UniverseSim<unknown, unknown> | undefined {

@@ -46,6 +46,8 @@ A dark workstation where everything God edits reads as source: constants are `#d
 
 This is a placeholder good enough to test with; the brief calls the computer the brand, so its real identity is Riley's.
 
+*Amended 2026-11-30 (taste.md, round 3 of the look):* Riley rejected the stand-in as reading like an AI-made website built from familiar React ingredients. The rule for the computer and every universe's UI is now bespoke assets and an intentional style of their own; no native browser controls or stock component styling in anything a player sees, and no system font as the game's face. Until the identity is chosen, the shell's chrome is built only from its own primitives (`src/ui/controls/`), themed from `src/ui/theme.css`, so the chosen look replaces it in one place.
+
 ## D-008 Hello, World design (2026-11-29, Duet; universe concepts are Riley's to approve, and the brief names this one first)
 
 Details and numbers in `docs/universes/hello-world.md`. A teletype on green-bar paper. Type (keys or taps) to print "Hello, World!" one character at a time; finished lines go to stdout. Characters are bytes, spent on a better keyboard and on a for loop that types by itself. Constants: PRINT_SPEED, OUTPUT_RATE, LINE_LENGTH. Pushback against overpowered upgrades: fine-tuning (PRINT_SPEED is stable to 6; past that it builds instability and segfaults at 100%, and God restarts it by hand).
@@ -166,4 +168,27 @@ Riley, on the mockups: "The constants having random different multipliers per un
 - The contract test checks that every declared constant exists and that an undeclared one changes nothing in play, so no effect is hidden from the player.
 - Balance and the profiler measure builds by playing (each game's bots and background rates), instead of reading declared curves. What moves a universe's best setting over time (the brief's "Refactor versions, libraries, Reflection") now has to be a change in its rules, such as a version that handles fast time better; Reflection no longer moves anything at random.
 - Hello, World: TIME runs its for loop at 2^TIME (your own keystrokes don't change), stable up to +1; ENTROPY above the default 0.3 garbles characters, which don't count toward the line, stable up to 0.7.
+- Riley, later the same evening: "A subsystem of the idle game is the optimization of these constants across the games, mayube you need to get a set of constants optimal for 1 game to progress in it and it is at the detriment of another game which becomes harder, not necessarily by just arbitrarily making it harder, but like if time is a factor, a rhythm game is naturalyl harder if its faster while a grinding game benefits from faster time". So optimizing the build across games is a core subsystem of the idle layer, and the cost to the other games must come from their own rules, never an added penalty. D-025 already works this way; nothing changed.
+
+## D-026 In and out of games constantly; unlocks both ways (2026-11-30, Riley; how the shell does it is Duet's)
+
+Riley: "You should ocnstantly be able to go in and out of games to the main idle game, and set a configuration of constants and jump back into any game with the game affected. Doing things in main game feedbacks unlocks in idle, and vice versa"
+
+How the shell meets it now (D-024's two screens):
+- The computer is one tap away from inside any universe at any moment: the corner button, or Escape (or a game's own pause menu, `api.toComputer()`). "Back to <file>" returns. A fast game is paused while the computer is over it; its state is never reset by the hop.
+- Any written universe opens from the computer's program list, and its state is as it was left.
+- A changed build applies the moment you're back: every universe reads `ctx.shared` in its rules (D-025). Changing the build is a short recompile (a few seconds where running universes pause); whether that pause should fall while you're on the computer instead of after you jump back is a question for the idle-layer design pass.
+
+Unlocks both ways, as the systems stand:
+- Games to idle: each game's output compiles into cycles, and its complexity adds to God's, which unlocks new universes and computer features (D-013, D-014).
+- Idle to games: cycles buy each game's local constants, the build changes its physics, and Refactor opens its next version (new rules and content).
+- Open: richer links (a game milestone unlocking a computer feature, a computer feature unlocking content inside one game) belong to the idle-layer design pass Riley has asked for; the contract will grow a channel for them then rather than guessing now.
+
+## D-027 Changing the build costs cycles (2026-11-30, Riley; the price is Duet's, provisional)
+
+Riley: "Respecing shouldn't be free in the idle game, you have to earn enough currency to do it"
+
+- Changing any shared constant (`setBuild`, and loading a saved preset) costs cycles: for each step any constant moves, 15 seconds of the computer's current income, and never less than 25 cycles a step (`respecPlan` in engine.ts; numbers in computer.ts). A small tweak is cheap; tearing up the whole build costs minutes of earning. Without the cycles, the change is refused and nothing moves.
+- Pricing it by income keeps it meaningful from the first build to the late game without a separate currency. Whether it should be its own currency, or cost something the games produce, is for the idle-layer design pass.
+- The few seconds of recompile (running universes pause) still follow a paid change. Reflection resets the build to its defaults for free.
 

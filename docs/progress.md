@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2026-11-30 · Session 2: the core for five fast games
+
+Done
+- Fast games in the contract (D-023): fine steps while focused, inputs stamped with `ctx.sinceStep`, pause on blur, bots that return timed actions, solo runs and replays.
+- Games fill the screen (D-024); the computer is its own screen, one tap or Escape away.
+- `play.html?u=<id>` plays one universe alone, with its own menu (`fresh=1`, `freeze=1`, `seed=<n>`).
+- Shared constants act through each game's own rules (D-025): no build multiplier, no drift. Universes declare `sharedEffects` with a stable range; the contract test checks undeclared constants change nothing.
+- In and out of games at any time, unlocks both ways (D-026); changing the build costs cycles (D-027, `respecPlan`).
+- Template universe (`src/universes/_template`) and the builders' runbook (`docs/runbooks/add-universe.md`).
+- Browser tests now block CI.
+
+Verified
+- CI green on 0f86b82 (run 46340436616): typecheck, unit and contract tests, balance, Playwright on desktop and phone, deploy.
+
+Next
+- Review and merge the five builders' PRs (Number Line, Momentum, Strata, Cooldown, Tickworld). When Number Line lands, drop the deprecated `sharedResponses` field and the legacy skip in `tests/universes/contract.ts`.
+- Computer panels wait for Riley's design pass on the idle layer; the build editor should then show respec cost, `sharedEffects` text and `pastStableEdge` warnings.
+- Generic balance across games' bots (`scripts/balance.ts` is still Hello World only).
+
 ## 2026-11-29 · Session 1: Milestone 1 and most of Milestone 2
 
 Done

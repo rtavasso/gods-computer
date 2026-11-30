@@ -2,7 +2,7 @@
 // build, pipes and interference, Refactor and Reflection.
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
-import { RECOMPILE_SECONDS } from '../../src/core/computer.ts';
+import { RECOMPILE_SECONDS, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP } from '../../src/core/computer.ts';
 import { pastEdge } from '../../src/core/constants.ts';
 import {
   COMPLEXITY_POINTS,
@@ -20,6 +20,7 @@ import {
   outputRate,
   pastStableEdge,
   refactorThreshold,
+  respecPlan,
   universeStatus,
   universeComplexity,
 } from '../../src/core/engine.ts';
@@ -131,6 +132,26 @@ describe('the build: shared constants (brief: Shared constants)', () => {
     expect(s.shared.ENTROPY).toBe(0.35);
     expect(dispatch(s, { type: 'setBuild', values: { TIME: 2 } }).ok).toBe(false);
     expect(dispatch(s, { type: 'setBuild', values: { GRAVITY: 1.5 } }).ok).toBe(false); // needs a third universe
+  });
+
+  it('a respec costs cycles, by how far the build moves and what the computer earns (D-027)', () => {
+    const s = twoUniverses();
+    s.computer.compute = new Decimal(0);
+    // Nothing to pay with: refused, and the build is unchanged.
+    expect(dispatch(s, { type: 'setBuild', values: { TIME: 1 } })).toEqual({ ok: false, reason: 'not enough cycles' });
+    expect(s.shared.TIME).toBe(0);
+    const plan = respecPlan(s, { TIME: 1 });
+    expect(plan.steps).toBe(4); // 0 → 1 in steps of 0.25
+    const perStep = Math.max(RESPEC_MIN_PER_STEP, cyclesPerSec(s).toNumber() * RESPEC_SECONDS_PER_STEP);
+    expect(plan.cost.toNumber()).toBe(Math.ceil(4 * perStep));
+    // A small tweak costs less than a big one.
+    expect(respecPlan(s, { TIME: 0.25 }).cost.lt(plan.cost)).toBe(true);
+    s.computer.compute = plan.cost;
+    expect(dispatch(s, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(true);
+    expect(s.computer.compute.toNumber()).toBe(0);
+    // Loading a preset is a respec too.
+    s.presets[0] = { ...s.shared, TIME: 0 };
+    expect(dispatch(s, { type: 'loadPreset', slot: 0 })).toEqual({ ok: false, reason: 'not enough cycles' });
   });
 
   it('a recompile pauses every universe but not the CPU', () => {

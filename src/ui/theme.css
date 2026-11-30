@@ -154,3 +154,69 @@ button {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* The shell's own controls (src/ui/controls). Placeholder look until the
+   identity is chosen (D-007); restyle them here, not per panel. */
+.gc-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.gc-step {
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+.gc-step:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.gc-step:hover:not(:disabled) {
+  color: var(--cycles);
+}
+.gc-readout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 6ch;
+  padding: 0 4px;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  font-size: 13px;
+}
+.gc-toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gc-lamp {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--faint);
+  background: none;
+}
+.gc-toggle[aria-pressed='true'] .gc-lamp {
+  border-color: var(--cycles);
+  background: var(--cycles);
+}

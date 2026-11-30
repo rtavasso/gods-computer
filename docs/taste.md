@@ -65,6 +65,30 @@ What it changed (D-025):
 What it changed:
 - **The idle layer's design isn't settled**, in look or in what the player actually does there. A design pass on what the idle layer is comes later. Until then the core systems stay flexible, and the computer's panels and their layout get no polish beyond working and passing their checks.
 
+**2026-11-30**, on the shapes the idle layer could take:
+> "You should ocnstantly be able to go in and out of games to the main idle game, and set a configuration of constants and jump back into any game with the game affected. Doing things in main game feedbacks unlocks in idle, and vice versa"
+
+What it changed (D-026):
+- **The hop is constant and cheap.** From inside any game, at any moment, God's Computer is one tap (or Escape) away, and back again; the game waits as it was.
+- **The build is felt straight away.** Set the constants on the computer, jump back into any game, and it plays differently.
+- **Unlocks flow both ways** between the games and the idle layer.
+
+**2026-11-30**, two more notes on the idle layer:
+> "A subsystem of the idle game is the optimization of these constants across the games, mayube you need to get a set of constants optimal for 1 game to progress in it and it is at the detriment of another game which becomes harder, not necessarily by just arbitrarily making it harder, but like if time is a factor, a rhythm game is naturalyl harder if its faster while a grinding game benefits from faster time"
+
+> "Respecing shouldn't be free in the idle game, you have to earn enough currency to do it"
+
+What it changed: optimizing the build across games is a core part of the idle layer, with each game's cost coming from its own rules (D-025); changing the build now costs cycles (D-027).
+
+**2026-11-30**, on the computer-look mockups, round 3:
+> "This looks like AI generated website. Like it isn't stylized in an intentional way with its own assets. It feels like generic web dev stuff because it uses all the familiar react components and ingredients. We need bespoke assets and stylings, not a generic web look"
+
+What it changed (a rule for the computer and for every universe's UI):
+- **Nothing should read as a website.** No stock component look: no native browser controls (sliders, checkboxes, number boxes, selects) in anything a player sees, no component-library ingredients (rounded cards with one radius, pill buttons, toggles, tabs, toasts, modals that look like any web app's), no system UI font as the face of the game.
+- **Bespoke assets, made for this game.** Its own drawn controls, frames, icons, cursors, type treatment and sound, made in code where that suits (taste.md, "styles that suit code-made assets"). Each universe's UI, menus included, is drawn in that universe's own style, not in shared web chrome.
+- **Intentional styling:** every visual choice should come from the game's fiction (God's machine, the universe's world), not from a web default. If a piece looks the way it does because that's how the browser or a component kit draws it, it's wrong.
+- The shell's chrome is built only from the game's own primitives (one set of drawn controls, themed from one place) so the identity Riley picks can replace the placeholder without touching every panel.
+
 ## From the brief (Riley, 2026-11-29)
 
 - The computer's interface is the brand: it appears in every screenshot, trailer and store page, so it needs a real identity even though its job is menus and numbers.

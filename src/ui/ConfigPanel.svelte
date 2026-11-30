@@ -59,7 +59,9 @@
     <h2 id="cfg-h">{view ? `${view.file.replace(/\.\w+$/, '')}/config.h` : 'config.h'}</h2>
     <span>constants</span>
   </header>
-  <div class="body code">
+  <!-- Scrolling panel bodies take focus, so a keyboard can scroll them even when nothing in them is enabled yet (axe: scrollable-region-focusable). -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="body code" tabindex="0" aria-labelledby="cfg-h">
     {#if !view}
       <p class="comment">// Nothing to configure yet. Write a program first.</p>
     {:else}

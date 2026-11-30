@@ -9,8 +9,8 @@ import { PARTS, coolingMult, partById } from '../parts.ts';
 import { knownConstant, knownInstall } from '../progression.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { deriveSeed } from '../rng.ts';
-import { BACKGROUND, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECT_GATE, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
-import { firstMissing, quote, type Purchasable } from '../economy/kernel.ts';
+import { BACKGROUND, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
+import { firstMissing, keepsOf, quote, type Purchasable } from '../economy/kernel.ts';
 import { type GameState, PRESET_SLOTS, type Pipe, type Route } from '../state.ts';
 import { sinceStepFor } from '../stepping.ts';
 import type { ActResult, UniverseSim } from '../universe.ts';
@@ -20,8 +20,9 @@ import { exposeCheck, exposedConstants, isExposed, refactorProblem, writeCheck }
 import { commit, focusedId, log, materialOf, memoryUsed, metaLevel, partLevel, pipeFrom, pipeInto, routeOf, upgradeLevel } from './read.ts';
 import { defaultShared, freshSlot, freshUpgrades } from './setup.ts';
 import { memoryTotal, recompileSeconds } from './stats.ts';
+import { answer, checkTests, setAutomator } from './systems.ts';
 import { cyclesPerSec, deliver } from './time.ts';
-import { contextFor, effectiveLevel, outputMult } from './universes.ts';
+import { constantValues, contextFor, effectiveLevel, outputMult } from './universes.ts';
 
 /**
  * What a new build would be from `values` (only unlocked constants change),
@@ -68,6 +69,10 @@ export type Action =
   | { type: 'reflect' }
   | { type: 'buyMeta'; id: string }
   | { type: 'pause'; on: boolean }
+  /** Answer a prayer or bug report waiting on the computer, by its number. */
+  | { type: 'answer'; n: number }
+  /** Switch an automator the Reflection milestones opened on or off. */
+  | { type: 'setAutomator'; id: string; on: boolean }
   /** `at`: real seconds since the computer's last step when the input happened (the shell stamps it). */
   | { type: 'universe'; universe: string; action: unknown; at?: number };
 
@@ -127,7 +132,10 @@ function bin(sim: UniverseSim): string {
 
 export function dispatch(state: GameState, action: Action): ActResult {
   const result = apply(state, action);
-  if (result.ok) updatePeaks(state);
+  if (result.ok) {
+    updatePeaks(state);
+    checkTests(state);
+  }
   return result;
 }
 
@@ -361,6 +369,10 @@ function apply(state: GameState, action: Action): ActResult {
       log(state, `~/.god/self: ${def.name} → ${level + 1}`, 'system');
       return { ok: true };
     }
+    case 'answer':
+      return answer(state, action.n);
+    case 'setAutomator':
+      return setAutomator(state, action.id, action.on);
     case 'universe': {
       const sim = universeById(action.universe);
       const slot = state.universes[action.universe];
@@ -384,10 +396,19 @@ function apply(state: GameState, action: Action): ActResult {
   }
 }
 
-/** Reflection: reset the run and pay insight for the complexity reached. */
+/**
+ * Reflection (D-036): pay insight for the complexity reached and reset the
+ * computer. Every game keeps its own save (state, version, random stream and
+ * refactors); the computer forgets what it did to them (written, constants,
+ * background, this run's output). What else survives is REFLECTION_RESET's
+ * keep list, which grows with the Reflection milestones.
+ */
 function reflect(state: GameState): void {
   const complexity = godComplexity(state);
   const gained = insightFor(complexity);
+  // Milestones reached before this Reflection decide what it keeps.
+  const keeps = keepsOf(REFLECTION_RESET, state, REFLECTION_MILESTONES);
+  const reachedBefore = new Set(REFLECTION_MILESTONES.filter((m) => m.reached(state, undefined)).map((m) => m.id));
   state.meta.insight += gained;
   state.meta.insightTotal += gained;
   state.meta.bestComplexity = Math.max(state.meta.bestComplexity, complexity);
@@ -398,17 +419,47 @@ function reflect(state: GameState): void {
   for (const def of COMPUTER_UPGRADES) if (isInstall(def) && upgradeLevel(state, def.id) > 0) known.add(knownInstall(def.id));
   for (const sim of UNIVERSES) for (const def of exposedConstants(state, sim.id).slice(1)) known.add(knownConstant(sim.id, def.id));
   state.meta.known = [...known].sort();
-  for (const sim of UNIVERSES) state.universes[sim.id] = freshSlot(sim, state.seed, `${sim.id}#${n}`);
-  state.computer = { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades: freshUpgrades() };
-  if (metaLevel(state, 'FORESIGHT') > 0) state.computer.upgrades.profiler = 1;
+
+  const before = new Map(UNIVERSES.map((sim) => [sim.id, constantValues(state, sim.id)]));
+  for (const sim of UNIVERSES) {
+    const old = state.universes[sim.id];
+    const slot = freshSlot(sim, state.seed, `${sim.id}#${n}`);
+    if (old && keeps.has('games')) {
+      slot.state = old.state;
+      slot.version = old.version;
+      slot.rng = old.rng;
+      slot.refactors = old.refactors;
+    }
+    state.universes[sim.id] = slot;
+  }
+
+  const upgrades = freshUpgrades();
+  for (const def of COMPUTER_UPGRADES) {
+    if (keeps.has(`upgrade:${def.id}`) || (keeps.has('installs') && isInstall(def))) upgrades[def.id] = upgradeLevel(state, def.id);
+  }
+  state.computer = { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades };
+  if (metaLevel(state, 'FORESIGHT') > 0) state.computer.upgrades.profiler = Math.max(1, upgradeLevel(state, 'profiler'));
   state.shared = defaultShared();
   state.recompile = 0;
   state.pipes = [];
   state.bins = [];
   state.materials = {};
   state.parts = {};
+  state.effects = [];
   state.focus = null;
-  log(state, `Reflection ${n}: God looked at everything he had made (complexity ${Math.floor(complexity)}) and began again. +${gained} insight.`, 'system');
+  state.runStarted = state.time;
+
+  // A kept game whose constants just went back to level 0 is told, as if they were set.
+  if (keeps.has('games')) {
+    for (const sim of UNIVERSES) {
+      const slot = state.universes[sim.id]!;
+      const was = before.get(sim.id) ?? {};
+      const now = constantValues(state, sim.id);
+      for (const c of sim.constants) if (was[c.id] !== now[c.id]) sim.onConstantChange?.(slot.state, c.id, now[c.id]!, contextFor(state, slot));
+    }
+  }
+  log(state, `Reflection ${n}: God looked at everything he had made (complexity ${Math.floor(complexity)}) and began again. +${gained} insight. Every world remembers where it was.`, 'system');
+  for (const m of REFLECTION_MILESTONES) if (!reachedBefore.has(m.id) && m.reached(state, undefined) && m.line) log(state, m.line, 'system');
 }
 
 function fmtConst(v: number): string {
@@ -467,6 +518,10 @@ export function parseAction(raw: unknown): Action | null {
       return str(a.id) ? { type: 'buyMeta', id: a.id } : null;
     case 'pause':
       return typeof a.on === 'boolean' ? { type: 'pause', on: a.on } : null;
+    case 'answer':
+      return num(a.n) ? { type: 'answer', n: Math.floor(a.n) } : null;
+    case 'setAutomator':
+      return str(a.id) && typeof a.on === 'boolean' ? { type: 'setAutomator', id: a.id, on: a.on } : null;
     case 'universe':
       if (!str(a.universe)) return null;
       return num(a.at) ? { type: 'universe', universe: a.universe, action: a.action, at: a.at } : { type: 'universe', universe: a.universe, action: a.action };

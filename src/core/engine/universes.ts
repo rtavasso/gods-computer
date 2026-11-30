@@ -72,7 +72,8 @@ export function outputMult(state: GameState, slot: UniverseSlot): number {
 export function outputRate(state: GameState, slot: UniverseSlot): Decimal {
   const sim = universeById(slot.id);
   if (!sim || !isRunning(state, slot)) return new Decimal(0);
-  const raw = sim.status(slot.state, baseContext(state, slot, null)).outputPerSec;
+  const ctx = baseContext(state, slot, null);
+  const raw = sim.idle?.model === 'rate' && !ctx.focused ? sim.idle.perSec(slot.state, ctx) : sim.status(slot.state, ctx).outputPerSec;
   return raw.mul(outputMult(state, slot));
 }
 

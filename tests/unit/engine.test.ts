@@ -3,7 +3,7 @@ import { Decimal } from '../../src/core/bignum.ts';
 import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
 import { helloWorld } from '../../src/universes/hello-world/sim.ts';
 import { advance, cyclesPerSec, dispatch, newGame, parseAction } from '../../src/core/engine.ts';
-import { hello, setConstant, startedGame, typeKeys } from '../helpers.ts';
+import { hello, setConstant, startedGame, testsMult, typeKeys } from '../helpers.ts';
 
 describe('the computer', () => {
   it('boots with nothing written and idles at 1 cycle/s', () => {
@@ -22,7 +22,10 @@ describe('the computer', () => {
     expect(dispatch(s, { type: 'write', universe: 'hello-world' }).ok).toBe(true);
     expect(s.focus).toBe('hello-world');
     expect(s.computer.compute.toNumber()).toBeCloseTo(0.1, 6);
-    expect(s.log.at(-1)!.kind).toBe('commit');
+    expect(s.log.filter((e) => e.kind === 'commit').at(-1)!.text).toMatch(/\] add hello\.c/);
+    // Its first test passes at once (D-036), and says so.
+    expect(s.meta.tests).toEqual(['test:writes:hello-world']);
+    expect(s.log.at(-1)!.text).toMatch(/^PASS {2}writes hello\.c {2}\(1 of \d+ tests passing/);
   });
 
   it('CPU upgrades raise the idle rate and cost cycles', () => {
@@ -67,19 +70,19 @@ describe('the computer', () => {
 
   it('cycles per second counts running universes', () => {
     const s = startedGame();
-    hello(s).loop = 13; // 13 chars/s → 1 line/s → 2 cycles/s
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(3, 9);
+    hello(s).loop = 13; // 13 chars/s → 1 line/s → 2 cycles/s, and the CPU's 1, times the passing test
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(3 * testsMult(s), 9);
     dispatch(s, { type: 'focus', universe: null });
-    expect(cyclesPerSec(s).toNumber()).toBe(1);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(1 * testsMult(s), 9);
   });
 
   it('a scenario: type, upgrade, earn', () => {
     const s = startedGame();
-    typeKeys(s, 26); // 2 lines → 4 cycles
-    expect(s.computer.compute.toNumber()).toBeCloseTo(4, 9);
+    typeKeys(s, 26); // 2 lines → 4 cycles, times the test writing hello.c passed
+    expect(s.computer.compute.toNumber()).toBeCloseTo(4 * testsMult(s), 9);
     setConstant(s, 'OUTPUT_RATE', 1);
     typeKeys(s, 13);
-    expect(s.computer.compute.toNumber()).toBeCloseTo(8, 9);
+    expect(s.computer.compute.toNumber()).toBeCloseTo(8 * testsMult(s), 9);
   });
 
   it('parseAction accepts valid actions and rejects junk', () => {

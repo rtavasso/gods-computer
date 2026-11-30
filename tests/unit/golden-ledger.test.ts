@@ -74,6 +74,9 @@ export function ledger(s: GameState): Record<string, unknown> {
     complexity: n(godComplexity(s)),
     wiring: wiringComplexity(s),
     canReflect: canReflect(s),
+    tests: `${s.meta.tests.length} passing`,
+    inbox: s.inbox.items.map((x) => `${x.n} ${x.event} from ${x.from} reward ${x.reward}`),
+    effects: s.effects.map((x) => `${x.id} ${n(x.left)}`),
     upgrades: Object.fromEntries(
       COMPUTER_UPGRADES.map((u) => [u.id, `${upgradeLevel(s, u.id)} ${visibleUpgrades(s).includes(u) ? 'shown' : 'hidden'} ${n(upgradeCost(s, u))}`]),
     ),

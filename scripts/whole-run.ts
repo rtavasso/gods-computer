@@ -110,6 +110,7 @@ export interface Sample {
   god: number;
   /** Each written universe's peak (God's complexity points). */
   peaks: Record<string, number>;
+  outputs: Record<string, number>;
 }
 
 export interface RunResult {
@@ -573,6 +574,7 @@ export function runPlayer(p: Player, seed = 1): RunResult {
       idle: cyclesPerSec(s).toNumber(),
       god: godComplexity(s),
       peaks: Object.fromEntries(UNIVERSES.filter((u) => s.universes[u.id]?.unlocked).map((u) => [u.id, Math.round(s.universes[u.id]!.peak)])),
+      outputs: Object.fromEntries(UNIVERSES.filter((u) => s.universes[u.id]?.unlocked).map((u) => [u.id, Math.round(s.universes[u.id]!.totalOutput.toNumber())])),
     });
 
   const tick = (until: number) => {

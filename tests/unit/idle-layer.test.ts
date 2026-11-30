@@ -32,7 +32,7 @@ import { REFLECT_AT } from '../../src/core/meta.ts';
 import { SAVE_SCHEMA, fromSaveFile, toSaveFile } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
-import { earnAll, hello, startedGame, typeKeys } from '../helpers.ts';
+import { earnAll, grow, hello, startedGame, testsMult, typeKeys } from '../helpers.ts';
 
 useFixtures();
 const HW = 'hello-world';
@@ -42,6 +42,7 @@ const P = 'pulse';
 function bay(): GameState {
   const s = earnAll(startedGame());
   hello(s).lines = new Decimal(2 ** 10 - 1);
+  grow(s, HW, 2);
   advance(s, 0.1);
   s.computer.compute = new Decimal(1e12);
   expect(dispatch(s, { type: 'write', universe: P }).ok).toBe(true);
@@ -185,7 +186,8 @@ describe('parts: the computer built from what the universes make (D-032 §2)', (
     const plan = respecPlan(s, { TIME: 1 });
     s.parts.cooling = 2;
     expect(recompileSeconds(s)).toBeCloseTo(RECOMPILE_SECONDS * 0.64, 9);
-    expect(respecPlan(s, { TIME: 1 }).cost.toNumber()).toBe(Math.ceil(plan.cost.toNumber() * 0.64));
+    // Both are rounded up to whole cycles, so they can differ by one.
+    expect(Math.abs(respecPlan(s, { TIME: 1 }).cost.toNumber() - plan.cost.toNumber() * 0.64)).toBeLessThanOrEqual(1);
     expect(dispatch(s, { type: 'setBuild', values: { TIME: 1 } }).ok).toBe(true);
     expect(s.recompile).toBeCloseTo(RECOMPILE_SECONDS * 0.64, 9);
   });
@@ -339,7 +341,7 @@ describe('Reflection and saves', () => {
     delete file.game.bins;
     file.game.computer.upgrades.ram = 2;
     file.game.pipes = [{ from: HW, to: P }];
-    expect(SAVE_SCHEMA).toBe(4);
+    expect(SAVE_SCHEMA).toBe(5);
     const { state } = fromSaveFile(file);
     expect(state.parts.ram).toBe(2);
     expect(state.computer.upgrades.ram).toBeUndefined();

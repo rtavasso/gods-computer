@@ -34,17 +34,23 @@ import { fromSaveFile, SAVE_SCHEMA, stateHash } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { helloWorld, PRINTF_CHARS } from '../../src/universes/hello-world/sim.ts';
 import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
-import { earnAll, hello, startedGame, typeKeys } from '../helpers.ts';
+import { earnAll, grow, hello, startedGame, typeKeys } from '../helpers.ts';
+import { ladderOf } from '../../src/core/economy/defs.ts';
 
 const HW = 'hello-world';
 // A test universe stands in for a second game, so this file never depends on one.
 useFixtures();
 const NL = 'pulse';
 
-/** hello.c written with enough lines for complexity `c`. */
+/**
+ * hello.c written with enough lines for its own complexity `c` (what
+ * refactoring waits on), and its first output milestone reached this run, so
+ * God's complexity (12.5) opens the next game (D-036).
+ */
 function withComplexity(c: number, seed = 1): GameState {
   const s = startedGame(seed);
   hello(s).lines = new Decimal(2 ** c - 1);
+  grow(s, HW, 1);
   advance(s, 0.1);
   return s;
 }
@@ -58,24 +64,44 @@ function twoUniverses(seed = 1): GameState {
 }
 
 describe('complexity: what God wants (D-013)', () => {
-  it('grows with what a universe has made, capped by its version', () => {
+  it('a game’s own complexity grows with what it has made, capped by its version (what refactoring waits on)', () => {
     const s = startedGame();
     expect(rawComplexity(s, HW)).toBe(0);
     hello(s).lines = new Decimal(1023);
     expect(rawComplexity(s, HW)).toBeCloseTo(10, 9);
     hello(s).lines = new Decimal(1e30);
     expect(rawComplexity(s, HW)).toBe(16);
-    // God's complexity scales a universe's own unit by its tier and last cap.
-    expect(universeComplexity(s, HW)).toBeCloseTo(16 * complexityScale(helloWorld), 9);
     expect(complexityScale(helloWorld) * helloWorld.versions.at(-1)!.cap).toBeCloseTo(COMPLEXITY_POINTS[0], 9);
+    // God's complexity doesn't read it: it reads output milestones (D-036).
+    expect(universeComplexity(s, HW)).toBe(0);
   });
 
-  it('God keeps the best each universe reached, through crashes and refactors', () => {
+  it('God’s complexity comes from fixed output milestones, each an equal share of the tier (D-036)', () => {
+    const s = startedGame();
+    const ladder = ladderOf(helloWorld);
+    expect(ladder).toEqual([1000, 5000, 25000, 125000, 625000, 3125000, 15625000, 78125000]);
+    const slot = s.universes[HW]!;
+    slot.totalOutput = new Decimal(999);
+    expect(universeComplexity(s, HW)).toBe(0);
+    slot.totalOutput = new Decimal(1000);
+    expect(universeComplexity(s, HW)).toBeCloseTo(COMPLEXITY_POINTS[0] / 8, 9);
+    slot.totalOutput = new Decimal(30000);
+    expect(universeComplexity(s, HW)).toBeCloseTo((COMPLEXITY_POINTS[0] * 3) / 8, 9);
+    slot.totalOutput = new Decimal(1e30);
+    expect(universeComplexity(s, HW)).toBeCloseTo(COMPLEXITY_POINTS[0], 9);
+    // Each rung reached is said once, on the computer's tick.
+    slot.totalOutput = new Decimal(5000);
+    advance(s, 10);
+    expect(s.log.filter((e) => /Hello, World: .* this run, milestone \d of 8/.test(e.text)).map((e) => e.text.match(/milestone (\d)/)![1])).toEqual(['1', '2']);
+  });
+
+  it('God keeps the best each universe reached this run, through crashes and refactors', () => {
     const s = withComplexity(16);
-    const best = 16 * complexityScale(helloWorld);
+    grow(s, HW, 4);
+    const best = (COMPLEXITY_POINTS[0] * 4) / 8;
     expect(godComplexity(s)).toBeCloseTo(best, 9);
     expect(dispatch(s, { type: 'refactor', universe: HW }).ok).toBe(true);
-    expect(universeComplexity(s, HW)).toBe(0);
+    // A refactor is the game's New Game+; its output this run still counts.
     expect(godComplexity(s)).toBeCloseTo(best, 9);
   });
 
@@ -85,8 +111,7 @@ describe('complexity: what God wants (D-013)', () => {
     const r = dispatch(s, { type: 'write', universe: NL });
     expect(r.ok).toBe(false);
     expect(r.reason).toMatch(/complexity 10/);
-    hello(s).lines = new Decimal(1023);
-    advance(s, 0.1);
+    grow(s, HW, 1);
     expect(dispatch(s, { type: 'write', universe: NL }).ok).toBe(true);
     expect(s.focus).toBe(NL);
   });
@@ -171,7 +196,7 @@ describe('the build: shared constants (brief: Shared constants)', () => {
     hello(s).loop = 50;
     dispatch(s, { type: 'setBuild', values: { TIME: 1 } });
     expect(s.recompile).toBe(RECOMPILE_SECONDS);
-    expect(cyclesPerSec(s).toNumber()).toBe(1);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(cyclesPerSecFromCpu(s), 12);
     const chars = hello(s).chars.toNumber();
     advance(s, RECOMPILE_SECONDS - 0.5);
     expect(hello(s).chars.toNumber()).toBe(chars);
@@ -379,6 +404,9 @@ describe('Reflection: God starts over, wiser', () => {
     expect(s.computer.compute.toNumber()).toBe(0);
     expect(godComplexity(s)).toBe(0);
     expect(s.meta.bestComplexity).toBeGreaterThanOrEqual(REFLECT_AT + 100);
+    // Every game keeps its own save (D-036): rewritten, it carries on where it was.
+    expect(hello(s).lines.toNumber()).toBe(2 ** 10 - 1);
+    expect(s.universes[HW]!.totalOutput.toNumber()).toBe(0);
   });
 
   it('meta-constants survive and change the next run', () => {
@@ -430,7 +458,7 @@ describe('save schemas', () => {
         counters: { refactors: {}, reflections: 0 },
       },
     };
-    expect(SAVE_SCHEMA).toBe(4);
+    expect(SAVE_SCHEMA).toBe(5);
     const { state } = fromSaveFile(v1);
     const slot = state.universes[HW]!;
     expect(slot.background).toBe(true);

@@ -80,7 +80,7 @@ describe('installs: the computer grows a piece at a time', () => {
     s.universes[P]!.unlocked = true;
     expect(dispatch(s, { type: 'buyUpgrade', id: 'bin' }).ok).toBe(true);
     expect(dispatch(s, { type: 'buyUpgrade', id: 'bin' }).reason).toBe('max level');
-    expect(s.log.at(-1)!.text).toMatch(/mkdir \/bin/);
+    expect(s.log.filter((e) => e.kind === 'commit').at(-1)!.text).toMatch(/mkdir \/bin/);
   });
 
   it('the build waits for god.conf and each fader', () => {
@@ -243,7 +243,7 @@ describe('Reflection: God remembers what he built', () => {
     delete file.game.universes[HW].exposed;
     file.game.computer.upgrades = { cpu: 3, compiler: 1, profiler: 0, shell: 0 };
     delete file.game.meta.known;
-    expect(SAVE_SCHEMA).toBe(4);
+    expect(SAVE_SCHEMA).toBe(5);
     const { state } = fromSaveFile(file);
     expect(state.computer.upgrades.bin).toBe(1);
     expect(state.computer.upgrades.godconf).toBe(1);

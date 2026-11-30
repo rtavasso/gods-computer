@@ -2,6 +2,13 @@
 // This half is pure TypeScript: no DOM, no clock, no Math.random. It is all
 // the computer needs to run a universe in the background or offline.
 //
+// Each universe is meant to become a whole game someone could play on its
+// own (D-036), so the computer treats it as a black box: it sees only what
+// the game declares (output, tests that pass, knobs with safe ranges, how it
+// earns unopened) and never reads or edits the game's state. A Reflection
+// keeps the game's state; only a Refactor, which the game declares through
+// its versions, starts it over.
+//
 // The rendering half lives next to it (src/universes/<id>/view.ts) and only
 // reads state and sends actions back. Only the open universe renders.
 import type { Decimal } from './bignum.ts';
@@ -81,7 +88,33 @@ export interface VersionDef {
   cap: number;
 }
 
+/** The contract version this file describes. 2 added tests, signals, milestones and the idle model (D-036). */
+export const CONTRACT_VERSION = 2;
+
+/** An achievement a game declares (D-036): the computer keeps it once `signals` reports it passing. */
+export interface GameTest {
+  /** Stable id, unique within the game. */
+  id: string;
+  /** Short, like a test name: "clears track 3 at S rank". */
+  name: string;
+  /** One line on what it takes. */
+  about: string;
+}
+
+/**
+ * How a game earns while it isn't open (D-036). A real game can't always run
+ * its rules with nobody playing, so it declares a model:
+ *  - `simulate`: its rules run unattended (`simulate` with `ctx.focused`
+ *    false), as today's games do. The default.
+ *  - `rate`: the computer credits `perSec` output each second and doesn't
+ *    call `simulate` at all while it's unopened, e.g. a rate from the
+ *    player's best run. It must not change while unopened.
+ */
+export type IdleModel<S> = { model: 'simulate' } | { model: 'rate'; perSec(state: S, ctx: UniverseContext): Decimal };
+
 export interface UniverseSim<S = unknown, A = unknown> {
+  /** The contract version this game was written against. Leave out for 1. */
+  contract?: number;
   id: string;
   /** Display name, e.g. "Hello, World". */
   name: string;
@@ -171,6 +204,23 @@ export interface UniverseSim<S = unknown, A = unknown> {
   complexity(state: S, ctx: UniverseContext): number;
   /** Validate an untrusted action payload (from UI or a replay file). */
   parseAction(raw: unknown): A | null;
+
+  /**
+   * Output milestones this run, in the game's own unit, smallest first
+   * (D-036). Each is worth an equal share of the tier's complexity. Leave
+   * out for the computer's default ladder.
+   */
+  milestones?: readonly number[];
+  /** Achievements this game declares (D-036). */
+  tests?: readonly GameTest[];
+  /**
+   * Ids of the declared tests that pass now. Called on the computer's tick,
+   * so keep it cheap. Once reported, a test stays passed for good, even if a
+   * later call leaves it out.
+   */
+  signals?(state: S, ctx: UniverseContext): readonly string[];
+  /** How it earns while unopened. Leave out for `simulate`. */
+  idle?: IdleModel<S>;
 
   save(state: S): Json;
   /** Load saved data written at `fromStateVersion`, migrating to the current shape. */

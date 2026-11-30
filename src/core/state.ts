@@ -4,6 +4,7 @@
 import type { Decimal } from './bignum.ts';
 import type { LogKind } from './universe.ts';
 import type { RngState } from './rng.ts';
+import type { ActiveEffect, Arrival } from './economy/kernel.ts';
 
 export interface ConstantSlot {
   /** Highest level bought. */
@@ -31,10 +32,16 @@ export interface UniverseSlot {
   refactors: number;
   /** Best complexity reached since the last Reflection (D-013). */
   peak: number;
+  /** Output milestones reached this run (D-036): how far up its ladder this run's output has climbed. */
+  milestones: number;
   /** Seconds left of corruption leaked in from a crashed universe upstream. */
   corrupted: number;
   rng: RngState;
-  /** Universe-specific state, owned by its UniverseSim. */
+  /**
+   * The game's own state, owned by its UniverseSim. The computer never
+   * reads or edits it, and a Reflection keeps it (D-036): it is the game's
+   * save, stored under its own key.
+   */
   state: unknown;
   totalOutput: Decimal;
   /** Realtime universes: seconds not yet simulated, less than one fine step. */
@@ -84,12 +91,33 @@ export interface MetaState {
   bestComplexity: number;
   /** Installs and constants bought in an earlier run (progression.ts keys): they come back cheaper. */
   known: string[];
+  /** Tests that have ever passed (D-036): achievements, kept forever. Sorted. */
+  tests: string[];
+}
+
+/** What waits on the computer: prayers and bug reports from the games' inhabitants. */
+export interface InboxState {
+  /** Oldest first. */
+  items: Arrival[];
+  /** Per event id: sim time the next one arrives (or is checked for). Missing means now. */
+  next: Record<string, number>;
+  /** Serial for the next arrival. */
+  serial: number;
 }
 
 export interface GameState {
   seed: number;
   /** Simulated seconds since the game started (not reset by Reflection). */
   time: number;
+  /** Sim time this run began; a Reflection starts a new run. */
+  runStarted: number;
+  /** Timed effects running now (prayer boosts). */
+  effects: ActiveEffect[];
+  inbox: InboxState;
+  /** Automator ticks done: they act every AUTOMATOR_TICK seconds of sim time. */
+  ticks: number;
+  /** Automators the player has switched off. */
+  automatorsOff: string[];
   computer: ComputerState;
   universes: Record<string, UniverseSlot>;
   /** Shared constants: God's global config, the player's build. */
@@ -122,6 +150,8 @@ export interface GameState {
   counters: {
     refactors: Record<string, number>;
     reflections: number;
+    /** Prayers answered, over every run. */
+    answered: number;
   };
   meta: MetaState;
 }

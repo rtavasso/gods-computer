@@ -15,7 +15,16 @@ import { geometricCost } from './constants.ts';
  * economy map can draw the chain: a number of games written, an install,
  * or a shared constant some written game reads.
  */
-export type Unlock = { written: number } | { installed: string } | { reads: string };
+export type Unlock =
+  | { written: number }
+  | { installed: string }
+  | { reads: string }
+  /** God's complexity now, from every world together: what gates the computer's big steps (D-036). */
+  | { complexity: number }
+  /** A game has reached this many of its output milestones this run: its progress opens the computer's. */
+  | { game: string; rungs: number }
+  /** A test a game declared has passed (kept for good): its own progression opens the computer's. */
+  | { game: string; test: string };
 
 export interface ComputerUpgradeDef {
   id: string;

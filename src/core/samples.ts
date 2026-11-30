@@ -186,7 +186,7 @@ const COMPUTER_SAMPLES: Sample[] = [
     build: () => {
       const s = newGame(7);
       s.counters.reflections = 1;
-      s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290, known: [] };
+      s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290, known: [], tests: [] };
       advance(s, 3.2);
       return { state: s };
     },

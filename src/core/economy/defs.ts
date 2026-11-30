@@ -12,12 +12,20 @@ import type { LocalConstantDef } from '../constants.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, refactorMult, thinkingMult, type MetaConstantDef } from '../meta.ts';
 import { PARTS, awayHours, backgroundMult, busMult, clockMult, coolingMult, memoryFrom, pipeSlots, toolchainMult, type PartDef } from '../parts.ts';
 import { REMEMBERED, exposeBaseCost, knownConstant, knownInstall } from '../progression.ts';
-import { universeById } from '../registry.ts';
+import { UNIVERSES, universeById } from '../registry.ts';
 import type { GameState, UniverseSlot } from '../state.ts';
 import type { UniverseSim } from '../universe.ts';
 import { focusedId, materialOf, metaLevel, partLevel, pipeFrom, pipeInto, sharedRead, upgradeLevel, writtenCount } from '../engine/read.ts';
 import {
   by,
+  effectSource,
+  type RecordDef,
+  type Requirement,
+  type EventDef,
+  type Milestone,
+  type PoolDef,
+  type Reset,
+  type TimedEffect,
   cost,
   costBy,
   costRound,
@@ -49,6 +57,44 @@ export const GRANT_K = 0.5;
 /** God's complexity from a fully grown universe of each tier (tier 0 is the tutorial). PROVISIONAL (D-022). */
 export const COMPLEXITY_POINTS = [100, 150, 250, 400] as const;
 
+/**
+ * Output milestones (D-036): each game's output this run climbs a ladder of
+ * LADDER_STEPS rungs, LADDER_RATIO apart, and each rung reached is worth an
+ * equal share of its tier's complexity. A game may declare its own rungs in
+ * its contract; these starts are the computer's for today's stand-ins, in
+ * each game's own unit. PROVISIONAL: not tuned (Riley, 30 Nov).
+ */
+export const LADDER_STEPS = 8;
+export const LADDER_RATIO = 5;
+export const LADDER_STARTS: Readonly<Record<string, number>> = { 'hello-world': 1000, 'number-line': 5, momentum: 50, strata: 1, cooldown: 50, tickworld: 10 };
+/** Where a ladder starts for a game with no rungs and no start above. */
+export const LADDER_DEFAULT_START = 10;
+
+/** A game's output milestones, smallest first. */
+export function ladderOf(sim: UniverseSim): readonly number[] {
+  if (sim.milestones && sim.milestones.length > 0) return sim.milestones;
+  const a = LADDER_STARTS[sim.id] ?? LADDER_DEFAULT_START;
+  return Array.from({ length: LADDER_STEPS }, (_, i) => a * LADDER_RATIO ** i);
+}
+
+/** How many rungs `output` has reached. */
+export function rungsReached(sim: UniverseSim, output: Decimal): number {
+  let n = 0;
+  for (const at of ladderOf(sim)) if (output.gte(at)) n++;
+  return n;
+}
+
+/** God's complexity from `rungs` rungs of a game's ladder. */
+export function rungPoints(sim: UniverseSim, rungs: number): number {
+  const ladder = ladderOf(sim);
+  return ladder.length > 0 ? (tierPointsOf(sim) * Math.min(rungs, ladder.length)) / ladder.length : 0;
+}
+
+/** Each passing test multiplies cycles by this much more (D-036). PROVISIONAL. */
+export const TEST_BONUS = 0.01;
+/** An answered prayer's blessing multiplies cycles by this. PROVISIONAL. */
+export const BLESSING_MULT = 3;
+
 // ---------------------------------------------------------------- currencies and scores
 
 export const CYCLES = 'currency:cycles';
@@ -69,13 +115,20 @@ export const CURRENCIES: readonly MapNode[] = [
 ];
 
 export const SCORES: readonly MapNode[] = [
-  { kind: 'score', id: 'score:complexity', label: 'God’s complexity', about: 'Every game’s best complexity this run, plus parts and pipes.', reads: ['source:peak', ...PARTS.map((p) => `part:${p.id}`), 'conv:pipe'] },
+  { kind: 'score', id: 'score:complexity', label: 'God’s complexity', about: 'Every game’s output milestones this run, plus parts and pipes.', reads: ['record:peak', ...PARTS.map((p) => `part:${p.id}`), 'conv:pipe'] },
   { kind: 'score', id: 'score:written', label: 'Games written', about: 'How many games are written this run.', reads: ['gate:write'] },
+  { kind: 'score', id: 'score:tests', label: 'Passing tests', about: 'Achievements: each test that has ever passed adds 1% to cycles, for good.', reads: ['milestone:tests'] },
+];
+
+/** Milestones drawn as one node each on the map (a game's ladder, the tests). */
+export const MILESTONE_NODES: readonly MapNode[] = [
+  { kind: 'milestone', id: 'milestone:output', label: 'Output milestones', about: 'Rungs of each game’s output this run, ×5 apart; each adds a share of its tier’s complexity.', reads: ['gen:games'] },
+  { kind: 'milestone', id: 'milestone:tests', label: 'Tests', about: 'The computer’s own tests and each game’s declared ones; once passed, kept forever.', reads: ['gate:write', 'gate:refactor', 'milestone:output', 'reset:reflection', 'event:prayer', 'conv:pipe'] },
 ];
 
 /** Raw facts the economy reads that aren't a currency, a level or a stat. */
 export const SOURCES: readonly MapNode[] = [
-  { kind: 'source', id: 'source:peak', label: 'A game’s best complexity', about: 'The best a game has reached this run, scaled to God’s complexity.' },
+  { kind: 'source', id: 'source:runTime', label: 'Time this run', about: 'Seconds since the run began; a Reflection starts a new one.', reads: ['reset:reflection'] },
   { kind: 'source', id: 'source:refactors', label: 'Refactors', about: 'Times a game has been refactored this run.', reads: ['gate:refactor'] },
   { kind: 'source', id: 'source:version', label: 'Version', about: 'A game’s version; refactoring moves it up.', reads: ['gate:refactor'] },
   { kind: 'source', id: 'source:ran', label: 'Seconds run', about: 'How long a game has run this run.', reads: ['gen:games'] },
@@ -113,6 +166,74 @@ export function meta(id: string): Source {
 
 const written = source('score:written', 'Games written', (s) => writtenCount(s));
 
+/** How many tests have ever passed. */
+export const TESTS_PASSING = source('score:tests', 'Passing tests', (s) => s.meta.tests.length);
+
+// ---------------------------------------------------------------- timed effects
+
+export const BLESSING: TimedEffect = {
+  kind: 'effect',
+  id: 'effect:blessing',
+  label: 'A blessing',
+  about: `An answered prayer: ×${BLESSING_MULT} cycles for a while.`,
+  lasts: 30,
+};
+
+export const EFFECTS: readonly TimedEffect[] = [BLESSING];
+
+// ---------------------------------------------------------------- records and complexity
+
+/** Complexity each built part level adds to God's (D-032 §5: the computer is part of what he made). */
+export const PART_COMPLEXITY = 8;
+
+/** Complexity each pipe adds, and again for each constant level it tunes: connections are complexity. */
+export const PIPE_COMPLEXITY = 15;
+
+/** A game's complexity now, to God: the rungs of its output ladder reached this run. */
+export function gameComplexity(s: GameState, slot: UniverseSlot): number {
+  const sim = universeById(slot.id);
+  return sim && slot.unlocked ? rungPoints(sim, rungsReached(sim, slot.totalOutput)) : 0;
+}
+
+/** God's complexity: each game's best this run, plus the parts and pipes he has wired them into. */
+export function godComplexityOf(s: GameState): number {
+  let total = 0;
+  for (const slot of Object.values(s.universes)) total += slot.peak;
+  for (const def of PARTS) total += partLevel(s, def.id) * PART_COMPLEXITY;
+  for (const p of s.pipes) total += PIPE_COMPLEXITY * (1 + Math.max(0, p.grant));
+  return total;
+}
+
+/** The best complexity a game has reached this run; a Reflection clears it. */
+export const PEAK: RecordDef<{ slot: UniverseSlot }> = {
+  kind: 'record',
+  id: 'record:peak',
+  label: 'Best this run',
+  about: 'The most complexity a game has reached since the last Reflection.',
+  of: source('milestone:output', 'Output milestones', (s, a) => gameComplexity(s, a.slot)),
+  clearedBy: 'reset:reflection',
+  get: (_s, a) => a.slot.peak,
+  set: (_s, a, v) => {
+    a.slot.peak = v;
+  },
+};
+
+/** The most complexity God has ever reached; nothing clears it. */
+export const BEST: RecordDef<undefined> = {
+  kind: 'record',
+  id: 'record:best',
+  label: 'Best ever',
+  about: 'The most complexity God has ever reached, across every run.',
+  of: source('score:complexity', 'God’s complexity', (s) => godComplexityOf(s)),
+  clearedBy: null,
+  get: (s) => s.meta.bestComplexity,
+  set: (s, _a, v) => {
+    s.meta.bestComplexity = v;
+  },
+};
+
+export const RECORDS: readonly RecordDef<never>[] = [PEAK, BEST];
+
 type Slot = { slot: UniverseSlot };
 const refactors = source<Slot>('source:refactors', 'Refactors', (_s, a) => a.slot.refactors);
 const corrupted = source<Slot>('source:corrupted', 'Corrupted', (_s, a) => a.slot.corrupted);
@@ -123,7 +244,15 @@ const flow = source<{ flow: number }>('source:flow', 'Cycles/s piped in', (_s, a
 // ---------------------------------------------------------------- stats
 
 /** Multiplier on every cycle the computer earns: THINKING_SPEED and the Clock. */
-export const CYCLE_MULT = stat('stat:cycleMult', 'Cycle multiplier', 'Every cycle the computer earns, from the CPU and compiled.', by('base', 'THINKING_SPEED', meta('THINKING_SPEED'), thinkingMult), by('mul', 'Clock', part('clock'), clockMult));
+export const CYCLE_MULT = stat(
+  'stat:cycleMult',
+  'Cycle multiplier',
+  'Every cycle the computer earns, from the CPU and compiled.',
+  by('base', 'THINKING_SPEED', meta('THINKING_SPEED'), thinkingMult),
+  by('mul', 'Clock', part('clock'), clockMult),
+  by('mul', 'passing tests', TESTS_PASSING, (n) => 1 + TEST_BONUS * n),
+  onlyWhen(fixed('mul', 'a blessing', BLESSING_MULT), effectSource(BLESSING)),
+);
 
 export const CPU_RATE = stat('stat:cpuRate', 'CPU cycles/s', 'What the CPU earns each second, whatever else is running.', by('base', 'Overclock CPU', upgrade('cpu'), cpuRate), by('mul', 'cycle multiplier', CYCLE_MULT));
 
@@ -188,7 +317,47 @@ type Level = { level: number };
 function unlockRequirement(u: Unlock): { reads: NodeId; ok: (s: GameState) => boolean } {
   if ('written' in u) return { reads: written.id, ok: (s) => writtenCount(s) >= u.written };
   if ('installed' in u) return { reads: upgrade(u.installed).id, ok: (s) => upgradeLevel(s, u.installed) > 0 };
+  if ('complexity' in u) return { reads: 'score:complexity', ok: (s) => godComplexityOf(s) >= u.complexity };
+  if ('rungs' in u) return { reads: 'milestone:output', ok: (s) => gameRungs(s, u.game) >= u.rungs };
+  if ('test' in u) return { reads: 'milestone:tests', ok: (s) => s.meta.tests.includes(gameTestKey(u.game, u.test)) };
   return { reads: `shared:${u.reads}`, ok: (s) => sharedRead(s, u.reads) };
+}
+
+// ---------------------------------------------------------------- the two-way loop (D-036)
+//
+// Games gate the computer: a requirement can read a game's output milestones
+// this run, or a test it declared (kept once passed), or God's complexity
+// from every world together. The computer upgrades games: through each
+// game's declared knobs only (its constants, each with a safe range), which
+// the computer exposes and buys levels of with cycles, and a pipe or a prayer
+// can raise. Neither side reads inside the other.
+
+/** A game-declared test's key on the computer. */
+export function gameTestKey(game: string, test: string): string {
+  return `test:game:${game}:${test}`;
+}
+
+/** Output milestones a game has reached this run (0 if it isn't written). */
+export function gameRungs(s: GameState, game: string): number {
+  const sim = universeById(game);
+  const slot = s.universes[game];
+  return sim && slot?.unlocked ? rungsReached(sim, slot.totalOutput) : 0;
+}
+
+/** Needs a game to reach `rungs` of its output milestones this run. */
+export function gameReaches<A = unknown>(game: string, rungs: number): Requirement<A> {
+  return requirement(`${nameOf(game)} reaches milestone ${rungs}`, ['milestone:output'], (s) => gameRungs(s, game) >= rungs, `needs ${nameOf(game)} to reach output milestone ${rungs}`);
+}
+
+/** Needs a test a game declared to have passed. */
+export function gamePassed<A = unknown>(game: string, test: string): Requirement<A> {
+  const name = universeById(game)?.tests?.find((t) => t.id === test)?.name ?? test;
+  return requirement(`${nameOf(game)}: ${name}`, ['milestone:tests'], (s) => s.meta.tests.includes(gameTestKey(game, test)), `needs ${nameOf(game)} to pass “${name}”`);
+}
+
+/** Needs God's complexity, from every world together, to reach `at`. */
+export function complexityAtLeast<A = unknown>(at: number): Requirement<A> {
+  return requirement(`God’s complexity ${at}`, ['score:complexity'], (s) => godComplexityOf(s) >= at, `needs complexity ${at}`);
 }
 
 function upgradePurchasable(def: ComputerUpgradeDef): Purchasable {
@@ -222,7 +391,7 @@ function partPurchasable(def: PartDef): Purchasable {
       requirement(`${def.universe} is written`, [written.id], (s) => !!sim() && !!s.universes[def.universe]?.unlocked, () => `write ${sim()?.file ?? def.universe} first`),
     ],
     gates: [],
-    caps: [requirement(`${def.universe} has grown enough`, ['source:peak'], (s) => partLevel(s, def.id) < partCapOf(s, def), () => `${sim()?.name ?? def.universe} must grow more first`)],
+    caps: [requirement(`${def.universe} has grown enough`, ['record:peak'], (s) => partLevel(s, def.id) < partCapOf(s, def), () => `${sim()?.name ?? def.universe} must grow more first`)],
     costs: [cost(CYCLES, def.name, [], (_s, a: Level) => def.cost(a.level)), cost(materialCurrency(def.universe), `${def.name} material`, [], (_s, a: Level) => def.material(a.level))],
     level: (s) => partLevel(s, def.id),
     maxLevel: () => def.maxLevel,
@@ -365,7 +534,7 @@ export type ExposeArgs = { sim: UniverseSim; surfaced: boolean; at: number; cost
 export const EXPOSE_GATE = gate<ExposeArgs>(
   'gate:expose',
   'Expose a constant',
-  requirement('run long enough, or grow enough', ['source:ran', 'source:peak'], (_s, a) => a.surfaced, (_s, a) => `${a.sim.name} must run longer, or reach complexity ${a.at}`),
+  requirement('run long enough, or grow enough', ['source:ran', 'record:peak'], (_s, a) => a.surfaced, (_s, a) => `${a.sim.name} must run longer, or reach complexity ${a.at}`),
   requirement('cycles', [CYCLES], (s, a) => s.computer.compute.gte(a.cost), 'not enough cycles'),
 );
 
@@ -375,7 +544,7 @@ export const REFACTOR_GATE = gate<RefactorArgs>(
   'gate:refactor',
   'Refactor a game',
   requirement('written', ['score:written'], (_s, a) => a.slot.unlocked, 'not written yet'),
-  requirement('the game’s complexity reaches its threshold', [REFACTOR_AT.id, 'source:peak'], (_s, a) => a.raw >= a.at, (_s, a) => `needs complexity ${a.at}`),
+  requirement('the game’s complexity reaches its threshold', [REFACTOR_AT.id, 'record:peak'], (_s, a) => a.raw >= a.at, (_s, a) => `needs complexity ${a.at}`),
 );
 
 export const REFLECT_GATE = gate<{ god: number }>(
@@ -426,6 +595,136 @@ export const GATE_SPENDS: Readonly<Record<NodeId, readonly NodeId[]>> = {
   'gate:expose': [CYCLES],
 };
 
+// ---------------------------------------------------------------- resets and their milestones
+
+/**
+ * Reflection (D-036): resets the computer and keeps every game's own save.
+ * Its keep list grows with the Reflection milestones below; the engine's
+ * reflect() reads the list, so what survives is data.
+ */
+export const REFLECTION_RESET: Reset = {
+  kind: 'reset',
+  id: 'reset:reflection',
+  label: 'Reflection',
+  about: 'Resets the computer and pays insight for God’s complexity; every game keeps its own save, and installs and constants come back cheaper.',
+  takes: ['score:complexity'],
+  makes: [INSIGHT],
+  reads: ['gate:reflect'],
+  clears: ['cycles', 'upgrades and installs', 'parts', 'pipes and bins', 'the build', 'which games are written', 'each game’s constants and output'],
+  keeps: ['games', 'insight', 'tests'],
+};
+
+function reflections(n: number, label: string, about: string, line: string, keeps: string[] = []): Milestone {
+  return {
+    kind: 'milestone',
+    id: `milestone:reflection:${n}`,
+    label,
+    about,
+    reads: [REFLECTION_RESET.id],
+    reached: (s) => s.counters.reflections >= n,
+    line,
+    keeps: keeps.map((key) => ({ reset: REFLECTION_RESET.id, key })),
+  };
+}
+
+/** Each Reflection makes the next lighter (D-036): keep more, automate the computer. Computer actions only, never play. */
+export const REFLECTION_MILESTONES: readonly Milestone[] = [
+  reflections(1, 'Reflection 1: the CPU remembers', 'The CPU keeps its overclock through a Reflection.', 'God remembers how fast he likes to think: the CPU keeps its overclock from now on.', ['upgrade:cpu']),
+  reflections(2, 'Reflection 2: the compiler remembers', 'Compiler optimizations survive a Reflection.', 'The compiler keeps its optimizations from now on.', ['upgrade:compiler']),
+  reflections(3, 'Reflection 3: refactor by itself', 'A cron job refactors any game that’s ready, unless it’s open.', 'God writes his first cron job: games refactor by themselves when they’re ready.'),
+  reflections(4, 'Reflection 4: installs stay', 'Every install survives a Reflection.', 'The computer keeps its installs from now on.', ['installs']),
+  reflections(5, 'Reflection 5: cron', 'A cron job buys CPU and compiler upgrades whenever they’re affordable.', 'cron is installed: the CPU and compiler upgrade themselves.'),
+];
+
+// ---------------------------------------------------------------- events
+
+/**
+ * Prayers and bug reports from the games' inhabitants (D-036): one arrives
+ * every few minutes, waits on the computer (three at most, so time away
+ * costs nothing) and pays when answered. It never interrupts a game.
+ */
+export const PRAYER: EventDef = {
+  kind: 'event',
+  id: 'event:prayer',
+  label: 'Prayers',
+  about: 'The inhabitants of a written game pray, or file a bug; answer for a reward.',
+  every: [180, 360],
+  waits: 3,
+  shows: [requirement('two games written', [written.id], (s) => writtenCount(s) >= 2, 'write two games first')],
+  rewards: [
+    { kind: 'effect', effect: BLESSING, label: `×${BLESSING_MULT} cycles for ${BLESSING.lasts} s` },
+    { kind: 'burst', seconds: 120, label: 'two minutes of cycles at once' },
+    { kind: 'constant', label: 'a free level of one of its constants' },
+  ],
+};
+
+export const EVENTS: readonly EventDef[] = [PRAYER];
+
+// ---------------------------------------------------------------- pools
+
+/** Memory: split among the games running unopened, each taking its declared size. */
+export const MEMORY_POOL: PoolDef = {
+  kind: 'pool',
+  id: 'pool:memory',
+  label: 'Memory',
+  about: 'Shared among the games running in the background; each takes its own size.',
+  size: MEMORY,
+  shares: (s) =>
+    UNIVERSES.flatMap((sim) => {
+      const slot = s.universes[sim.id];
+      return slot?.background && slot.resident ? [{ holder: sim.id, amount: sim.memory }] : [];
+    }),
+};
+
+export const POOLS: readonly PoolDef[] = [MEMORY_POOL];
+
+// ---------------------------------------------------------------- tests
+
+/** One of the computer's own tests (achievements). Games declare theirs in their contract. */
+export interface TestDef {
+  readonly id: string;
+  readonly name: string;
+  readonly about: string;
+  passes(s: GameState): boolean;
+}
+
+function test(id: string, name: string, about: string, passes: (s: GameState) => boolean): TestDef {
+  return { id: `test:${id}`, name, about, passes };
+}
+
+function thousands(n: number): string {
+  return ['a thousand', 'a million', 'a billion', 'a trillion', 'a quadrillion'][n - 1] ?? `1e${3 * n}`;
+}
+
+/** Tests about one game, the same for every game. */
+export function gameTests(sim: UniverseSim): TestDef[] {
+  return [
+    test(`writes:${sim.id}`, `writes ${sim.file}`, `Write ${sim.name}.`, (s) => !!s.universes[sim.id]?.unlocked),
+    test(`rungs:${sim.id}`, `${sim.file} reaches its third milestone`, `${sim.name}’s output reaches its third milestone in one run.`, (s) => (s.universes[sim.id]?.milestones ?? 0) >= 3),
+    test(`refactors:${sim.id}`, `refactors ${sim.file}`, `Refactor ${sim.name} once.`, (s) => (s.counters.refactors[sim.id] ?? 0) > 0),
+  ];
+}
+
+/** The computer's own tests, not about one game. */
+export const COMPUTER_TESTS: readonly TestDef[] = [
+  ...COMPUTER_UPGRADES.filter(isInstall).map((def) => test(`install:${def.id}`, `installs ${def.name}`, `Install ${def.name}.`, (s) => upgradeLevel(s, def.id) > 0)),
+  test('cpu:10', 'overclocks the CPU to 10', 'Overclock the CPU ten times in one run.', (s) => upgradeLevel(s, 'cpu') >= 10),
+  test('cpu:25', 'overclocks the CPU to 25', 'Overclock the CPU 25 times in one run.', (s) => upgradeLevel(s, 'cpu') >= 25),
+  test('part', 'builds a part', 'Build any part of the computer.', (s) => PARTS.some((p) => partLevel(s, p.id) > 0)),
+  test('parts:all', 'builds every part', 'Have every part built at once.', (s) => PARTS.every((p) => partLevel(s, p.id) > 0)),
+  test('pipe', 'pipes one game into another', 'Connect a pipe.', (s) => s.pipes.length > 0),
+  test('pipes:3', 'runs three pipes at once', 'Have three pipes connected at once.', (s) => s.pipes.length >= 3),
+  test('expose', 'exposes a constant', 'Expose a hidden constant in any game.', (s) => Object.values(s.universes).some((u) => u.unlocked && u.exposed > 1)),
+  test('build', 'changes the physics', 'Set any shared constant away from its default.', (s) => SHARED_CONSTANTS.some((d) => (s.shared[d.id] ?? d.default) !== d.default)),
+  test('prayer', 'answers a prayer', 'Answer a prayer from a game’s inhabitants.', (s) => s.counters.answered >= 1),
+  test('prayers:10', 'answers ten prayers', 'Answer ten prayers.', (s) => s.counters.answered >= 10),
+  test('reflect:1', 'reflects', 'Reflect once.', (s) => s.counters.reflections >= 1),
+  test('reflect:3', 'reflects three times', 'Reflect three times.', (s) => s.counters.reflections >= 3),
+  test('reflect:5', 'reflects five times', 'Reflect five times.', (s) => s.counters.reflections >= 5),
+  ...[1, 2, 3, 4, 5].map((n) => test(`cycles:${n}`, `earns ${thousands(n)} cycles in one run`, `Earn ${thousands(n)} cycles in one run.`, (s) => s.computer.totalCompute.gte(1000 ** n))),
+  ...[100, 400, 1000].map((c) => test(`complexity:${c}`, `reaches complexity ${c}`, `Reach God’s complexity ${c}.`, (s) => s.meta.bestComplexity >= c)),
+];
+
 // ---------------------------------------------------------------- flows
 
 export const FLOWS: readonly Flow[] = [
@@ -443,5 +742,5 @@ export const FLOWS: readonly Flow[] = [
   { kind: 'converter', id: 'conv:bin', label: 'Bin', about: 'Keeps a game’s output as its material instead.', takes: [OUTPUT], makes: [MATERIAL], reads: ['gate:bin'] },
   { kind: 'converter', id: 'conv:pipe', label: 'Pipe', about: 'Spends a game’s output tuning another game’s constant; a crash leaks corruption downstream.', takes: [OUTPUT], makes: ['source:flow'], reads: ['gate:pipe', GRANT.id] },
   { kind: 'converter', id: 'conv:respec', label: 'Recompile god.conf', about: 'Changing the build costs cycles and pauses the games while it recompiles.', takes: [CYCLES], makes: SHARED_CONSTANTS.map((d) => `shared:${d.id}`), reads: ['gate:build', RECOMPILE.id] },
-  { kind: 'reset', id: 'reset:reflection', label: 'Reflection', about: 'Resets the run and pays insight for God’s complexity; installs and constants come back cheaper.', takes: ['score:complexity'], makes: [INSIGHT], reads: ['gate:reflect'] },
+  REFLECTION_RESET,
 ];

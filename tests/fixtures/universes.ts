@@ -141,8 +141,88 @@ export const pressBot: UniverseBot<PulseState, PulseAction> = {
 export const pulse = makePulse('pulse');
 export const pulseRt = makePulse('pulse-rt', { hz: 120 });
 
+// ---------------------------------------------------------------- a contract-2 game
+
+export interface LedgerState {
+  /** Entries written: its output, and its own progress. */
+  entries: number;
+  /** Entries per second it writes. */
+  rate: number;
+  /** Times simulate() ran, so tests can see it isn't stepped in the background. */
+  stepped: number;
+}
+
+export type LedgerAction = { type: 'rate'; value: number } | { type: 'write' };
+
+/**
+ * A stub game written against contract 2 (D-036): it declares its own output
+ * milestones, two tests it signals when passed, and the `rate` idle model,
+ * so unopened it isn't stepped at all. Core tests use it, never a real game.
+ */
+export const ledger: UniverseSim<LedgerState, LedgerAction> = {
+  id: 'ledger',
+  name: 'Ledger',
+  file: 'ledger.c',
+  tagline: 'A test game that declares contract 2.',
+  draft: true,
+  contract: 2,
+  tier: 1,
+  unlock: { cycles: 100, complexity: 0 },
+  backgroundCost: 100,
+  memory: 1,
+  outputUnit: 'entries',
+  cyclesPerOutput: 1,
+  versions: [{ version: 1, name: 'one', summary: 'First.', refactorAt: 4, cap: 6 }],
+  stateVersion: 1,
+  constants: [{ id: 'INK', name: 'INK', description: 'More entries.', value: (l) => 1 + l, cost: geometricCost(10, 2), maxLevel: 4 }],
+  milestones: [10, 100, 1000],
+  tests: [
+    { id: 'first', name: 'first entry', about: 'Write one entry.' },
+    { id: 'hundred', name: 'a hundred entries', about: 'Write a hundred entries.' },
+  ],
+  signals: (state) => [...(state.entries >= 1 ? ['first'] : []), ...(state.entries >= 100 ? ['hundred'] : [])],
+  idle: { model: 'rate', perSec: (state, ctx) => new Decimal(state.rate * (ctx.constants.INK ?? 1)) },
+  create: () => ({ entries: 0, rate: 0, stepped: 0 }),
+  simulate(state, dt, ctx) {
+    state.stepped += 1;
+    const made = state.rate * (ctx.constants.INK ?? 1) * dt;
+    state.entries += made;
+    return { output: new Decimal(made) };
+  },
+  act(state, action) {
+    if (action.type === 'rate') {
+      state.rate = action.value;
+      return { ok: true };
+    }
+    state.entries += 1;
+    return { ok: true, output: new Decimal(1) };
+  },
+  status: (state, ctx) => ({ outputPerSec: new Decimal(state.rate * (ctx.constants.INK ?? 1)), health: 'ok', detail: `${state.rate}/s` }),
+  complexity: (state) => Math.min(6, Math.log10(1 + state.entries)),
+  parseAction(raw) {
+    if (typeof raw !== 'object' || raw === null) return null;
+    const a = raw as Record<string, unknown>;
+    if (a.type === 'write') return { type: 'write' };
+    if (a.type === 'rate' && typeof a.value === 'number' && Number.isFinite(a.value) && a.value >= 0 && a.value <= 1e6) return { type: 'rate', value: a.value };
+    return null;
+  },
+  save: (s) => ({ entries: s.entries, rate: s.rate }),
+  load(data) {
+    const d = (typeof data === 'object' && data !== null && !Array.isArray(data) ? data : {}) as Record<string, Json>;
+    const n = (v: Json | undefined) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+    return { entries: n(d.entries), rate: Math.min(1e6, n(d.rate)), stepped: 0 };
+  },
+};
+
 /** Add the test universes to the registry for this test file. */
 export function useFixtures(): void {
   const list = UNIVERSES as UniverseSim[];
   for (const u of [pulse, pulseRt] as UniverseSim[]) if (!list.includes(u)) list.push(u);
+}
+
+/** Add the contract-2 stub too (after the others, so older tests see the registry they expect). */
+export function useContract2(): void {
+  useFixtures();
+  const list = UNIVERSES as UniverseSim[];
+  if (!list.includes(ledger as UniverseSim)) list.push(ledger as UniverseSim);
 }

@@ -1,12 +1,14 @@
 // Versioned save format. Plain JSON so it can go to localStorage today and a
 // cloud store, Steam Cloud or a native wrapper later. `schema` versions the
-// game-level shape; each universe also stores its own stateVersion, because
-// universes change shape across Refactor versions.
+// computer's shape. Each game's own save lives under its own key in `games`
+// (D-036): its stateVersion, state, random stream, version and refactors. The
+// computer never reads inside it, and a Reflection keeps it.
 import { Decimal, fromSaved, toSaved } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
 import { RECOMPILE_SECONDS } from './computer.ts';
+import { EFFECTS, EVENTS } from './economy/defs.ts';
 import { clampShared } from './constants.ts';
-import { newGame } from './engine.ts';
+import { AUTOMATORS, AUTOMATOR_TICK, newGame } from './engine.ts';
 import { META_CONSTANTS } from './meta.ts';
 import { PARTS } from './parts.ts';
 import { UNIVERSES } from './registry.ts';
@@ -15,7 +17,7 @@ import { LOG_CAP, type GameState, type LogEntry, type Pipe } from './state.ts';
 import type { Json } from './universe.ts';
 
 export const SAVE_FORMAT = 'gods-computer-save';
-export const SAVE_SCHEMA = 4;
+export const SAVE_SCHEMA = 5;
 const EXPORT_PREFIX = 'GC1:';
 
 export interface SaveFile {
@@ -79,16 +81,41 @@ export const MIGRATIONS: Record<number, (game: any) => any> = {
     const meta = isObj(g.meta) ? { ...g.meta, known: [] } : { known: [] };
     return { ...g, computer: { ...computer, upgrades }, universes, meta };
   },
+  // 4 → 5 (2026-11-30): games as black boxes with their own saves (D-036).
+  // Each game's state, stateVersion, random stream, version and refactors
+  // move to `games`; the computer's systems start empty, with the tick
+  // caught up to the clock so a loaded save doesn't run a burst of ticks.
+  4: (game) => {
+    const g = isObj(game) ? { ...game } : {};
+    const universes = isObj(g.universes) ? { ...g.universes } : {};
+    const games: Record<string, unknown> = isObj(g.games) ? { ...g.games } : {};
+    for (const [id, u] of Object.entries(universes)) {
+      if (!isObj(u) || !('state' in u)) continue;
+      const { state, stateVersion, rng, version, refactors, ...rest } = u;
+      games[id] = { state, stateVersion, rng, version, refactors };
+      universes[id] = rest;
+    }
+    const time = typeof g.time === 'number' && Number.isFinite(g.time) ? g.time : 0;
+    const meta = isObj(g.meta) ? { ...g.meta, tests: [] } : { tests: [] };
+    return { ...g, universes, games, runStarted: 0, ticks: Math.floor(time / AUTOMATOR_TICK), effects: [], inbox: null, automatorsOff: [], meta };
+  },
 };
 
 export function toSaveFile(state: GameState, savedAt: number): SaveFile {
   const universes: Record<string, Json> = {};
+  const games: Record<string, Json> = {};
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
     if (!slot) continue;
+    games[sim.id] = {
+      stateVersion: sim.stateVersion,
+      state: sim.save(slot.state),
+      rng: rngJson(slot.rng),
+      version: slot.version,
+      refactors: slot.refactors,
+    };
     universes[sim.id] = {
       unlocked: slot.unlocked,
-      version: slot.version,
       exposed: slot.exposed,
       ran: slot.ran,
       constants: Object.fromEntries(
@@ -96,12 +123,9 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       ),
       background: slot.background,
       resident: slot.resident,
-      refactors: slot.refactors,
       peak: slot.peak,
+      milestones: slot.milestones,
       corrupted: slot.corrupted,
-      rng: rngJson(slot.rng),
-      stateVersion: sim.stateVersion,
-      state: sim.save(slot.state),
       totalOutput: toSaved(slot.totalOutput),
       lag: slot.lag,
     };
@@ -113,12 +137,22 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
     game: {
       seed: state.seed,
       time: state.time,
+      runStarted: state.runStarted,
+      ticks: state.ticks,
+      effects: state.effects.map((x) => ({ id: x.id, left: x.left })),
+      inbox: {
+        items: state.inbox.items.map((x) => ({ n: x.n, event: x.event, from: x.from, reward: x.reward })),
+        next: Object.fromEntries(EVENTS.flatMap((e) => (state.inbox.next[e.id] !== undefined ? [[e.id, state.inbox.next[e.id]!]] : []))),
+        serial: state.inbox.serial,
+      },
+      automatorsOff: [...state.automatorsOff],
       computer: {
         compute: toSaved(state.computer.compute),
         totalCompute: toSaved(state.computer.totalCompute),
         upgrades: { ...state.computer.upgrades },
       },
       universes,
+      games,
       shared: { ...state.shared },
       recompile: state.recompile,
       presets: state.presets.map((p) => (p ? { ...p } : null)),
@@ -132,13 +166,14 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       rng: rngJson(state.rng),
       log: state.log.map((e) => ({ t: e.t, kind: e.kind, text: e.text })),
       commits: state.commits,
-      counters: { refactors: { ...state.counters.refactors }, reflections: state.counters.reflections },
+      counters: { refactors: { ...state.counters.refactors }, reflections: state.counters.reflections, answered: state.counters.answered },
       meta: {
         insight: state.meta.insight,
         insightTotal: state.meta.insightTotal,
         levels: { ...state.meta.levels },
         bestComplexity: state.meta.bestComplexity,
         known: [...state.meta.known],
+        tests: [...state.meta.tests],
       },
     },
   };
@@ -171,12 +206,21 @@ function loadGame(g: Record<string, unknown>): GameState {
     for (const [k, v] of Object.entries(computer.upgrades)) state.computer.upgrades[k] = level(v);
   }
   const universes = isObj(g.universes) ? g.universes : {};
+  const games = isObj(g.games) ? g.games : {};
   for (const sim of UNIVERSES) {
-    const saved = universes[sim.id];
     const slot = state.universes[sim.id];
+    const own = games[sim.id];
+    if (slot && isObj(own)) {
+      // The game's own save: only it reads what's inside.
+      slot.version = Math.max(1, Math.min(sim.versions.length, level(own.version) || 1));
+      slot.refactors = level(own.refactors);
+      slot.rng = rngFrom(own.rng, slot.rng);
+      const fromVersion = typeof own.stateVersion === 'number' ? own.stateVersion : 1;
+      slot.state = sim.load((own.state ?? null) as Json, fromVersion);
+    }
+    const saved = universes[sim.id];
     if (!isObj(saved) || !slot) continue;
     slot.unlocked = saved.unlocked === true;
-    slot.version = Math.max(1, Math.min(sim.versions.length, level(saved.version) || 1));
     slot.exposed = Math.max(1, Math.min(sim.constants.length, level(saved.exposed) || 1));
     slot.ran = nonNegNum(saved.ran);
     if (isObj(saved.constants)) {
@@ -189,12 +233,9 @@ function loadGame(g: Record<string, unknown>): GameState {
     }
     slot.background = saved.background === true;
     slot.resident = slot.background && saved.resident === true;
-    slot.refactors = level(saved.refactors);
     slot.peak = nonNegNum(saved.peak);
+    slot.milestones = level(saved.milestones);
     slot.corrupted = Math.min(3600, nonNegNum(saved.corrupted));
-    slot.rng = rngFrom(saved.rng, slot.rng);
-    const fromVersion = typeof saved.stateVersion === 'number' ? saved.stateVersion : 1;
-    slot.state = sim.load((saved.state ?? null) as Json, fromVersion);
     slot.totalOutput = nonNeg(fromSaved(saved.totalOutput));
     slot.lag = Math.min(1, nonNegNum(saved.lag));
   }
@@ -261,6 +302,9 @@ function loadGame(g: Record<string, unknown>): GameState {
   state.meta.insight = nonNegNum(meta.insight);
   state.meta.insightTotal = Math.max(state.meta.insight, nonNegNum(meta.insightTotal));
   state.meta.bestComplexity = nonNegNum(meta.bestComplexity);
+  if (Array.isArray(meta.tests)) {
+    state.meta.tests = [...new Set(meta.tests.filter((x): x is string => typeof x === 'string' && x.length < 96))].sort().slice(0, 1024);
+  }
   if (Array.isArray(meta.known)) {
     state.meta.known = [...new Set(meta.known.filter((x): x is string => typeof x === 'string' && x.length < 96))].sort().slice(0, 256);
   }
@@ -285,10 +329,49 @@ function loadGame(g: Record<string, unknown>): GameState {
   state.commits = level(g.commits);
   const counters = isObj(g.counters) ? g.counters : {};
   state.counters.reflections = level(counters.reflections);
+  state.counters.answered = level(counters.answered);
+  loadSystems(state, g);
   if (isObj(counters.refactors)) {
     for (const [k, v] of Object.entries(counters.refactors)) state.counters.refactors[k] = level(v);
   }
   return state;
+}
+
+/** The computer's systems: the run's start, the tick, effects, waiting prayers, automators switched off. */
+function loadSystems(state: GameState, g: Record<string, unknown>): void {
+  state.runStarted = Math.min(state.time, nonNegNum(g.runStarted));
+  state.ticks = level(g.ticks);
+  if (Array.isArray(g.effects)) {
+    for (const x of g.effects) {
+      const def = isObj(x) ? EFFECTS.find((e) => e.id === x.id) : undefined;
+      if (!def || !isObj(x) || state.effects.some((y) => y.id === def.id)) continue;
+      const left = Math.min(def.lasts, nonNegNum(x.left));
+      if (left > 0) state.effects.push({ id: def.id, left });
+    }
+  }
+  const inbox = isObj(g.inbox) ? g.inbox : {};
+  if (isObj(inbox.next)) {
+    for (const e of EVENTS) {
+      const at = inbox.next[e.id];
+      if (typeof at === 'number' && Number.isFinite(at)) state.inbox.next[e.id] = Math.max(0, Math.min(at, state.time + e.every[1]));
+    }
+  }
+  if (Array.isArray(inbox.items)) {
+    for (const x of inbox.items) {
+      if (!isObj(x)) continue;
+      const ev = EVENTS.find((e) => e.id === x.event);
+      const from = UNIVERSES.find((u) => u.id === x.from);
+      const n = level(x.n);
+      const reward = typeof x.reward === 'number' && Number.isInteger(x.reward) ? x.reward : -1;
+      if (!ev || !from || n < 1 || !(reward >= 0 && reward < ev.rewards.length)) continue;
+      if (state.inbox.items.some((y) => y.n === n) || state.inbox.items.filter((y) => y.event === ev.id).length >= ev.waits) continue;
+      state.inbox.items.push({ n, event: ev.id, from: from.id, reward });
+    }
+  }
+  state.inbox.serial = Math.max(1, level(inbox.serial), ...state.inbox.items.map((x) => x.n + 1));
+  if (Array.isArray(g.automatorsOff)) {
+    state.automatorsOff = [...new Set(g.automatorsOff.filter((x): x is string => typeof x === 'string' && AUTOMATORS.some((a) => a.id === x)))].sort();
+  }
 }
 
 // ---------------------------------------------------------------- text form

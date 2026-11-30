@@ -3,7 +3,7 @@
 Generated from `src/core/economy/defs.ts` by `npm run economy`. Don’t edit by hand: a unit test fails when this file is out of date.
 
 Arrows: `-->` makes, `==>` pays or takes, `-.->` reads (a number is worked out from it), `--o` opens (it must hold first).
-Shapes: stadium currency, double box score, box stat, parallelogram purchasable, diamond gate, circle generator, cylinder converter, hexagon reset, flag a game’s own fact.
+Shapes: stadium currency, double box score, box stat, parallelogram purchasable, diamond gate, circle generator, cylinder converter, hexagon reset, flag a game’s own fact or a milestone or event, rounded box an effect, double box a record, cylinder a pool, trapezoid an automator.
 
 ```mermaid
 flowchart LR
@@ -14,6 +14,7 @@ flowchart LR
     currency_insight(["Insight"])
     score_complexity[["God’s complexity"]]
     score_written[["Games written"]]
+    score_tests[["Passing tests"]]
   end
   subgraph g1["Flows"]
     gen_cpu(("CPU"))
@@ -66,7 +67,7 @@ flowchart LR
     meta_INTUITION[/"INTUITION"/]
   end
   subgraph g6["Each game"]
-    source_peak>"A game’s best complexity"]
+    source_runTime>"Time this run"]
     source_refactors>"Refactors"]
     source_version>"Version"]
     source_ran>"Seconds run"]
@@ -89,7 +90,23 @@ flowchart LR
     gate_bin{"Route a game to the bin"}
     gate_build{"Set a constant in god.conf"}
   end
-  source_peak -.-> score_complexity
+  subgraph g8["Systems: milestones, records, events, effects, pools, automators"]
+    milestone_output>"Output milestones"]
+    milestone_tests>"Tests"]
+    milestone_reflection_1>"Reflection 1: the CPU remembers"]
+    milestone_reflection_2>"Reflection 2: the compiler remembers"]
+    milestone_reflection_3>"Reflection 3: refactor by itself"]
+    milestone_reflection_4>"Reflection 4: installs stay"]
+    milestone_reflection_5>"Reflection 5: cron"]
+    effect_blessing("A blessing")
+    event_prayer>"Prayers"]
+    record_peak[["Best this run"]]
+    record_best[["Best ever"]]
+    pool_memory[("Memory")]
+    auto_refactor[\"cron: refactor"\]
+    auto_cron[\"cron: upgrade"\]
+  end
+  record_peak -.-> score_complexity
   part_toolchain -.-> score_complexity
   part_clock -.-> score_complexity
   part_bus -.-> score_complexity
@@ -98,6 +115,8 @@ flowchart LR
   part_scheduler -.-> score_complexity
   conv_pipe -.-> score_complexity
   gate_write -.-> score_written
+  milestone_tests -.-> score_tests
+  reset_reflection -.-> source_runTime
   gate_refactor -.-> source_refactors
   gate_refactor -.-> source_version
   gen_games -.-> source_ran
@@ -107,8 +126,17 @@ flowchart LR
   conv_respec -.-> shared_TIME
   conv_respec -.-> shared_ENTROPY
   conv_respec -.-> shared_GRAVITY
+  gen_games -.-> milestone_output
+  gate_write -.-> milestone_tests
+  gate_refactor -.-> milestone_tests
+  milestone_output -.-> milestone_tests
+  reset_reflection -.-> milestone_tests
+  event_prayer -.-> milestone_tests
+  conv_pipe -.-> milestone_tests
   meta_THINKING_SPEED -.-> stat_cycleMult
   part_clock -.-> stat_cycleMult
+  score_tests -.-> stat_cycleMult
+  effect_blessing -.-> stat_cycleMult
   upgrade_cpu -.-> stat_cpuRate
   stat_cycleMult -.-> stat_cpuRate
   source_game_rate -.-> stat_cyclesPerOutput
@@ -165,32 +193,32 @@ flowchart LR
   reset_reflection -.-> upgrade_shell
   upgrade_workbench --o part_toolchain
   score_written --o part_toolchain
-  source_peak --o part_toolchain
+  record_peak --o part_toolchain
   currency_cycles ==> part_toolchain
   currency_material ==> part_toolchain
   upgrade_workbench --o part_clock
   score_written --o part_clock
-  source_peak --o part_clock
+  record_peak --o part_clock
   currency_cycles ==> part_clock
   currency_material ==> part_clock
   upgrade_workbench --o part_bus
   score_written --o part_bus
-  source_peak --o part_bus
+  record_peak --o part_bus
   currency_cycles ==> part_bus
   currency_material ==> part_bus
   upgrade_workbench --o part_ram
   score_written --o part_ram
-  source_peak --o part_ram
+  record_peak --o part_ram
   currency_cycles ==> part_ram
   currency_material ==> part_ram
   upgrade_workbench --o part_cooling
   score_written --o part_cooling
-  source_peak --o part_cooling
+  record_peak --o part_cooling
   currency_cycles ==> part_cooling
   currency_material ==> part_cooling
   upgrade_workbench --o part_scheduler
   score_written --o part_scheduler
-  source_peak --o part_scheduler
+  record_peak --o part_scheduler
   currency_cycles ==> part_scheduler
   currency_material ==> part_scheduler
   currency_insight ==> meta_THINKING_SPEED
@@ -212,12 +240,12 @@ flowchart LR
   currency_cycles ==> gate_write
   currency_material ==> gate_write
   source_ran --o gate_expose
-  source_peak --o gate_expose
+  record_peak --o gate_expose
   currency_cycles --o gate_expose
   currency_cycles ==> gate_expose
   score_written --o gate_refactor
   stat_refactorAt --o gate_refactor
-  source_peak --o gate_refactor
+  record_peak --o gate_refactor
   score_complexity --o gate_reflect
   upgrade_shell --o gate_pipe
   score_written --o gate_pipe
@@ -258,6 +286,29 @@ flowchart LR
   score_complexity ==> reset_reflection
   reset_reflection --> currency_insight
   gate_reflect -.-> reset_reflection
+  reset_reflection -.-> milestone_reflection_1
+  milestone_reflection_1 -.-> reset_reflection
+  reset_reflection -.-> milestone_reflection_2
+  milestone_reflection_2 -.-> reset_reflection
+  reset_reflection -.-> milestone_reflection_3
+  reset_reflection -.-> milestone_reflection_4
+  milestone_reflection_4 -.-> reset_reflection
+  reset_reflection -.-> milestone_reflection_5
+  score_written --o event_prayer
+  event_prayer --> effect_blessing
+  event_prayer --> currency_cycles
+  event_prayer --> constant
+  milestone_output -.-> record_peak
+  reset_reflection -.-> record_peak
+  score_complexity -.-> record_best
+  stat_memory -.-> pool_memory
+  pool_memory -.-> gen_games
+  milestone_reflection_3 --o auto_refactor
+  gate_refactor -.-> auto_refactor
+  milestone_reflection_5 --o auto_cron
+  upgrade_cpu -.-> auto_cron
+  upgrade_compiler -.-> auto_cron
+  currency_cycles -.-> auto_cron
 ```
 
 | Kind | Id | Name | What it is |
@@ -266,9 +317,10 @@ flowchart LR
 | currency | `currency:output` | Output | What each running game makes (lines, beats, ore…), in its own unit; it goes down its cable. |
 | currency | `currency:material` | Material | A game’s output kept in the bin instead of compiled; builds parts and writes later games. |
 | currency | `currency:insight` | Insight | Paid by a Reflection for the complexity reached; spent on God’s own constants. |
-| score | `score:complexity` | God’s complexity | Every game’s best complexity this run, plus parts and pipes. |
+| score | `score:complexity` | God’s complexity | Every game’s output milestones this run, plus parts and pipes. |
 | score | `score:written` | Games written | How many games are written this run. |
-| source | `source:peak` | A game’s best complexity | The best a game has reached this run, scaled to God’s complexity. |
+| score | `score:tests` | Passing tests | Achievements: each test that has ever passed adds 1% to cycles, for good. |
+| source | `source:runTime` | Time this run | Seconds since the run began; a Reflection starts a new one. |
 | source | `source:refactors` | Refactors | Times a game has been refactored this run. |
 | source | `source:version` | Version | A game’s version; refactoring moves it up. |
 | source | `source:ran` | Seconds run | How long a game has run this run. |
@@ -279,6 +331,8 @@ flowchart LR
 | source | `shared:TIME` | TIME | The build’s TIME: read by the games whose rules use it. |
 | source | `shared:ENTROPY` | ENTROPY | The build’s ENTROPY: read by the games whose rules use it. |
 | source | `shared:GRAVITY` | GRAVITY | The build’s GRAVITY: read by the games whose rules use it. |
+| milestone | `milestone:output` | Output milestones | Rungs of each game’s output this run, ×5 apart; each adds a share of its tier’s complexity. |
+| milestone | `milestone:tests` | Tests | The computer’s own tests and each game’s declared ones; once passed, kept forever. |
 | stat | `stat:cycleMult` | Cycle multiplier | Every cycle the computer earns, from the CPU and compiled. |
 | stat | `stat:cpuRate` | CPU cycles/s | What the CPU earns each second, whatever else is running. |
 | stat | `stat:cyclesPerOutput` | Cycles per output | Cycles compiled from one unit of a game’s output. |
@@ -327,4 +381,16 @@ flowchart LR
 | converter | `conv:bin` | Bin | Keeps a game’s output as its material instead. |
 | converter | `conv:pipe` | Pipe | Spends a game’s output tuning another game’s constant; a crash leaks corruption downstream. |
 | converter | `conv:respec` | Recompile god.conf | Changing the build costs cycles and pauses the games while it recompiles. |
-| reset | `reset:reflection` | Reflection | Resets the run and pays insight for God’s complexity; installs and constants come back cheaper. |
+| reset | `reset:reflection` | Reflection | Resets the computer and pays insight for God’s complexity; every game keeps its own save, and installs and constants come back cheaper. |
+| milestone | `milestone:reflection:1` | Reflection 1: the CPU remembers | The CPU keeps its overclock through a Reflection. |
+| milestone | `milestone:reflection:2` | Reflection 2: the compiler remembers | Compiler optimizations survive a Reflection. |
+| milestone | `milestone:reflection:3` | Reflection 3: refactor by itself | A cron job refactors any game that’s ready, unless it’s open. |
+| milestone | `milestone:reflection:4` | Reflection 4: installs stay | Every install survives a Reflection. |
+| milestone | `milestone:reflection:5` | Reflection 5: cron | A cron job buys CPU and compiler upgrades whenever they’re affordable. |
+| effect | `effect:blessing` | A blessing | An answered prayer: ×3 cycles for a while. |
+| event | `event:prayer` | Prayers | The inhabitants of a written game pray, or file a bug; answer for a reward. |
+| record | `record:peak` | Best this run | The most complexity a game has reached since the last Reflection. |
+| record | `record:best` | Best ever | The most complexity God has ever reached, across every run. Nothing clears it. |
+| pool | `pool:memory` | Memory | Shared among the games running in the background; each takes its own size. |
+| automator | `auto:refactor` | cron: refactor | Refactors any game that’s ready, unless it’s the one on screen. |
+| automator | `auto:cron` | cron: upgrade | Buys a CPU or compiler level whenever one is affordable. |

@@ -2,7 +2,9 @@
 import { Decimal } from '../src/core/bignum.ts';
 import { SHARED_CONSTANTS } from '../src/core/build.ts';
 import { faderId } from '../src/core/computer.ts';
-import { dispatch, newGame, type Action } from '../src/core/engine.ts';
+import { dispatch, newGame, updatePeaks, type Action } from '../src/core/engine.ts';
+import { TEST_BONUS, ladderOf } from '../src/core/economy/defs.ts';
+import { universeById } from '../src/core/registry.ts';
 import { fromSaveFile, toSaveFile } from '../src/core/save.ts';
 import type { GameState } from '../src/core/state.ts';
 import type { HelloState } from '../src/universes/hello-world/sim.ts';
@@ -54,4 +56,24 @@ export function act(state: GameState, action: Action) {
 
 export function isFiniteDecimal(d: Decimal): boolean {
   return !Number.isNaN(d.mag) && !Number.isNaN(d.layer) && Number.isFinite(d.layer) && d.mag !== Infinity;
+}
+
+/**
+ * Grow a written game's output this run to its `rungs`th milestone, so God's
+ * complexity counts it (D-036): what a test needs to open later games.
+ */
+export function grow(state: GameState, id: string, rungs: number): GameState {
+  const sim = universeById(id);
+  const slot = state.universes[id];
+  if (!sim || !slot) throw new Error(`no game ${id}`);
+  const ladder = ladderOf(sim);
+  const at = rungs <= 0 ? 0 : ladder[Math.min(rungs, ladder.length) - 1]!;
+  if (slot.totalOutput.lt(at)) slot.totalOutput = new Decimal(at);
+  updatePeaks(state);
+  return state;
+}
+
+/** What the passing tests multiply every cycle by now (D-036: +1% each). */
+export function testsMult(state: GameState): number {
+  return 1 + TEST_BONUS * state.meta.tests.length;
 }

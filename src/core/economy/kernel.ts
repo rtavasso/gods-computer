@@ -13,6 +13,16 @@
 //                installs, parts, God's meta-constants, a game's constants).
 //   Flow         a generator, converter or sink, declared for the map; the
 //                engine runs it.
+//   Reset        a flow that clears parts of the state and keeps the rest:
+//                what it keeps can grow (Reflection milestones).
+//   Milestone    something reached once: a story line, and what it opens.
+//   Timed effect something that lasts a set time, then ends by itself.
+//   Event        something that arrives on a seeded schedule, waits, and
+//                pays a reward when answered (prayers).
+//   Record       the best a value has reached, cleared by a chosen reset.
+//   Pool         a fixed amount split among uses (memory among games).
+//   Automator    a rule that does one computer action when it can, on a
+//                fixed tick. Never plays a game.
 //
 // Every step names the nodes it reads, and helpers build the read and the
 // name from the same Source object, so a declaration can't read one thing
@@ -31,8 +41,12 @@ export interface Source<A = unknown> {
   read(s: GameState, a: A): number;
 }
 
-/** `base` starts a stat (it sets the running value); the rest act on it in order. */
-export type StepOp = 'base' | 'mul' | 'add' | 'max' | 'min' | 'ceil' | 'floor';
+/**
+ * `base` starts a stat (it sets the running value); the rest act on it in
+ * order. `softcap`: past the step's value, growth is raised to its `power`
+ * (at · (v / at)^power), so gains slow past a line instead of stopping.
+ */
+export type StepOp = 'base' | 'mul' | 'add' | 'max' | 'min' | 'ceil' | 'floor' | 'softcap';
 
 /** One step of a stat: an operation with a value, optionally only when something holds. */
 export interface Step<A = unknown> {
@@ -42,6 +56,8 @@ export interface Step<A = unknown> {
   readonly reads: readonly NodeId[];
   value(s: GameState, a: A): number;
   when?(s: GameState, a: A): boolean;
+  /** For `softcap`: the power past the line (0 < power ≤ 1). */
+  readonly power?: number;
 }
 
 /** A number worked out from a base and ordered steps. A stat is itself a source. */
@@ -61,8 +77,10 @@ export interface Term {
   result: number;
 }
 
-function applyOp(op: StepOp, v: number, x: number): number {
+function applyOp(op: StepOp, v: number, x: number, power = 1): number {
   switch (op) {
+    case 'softcap':
+      return v <= x || x <= 0 ? v : x * (v / x) ** power;
     case 'base':
       return x;
     case 'mul':
@@ -89,7 +107,7 @@ export function evaluate<A>(stat: Pick<Stat<A>, 'base' | 'steps'>, s: GameState,
   let v = stat.base.value(s, a);
   for (const step of stat.steps) {
     if (step.when && !step.when(s, a)) continue;
-    v = applyOp(step.op, v, needsValue(step.op) ? step.value(s, a) : 0);
+    v = applyOp(step.op, v, needsValue(step.op) ? step.value(s, a) : 0, step.power);
   }
   return v;
 }
@@ -101,7 +119,7 @@ export function explain<A>(stat: Pick<Stat<A>, 'base' | 'steps'>, s: GameState, 
   for (const step of stat.steps) {
     if (step.when && !step.when(s, a)) continue;
     const x = needsValue(step.op) ? step.value(s, a) : 0;
-    v = applyOp(step.op, v, x);
+    v = applyOp(step.op, v, x, step.power);
     terms.push({ label: step.label, op: step.op, value: x, result: v });
   }
   return terms;
@@ -130,6 +148,12 @@ export function fixed<A = unknown>(op: StepOp, label: string, value: number): St
 /** A step that applies only when a condition holds; its reads include the condition's. */
 export function onlyWhen<A>(step: Step<A>, cond: Source<A>, test: (x: number) => boolean = (x) => x > 0): Step<A> {
   return { ...step, reads: [...step.reads, cond.id], when: (s, a) => test(cond.read(s, a)) };
+}
+
+/** Past `at`, growth is raised to `power`: the stat keeps rising, slower. */
+export function softcap<A = unknown>(label: string, at: number, power: number): Step<A> {
+  if (!(power > 0 && power <= 1)) throw new Error(`softcap power must be in (0, 1], got ${power}`);
+  return { label, op: 'softcap', reads: [], value: () => at, power };
 }
 
 /** Round the running value. */
@@ -249,6 +273,29 @@ export function gateReads(g: Pick<Gate<never>, 'requires'>): NodeId[] {
   return [...new Set(g.requires.flatMap((r) => r.reads))];
 }
 
+/** Holds when `r` doesn't: exclusive branches, "not yet". */
+export function not<A>(r: Requirement<A>, label: string, missing: string | ((s: GameState, a: A) => string)): Requirement<A> {
+  return requirement(label, r.reads, (s, a) => !r.ok(s, a), missing);
+}
+
+/** Holds when any of `rs` does; says the first one's reason when none do. */
+export function anyOf<A>(label: string, rs: readonly Requirement<A>[]): Requirement<A> {
+  return {
+    label,
+    reads: [...new Set(rs.flatMap((r) => r.reads))],
+    ok: (s, a) => rs.some((r) => r.ok(s, a)),
+    missing: (s, a) => rs[0]?.missing(s, a) ?? 'not yet',
+  };
+}
+
+/** Seconds since this run began (a Reflection starts a new run). */
+export const RUN_TIME: Source = { id: 'source:runTime', label: 'Time this run', read: (s) => Math.max(0, s.time - s.runStarted) };
+
+/** Holds once `seconds` have passed this run. */
+export function elapsed<A = unknown>(seconds: number): Requirement<A> {
+  return requirement(`${seconds} s into the run`, [RUN_TIME.id], (s) => RUN_TIME.read(s, undefined) >= seconds, `wait until ${Math.ceil(seconds / 60)} min into the run`);
+}
+
 // ---------------------------------------------------------------- purchasables
 
 /**
@@ -309,9 +356,9 @@ export function purchasableReads<A>(p: Purchasable<A>): NodeId[] {
 
 // ---------------------------------------------------------------- flows and nodes for the map
 
-export type NodeKind = 'currency' | 'score' | 'stat' | 'generator' | 'converter' | 'purchasable' | 'gate' | 'milestone' | 'reset' | 'source';
+export type NodeKind = 'currency' | 'score' | 'stat' | 'generator' | 'converter' | 'purchasable' | 'gate' | 'milestone' | 'reset' | 'source' | 'effect' | 'event' | 'record' | 'pool' | 'automator';
 
-/** A generator, converter or sink: it moves amounts between currencies; the engine runs it. */
+/** A generator, converter, sink or reset: it moves amounts between currencies; the engine runs it. */
 export interface Flow {
   readonly kind: 'generator' | 'converter' | 'reset';
   readonly id: NodeId;
@@ -333,4 +380,206 @@ export interface MapNode {
   readonly about: string;
   /** For a score or source worked out from other nodes. */
   readonly reads?: readonly NodeId[];
+}
+
+// ---------------------------------------------------------------- resets
+
+/**
+ * A reset: a flow that clears named parts of the state and keeps the rest.
+ * `keeps` lists what survives every time; milestones can add more
+ * (`keepsOf`). The engine's reset reads the list, so what survives is data.
+ */
+export interface Reset extends Flow {
+  readonly kind: 'reset';
+  /** Parts of the state it clears, in words the screen can show. */
+  readonly clears: readonly string[];
+  /** What it always keeps (keys the engine knows, e.g. `games`, `upgrade:cpu`). */
+  readonly keeps: readonly string[];
+}
+
+/** A reset's keep list now: its own, plus what reached milestones add. */
+export function keepsOf(r: Reset, s: GameState, milestones: readonly Milestone[]): Set<string> {
+  const keeps = new Set(r.keeps);
+  for (const m of milestones) if (m.reached(s, undefined)) for (const k of m.keeps ?? []) if (k.reset === r.id) keeps.add(k.key);
+  return keeps;
+}
+
+// ---------------------------------------------------------------- milestones
+
+/**
+ * Something reached once: from then on it counts (until a reset clears what
+ * it reads). It can say a line when reached (a story beat), add to what a
+ * reset keeps, and open automators and purchasables through their
+ * requirements.
+ */
+export interface Milestone<A = unknown> {
+  readonly kind: 'milestone';
+  readonly id: NodeId;
+  readonly label: string;
+  readonly about: string;
+  readonly reads: readonly NodeId[];
+  reached(s: GameState, a: A): boolean;
+  /** Said in the log when it's first reached. */
+  readonly line?: string;
+  /** What it adds to a reset's keep list. */
+  readonly keeps?: readonly { reset: NodeId; key: string }[];
+}
+
+/** A requirement that a milestone has been reached. */
+export function reachedIt<A>(m: Milestone<A>): Requirement<A> {
+  return requirement(m.label, [m.id], (s, a) => m.reached(s, a), `needs ${m.label}`);
+}
+
+// ---------------------------------------------------------------- timed effects
+
+/** Something that lasts a set time, then ends by itself. A stat reads it through `effectSource`. */
+export interface TimedEffect {
+  readonly kind: 'effect';
+  readonly id: NodeId;
+  readonly label: string;
+  readonly about: string;
+  /** Seconds it lasts. Starting it again while it runs restarts the clock (no stacking). */
+  readonly lasts: number;
+}
+
+/** One running effect. */
+export interface ActiveEffect {
+  id: NodeId;
+  left: number;
+}
+
+/** 1 while the effect runs, else 0. */
+export function effectSource(e: TimedEffect): Source {
+  return { id: e.id, label: e.label, read: (s) => (s.effects.some((x) => x.id === e.id && x.left > 0) ? 1 : 0) };
+}
+
+/** Start (or restart) an effect. */
+export function startEffect(s: GameState, e: TimedEffect): void {
+  const running = s.effects.find((x) => x.id === e.id);
+  if (running) running.left = Math.max(running.left, e.lasts);
+  else s.effects.push({ id: e.id, left: e.lasts });
+}
+
+/** Run effects forward `dt` seconds; ended ones are removed. */
+export function tickEffects(s: GameState, dt: number): void {
+  for (const x of s.effects) x.left = x.left - dt <= 1e-9 ? 0 : x.left - dt;
+  s.effects = s.effects.filter((x) => x.left > 0);
+}
+
+/** Seconds until the next effect ends, or Infinity. */
+export function nextEffectEnd(s: GameState): number {
+  let t = Infinity;
+  for (const x of s.effects) t = Math.min(t, x.left);
+  return t;
+}
+
+// ---------------------------------------------------------------- events
+
+/** What answering an event pays. */
+export type Reward =
+  /** Start a timed effect. */
+  | { kind: 'effect'; effect: TimedEffect; label: string }
+  /** Cycles worth this many seconds at the current rate. */
+  | { kind: 'burst'; seconds: number; label: string }
+  /** One free level of an exposed constant of the game it came from, inside the constant's declared range. */
+  | { kind: 'constant'; label: string };
+
+/**
+ * Something that arrives on a seeded schedule, waits (up to `waits` at once)
+ * and pays a reward when answered. Its randomness comes from the state's own
+ * stream, and arrivals land on step boundaries, so replays and big steps
+ * stay exact. It never interrupts a game: it waits on the computer.
+ */
+export interface EventDef {
+  readonly kind: 'event';
+  readonly id: NodeId;
+  readonly label: string;
+  readonly about: string;
+  /** Seconds between arrivals, drawn uniformly from this range. */
+  readonly every: readonly [number, number];
+  /** Most that wait at once; past that, new ones don't arrive. */
+  readonly waits: number;
+  /** When it can arrive at all. */
+  readonly shows: readonly Requirement[];
+  readonly rewards: readonly Reward[];
+}
+
+/** One waiting event. */
+export interface Arrival {
+  /** Serial number, to answer it by. */
+  n: number;
+  event: NodeId;
+  /** The game whose inhabitants sent it. */
+  from: string;
+  /** Index into the event's rewards. */
+  reward: number;
+}
+
+// ---------------------------------------------------------------- records
+
+/** The best a value has reached, cleared by a chosen reset (or never). */
+export interface RecordDef<A = unknown> {
+  readonly kind: 'record';
+  readonly id: NodeId;
+  readonly label: string;
+  readonly about: string;
+  readonly of: Source<A>;
+  /** The reset that clears it, or null if it lasts forever. */
+  readonly clearedBy: NodeId | null;
+  get(s: GameState, a: A): number;
+  set(s: GameState, a: A, v: number): void;
+}
+
+/** Raise a record to its value now, if higher. Returns true if it rose. */
+export function updateRecord<A>(r: RecordDef<A>, s: GameState, a: A): boolean {
+  const v = r.of.read(s, a);
+  if (!(v > r.get(s, a))) return false;
+  r.set(s, a, v);
+  return true;
+}
+
+// ---------------------------------------------------------------- pools
+
+/** A fixed amount split among uses: memory among the games running unopened. */
+export interface PoolDef {
+  readonly kind: 'pool';
+  readonly id: NodeId;
+  readonly label: string;
+  readonly about: string;
+  readonly size: Source<undefined>;
+  /** What holds a share now, and how much. */
+  shares(s: GameState): readonly { holder: string; amount: number }[];
+}
+
+export function poolUsed(p: PoolDef, s: GameState): number {
+  return p.shares(s).reduce((t, x) => t + x.amount, 0);
+}
+
+export function poolFree(p: PoolDef, s: GameState): number {
+  return p.size.read(s, undefined) - poolUsed(p, s);
+}
+
+/** A requirement that `amount` more fits in the pool. */
+export function fits<A>(p: PoolDef, amount: (a: A) => number, missing: string | ((s: GameState, a: A) => string)): Requirement<A> {
+  return requirement(`room in ${p.label}`, [p.id], (s, a) => poolFree(p, s) >= amount(a), missing);
+}
+
+// ---------------------------------------------------------------- automators
+
+/**
+ * A rule that does one computer action when it can, on the automators' fixed
+ * tick: buy, route, refactor, switch background. Never plays a game: its
+ * action type can't name one.
+ */
+export interface Automator<Act> {
+  readonly kind: 'automator';
+  readonly id: NodeId;
+  readonly label: string;
+  readonly about: string;
+  /** When it's there at all (usually a milestone). */
+  readonly shows: readonly Requirement[];
+  /** What it reads to decide. */
+  readonly reads: readonly NodeId[];
+  /** The action to take now, or null to wait. */
+  next(s: GameState): Act | null;
 }

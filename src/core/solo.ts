@@ -81,6 +81,7 @@ export class Solo<S = unknown, A = unknown> {
       resident: false,
       refactors: 0,
       peak: 0,
+      milestones: 0,
       corrupted: 0,
       rng: createRng(uSeed),
       state: sim.create(uSeed, version),

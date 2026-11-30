@@ -2,7 +2,8 @@
 // every edge between them, the checks that keep the map sound, and a Mermaid
 // copy for docs/economy.md (regenerate with `npm run economy`; a unit test
 // fails when the file is out of date).
-import { CURRENCIES, FLOWS, GATE_SPENDS, GATES, MATERIAL, PURCHASABLES, SCORES, SOURCES, STATS } from './defs.ts';
+import { AUTOMATORS } from '../engine/systems.ts';
+import { CONSTANT, CURRENCIES, CYCLES, EFFECTS, EVENTS, FLOWS, GATE_SPENDS, GATES, MATERIAL, MILESTONE_NODES, POOLS, PURCHASABLES, RECORDS, REFLECTION_MILESTONES, SCORES, SOURCES, STATS } from './defs.ts';
 import { costReads, gateReads, statReads, type NodeId, type NodeKind } from './kernel.ts';
 
 export interface GraphNode {
@@ -51,7 +52,7 @@ export function economyGraph(): EconomyGraph {
     edges.push(e);
   };
 
-  for (const n of [...CURRENCIES, ...SCORES, ...SOURCES]) {
+  for (const n of [...CURRENCIES, ...SCORES, ...SOURCES, ...MILESTONE_NODES]) {
     nodes.push({ id: n.id, kind: n.kind, label: n.label, about: n.about });
     for (const r of n.reads ?? []) edge(r, n.id, 'reads');
   }
@@ -77,6 +78,33 @@ export function economyGraph(): EconomyGraph {
     for (const t of f.takes) edge(t, f.id, 'takes');
     for (const m of f.makes) edge(f.id, m, 'makes');
     for (const r of f.reads) edge(r, f.id, 'reads');
+  }
+  // Milestones a reset reaches: each reads the reset, and the reset reads what it adds to keep.
+  for (const m of REFLECTION_MILESTONES) {
+    nodes.push({ id: m.id, kind: 'milestone', label: m.label, about: m.about });
+    for (const r of m.reads) edge(r, m.id, 'reads');
+    for (const k of m.keeps ?? []) edge(m.id, k.reset, 'reads');
+  }
+  for (const e of EFFECTS) nodes.push({ id: e.id, kind: 'effect', label: e.label, about: e.about });
+  for (const ev of EVENTS) {
+    nodes.push({ id: ev.id, kind: 'event', label: ev.label, about: ev.about });
+    for (const r of ev.shows.flatMap((q) => q.reads)) edge(r, ev.id, 'opens');
+    for (const w of ev.rewards) edge(ev.id, w.kind === 'effect' ? w.effect.id : w.kind === 'burst' ? CYCLES : CONSTANT.id, 'makes');
+  }
+  for (const r of RECORDS) {
+    nodes.push({ id: r.id, kind: 'record', label: r.label, about: `${r.about}${r.clearedBy ? '' : ' Nothing clears it.'}` });
+    edge(r.of.id, r.id, 'reads');
+    if (r.clearedBy) edge(r.clearedBy, r.id, 'reads');
+  }
+  for (const p of POOLS) {
+    nodes.push({ id: p.id, kind: 'pool', label: p.label, about: p.about });
+    edge(p.size.id, p.id, 'reads');
+    edge(p.id, 'gen:games', 'reads');
+  }
+  for (const a of AUTOMATORS) {
+    nodes.push({ id: a.id, kind: 'automator', label: a.label, about: a.about });
+    for (const r of a.shows.flatMap((q) => q.reads)) edge(r, a.id, 'opens');
+    for (const r of a.reads) edge(r, a.id, 'reads');
   }
   return { nodes, edges };
 }
@@ -148,7 +176,12 @@ const SHAPES: Record<NodeKind, [string, string]> = {
   generator: ['(("', '"))'],
   converter: ['[("', '")]'],
   reset: ['{{"', '"}}'],
-  milestone: ['[["', '"]]'],
+  milestone: ['>"', '"]'],
+  effect: ['("', '")'],
+  event: ['>"', '"]'],
+  record: ['[["', '"]]'],
+  pool: ['[("', '")]'],
+  automator: ['[\\"', '"\\]'],
 };
 
 const ARROWS: Record<EdgeKind, string> = {
@@ -168,6 +201,7 @@ const GROUPS: { title: string; has: (n: GraphNode) => boolean }[] = [
   { title: 'God’s constants', has: (n) => n.group === 'meta' },
   { title: 'Each game', has: (n) => n.group === 'constants' || n.kind === 'source' },
   { title: 'Gates', has: (n) => n.kind === 'gate' },
+  { title: 'Systems: milestones, records, events, effects, pools, automators', has: (n) => ['milestone', 'record', 'event', 'effect', 'pool', 'automator'].includes(n.kind) },
 ];
 
 function mid(id: NodeId): string {
@@ -206,7 +240,7 @@ export function economyDoc(g: EconomyGraph = economyGraph()): string {
     'Generated from `src/core/economy/defs.ts` by `npm run economy`. Don’t edit by hand: a unit test fails when this file is out of date.',
     '',
     'Arrows: `-->` makes, `==>` pays or takes, `-.->` reads (a number is worked out from it), `--o` opens (it must hold first).',
-    'Shapes: stadium currency, double box score, box stat, parallelogram purchasable, diamond gate, circle generator, cylinder converter, hexagon reset, flag a game’s own fact.',
+    'Shapes: stadium currency, double box score, box stat, parallelogram purchasable, diamond gate, circle generator, cylinder converter, hexagon reset, flag a game’s own fact or a milestone or event, rounded box an effect, double box a record, cylinder a pool, trapezoid an automator.',
     '',
     '```mermaid',
     toMermaid(g),

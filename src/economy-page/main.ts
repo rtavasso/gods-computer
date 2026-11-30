@@ -86,6 +86,7 @@ const GROUPS: [string, (n: GraphNode) => boolean][] = [
   ['God’s constants', (n) => n.group === 'meta'],
   ['Each game', (n) => n.group === 'constants' || n.kind === 'source'],
   ['Gates', (n) => n.kind === 'gate'],
+  ['Systems: milestones, records, events, effects, pools, automators', (n) => ['milestone', 'record', 'event', 'effect', 'pool', 'automator'].includes(n.kind)],
 ];
 
 // ---------------------------------------------------------------- numbers in this state

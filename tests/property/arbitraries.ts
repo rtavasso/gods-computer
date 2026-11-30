@@ -8,13 +8,14 @@ import { UNIVERSES } from '../../src/core/registry.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { playInComputer } from '../../src/core/bots.ts';
 import { createRng } from '../../src/core/rng.ts';
-import { useFixtures } from '../fixtures/universes.ts';
+import { useContract2 } from '../fixtures/universes.ts';
+import { AUTOMATORS } from '../../src/core/engine.ts';
 
 // Every registered universe, plus the test universes, so the invariants cover
 // whatever games exist without naming them. Hello, World (core-owned) gets
 // hand-written moves; every other universe is played by its own bots, and
 // fuzzed with garbage actions its parseAction must refuse.
-useFixtures();
+useContract2();
 const HW = 'hello-world';
 const IDS = UNIVERSES.map((u) => u.id);
 
@@ -48,6 +49,10 @@ const baseActions: fc.Arbitrary<Action>[] = [
     .map(({ u, action, at }): Action => ({ type: 'universe', universe: u, action, at })),
   fc.constantFrom(0, 1, 50).map((value): Action => ({ type: 'universe', universe: 'pulse', action: { type: 'rate', value } })),
   fc.constant<Action>({ type: 'universe', universe: 'pulse', action: { type: 'crash' } }),
+  fc.constantFrom(0, 3, 50).map((value): Action => ({ type: 'universe', universe: 'ledger', action: { type: 'rate', value } })),
+  // The computer's systems (D-036): answering prayers, switching automators.
+  fc.integer({ min: 0, max: 6 }).map((n): Action => ({ type: 'answer', n })),
+  fc.record({ id: fc.constantFrom(...AUTOMATORS.map((a) => a.id)), on: fc.boolean() }).map(({ id, on }): Action => ({ type: 'setAutomator', id, on })),
 ];
 
 const pipeActions: fc.Arbitrary<Action>[] = [
@@ -102,6 +107,8 @@ export function play(seed: number, startCycles: number, moves: Move[], startLine
     dispatch(s, { type: 'write', universe: HW });
     const h = s.universes[HW]!.state as { lines: GameState['computer']['compute'] };
     h.lines = h.lines.add(startLines);
+    // Its output this run too, so its milestones open later games (D-036).
+    s.universes[HW]!.totalOutput = s.universes[HW]!.totalOutput.add(startLines);
     advance(s, 0.1);
   }
   for (const m of moves) {

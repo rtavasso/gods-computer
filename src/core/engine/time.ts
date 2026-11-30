@@ -4,9 +4,11 @@ import { Decimal } from '../bignum.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import type { GameState } from '../state.ts';
 import { TICK, simulateUniverse } from '../stepping.ts';
-import type { UniverseSim } from '../universe.ts';
+import type { UniverseContext, UniverseSim } from '../universe.ts';
+import { tickEffects } from '../economy/kernel.ts';
 import { updatePeaks } from './complexity.ts';
 import { updateGrants } from './pipes.ts';
+import { runSystems, timeToNextSystem } from './systems.ts';
 import { isRunning, log, materialOf, pipeFrom, routeOf } from './read.ts';
 import { cyclesPerOutput, cyclesPerSecFromCpu } from './stats.ts';
 import { CORRUPTION_SECONDS, baseContext, contextFor, outputMult, outputRate } from './universes.ts';
@@ -66,7 +68,7 @@ export function step(state: GameState, dt: number): void {
     });
     for (const { sim, slot, mult, ctx } of plan) {
       slot.ran += runDt;
-      const output = simulateUniverse(sim, slot, runDt, ctx).mul(mult);
+      const output = runGame(sim, slot, runDt, ctx).mul(mult);
       if (output.gt(0)) slot.totalOutput = slot.totalOutput.add(output);
       deliver(state, sim, output, false);
     }
@@ -85,19 +87,36 @@ export function step(state: GameState, dt: number): void {
   for (const slot of Object.values(state.universes)) {
     if (slot.corrupted > 0) slot.corrupted = slot.corrupted - dt <= 1e-9 ? 0 : slot.corrupted - dt;
   }
+  tickEffects(state, dt);
   updatePeaks(state);
   state.time += dt;
+  runSystems(state);
+}
+
+/**
+ * Run one game for `dt` seconds. Open, it always simulates. Unopened, a game
+ * that declares the `rate` idle model isn't stepped at all: it makes its
+ * declared rate, and its save stays as it was until it's opened (D-036).
+ */
+function runGame(sim: UniverseSim, slot: { state: unknown; lag: number }, dt: number, ctx: UniverseContext): Decimal {
+  if (sim.idle?.model === 'rate' && !ctx.focused) {
+    slot.lag = 0;
+    const perSec = sim.idle.perSec(slot.state, ctx);
+    return perSec.gt(0) ? perSec.mul(dt) : new Decimal(0);
+  }
+  return simulateUniverse(sim, slot, dt, ctx);
 }
 
 /**
  * Advance `seconds`, in steps no larger than `maxStep`. Steps also end exactly
- * when a recompile or corruption ends, so big steps match small ones.
+ * when a recompile, corruption or effect ends, a prayer arrives or the
+ * computer ticks, so big steps match small ones.
  */
 export function advance(state: GameState, seconds: number, maxStep = TICK): void {
   if (!(seconds > 0)) return;
   let left = seconds;
   while (left > 1e-12) {
-    const dt = Math.min(maxStep, left, Math.max(1e-6, timeToNextEvent(state)));
+    const dt = Math.min(maxStep, left, Math.max(1e-6, Math.min(timeToNextEvent(state), timeToNextSystem(state))));
     step(state, dt);
     left -= dt;
   }

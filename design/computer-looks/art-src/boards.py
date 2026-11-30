@@ -40,11 +40,11 @@ BOARDS = [
 if len(sys.argv) > 2 and sys.argv[2] == "illo":
     BOARDS = [
         ("il-desktop", "il-desktop.png", 1440, 900, "", "God's Computer as an illustration, desktop",
-         "Flat-shaded illustration: God's computer, a walnut cabinet on a marble desk at dusk."),
+         "Flat-shaded illustration: God's computer, a walnut cabinet with brass plates on a marble desk at dusk. A cream CRT says Momentum paused at the gap. Four game cartridges stand in sockets on top, Momentum pushed in and glowing, with lamps saying whether the build helps or hurts each game. Three brass-rimmed dials for Time, Gravity and Entropy with nixie readouts and colored arcs where each game plays best, a recompile panel with a 6,000-cycle odometer and a red mushroom Resume button, unlocks as luggage tags on a walnut board, and saved builds as punch cards."),
         ("il-phone", "il-phone.png", 390, 844, "", "God's Computer as an illustration, phone",
-         "Flat-shaded illustration, phone."),
+         "Flat-shaded illustration, phone: the walnut cabinet stacked: brass header with odometers, the CRT line, four cartridges with helps or hurts lamps, three slide rules with nixie readouts and colored bars, recompile with the Resume button, saved builds as punch cards, and Computer and Unlocks keys."),
         ("il-phone-unlocks", "il-phone-unlocks.png", 390, 844, "", "God's Computer as an illustration, phone unlocks",
-         "Flat-shaded illustration, phone: the unlock tags."),
+         "Flat-shaded illustration, phone: the unlocks as luggage tags hanging on a walnut board, three from your play and three from the computer."),
     ]
 for name, img, w, h, render, title, alt in BOARDS:
     open(os.path.join(OUT, name + ".dc.html"), "w").write(TPL.format(title=title, img=img, w=w, h=h, render=render, alt=alt))

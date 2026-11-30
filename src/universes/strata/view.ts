@@ -539,7 +539,9 @@ export default function strataView(): UniverseView {
     if (!api.visible() && !api.frozen) return;
     const g = canvas.getContext('2d');
     if (!g) return;
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    // Pixel art needs no more than 2 device pixels per CSS pixel; past that
+    // (phones at 2.6 or 3) it only costs fill time.
+    const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
     const cw = canvas.clientWidth || 360;
     const ch = canvas.clientHeight || 640;
     if (canvas.width !== Math.round(cw * dpr)) canvas.width = Math.round(cw * dpr);

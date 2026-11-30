@@ -734,18 +734,32 @@ export function drawIcon(g: Ctx, art: Art, id: string, x: number, y: number, siz
   g.drawImage(art.icons as unknown as CanvasImageSource, k * TILE, 0, TILE, TILE, Math.round(x), Math.round(y), size, size);
 }
 
-/** A heart, 7×6 font pixels: full, half or empty. */
-export function heart(g: Ctx, x: number, y: number, u: number, fill: 0 | 1 | 2): void {
-  const rows = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
-  rows.forEach((row, ry) => {
-    for (let rx = 0; rx < 7; rx++) {
-      if (row[rx] !== '#') continue;
-      const edge = ry === 0 || rx === 0 || rx === 6 || (ry > 0 && (row[rx - 1] !== '#' || row[rx + 1] !== '#')) || ry === 5;
-      const full = fill === 2 || (fill === 1 && rx < 4);
-      g.fillStyle = edge ? PAL.ink : full ? (ry === 1 && rx === 1 ? '#ff9a8a' : PAL.red) : '#3a2a2e';
-      g.fillRect(x + rx * u, y + ry * u, u, u);
+/** Hearts, 7×6 font pixels each: empty, half and full, side by side (made once). */
+const HEART_ROWS = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+const heartSheets = new WeakMap<Art, Surface>();
+function heartSheet(art: Art): Surface {
+  let sheet = heartSheets.get(art);
+  if (sheet) return sheet;
+  sheet = paint(art.make, 21, 6, (put) => {
+    for (let fill = 0; fill < 3; fill++) {
+      HEART_ROWS.forEach((row, ry) => {
+        for (let rx = 0; rx < 7; rx++) {
+          if (row[rx] !== '#') continue;
+          const edge = ry === 0 || rx === 0 || rx === 6 || row[rx - 1] !== '#' || row[rx + 1] !== '#' || ry === 5;
+          const full = fill === 2 || (fill === 1 && rx < 4);
+          put(fill * 7 + rx, ry, hex(edge ? PAL.ink : full ? (ry === 1 && rx === 1 ? '#ff9a8a' : PAL.red) : '#3a2a2e'));
+        }
+      });
     }
   });
+  heartSheets.set(art, sheet);
+  return sheet;
+}
+
+/** A heart, 7×6 font pixels: full, half or empty. */
+export function heart(g: Ctx, art: Art, x: number, y: number, u: number, fill: 0 | 1 | 2): void {
+  g.imageSmoothingEnabled = false;
+  g.drawImage(heartSheet(art) as unknown as CanvasImageSource, fill * 7, 0, 7, 6, Math.round(x), Math.round(y), 7 * u, 6 * u);
 }
 
 export { H };

@@ -175,7 +175,7 @@ export function drawHud(g: Ctx, art: Art, s: StrataState, L: Layout, hud: HudSta
   // Hearts: two health each.
   for (let k = 0; k < MAX_HP / 2; k++) {
     const hp = s.player.hp - k * 2;
-    heart(g, L.hearts.x + k * 16, L.hearts.y, u, hp >= 2 ? 2 : hp >= 1 ? 1 : 0);
+    heart(g, art, L.hearts.x + k * 16, L.hearts.y, u, hp >= 2 ? 2 : hp >= 1 ? 1 : 0);
   }
   // The clock and depth.
   const time = info.untilNight !== null ? `NIGHT IN ${clock(info.untilNight)}` : info.untilDawn !== null ? `DAWN IN ${clock(info.untilDawn)}` : '';

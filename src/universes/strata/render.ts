@@ -187,14 +187,14 @@ function ridge(x: number, seed: number, scale: number): number {
   return hash1(i * 31 + seed) * (1 - s) + hash1((i + 1) * 31 + seed) * s;
 }
 
-function drawSky(g: Ctx, s: StrataState, cam: Camera, sx: (x: number) => number, sy: (y: number) => number, time: number): void {
+function drawSky(g: Ctx, s: StrataState, cam: Camera, bottom: number, time: number): void {
   const sky = skyAt(s.clock);
-  const horizon = sy(62);
+  const horizon = (62 - cam.y) * cam.ts + cam.h / 2;
   const grad = g.createLinearGradient(0, Math.min(0, horizon - cam.h), 0, horizon);
   grad.addColorStop(0, css(sky.top));
   grad.addColorStop(1, css(sky.low));
   g.fillStyle = grad;
-  g.fillRect(0, 0, cam.w, cam.h);
+  g.fillRect(0, 0, cam.w, bottom);
   const u = Math.max(2, Math.round(cam.ts / 8));
   // Stars, fixed to the sky.
   if (sky.day < 0.6) {
@@ -245,20 +245,28 @@ function drawSky(g: Ctx, s: StrataState, cam: Camera, sx: (x: number) => number,
   for (const rg of ranges) {
     // Vertical parallax: the hills move a little with the camera, not a lot.
     const vy = (y: number) => (y - (cam.y * rg.par + HILL_REF * (1 - rg.par))) * cam.ts + cam.h / 2;
+    // One path per colour: the hill, its lit rim, and snow on the high peaks.
+    const body = new Path2D();
+    const rim = new Path2D();
+    const snow = new Path2D();
     for (let px = 0; px < cam.w + step; px += step) {
       const wx = (px - cam.w / 2) / cam.ts + cam.x * rg.par;
       const r1 = ridge(wx, rg.seed, rg.scale);
       const peak = rg.sharp ? Math.pow(r1, 1.6) : r1;
       const top = rg.base - peak * rg.hgt - ridge(wx, rg.seed + 1, rg.scale / 3) * (rg.sharp ? 2.5 : 1.2);
       const y = Math.round(vy(top) / step) * step;
-      g.fillStyle = css(rg.col);
-      g.fillRect(px, y, step, cam.h - y);
-      // A lit rim on the ridge line, and snow on the high peaks.
-      g.fillStyle = css(rg.sharp && peak > 0.62 && sky.day > 0.3 ? [228, 232, 238] : rg.rim);
-      g.fillRect(px, y, step, rg.sharp && peak > 0.62 ? step * 2 : step);
+      if (y >= bottom) continue;
+      body.rect(px, y, step, bottom - y);
+      if (rg.sharp && peak > 0.62 && sky.day > 0.3) snow.rect(px, y, step, step * 2);
+      else rim.rect(px, y, step, rg.sharp && peak > 0.62 ? step * 2 : step);
     }
+    g.fillStyle = css(rg.col);
+    g.fill(body);
+    g.fillStyle = css(rg.rim);
+    g.fill(rim);
+    g.fillStyle = 'rgb(228,232,238)';
+    g.fill(snow);
   }
-  void sx;
 }
 
 // ---------------------------------------------------------------- the player and others
@@ -402,7 +410,13 @@ export function drawWorld(g: Ctx, r: Renderer, s: StrataState, w: World, cam: Ca
   const tx1 = Math.ceil(cam.x + cam.w / 2 / ts) + 1;
   const ty1 = Math.ceil(cam.y + cam.h / 2 / ts) + 1;
 
-  drawSky(g, s, cam, sx, sy, look.time);
+  // The sky shows only above the ground: find how low the ground goes on
+  // screen, so the sky and hills stop there (and aren't drawn at all deep down).
+  const surface = w.base.terrain.surface;
+  let lowest = -1;
+  for (let x = Math.max(0, tx0); x <= Math.min(W - 1, tx1); x++) lowest = Math.max(lowest, surface[x]!);
+  const skyBottom = Math.min(cam.h, Math.ceil(sy(lowest + 1)));
+  if (skyBottom > 0) drawSky(g, s, cam, skyBottom, look.time);
 
   // Tiles, chunk by chunk, scaled up without smoothing.
   g.imageSmoothingEnabled = false;
@@ -584,9 +598,25 @@ function drawLight(
       d[k + 3] = Math.round(a * 255);
     }
   }
+  // Only the rows with any shade are drawn (by day the sky has none), with
+  // a clear row either side so the smoothing at the edge stays the same.
+  let r0 = rows;
+  let r1 = -1;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      if (d[(j * img.width + i) * 4 + 3]! > 1) {
+        if (j < r0) r0 = j;
+        r1 = j;
+        break;
+      }
+    }
+  }
+  if (r1 < 0) return;
+  r0 = Math.max(0, r0 - 1);
+  r1 = Math.min(rows - 1, r1 + 1);
   lg.putImageData(img, 0, 0);
   g.imageSmoothingEnabled = true;
-  g.drawImage(r.light as unknown as CanvasImageSource, 0, 0, cols, rows, sx(tx0), sy(ty0), cols * cam.ts, rows * cam.ts);
+  g.drawImage(r.light as unknown as CanvasImageSource, 0, r0, cols, r1 - r0 + 1, sx(tx0), sy(ty0 + r0), cols * cam.ts, (r1 - r0 + 1) * cam.ts);
   g.imageSmoothingEnabled = false;
 }
 

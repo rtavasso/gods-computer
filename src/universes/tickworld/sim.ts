@@ -144,10 +144,10 @@ export const tickworld: UniverseSim<TwState, TwAction> = {
   file: 'tick.c',
   tagline: 'A whole world that keeps ticking while you’re away.',
   tier: 3,
-  // PROVISIONAL economy numbers (docs/universes/tickworld.md): the core session sets tier 3's.
-  unlock: { cycles: 5_000_000, complexity: 350 },
-  backgroundCost: 20_000_000,
-  memory: 4,
+  // Tier 3's prices (D-029).
+  unlock: { cycles: 1_000_000, complexity: 120 },
+  backgroundCost: 2_000_000,
+  memory: 3,
   outputUnit: 'XP',
   cyclesPerOutput: 40,
   versions: VERSIONS,
@@ -155,6 +155,9 @@ export const tickworld: UniverseSim<TwState, TwAction> = {
   constants: CONSTANTS,
   sharedEffects: SHARED_EFFECTS,
   bots: TICKWORLD_BOTS,
+  // On its own page the island keeps ticking while you're away (D-030): the
+  // time is played unfocused (the AFK model), and the letter comes on return.
+  awayProgress: true,
 
   create(seed, version) {
     return createState(seed, Math.max(1, Math.min(VERSIONS.length, Math.floor(version) || 1)), createRng);

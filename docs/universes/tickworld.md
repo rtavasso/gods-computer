@@ -12,7 +12,7 @@ Riley: "2d or 3d doesn't matter to me, whatever is best for development speed an
 - **Quality:** pixel art made in code can look hand-made and intentional at small sizes. Low-poly 3D made in code tends to look like a tech demo. It also fits Riley's bar of no generic web look: the whole interface, menus and dialogs included, is drawn in the same pixel style.
 - **Phones:** one canvas at art resolution, scaled up by whole pixels, is light on a phone's GPU.
 
-Asked the core session to record this in `docs/decisions.md` (a builder doesn't edit it).
+Recorded as D-028 in `docs/decisions.md`.
 
 ## Core play (v1, Island)
 
@@ -109,12 +109,13 @@ Items, gear stats, monsters and drops are in `data.sim.ts`, written to be read.
 ## Output and background
 
 - **Output:** XP, at 40 cycles per XP.
-- **Background:** costs 20,000,000 cycles. After that the island earns its AFK rate while closed and while you're away.
-- **Memory:** 4.
-- **Unlock:** 5,000,000 cycles and complexity 350.
+- **Background:** costs 2,000,000 cycles. After that the island earns its AFK rate while closed and while you're away.
+- **Memory:** 3.
+- **Unlock:** 1,000,000 cycles and complexity 120.
+- **On its own page** (`awayProgress`, D-030): time away, up to 8 hours, is played on return with the AFK model, and the letter shows when you're back.
 - **Complexity:** total level plus 5 per quest point. It caps at 310 in v1, and the Refactor offer comes at 260.
 
-PROVISIONAL: these tier-3 economy numbers (unlock, background cost, memory, cycles per XP, constant costs below) are placeholders until the core session sets tier 3's.
+Unlock, background and memory are tier 3's prices from D-029. Cycles per XP and the constant costs below are ours, set by hand; all of them are PROVISIONAL until the balance harness plays every game inside the computer.
 
 ### The AFK model (`afk.sim.ts`)
 
@@ -206,7 +207,6 @@ The world is painted at art resolution and scaled up by CSS, and the panels are 
 - **v2 and v3** (the spec's later versions, level caps 60 and 99). v3's simulated adventurers wait on Riley's call on tone.
 - **Whether Refactor resets levels** (Riley's call).
 - **More quests and areas.**
-- **Offline catch-up on the single-universe page**, which needs the core session (the computer's own offline path already uses the AFK model).
 
 ## Connections (proposal)
 

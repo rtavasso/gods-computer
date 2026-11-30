@@ -92,6 +92,8 @@ What the build does to play (harder, faster) is each game's effect line. The pro
 
 ## 5. Complexity: the spine
 
+Since D-036 each universe's share is its output milestones this run: 8 rungs, ×5 apart, each worth an equal part of its tier's complexity, so the share climbs in visible steps and resets with Reflection.
+
 A complexity sheet shows God's complexity, what each universe adds (its peak against what it could add), and what comes next: the next universe and the complexity it needs, how many levels each part allows, and when Reflection opens (400). Built parts and pipes count toward God's complexity too (8 a part level, 15 a pipe and 15 more for each level it grants): the computer is part of what he made.
 
 ## 6. Reflection
@@ -109,6 +111,10 @@ Riley asked for the subsystems to be organized as "what is what, what currency i
 - **Tips.** One bespoke tooltip, shown on hover and on keyboard focus, never the browser's own title.
 - On a phone the two halves are tabs: Universes and Computer.
 
+## 8. The two-way loop and the computer's systems (D-036)
+
+Games gate the computer (combined complexity for writes and Reflection, a rung or a test of one game for an install), and the computer upgrades games only through their declared knobs. Three systems sit on the computer: Reflection milestones that keep things and open automators, tests worth +1% cycles each, and prayers from a game's inhabitants that wait in an inbox. The core runs all three; their screens come with the rework: a prayer tray with ANSWER, a tests panel, automator switches, and milestones on the complexity sheet and each game's screen.
+
 ## Order of work
 
 1. Lamps that read Helps or Hurts.
@@ -117,3 +123,4 @@ Riley asked for the subsystems to be organized as "what is what, what currency i
 4. A whole-run balance harness (the computer's strategies plus each game's bots) and pacing targets for parts, pipes, the first Refactor and the first Reflection.
 5. Earned progression (§0, D-033): installs, constant exposure, material to write games, Reflection that remembers.
 6. The computer screen organized (§7, D-034): one screen per universe, locked slots, a cycles ledger, parts by subsystem, tips.
+7. The economy as code (D-035), then contract 2 and the computer's systems (D-036).

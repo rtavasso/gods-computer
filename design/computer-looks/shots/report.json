@@ -322,6 +322,39 @@
       844
     ]
   },
+  "il-desktop.dc.html": {
+    "width": 1440,
+    "height": 900,
+    "fonts": [],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      1440,
+      900
+    ]
+  },
+  "il-phone-unlocks.dc.html": {
+    "width": 390,
+    "height": 844,
+    "fonts": [],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      390,
+      844
+    ]
+  },
+  "il-phone.dc.html": {
+    "width": 390,
+    "height": 844,
+    "fonts": [],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      390,
+      844
+    ]
+  },
   "momentum-after.dc.html": {
     "width": 1440,
     "height": 900,

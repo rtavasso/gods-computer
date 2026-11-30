@@ -14,19 +14,7 @@
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded",
-      "Pixelify Sans 400 unloaded",
-      "Pixelify Sans 400 unloaded",
-      "Pixelify Sans 400 loaded",
-      "Pixelify Sans 600 unloaded",
-      "Pixelify Sans 600 unloaded",
-      "Pixelify Sans 600 unloaded",
-      "Pixelify Sans 700 unloaded",
-      "Pixelify Sans 700 unloaded",
-      "Pixelify Sans 700 loaded",
-      "VT323 400 unloaded",
-      "VT323 400 unloaded",
-      "VT323 400 loaded"
+      "Geist Mono 600 loaded"
     ],
     "overflow": [],
     "outside": [],
@@ -93,7 +81,7 @@
       844
     ]
   },
-  "bench-phone-play.dc.html": {
+  "bench-phone-home.dc.html": {
     "width": 390,
     "height": 844,
     "fonts": [
@@ -107,19 +95,55 @@
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
-      "Geist Mono 400 loaded",
+      "Geist Mono 400 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded"
+      "Geist Mono 600 unloaded"
     ],
     "overflow": [],
     "outside": [],
     "docSize": [
       390,
       844
+    ]
+  },
+  "dayzero-desktop.dc.html": {
+    "width": 1440,
+    "height": 900,
+    "fonts": [
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Pixelify Sans 400 unloaded",
+      "Pixelify Sans 400 unloaded",
+      "Pixelify Sans 400 loaded",
+      "Pixelify Sans 600 unloaded",
+      "Pixelify Sans 600 unloaded",
+      "Pixelify Sans 600 unloaded",
+      "Pixelify Sans 700 unloaded",
+      "Pixelify Sans 700 unloaded",
+      "Pixelify Sans 700 loaded",
+      "VT323 400 unloaded",
+      "VT323 400 unloaded",
+      "VT323 400 loaded"
+    ],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      1440,
+      900
     ]
   },
   "dayzero-phone-config.dc.html": {
@@ -158,7 +182,7 @@
       844
     ]
   },
-  "dayzero-phone-play.dc.html": {
+  "dayzero-phone-home.dc.html": {
     "width": 390,
     "height": 844,
     "fonts": [
@@ -167,13 +191,13 @@
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
-      "Geist Mono 400 loaded",
+      "Geist Mono 400 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded",
+      "Geist Mono 600 unloaded",
       "Pixelify Sans 400 unloaded",
       "Pixelify Sans 400 unloaded",
       "Pixelify Sans 400 loaded",
@@ -245,13 +269,13 @@
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
-      "Geist Mono 400 loaded",
+      "Geist Mono 400 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded",
+      "Geist Mono 600 unloaded",
       "UnifrakturMaguntia 400 loaded"
     ],
     "overflow": [],
@@ -328,7 +352,7 @@
       844
     ]
   },
-  "scripture-phone-play.dc.html": {
+  "scripture-phone-home.dc.html": {
     "width": 390,
     "height": 844,
     "fonts": [
@@ -379,14 +403,86 @@
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
       "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "UnifrakturMaguntia 400 unloaded"
+    ],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      390,
+      844
+    ]
+  },
+  "universe-desktop-paused.dc.html": {
+    "width": 1440,
+    "height": 900,
+    "fonts": [
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
       "Geist Mono 400 loaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
       "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded",
-      "UnifrakturMaguntia 400 loaded"
+      "Geist Mono 600 loaded"
+    ],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      1440,
+      900
+    ]
+  },
+  "universe-phone-paused.dc.html": {
+    "width": 390,
+    "height": 844,
+    "fonts": [
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 loaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 loaded"
+    ],
+    "overflow": [],
+    "outside": [],
+    "docSize": [
+      390,
+      844
+    ]
+  },
+  "universe-phone.dc.html": {
+    "width": 390,
+    "height": 844,
+    "fonts": [
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 unloaded",
+      "Geist Mono 400 loaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 unloaded",
+      "Geist Mono 600 loaded"
     ],
     "overflow": [],
     "outside": [],

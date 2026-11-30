@@ -7,6 +7,8 @@ import {
   canReflect,
   cyclesPerOutput,
   godComplexity,
+  PART_COMPLEXITY,
+  wiringComplexity,
   grantValue,
   isRunning,
   materialOf,
@@ -273,7 +275,10 @@ export interface SheetRow {
 
 export interface Sheet {
   god: number;
+  /** The scale of the bar: everything the universes and the parts could add (pipes add on top). */
   most: number;
+  /** The computer's own part: built part levels and pipes, as they stand. */
+  wiring: { parts: number; partsMost: number; pipes: number; pipeCount: number };
   best: number;
   reflectAt: number;
   canReflect: boolean;
@@ -305,9 +310,12 @@ export function complexitySheet(state: GameState): Sheet {
     };
   });
   const next = UNIVERSES.find((u) => !state.universes[u.id]?.unlocked);
+  const w = wiringComplexity(state);
+  const partsMost = PARTS.reduce((n, p) => n + p.maxLevel * PART_COMPLEXITY, 0);
   return {
     god,
-    most,
+    most: Math.max(most + partsMost, god),
+    wiring: { parts: w.parts, partsMost, pipes: w.pipes, pipeCount: state.pipes.length },
     best: state.meta.bestComplexity,
     reflectAt: REFLECT_AT,
     canReflect: canReflect(state),
@@ -358,7 +366,7 @@ export function mirror(state: GameState): Mirror {
     insight: state.meta.insight,
     reflections: state.counters.reflections,
     resets: ['cycles and hardware', 'every universe and its constants', 'parts, materials, cables and pipes', 'the build'],
-    keeps: ['God’s own constants (below)', `his best complexity (${format(Math.floor(state.meta.bestComplexity))})`, 'the log'],
+    keeps: ['God’s own constants (below)', `his best complexity (${format(Math.floor(Math.max(state.meta.bestComplexity, god)))})`, 'the log'],
     meta: META_CONSTANTS.map((def) => {
       const level = metaLevel(state, def.id);
       const maxed = level >= def.maxLevel;

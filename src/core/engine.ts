@@ -494,11 +494,31 @@ export function universeComplexity(state: GameState, id: string): number {
   return sim ? rawComplexity(state, id) * complexityScale(sim) : 0;
 }
 
-/** God's complexity: the best each universe has reached since the last Reflection. */
-export function godComplexity(state: GameState): number {
+/** Complexity each built part level adds to God's (D-032 §5: the computer is part of what he made). */
+export const PART_COMPLEXITY = 8;
+/** Complexity each pipe adds, and again for each constant level it tunes: connections are complexity. */
+export const PIPE_COMPLEXITY = 15;
+
+/** The universes' part of God's complexity: the best each has reached since the last Reflection. */
+export function universesComplexity(state: GameState): number {
   let total = 0;
   for (const slot of Object.values(state.universes)) total += slot.peak;
   return total;
+}
+
+/** The computer's own part: its built parts and its pipes, as they stand now. */
+export function wiringComplexity(state: GameState): { parts: number; pipes: number } {
+  let parts = 0;
+  for (const def of PARTS) parts += partLevel(state, def.id) * PART_COMPLEXITY;
+  let pipes = 0;
+  for (const p of state.pipes) pipes += PIPE_COMPLEXITY * (1 + Math.max(0, p.grant));
+  return { parts, pipes };
+}
+
+/** God's complexity: what his universes have reached, and what he has wired them into. */
+export function godComplexity(state: GameState): number {
+  const w = wiringComplexity(state);
+  return universesComplexity(state) + w.parts + w.pipes;
 }
 
 function updatePeaks(state: GameState): void {
@@ -685,10 +705,7 @@ export function partCap(state: GameState, def: PartDef): number {
 
 /** What a part's next level costs: cycles, and its universe's material worth as many cycles. */
 export function partCost(state: GameState, def: PartDef, level: number): { cycles: Decimal; material: Decimal } {
-  const cycles = def.cost(level);
-  const sim = universeById(def.universe);
-  const per = sim && sim.cyclesPerOutput > 0 ? sim.cyclesPerOutput : 1;
-  return { cycles, material: cycles.div(per).ceil() };
+  return { cycles: def.cost(level), material: def.material(level) };
 }
 
 /** The parts the player can see: those whose universe is written. */
@@ -778,6 +795,11 @@ function apply(state: GameState, action: Action): ActResult {
       if (!check.ok) return { ok: false, reason: check.missing ?? 'cannot write' };
       spend(state, check.cycles);
       slot.unlocked = true;
+      // BLUEPRINTS: the universe's part comes already built to that level.
+      const blueprints = metaLevel(state, 'BLUEPRINTS');
+      for (const def of PARTS) {
+        if (def.universe === sim.id && partLevel(state, def.id) < blueprints) state.parts[def.id] = Math.min(def.maxLevel, blueprints);
+      }
       setFocus(state, sim.id);
       commit(state, `add ${sim.file}: ${sim.tagline.toLowerCase()}`);
       for (const def of SHARED_CONSTANTS) {

@@ -16,7 +16,7 @@ export interface MetaConstantDef {
 }
 
 /** God's complexity needed before he can reflect. */
-export const REFLECT_AT = 250;
+export const REFLECT_AT = 400;
 
 /** Insight paid for reflecting at a given complexity. */
 export function insightFor(complexity: number): number {
@@ -56,6 +56,14 @@ export const META_CONSTANTS: readonly MetaConstantDef[] = [
     maxLevel: 5,
     cost: (l) => 2 + 2 * l,
     effect: (l) => `refactor at ×${refactorMult(l)}`,
+  },
+  {
+    id: 'BLUEPRINTS',
+    name: 'BLUEPRINTS',
+    description: 'God remembers how he built the computer: each universe’s part is built to this level the moment it is written.',
+    maxLevel: 3,
+    cost: (l) => 3 + 3 * l,
+    effect: (l) => (l > 0 ? `parts start at lv ${l}` : 'parts start at lv 0'),
   },
   {
     id: 'INTUITION',

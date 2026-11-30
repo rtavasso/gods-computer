@@ -125,6 +125,10 @@
     background: none;
     cursor: pointer;
   }
+  /* A tap target on a phone, like every key. */
+  :global(.gc.phone) .sheet {
+    min-height: 44px;
+  }
   .sheet:hover .what > span:first-child {
     text-decoration: underline;
   }

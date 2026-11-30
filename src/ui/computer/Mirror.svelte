@@ -31,7 +31,7 @@
 <Dialog title="THE MIRROR" {onclose} wide>
   <div class="glass">
     {#if m.can}
-      <p>Reflecting now pays <strong class="big">{m.gain}</strong> insight{#if m.nextAt} <span class="dim">(one more at complexity {format(m.nextAt)})</span>{/if}.</p>
+      <p>Reflecting now pays <strong class="big">{m.gain}</strong> insight{#if m.nextAt}{' '}<span class="dim">(one more at complexity {format(m.nextAt)})</span>{/if}.</p>
     {:else}
       <p>God can reflect once his complexity reaches {m.reflectAt}. <span class="dim">Now {format(Math.floor(m.god))}.</span></p>
     {/if}
@@ -55,7 +55,7 @@
   </div>
   <section class="self" aria-labelledby="self-h">
     <h3 id="self-h" class="head">~/.god/self</h3>
-    <p class="dim">{m.insight} insight to spend{#if m.reflections > 0} · {m.reflections} {m.reflections === 1 ? 'Reflection' : 'Reflections'} so far{/if}</p>
+    <p class="dim">{m.insight} insight to spend{#if m.reflections > 0}{' · '}{m.reflections} {m.reflections === 1 ? 'Reflection' : 'Reflections'} so far{/if}</p>
     <ul class="meta">
       {#each m.meta as r (r.id)}
         <li>
@@ -65,7 +65,7 @@
           </div>
           <p class="dim">{r.description}</p>
           <div class="line">
-            <span>{r.effect}{#if r.next} → {r.next}{/if}</span>
+            <span>{r.effect}{#if r.next}{' → '}{r.next}{/if}</span>
             <button class="key" class:gold={r.can} type="button" disabled={!r.can} onclick={() => game.act({ type: 'buyMeta', id: r.id })}>
               {r.cost === null ? 'Max' : `${r.cost} insight`}
             </button>

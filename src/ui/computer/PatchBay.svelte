@@ -78,7 +78,7 @@
         </div>
         {#if c.pipe}
           <p class="piped">
-            | {c.jack} tunes {c.pipe.port} +{c.pipe.grant}{#if c.pipe.past} <span class="badge">PAST EDGE</span>{/if}
+            | {c.jack} tunes {c.pipe.port} +{c.pipe.grant}{#if c.pipe.past}{' '}<span class="badge">PAST EDGE</span>{/if}
           </p>
         {/if}
         {#if editing?.from === c.id}

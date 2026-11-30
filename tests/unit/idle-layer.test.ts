@@ -114,11 +114,12 @@ describe('parts: the computer built from what the universes make (D-032 §2)', (
     expect(visibleParts(s).map((p) => p.id)).toEqual(['toolchain', 'ram']);
   });
 
-  it('costs cycles and its universe’s material, worth as many cycles', () => {
+  it('costs cycles and its universe’s own material', () => {
     const s = bay();
     const def = partById('toolchain')!;
     const { cycles, material } = partCost(s, def, 0);
-    expect(material.toNumber()).toBe(Math.ceil(cycles.toNumber() / 2));
+    expect(cycles.toNumber()).toBe(def.cost(0).toNumber());
+    expect(material.toNumber()).toBe(def.material(0).toNumber());
     expect(dispatch(s, { type: 'buyPart', id: 'toolchain' }).reason).toBe('not enough lines');
     s.materials[HW] = material;
     const before = s.computer.compute;

@@ -17,18 +17,23 @@ export interface PartDef {
   /** In the fiction, what this part of God's machine does. */
   description: string;
   maxLevel: number;
-  /**
-   * Cycles to go from `level` to `level + 1`. The material costs as much
-   * again, counted in the cycles it would have compiled into, so every level
-   * is paid once in power now and once in output given up.
-   */
+  /** Cycles to go from `level` to `level + 1`. */
   cost(level: number): Decimal;
+  /**
+   * Material to go from `level` to `level + 1`, in the universe's own unit.
+   * Level 1 is about five minutes of playing that universe (measured with its
+   * bots, whole-run harness); each level after needs more.
+   */
+  material(level: number): Decimal;
   /** What it does at a level, in a few words. */
   effect(level: number): string;
 }
 
 /** Levels every part can reach once its universe is complete. */
 export const PART_MAX = 10;
+
+/** How much more material each level of a part needs than the one before. */
+export const MATERIAL_GROWTH = 2.2;
 
 export const PARTS: readonly PartDef[] = [
   {
@@ -38,6 +43,7 @@ export const PARTS: readonly PartDef[] = [
     description: 'Every universe’s constants cost fewer cycles to edit.',
     maxLevel: PART_MAX,
     cost: geometricCost(2_000, 3),
+    material: geometricCost(400, MATERIAL_GROWTH),
     effect: (l) => `constants ×${round2(toolchainMult(l))} cycles`,
   },
   {
@@ -47,6 +53,7 @@ export const PARTS: readonly PartDef[] = [
     description: 'Every cycle the computer earns is multiplied.',
     maxLevel: PART_MAX,
     cost: geometricCost(8_000, 3),
+    material: geometricCost(600, MATERIAL_GROWTH),
     effect: (l) => `×${round2(clockMult(l))} cycles`,
   },
   {
@@ -56,6 +63,7 @@ export const PARTS: readonly PartDef[] = [
     description: 'More pipes at once, and each pipe tunes harder.',
     maxLevel: PART_MAX,
     cost: geometricCost(15_000, 3),
+    material: geometricCost(3_000, MATERIAL_GROWTH),
     effect: (l) => `${pipeSlots(l)} ${pipeSlots(l) === 1 ? 'pipe' : 'pipes'}, tuning ×${round2(busMult(l))}`,
   },
   {
@@ -64,7 +72,8 @@ export const PARTS: readonly PartDef[] = [
     universe: 'strata',
     description: 'Room for one more universe to run in the background.',
     maxLevel: PART_MAX,
-    cost: geometricCost(40_000, 5),
+    cost: geometricCost(20_000, 4),
+    material: geometricCost(150, MATERIAL_GROWTH),
     effect: (l) => `${memoryFrom(l)} memory`,
   },
   {
@@ -74,6 +83,7 @@ export const PARTS: readonly PartDef[] = [
     description: 'Recompiles cost fewer cycles and finish sooner.',
     maxLevel: PART_MAX,
     cost: geometricCost(30_000, 3),
+    material: geometricCost(3_000, MATERIAL_GROWTH),
     effect: (l) => `recompile ×${round2(coolingMult(l))}`,
   },
   {
@@ -82,7 +92,8 @@ export const PARTS: readonly PartDef[] = [
     universe: 'tickworld',
     description: 'Time away counts for longer, and universes run faster in the background.',
     maxLevel: PART_MAX,
-    cost: geometricCost(1_000_000, 3),
+    cost: geometricCost(250_000, 3),
+    material: geometricCost(800, MATERIAL_GROWTH),
     effect: (l) => `${awayHours(l)} h away, background ×${round2(backgroundMult(l))}`,
   },
 ];
@@ -98,7 +109,7 @@ export function toolchainMult(level: number): number {
 
 /** Clock: multiplier on every cycle earned, from the CPU and compiled. */
 export function clockMult(level: number): number {
-  return 1 + 0.2 * level;
+  return 1.25 ** level;
 }
 
 /** Bus: how many pipes can run at once. */

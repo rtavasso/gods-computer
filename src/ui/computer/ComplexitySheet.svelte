@@ -1,8 +1,9 @@
 <script lang="ts">
   // The complexity sheet (D-032 §5): what God wants, on graph paper. His
-  // complexity is the best each universe reached this run; each row is one
+  // complexity is the best each universe reached this run, plus what he has
+  // wired them into: the computer's parts and its pipes. Each row is one
   // universe, what it adds against the most it could, and the part its
-  // growth lets you build. Reflection opens at 250.
+  // growth lets you build; the last row is the computer itself.
   import { format } from '../../core/bignum.ts';
   import { gameColor } from '../px/kit.ts';
   import type { Game } from '../game.svelte.ts';
@@ -22,7 +23,7 @@
 <Dialog title="COMPLEXITY" {onclose} wide>
   <div class="paper">
     <div class="total">
-      <p><strong class="big">{format(Math.floor(sheet.god))}</strong> <span class="dim">of {format(sheet.most)} God could want from these universes</span></p>
+      <p><strong class="big">{format(Math.floor(sheet.god))}</strong> <span class="dim">complexity, from his universes and the computer they're wired into</span></p>
       <div
         class="track"
         role="progressbar"
@@ -62,6 +63,17 @@
           {#if r.part}<p class="dim">{r.part}</p>{/if}
         </li>
       {/each}
+      <li class="computer-row" style:--c="#6a5a48">
+        <div class="line">
+          <strong>The computer</strong>
+          <span class="dim">{sheet.wiring.pipeCount} {sheet.wiring.pipeCount === 1 ? 'pipe' : 'pipes'} +{format(sheet.wiring.pipes)}</span>
+          <span class="num">+{format(sheet.wiring.parts + sheet.wiring.pipes)}</span>
+        </div>
+        <div class="track thin" role="progressbar" aria-label="Parts add" aria-valuemin="0" aria-valuemax={sheet.wiring.partsMost} aria-valuenow={sheet.wiring.parts}>
+          <i style:width={pct(sheet.wiring.parts, sheet.wiring.partsMost)}></i>
+        </div>
+        <p class="dim">Parts +{format(sheet.wiring.parts)}/{format(sheet.wiring.partsMost)}. Each pipe adds more for every level it tunes.</p>
+      </li>
     </ul>
   </div>
 </Dialog>

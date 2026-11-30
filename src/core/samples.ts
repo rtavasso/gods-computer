@@ -142,9 +142,9 @@ const COMPUTER_SAMPLES: Sample[] = [
     checks: 'The mirror shows complexity, the insight a Reflection pays, and exactly what resets.',
     build: () => {
       const s = twoUniverses();
-      s.universes['hello-world']!.peak = 160;
+      s.universes['hello-world']!.peak = 100;
       s.universes['hello-world']!.version = 3;
-      s.universes[SECOND]!.peak = 110;
+      s.universes[SECOND]!.peak = 150;
       s.universes[SECOND]!.version = SECOND_FINAL;
       s.focus = null;
       return { state: s };

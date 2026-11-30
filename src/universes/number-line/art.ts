@@ -271,3 +271,19 @@ export function pressMarks(): string {
   const sw = (c: string) => `<i style="background:${c}"></i>`;
   return `<div class="nl-press" aria-hidden="true">${reg}${sw(INK)}${sw('rgba(18,18,18,.6)')}${sw('rgba(18,18,18,.3)')}${sw(RED)}${reg}</div>`;
 }
+
+/** A line of capitals set up a page's spine (reading bottom to top), `size` px of cap height. Decorative: hidden from screen readers. */
+export function spineText(text: string, size: number, weight = 15): string {
+  const { d, blocks, width } = glyphPath(text.toUpperCase());
+  const k = size / 100;
+  const pad = 2;
+  const w = 100 + 2 * pad;
+  const h = width + 2 * pad;
+  return (
+    `<svg class="nl-spine" width="${f(w * k)}" height="${f(h * k)}" viewBox="${-pad} ${-pad} ${f(w)} ${f(h)}" aria-hidden="true">` +
+    `<g transform="rotate(-90) translate(${f(-width)} 0)">` +
+    (d ? `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${weight}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2.2"/>` : '') +
+    (blocks ? `<path d="${blocks}" fill="currentColor"/>` : '') +
+    '</g></svg>'
+  );
+}

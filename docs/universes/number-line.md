@@ -55,7 +55,7 @@ Each is a dial: God can set it anywhere from its base up to the bought level.
 
 Riley (2026-11-30): no generic web look, no stock components; its own style and its own assets, made in code. Number Line is a printed score in black and red on paper:
 
-- **Numerals** drawn as strokes in code (`glyphs.ts`), a DIN-like face on a 100-unit cap height, used both on the canvas and as inline SVG. Every number on screen is one of these.
+- **Its own letters**: numerals and capitals drawn as strokes in code (`glyphs.ts`), a DIN-like face on a 100-unit cap height, used both on the canvas and as inline SVG. Every number, title, heading, label and button is set in it; the page keeps the words themselves, visually hidden, for screen readers and search. Only whole sentences (notes and explanations) are set in a plain text face.
 - **Paper** grain generated in code (hash noise and fibres), crop marks at the corners, a vertical colophon, a colour bar and registration marks in the setlist footer.
 - **The setlist** is itself a number line of the twelve songs, with a score strip per song (a tick per note, holds as bars, sections marked) and star cells. **Results** and **calibration** are printed sheets: a histogram on a ruler of milliseconds, a tap ledger. The **play screen** is the line, with a giant faint track number behind it.
 - Ink #121212, paper #f2eee4, red #e4002b (#c8001f for small text and for fills under paper-coloured text, so it reads at 5.2:1), grey #8a857a (locked tracks only).

@@ -141,6 +141,43 @@ const GLYPHS: Record<string, Glyph> = {
   C: { w: D, strokes: [open(arc(CX, TOP + RX, RX, RX, 325, 180), arc(CX, BOT - RX, RX, RX, 180, 35))] },
   D: { w: D, strokes: [shut(pts([12, TOP], [29, TOP]), arc(29, TOP + 23, R - 29, 23, 270, 360), arc(29, BOT - 23, R - 29, 23, 0, 90), pts([12, BOT]))] },
   F: { w: 58, strokes: [open(pts([51, TOP], [12, TOP], [12, BOT])), open(pts([12, 50], [45, 50]))] },
+  E: { w: 56, strokes: [open(pts([49, TOP], [12, TOP], [12, BOT], [50, BOT])), open(pts([12, 50], [44, 50]))] },
+  G: {
+    w: D,
+    strokes: [open(arc(CX, TOP + RX, RX, RX, 325, 180), arc(CX, BOT - RX, RX, RX, 180, 0), pts([R, 56], [CX + 3, 56]))],
+  },
+  H: { w: 60, strokes: [open(pts([H, TOP - H], [H, 100])), open(pts([60 - H, TOP - H], [60 - H, 100])), open(pts([H, 50], [60 - H, 50]))] },
+  I: { w: 17, strokes: [open(pts([H, 0], [H, 100]))] },
+  J: { w: 52, strokes: [open(pts([52 - H, 0], [52 - H, 70]), arc(26, 70, 26 - H, BOT - 70, 0, 165))] },
+  K: { w: 60, strokes: [open(pts([H, 0], [H, 100])), open(pts([55, 0.5], [H, 66])), open(pts([25, 47], [57, 99.5]))] },
+  L: { w: 50, strokes: [open(pts([12, 0], [12, BOT], [49, BOT]))] },
+  M: { w: 76, strokes: [open(pts([H, 100], [H, TOP], [38, 72], [76 - H, TOP], [76 - H, 100]))] },
+  N: { w: 62, strokes: [open(pts([H, 100], [H, TOP], [62 - H, BOT], [62 - H, 0]))] },
+  O: { w: 68, strokes: [shut(arc(34, TOP + 25.5, 25.5, 25.5, 180, 360), arc(34, BOT - 25.5, 25.5, 25.5, 0, 180))] },
+  P: { w: 60, strokes: [open(pts([12, 100], [12, TOP], [30, TOP]), arc(30, 30, 21.5, 30 - TOP, 270, 450).slice(1), pts([12, 51.5]))] },
+  Q: { w: 68, strokes: [shut(arc(34, TOP + 25.5, 25.5, 25.5, 180, 360), arc(34, BOT - 25.5, 25.5, 25.5, 0, 180)), open(pts([40, 70], [64, 102]))] },
+  R: {
+    w: 62,
+    strokes: [open(pts([12, 100], [12, TOP], [30, TOP]), arc(30, 30, 21.5, 30 - TOP, 270, 450).slice(1), pts([12, 51.5])), open(pts([30, 51.5], [56, 100]))],
+  },
+  T: { w: 58, strokes: [open(pts([0, TOP], [58, TOP])), open(pts([29, TOP], [29, 100]))] },
+  U: { w: D, strokes: [open(pts([L, 0], [L, BOT - RX]), arc(CX, BOT - RX, RX, RX, 180, 0).slice(1), pts([R, 0]))] },
+  V: { w: 64, strokes: [open(pts([3, -1], [32, BOT], [61, -1]))] },
+  W: { w: 92, strokes: [open(pts([3, -1], [24, BOT], [46, 26], [68, BOT], [89, -1]))] },
+  X: { w: 62, strokes: [open(pts([5, -1], [57, 101])), open(pts([57, -1], [5, 101]))] },
+  Y: { w: 62, strokes: [open(pts([4, -1], [31, 50])), open(pts([58, -1], [31, 50], [31, 100]))] },
+  Z: { w: 58, strokes: [open(pts([6, TOP], [51, TOP], [8, BOT], [53, BOT]))] },
+  "'": { w: 22, strokes: [open(pts([11, 0], [11, 24], [5, 38]))] },
+  '!': { w: 28, strokes: [open(pts([14, 0], [14, 66]))], blocks: [[5.5, 100 - BASE_WEIGHT, BASE_WEIGHT, BASE_WEIGHT]] },
+  '?': {
+    w: 56,
+    strokes: [open(arc(28, 27, 19.5, 18.5, 195, 385), quad([46.3, 34.8], [30, 42], [30, 54]).slice(1), pts([30, 66]))],
+    blocks: [[21.5, 100 - BASE_WEIGHT, BASE_WEIGHT, BASE_WEIGHT]],
+  },
+  '/': { w: 50, strokes: [open(pts([44, -2], [6, 102]))] },
+  '↑': { w: 58, strokes: [open(pts([29, 100], [29, 10])), open(pts([5, 34], [29, 10], [53, 34]))] },
+  '↓': { w: 58, strokes: [open(pts([29, 0], [29, 90])), open(pts([5, 66], [29, 90], [53, 66]))] },
+  '·': { w: 28, strokes: [], blocks: [[5.5, 50 - H, BASE_WEIGHT, BASE_WEIGHT]] },
   '+': { w: D, strokes: [open(pts([CX, 28], [CX, 76])), open(pts([7, 52], [55, 52]))] },
   '±': { w: D, strokes: [open(pts([CX, 14], [CX, 58])), open(pts([7, 36], [55, 36])), open(pts([7, BOT], [55, BOT]))] },
   '-': { w: 52, strokes: [open(pts([8, 52], [44, 52]))] },
@@ -159,6 +196,7 @@ const GLYPHS: Record<string, Glyph> = {
   ' ': { w: 30, strokes: [] },
 };
 GLYPHS['−'] = GLYPHS['-']!;
+GLYPHS['’'] = GLYPHS["'"]!;
 
 /** Whether every character of `text` has a glyph. */
 export function canSet(text: string): boolean {

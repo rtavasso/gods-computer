@@ -24,7 +24,7 @@ const SONG_TRIES = 4;
 /** Close enough to a target to stop looking. */
 const TARGET_SLACK = 0.12;
 
-const TITLES: readonly string[] = [
+export const TITLES: readonly string[] = [
   'Off by One',
   'Carry the One',
   'Hello, Beat',

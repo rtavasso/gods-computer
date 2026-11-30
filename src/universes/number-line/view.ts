@@ -20,8 +20,8 @@ import { BANDS, CLEARS_TO_OPEN, TRACKS_PER_BAND, TRACK_COUNT, chartFor, starsUnd
 import { CAL_MIN_TAPS, CAL_TAPS, bandOpen, calibratedOffset, clearedIn, complexityOf, idleRate, rulesFrom, type NLState } from './sim.ts';
 import type { SongEvent } from './song.sim.ts';
 import type { Chart } from './chart.sim.ts';
-import { GREY, INK, PAPER, RED, RED_TEXT, backArrow, calibrationLedger, histogramLine, paperGrain, pressMarks, scoreStrip, setlistRuler, starMark, starSticks } from './art.ts';
-import { drawGlyphs, glyphSvg } from './glyphs.ts';
+import { GREY, INK, PAPER, RED, RED_TEXT, backArrow, spineText, calibrationLedger, histogramLine, paperGrain, pressMarks, scoreStrip, setlistRuler, starMark, starSticks } from './art.ts';
+import { canSet, drawGlyphs, glyphSvg, measure } from './glyphs.ts';
 
 const FAINT = 'rgba(18,18,18,0.12)';
 const SANS = '"Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Liberation Sans", system-ui, sans-serif';
@@ -43,6 +43,8 @@ const CSS = `
 .nl button:focus-visible { outline:3px solid ${RED}; outline-offset:2px; }
 .nl svg { flex:none; }
 .nl-gl { display:block; overflow:visible; }
+/* Words in drawn capitals keep the words themselves, hidden, for screen readers. */
+.nl-sr { position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; }
 .nl kbd { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 4px; margin-left:8px; font:700 10px ${SANS};
   letter-spacing:.04em; border:1.5px solid currentColor; border-radius:0; opacity:.8; }
 .nl-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -55,8 +57,8 @@ const CSS = `
 .nl-marks .tl { left:2px; top:2px; } .nl-marks .tr { right:2px; top:2px; transform:scaleX(-1); }
 .nl-marks .bl { left:2px; bottom:2px; transform:scaleY(-1); } .nl-marks .br { right:2px; bottom:2px; transform:scale(-1,-1); }
 .nl[data-screen="play"] .nl-colo { display:none; }
-.nl-colo { position:absolute; right:7px; top:50%; transform:translateY(-50%) rotate(180deg); writing-mode:vertical-rl; font:700 9px ${SANS};
-  letter-spacing:.22em; text-transform:uppercase; opacity:.65; white-space:nowrap; }
+.nl-colo { position:absolute; right:7px; top:50%; transform:translateY(-50%); opacity:.65; line-height:0; }
+.nl-colo .nl-spine { display:block; }
 .nl-wrap { max-width:1180px; margin:0 auto; }
 /* Setlist: a masthead and the twelve songs. */
 .nl-back { appearance:none; background:none; border:none; padding:12px 0; min-height:44px; display:inline-flex; align-items:center; gap:8px;
@@ -64,7 +66,9 @@ const CSS = `
 .nl-back svg { width:26px; height:10px; }
 .nl-mast { padding:6px 0 8px; }
 .nl-h1 { margin:6px 0 0; font-size:clamp(56px, 17vw, 112px); line-height:.8; font-weight:800; letter-spacing:-.055em; }
-.nl-h1 span { display:block; }
+.nl-h1 > span { display:block; }
+.nl-h1 > span + span { margin-top:clamp(8px, 2.2vw, 14px); }
+.nl-h1 .nl-gl { height:clamp(46px, 14vw, 92px); width:auto; }
 .nl-lede { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 18px; margin:16px 0 0; padding-top:10px; border-top:5px solid ${INK}; font-size:13px; line-height:1.35; }
 .nl-lede b { font-weight:800; white-space:nowrap; }
 .nl-lede p { margin:0; }
@@ -75,7 +79,7 @@ const CSS = `
 .nl-specs dd { margin:7px 0 0; display:flex; align-items:flex-end; gap:5px; font-size:11px; font-weight:700; }
 .nl-specs .warn { color:${RED_TEXT}; }
 .nl-tools { display:flex; flex-wrap:wrap; gap:0 18px; margin-top:4px; }
-.nl-link { appearance:none; background:none; border:none; padding:10px 0; min-height:40px; font-size:13px; font-weight:800; text-decoration:underline;
+.nl-link { appearance:none; background:none; border:none; padding:10px 0; min-height:40px; display:inline-flex; align-items:center; gap:2px; font-size:13px; font-weight:800; text-decoration:underline;
   text-decoration-thickness:2px; text-underline-offset:4px; }
 .nl-msg { margin:12px 0 0; padding:8px 0 8px 12px; border-left:5px solid ${INK}; font-size:14px; font-weight:700; }
 .nl-band { margin-top:30px; }
@@ -121,6 +125,8 @@ const CSS = `
 .nl-hero.small .nl-gl { height:clamp(84px, 20vw, 150px); }
 .nl-hero.s { color:${RED}; }
 .nl-hero small { font-size:14px; font-weight:800; padding-bottom:4px; }
+.nl-hero small .nl-gl, .nl-hero.small small .nl-gl { height:24px; width:auto; }
+.nl-title .nl-gl, .nl-restitle .nl-gl { max-width:100%; height:auto; }
 .nl-restitle { margin:0; font-size:clamp(26px, 5vw, 40px); line-height:1; font-weight:800; letter-spacing:-.03em; }
 .nl-sub2 { margin:6px 0 20px; font-size:14px; }
 .nl-figs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); margin:0; border-top:5px solid ${INK}; }
@@ -153,6 +159,7 @@ const CSS = `
 .nl-pause { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; justify-content:center; background:rgba(242,238,228,.9); }
 .nl-pband { background:${INK}; color:${PAPER}; padding:26px 20px 28px; }
 .nl-pband .nl-panel { max-width:1180px; margin:0 auto; }
+.nl-pband h2 .nl-gl { height:clamp(40px, 10vw, 76px); width:auto; }
 .nl-pband h2 { margin:0; font-size:clamp(48px, 12vw, 96px); line-height:.85; font-weight:800; letter-spacing:-.05em; }
 .nl-pband p { margin:12px 0 0; font-size:14px; }
 .nl-pband .nl-btn { background:${PAPER}; border-color:${PAPER}; color:${INK} !important; }
@@ -170,6 +177,7 @@ const CSS = `
 .nl-cal p { font-size:15px; line-height:1.45; margin:0 0 8px; max-width:560px; }
 .nl-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size:16px; font-weight:700; margin:16px 0 0;
   text-shadow: 2px 1px 0 ${RED}; }
+.nl-misprint .nl-gl { height:clamp(52px, 15vw, 120px); width:auto; filter:drop-shadow(5px 3px 0 ${RED}); }
 .nl-misprint { margin:12px 0 10px; font-size:clamp(64px, 18vw, 150px); line-height:.82; font-weight:800; letter-spacing:-.05em;
   text-shadow: 5px 3px 0 ${RED}; }
 @media (max-width: 560px) {
@@ -211,6 +219,28 @@ function keyIndex(code: string): number {
   let h = 0;
   for (let i = 0; i < code.length; i++) h = (Math.imul(h, 31) + code.charCodeAt(i)) >>> 0;
   return 2 + (h % 38);
+}
+
+/** Set `text` in the game's capitals on the canvas, shrunk to fit `maxW`. */
+function fitCaps(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, maxW: number, opts: { tracking?: number; weight?: number } = {}): void {
+  const up = text.toUpperCase();
+  const w = measure(up, size, opts.tracking);
+  drawGlyphs(c, up, x, y, w > maxW ? (size * maxW) / w : size, opts);
+}
+
+/**
+ * Words in the game's own capitals for the page: the drawn letters for the
+ * eye, and the words themselves, hidden, for screen readers and search.
+ */
+function caps(text: string, size: number, opts: { weight?: number; cls?: string; tracking?: number } = {}): string {
+  const up = text.toUpperCase();
+  if (!canSet(up)) return `<span class="nl-txt">${esc(text)}</span>`;
+  return `${glyphSvg(up, size, { label: '', weight: opts.weight, cls: opts.cls, tracking: opts.tracking })}<span class="nl-sr">${esc(text)}</span>`;
+}
+
+/** A key, drawn: its cap in the game's letters inside a printed box. */
+function kbd(k: string): string {
+  return `<kbd>${caps(k, 8)}</kbd>`;
 }
 
 function editable(t: EventTarget | null): boolean {
@@ -354,20 +384,22 @@ export default function createNumberLineView(): UniverseView {
       s: rec.bestGrade === 'S',
     }));
     const spec = (label: string, value: string, unit: string, cls = '') =>
-      `<div><dt>${label}</dt><dd class="${cls}">${glyphSvg(value, 20, { label: `${value} ${unit}`.trim() })}${unit ? `<span>${unit}</span>` : ''}</dd></div>`;
+      `<div><dt>${caps(label, 8)}</dt><dd class="${cls}">${glyphSvg(value, 20, { label: `${value} ${unit}`.trim() })}${
+        unit ? `<span aria-hidden="true">${glyphSvg(unit.toUpperCase(), 8, { label: '' })}</span>` : ''
+      }</dd></div>`;
     const parts: string[] = [];
     parts.push(`<div class="nl-wrap nl-setgrid"><header class="nl-mast">
-      <button type="button" class="nl-back" data-act="computer">${backArrow()}${backLabel()}</button>
-      <h1 class="nl-h1"><span>Number</span><span>Line</span></h1>
-      <div class="nl-lede"><b>line.c${api!.host === 'solo' ? '' : ' v1'}</b><p>Twelve songs the universe wrote for itself. Tap, or press any key, as each note reaches 0.</p></div>
+      <button type="button" class="nl-back" data-act="computer">${backArrow()}${caps(backLabel(), 10)}</button>
+      <h1 class="nl-h1"><span>${caps('Number', 92)}</span><span>${caps('Line', 92)}</span></h1>
+      <div class="nl-lede"><b>${caps(`line.c${api!.host === 'solo' ? '' : ' v1'}`, 11)}</b><p>Twelve songs the universe wrote for itself. Tap, or press any key, as each note reaches 0.</p></div>
       ${setlistRuler(marks, TRACKS_PER_BAND, cursor)}
       <dl class="nl-specs">${spec('Speed', `×${speed.toFixed(2)}`, fast ? 'unstable' : '', fast ? 'warn' : '')}${spec('Window', `±${Math.round(r.perfect)}`, 'ms')}${spec(
         'Preview',
         r.approach.toFixed(1),
         's',
       )}${spec('Audio', `${off >= 0 ? '+' : '-'}${Math.abs(off)}`, 'ms')}</dl>
-      <div class="nl-tools"><button type="button" class="nl-link" data-act="calibrate">Calibrate audio<kbd>C</kbd></button>${
-        off !== 0 ? '<button type="button" class="nl-link" data-act="reset-offset">Reset audio</button>' : ''
+      <div class="nl-tools"><button type="button" class="nl-link" data-act="calibrate">${caps('Calibrate audio', 10)}${kbd('C')}</button>${
+        off !== 0 ? `<button type="button" class="nl-link" data-act="reset-offset">${caps('Reset audio', 10)}</button>` : ''
       }</div>
       ${message ? `<p class="nl-msg" role="status">${esc(message)}</p>` : ''}
     </header><div class="nl-list">`);
@@ -380,7 +412,7 @@ export default function createNumberLineView(): UniverseView {
           : `${done} of ${TRACKS_PER_BAND} cleared`
         : `clear ${CLEARS_TO_OPEN} in band ${b} to open (${clearedIn(s, b - 1)} of ${CLEARS_TO_OPEN})`;
       parts.push(`<section class="nl-band${open ? '' : ' locked'}"><h2 class="nl-bandh">${glyphSvg(String(b + 1), 40, { label: `Band ${b + 1}` })}
-        <span><b aria-hidden="true">Band</b><em>${note}</em></span></h2><ol>`);
+        <span><b aria-hidden="true">${glyphSvg('BAND', 10, { label: '' })}</b><em>${note}</em></span></h2><ol>`);
       for (let i = b * TRACKS_PER_BAND; i < (b + 1) * TRACKS_PER_BAND; i++) {
         const rec = s.records[i]!;
         const k = stars.get(starsKey(s, i));
@@ -396,12 +428,12 @@ export default function createNumberLineView(): UniverseView {
         const label = `${open ? 'Play' : 'Locked:'} ${names[i]!}${k !== undefined ? `, ${k.toFixed(1)} stars` : ''}${grade ? `, best grade ${grade}` : ''}`;
         parts.push(`<li class="${cls}"><button type="button" class="nl-play" data-play="${i}" ${open ? '' : 'aria-disabled="true"'} aria-label="${esc(label)}">
           <span class="nl-idx" aria-hidden="true">${glyphSvg(String(i + 1).padStart(2, '0'), 17, { label: '' })}</span>
-          <span class="nl-mid"><span class="nl-title">${esc(names[i]!)}</span><span class="nl-note">${sub}</span>${strips.get(stripKey(s, i)) ?? ''}</span>
+          <span class="nl-mid"><span class="nl-title">${caps(names[i]!, 14)}</span><span class="nl-note">${sub}</span>${strips.get(stripKey(s, i)) ?? ''}</span>
           <span class="nl-stars" aria-hidden="true" data-stars="${k !== undefined ? k.toFixed(1) : ''}">${
             k !== undefined ? `${starSticks(k)}<span>${glyphSvg(k.toFixed(1), 14, { label: '' })}${starMark(12)}</span>` : ''
           }</span>
           <span class="nl-grade${grade === 'S' ? ' s' : ''}" aria-hidden="true">${grade ? glyphSvg(grade, 24, { label: '' }) : ''}</span></button>
-          <button type="button" class="nl-prac" data-prac="${i}" ${open ? '' : 'aria-disabled="true"'} aria-label="Practice ${esc(names[i]!)}, no fail">Practice</button></li>`);
+          <button type="button" class="nl-prac" data-prac="${i}" ${open ? '' : 'aria-disabled="true"'} aria-label="Practice ${esc(names[i]!)}, no fail">${caps('Practice', 9)}</button></li>`);
       }
       parts.push('</ol></section>');
     }
@@ -409,7 +441,7 @@ export default function createNumberLineView(): UniverseView {
     const cx = complexityOf(s, r);
     parts.push(`<footer class="nl-foot"><p>Hardest clear at A or better: <b>${cx > 0 ? starText(cx) : 'none yet'}</b>.
       ${idle > 0 ? `In the background it plays its best band to itself, <b>${idle.toFixed(1)} beats a second</b>.` : 'Clear a song and it plays its best band to itself in the background.'}</p>
-      <p>Practice has no fail and doesn't count. <kbd>↑</kbd><kbd>↓</kbd> choose, <kbd>Enter</kbd> play, <kbd>P</kbd> practice.</p>${pressMarks()}</footer></div></div>`);
+      <p>Practice has no fail and doesn't count. ${kbd('↑')}${kbd('↓')} choose, ${kbd('Enter')} play, ${kbd('P')} practice.</p>${pressMarks()}</footer></div></div>`);
     el.setlist!.innerHTML = parts.join('');
   }
 
@@ -435,18 +467,18 @@ export default function createNumberLineView(): UniverseView {
     const lean = Math.abs(m) < 1 ? 'On the beat on average' : `${Math.abs(m)} ms ${m < 0 ? 'early' : 'late'} on average`;
     const hits = res.counts[0] + res.counts[1] + res.counts[2];
     const holds = res.tails + res.broken;
-    const fig = (label: string, value: string) => `<div><dt>${label}</dt><dd>${glyphSvg(value, 26)}</dd></div>`;
-    const count = (cls: string, n: number, label: string) => `<li class="${cls}">${glyphSvg(String(n), 30, { label: `${n} ${label}` })}<span aria-hidden="true">${label}</span></li>`;
+    const fig = (label: string, value: string) => `<div><dt>${caps(label, 8)}</dt><dd>${glyphSvg(value, 26)}</dd></div>`;
+    const count = (cls: string, n: number, label: string) => `<li class="${cls}">${glyphSvg(String(n), 30, { label: `${n} ${label}` })}<span aria-hidden="true">${glyphSvg(label.toUpperCase(), 8, { label: '' })}</span></li>`;
     el.results!.innerHTML = `<div class="nl-wrap nl-sheet"><div class="nl-resgrid"><div>
-      <p class="nl-kicker${cleared ? '' : ' bad'}">${head}${res.practice ? ' · practice' : ''}${res.best ? ' · new best' : ''}</p>${hero}</div>
-      <div><h2 class="nl-restitle">${esc(name)}</h2><p class="nl-sub2">${sub}</p>
+      <p class="nl-kicker${cleared ? '' : ' bad'}">${caps(`${head}${res.practice ? ' · practice' : ''}${res.best ? ' · new best' : ''}`, 11)}</p>${hero}</div>
+      <div><h2 class="nl-restitle">${caps(name, 30)}</h2><p class="nl-sub2">${sub}</p>
       <dl class="nl-figs">${fig('Score', res.score.toLocaleString('en-US'))}${fig('Accuracy', pct(res.accuracy))}${fig('Max combo', String(res.maxCombo))}</dl>
       <ol class="nl-counts">${count('p', res.counts[0], 'Perfect')}${count('', res.counts[1], 'Great')}${count('', res.counts[2], 'Good')}${count('', res.counts[3], 'Miss')}</ol>
       ${holds > 0 ? `<p class="nl-holds"><b>${res.tails} of ${holds}</b> holds kept down to the end.</p>` : ''}
       ${hits > 0 ? `<figure class="nl-hist">${histogramLine(res.hist, rr.good, rr.perfect, res.meanErr)}<figcaption>${lean}</figcaption></figure>` : ''}
       ${Math.abs(m) >= 15 && hits >= 20 ? `<p class="nl-msg">Hits lean ${m < 0 ? 'early' : 'late'}. If that's your speakers, calibrate the audio from the setlist.</p>` : ''}
-      <div class="nl-actions"><button type="button" class="nl-btn" data-act="retry">Retry<kbd>R</kbd></button>
-        <button type="button" class="nl-btn alt" data-act="close">Setlist<kbd>Esc</kbd></button></div></div></div></div>`;
+      <div class="nl-actions"><button type="button" class="nl-btn" data-act="retry">${caps('Retry', 12)}${kbd('R')}</button>
+        <button type="button" class="nl-btn alt" data-act="close">${caps('Setlist', 12)}${kbd('Esc')}</button></div></div></div></div>`;
   }
 
   // ------------------------------------------------------------------ calibration
@@ -463,8 +495,8 @@ export default function createNumberLineView(): UniverseView {
     const cells = Array.from({ length: CAL_TAPS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
     const said = n > 0 ? `${med >= 0 ? '+' : '−'}${Math.abs(med)} ms` : `${CAL_TAPS} taps`;
     el.calibrate!.innerHTML = `<div class="nl-wrap nl-sheet">
-      <p class="nl-kicker">Calibrate audio</p>
-      <div class="nl-hero small nl-big" role="img" aria-label="${said}">${glyphSvg(n > 0 ? `${med >= 0 ? '+' : '-'}${Math.abs(med)}` : String(CAL_TAPS), 110, { label: '' })}<small aria-hidden="true">${n > 0 ? 'ms' : 'taps'}</small></div>
+      <p class="nl-kicker">${caps('Calibrate audio', 11)}</p>
+      <div class="nl-hero small nl-big" role="img" aria-label="${said}">${glyphSvg(n > 0 ? `${med >= 0 ? '+' : '-'}${Math.abs(med)}` : String(CAL_TAPS), 110, { label: '' })}<small aria-hidden="true">${glyphSvg(n > 0 ? 'MS' : 'TAPS', 24, { label: '' })}</small></div>
       ${
         hasAudio
           ? `<p>Tap anywhere, or press any key, on each click. Listen rather than watch.</p>
@@ -473,8 +505,8 @@ export default function createNumberLineView(): UniverseView {
       }
       ${calibrationLedger(recent, n > 0 ? med : null)}
       <div class="nl-cells" aria-hidden="true">${cells}</div>
-      <div class="nl-actions"><button type="button" class="nl-btn" data-act="cal-done" ${n >= CAL_MIN_TAPS ? '' : 'disabled'}>Use this</button>
-        <button type="button" class="nl-btn alt" data-act="cal-stop">Cancel<kbd>Esc</kbd></button></div></div>`;
+      <div class="nl-actions"><button type="button" class="nl-btn" data-act="cal-done" ${n >= CAL_MIN_TAPS ? '' : 'disabled'}>${caps('Use this', 12)}</button>
+        <button type="button" class="nl-btn alt" data-act="cal-stop">${caps('Cancel', 12)}${kbd('Esc')}</button></div></div>`;
   }
 
   function finishCalibration(): void {
@@ -518,24 +550,24 @@ export default function createNumberLineView(): UniverseView {
     if (sig === pauseSig) return;
     pauseSig = sig;
     const name = titles(st().seed)[run.track]!;
-    el.pause!.innerHTML = `<div class="nl-pband"><div class="nl-panel"><h2>Paused</h2><p>${esc(name)}${run.practice ? ', practice' : ''}. The song picks up after a short count.</p>
-      <div class="nl-actions"><button type="button" class="nl-btn" data-act="resume">Resume<kbd>Space</kbd></button>
-      <button type="button" class="nl-btn alt" data-act="retry">Retry<kbd>R</kbd></button>
-      <button type="button" class="nl-btn alt" data-act="quit">Setlist<kbd>Q</kbd></button>
-      <button type="button" class="nl-btn alt" data-act="calibrate">Calibrate<kbd>C</kbd></button>
-      <button type="button" class="nl-btn alt" data-act="computer">${api!.host === 'solo' ? 'Menu' : "God's Computer"}</button></div></div></div>`;
+    el.pause!.innerHTML = `<div class="nl-pband"><div class="nl-panel"><h2>${caps('Paused', 76)}</h2><p>${esc(name)}${run.practice ? ', practice' : ''}. The song picks up after a short count.</p>
+      <div class="nl-actions"><button type="button" class="nl-btn" data-act="resume">${caps('Resume', 12)}${kbd('Space')}</button>
+      <button type="button" class="nl-btn alt" data-act="retry">${caps('Retry', 12)}${kbd('R')}</button>
+      <button type="button" class="nl-btn alt" data-act="quit">${caps('Setlist', 12)}${kbd('Q')}</button>
+      <button type="button" class="nl-btn alt" data-act="calibrate">${caps('Calibrate', 12)}${kbd('C')}</button>
+      <button type="button" class="nl-btn alt" data-act="computer">${caps(api!.host === 'solo' ? 'Menu' : "God's Computer", 12)}</button></div></div></div>`;
   }
 
   function renderCrash(): void {
     if (el.crash!.dataset.done) return;
     el.crash!.dataset.done = '1';
-    el.crash!.innerHTML = `<div class="nl-wrap nl-sheet"><p class="nl-kicker bad">line.c</p>
+    el.crash!.innerHTML = `<div class="nl-wrap nl-sheet"><p class="nl-kicker bad">${caps('line.c', 11)}</p>
       <p class="nl-mono">Segmentation fault (core dumped)</p>
-      <div class="nl-misprint">Crashed</div>
+      <div class="nl-misprint">${caps('Crashed', 120)}</div>
       <p class="nl-sub2">Past ×${SPEED_STABLE} the scheduler can't keep up: notes drift off the beat, and in the end the line comes apart.
         Bring TEMPO and TIME back inside ×${SPEED_STABLE} together, then restart.</p>
-      <div class="nl-actions"><button type="button" class="nl-btn" data-act="restart">Restart line.c</button>
-        <button type="button" class="nl-btn alt" data-act="computer">${backLabel()}</button></div></div>`;
+      <div class="nl-actions"><button type="button" class="nl-btn" data-act="restart">${caps('Restart line.c', 12)}</button>
+        <button type="button" class="nl-btn alt" data-act="computer">${caps(backLabel(), 12)}</button></div></div>`;
   }
 
   // ------------------------------------------------------------------ the screens
@@ -1028,20 +1060,18 @@ export default function createNumberLineView(): UniverseView {
       c.textAlign = 'left';
       const tx = small ? 16 : x0 + 70;
       const ty = wordY - (small ? 70 : 0);
-      c.font = `800 ${small ? 26 : 38}px ${SANS}`;
-      c.fillText(titles(s.seed)[run.track]!, tx, ty, W - tx - 16);
-      c.font = `400 ${small ? 13 : 15}px ${SANS}`;
-      c.fillText(`${Math.round(info.song.bpm * rate)} bpm. Tap anywhere, or press any key, as each note reaches 0.`, tx, ty + 24, W - tx - 16);
+      const room = W - tx - 16;
+      fitCaps(c, titles(s.seed)[run.track]!, tx, ty, small ? 20 : 28, room);
+      fitCaps(c, `Band ${Math.floor(run.track / TRACKS_PER_BAND) + 1} · ${Math.round(info.song.bpm * rate)} bpm${run.practice ? ' · practice, no fail' : ''}`, tx, ty + 22, small ? 9 : 11, room, { tracking: 22 });
+      fitCaps(c, 'Tap, or press any key, as each note reaches 0', tx, ty + (small ? 38 : 42), small ? 9 : 11, room, { tracking: 22 });
     } else if (word >= 0 && age < WORD_S) {
       const k = Math.min(1, age / 0.08);
       const size = (small ? 30 : 42) * (1.12 - 0.12 * k);
       c.globalAlpha = age < WORD_S - 0.15 ? 1 : (WORD_S - age) / 0.15;
-      c.font = `800 ${size.toFixed(1)}px ${SANS}`;
       c.fillStyle = word === 0 ? RED : word === 3 || word >= 5 ? GREY : INK;
-      c.fillText(WORDS[word]!, wordX, wordY);
+      drawGlyphs(c, WORDS[word]!.toUpperCase(), wordX, wordY, size * 0.72, { align: 'center' });
       if ((word === 1 || word === 2) && Math.abs(wordErr) >= 1) {
-        c.font = `700 ${small ? 12 : 14}px ${SANS}`;
-        c.fillText(`${Math.abs(Math.round(wordErr))} ms ${wordErr < 0 ? 'early' : 'late'}`, wordX, wordY + 22);
+        drawGlyphs(c, `${Math.abs(Math.round(wordErr))} MS ${wordErr < 0 ? 'EARLY' : 'LATE'}`, wordX, wordY + 20, small ? 9 : 10, { align: 'center', tracking: 20 });
       }
       c.globalAlpha = 1;
       c.fillStyle = INK;
@@ -1064,11 +1094,7 @@ export default function createNumberLineView(): UniverseView {
     if (run.rules.rate > SPEED_STABLE + 1e-9) {
       c.fillStyle = RED;
       c.fillRect(hx, 38, hw * run.instability, 3);
-      c.font = `700 11px ${SANS}`;
-      c.textAlign = 'left';
-      c.textBaseline = 'top';
-      c.fillText(`×${rate.toFixed(2)} is past ×${SPEED_STABLE}: scheduler ${Math.floor(run.instability * 100)}% to a crash`, hx, 44);
-      c.textBaseline = 'alphabetic';
+      fitCaps(c, `×${rate.toFixed(2)} past ×${SPEED_STABLE}: scheduler ${Math.floor(run.instability * 100)}% to a crash`, hx, 53, 9, hw, { tracking: 20 });
     }
 
     // Score and accuracy, top right; title, top left.
@@ -1077,22 +1103,17 @@ export default function createNumberLineView(): UniverseView {
     drawGlyphs(c, Math.round(run.score).toLocaleString('en-US'), W - 16, 66 + scoreSize, scoreSize, { align: 'right' });
     drawGlyphs(c, pct(accuracy(run)), W - 16, 66 + scoreSize + 10 + (small ? 11 : 13), small ? 11 : 13, { align: 'right', weight: 16 });
     if (!(t < 0 && live)) {
-      c.textAlign = 'left';
-      c.font = `800 ${small ? 13 : 15}px ${SANS}`;
-      c.fillText(titles(s.seed)[run.track]!, 16, 66 + scoreSize, W * 0.5);
-      c.font = `700 ${small ? 9 : 10}px ${SANS}`;
-      const meta = `BAND ${Math.floor(run.track / TRACKS_PER_BAND) + 1}   ${Math.round(info.song.bpm * rate)} BPM${run.practice ? '   PRACTICE, NO FAIL' : ''}`;
-      c.fillText(meta.split('').join(String.fromCharCode(8202)), 16, 66 + scoreSize + 19, W * 0.55);
+      fitCaps(c, titles(s.seed)[run.track]!, 16, 66 + scoreSize, small ? 11 : 13, W * 0.5);
+      const meta = `Band ${Math.floor(run.track / TRACKS_PER_BAND) + 1} · ${Math.round(info.song.bpm * rate)} bpm${run.practice ? ' · practice, no fail' : ''}`;
+      fitCaps(c, meta, 16, 66 + scoreSize + 18, small ? 7 : 8, W * 0.55, { tracking: 26 });
     }
 
     // Combo and multiplier, bottom left.
     const mult = multiplier(run);
     const comboSize = small ? 40 : 60;
     drawGlyphs(c, String(run.combo), 16, H - (small ? 40 : 50), comboSize, { weight: 16 });
-    c.textAlign = 'left';
-    c.font = `800 ${small ? 11 : 12}px ${SANS}`;
     c.fillStyle = mult >= run.rules.comboCap && mult > 1 ? RED : INK;
-    c.fillText(`COMBO  ×${mult}${mult >= run.rules.comboCap ? '  MAX' : ''}`, 16, H - (small ? 20 : 26));
+    drawGlyphs(c, `COMBO ×${mult}${mult >= run.rules.comboCap ? ' MAX' : ''}`, 16, H - (small ? 22 : 28), small ? 8 : 9, { tracking: 24 });
     c.fillStyle = INK;
 
     // The song's form along the bottom: a mark at each section, the part heard in ink.
@@ -1146,7 +1167,7 @@ export default function createNumberLineView(): UniverseView {
         <div class="nl-screen nl-cal" hidden></div>
         <div class="nl-screen nl-crash" hidden></div>
         <div class="nl-marks" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>
-          <span class="nl-colo">Number Line · line.c · printed in black and red</span></div>`;
+          <span class="nl-colo">${spineText('Number Line · line.c · printed in black and red', 7)}</span></div>`;
       host.appendChild(root);
       const q = (sel: string) => root!.querySelector(sel) as HTMLElement;
       canvas = q('.nl-canvas') as HTMLCanvasElement;

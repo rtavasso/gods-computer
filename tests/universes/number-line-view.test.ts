@@ -9,6 +9,8 @@ import { Solo } from '../../src/core/solo.ts';
 import type { ViewApi } from '../../src/universes/view.ts';
 import createView from '../../src/universes/number-line/view.ts';
 import { numberLine, type NLAction, type NLState } from '../../src/universes/number-line/sim.ts';
+import { TITLES } from '../../src/universes/number-line/setlist.sim.ts';
+import { canSet } from '../../src/universes/number-line/glyphs.ts';
 
 interface Harness {
   solo: Solo<NLState, NLAction>;
@@ -86,6 +88,24 @@ describe('Number Line view', () => {
     expect(document.querySelector('.nl-ruler')).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/NaN|undefined|Infinity/);
     expect(document.body.innerHTML).not.toMatch(/NaN|undefined|Infinity/);
+  });
+
+  it("titles, headings and buttons are drawn in the game's own capitals, with the words kept for screen readers", () => {
+    setup({ frozen: true });
+    // Every song title the universe can write has all its letters.
+    expect(TITLES.filter((t) => !canSet(t.toUpperCase()))).toEqual([]);
+    const h1 = q('.nl-h1')!;
+    expect(h1.querySelectorAll('svg.nl-gl').length).toBe(2);
+    expect([...h1.querySelectorAll('.nl-sr')].map((e) => e.textContent)).toEqual(['Number', 'Line']);
+    const titles = [...document.querySelectorAll('.nl-title')];
+    expect(titles.length).toBe(12);
+    for (const t of titles) {
+      expect(t.querySelector('svg.nl-gl[aria-hidden="true"]')).not.toBeNull();
+      expect(t.querySelector('.nl-sr')!.textContent!.length).toBeGreaterThan(2);
+    }
+    // No word fell back to the plain text face.
+    expect(document.querySelectorAll('.nl-txt').length).toBe(0);
+    expect(document.querySelector('[data-prac="0"] .nl-sr')!.textContent).toBe('Practice');
   });
 
   it('Play starts the song with the device lag; a key presses with its song time', async () => {

@@ -113,7 +113,13 @@ Riley asked for the subsystems to be organized as "what is what, what currency i
 
 ## 8. The two-way loop and the computer's systems (D-036)
 
-Games gate the computer (combined complexity for writes and Reflection, a rung or a test of one game for an install), and the computer upgrades games only through their declared knobs. Three systems sit on the computer: Reflection milestones that keep things and open automators, tests worth +1% cycles each, and prayers from a game's inhabitants that wait in an inbox. The core runs all three; their screens come with the rework: a prayer tray with ANSWER, a tests panel, automator switches, and milestones on the complexity sheet and each game's screen.
+Games gate the computer (combined complexity for writes and Reflection, a rung or a test of one game for an install), and the computer upgrades games only through their declared knobs. Three systems sit on the computer: Reflection milestones that keep things and open automators, tests worth +1% cycles each, and prayers from a game's inhabitants that wait in an inbox. Where they show:
+
+- **Prayers:** a PRAYERS group on the corkboard, once two games are written. Each waiting prayer is a card with its reward and an ANSWER key; a running blessing counts down above them; with none waiting it says when the next comes.
+- **Tests:** a TESTS group once the first passes ("N of M passing: ×cycles"), with a key that opens the suite: every test, the computer's and each written game's, PASS or not.
+- **Reflection milestones:** the mirror lists what each Reflection teaches, learned or still to come, and what is kept now; the REFLECTION group names the next one. The cron jobs they open are cards there with an on/off switch.
+- **Output milestones:** each game's screen shows its eight rungs as a ladder, with the next rung's size; the complexity sheet notches each row by rung.
+- **Memory (D-037):** the switch to run a game in the background sits at the top of its screen, with the memory meter.
 
 ## Order of work
 
@@ -124,3 +130,4 @@ Games gate the computer (combined complexity for writes and Reflection, a rung o
 5. Earned progression (§0, D-033): installs, constant exposure, material to write games, Reflection that remembers.
 6. The computer screen organized (§7, D-034): one screen per universe, locked slots, a cycles ledger, parts by subsystem, tips.
 7. The economy as code (D-035), then contract 2 and the computer's systems (D-036).
+8. The rework: memory as an install and one upgrade list per game (D-037), the systems' screens, then the machine's own screen (clicks and tiered generators).

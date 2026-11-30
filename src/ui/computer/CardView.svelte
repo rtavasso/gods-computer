@@ -21,6 +21,9 @@
         return;
       case 'automator':
         return;
+      case 'prayer':
+        game.act({ type: 'answer', n: card.n! });
+        return;
       case 'refactor':
         if (!confirming) {
           confirming = true;

@@ -53,6 +53,20 @@
       </div>
     {/if}
   </div>
+  <section class="taught" aria-labelledby="taught-h">
+    <h3 id="taught-h" class="head">EACH REFLECTION TEACHES HIM</h3>
+    <ol class="ms">
+      {#each m.milestones as ms (ms.id)}
+        <li class:got={ms.reached} data-testid={`reflection-${ms.n}`}>
+          <span class="n">{ms.n}</span>
+          <div>
+            <strong>{ms.label}</strong>{#if ms.reached}<span class="sr"> (learned)</span>{/if}
+            <p class="dim">{ms.about}</p>
+          </div>
+        </li>
+      {/each}
+    </ol>
+  </section>
   <section class="self" aria-labelledby="self-h">
     <h3 id="self-h" class="head">~/.god/self</h3>
     <p class="dim">{m.insight} insight to spend{#if m.reflections > 0}{' · '}{m.reflections} {m.reflections === 1 ? 'Reflection' : 'Reflections'} so far{/if}</p>
@@ -77,6 +91,47 @@
 </Dialog>
 
 <style>
+  .taught {
+    display: grid;
+    gap: calc(var(--u) * 4px);
+    padding: calc(var(--u) * 4px) calc(var(--u) * 6px);
+  }
+  .ms {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: calc(var(--u) * 4px);
+  }
+  .ms li {
+    display: flex;
+    gap: calc(var(--u) * 5px);
+    align-items: flex-start;
+    opacity: 0.6;
+  }
+  .ms li.got {
+    opacity: 1;
+  }
+  .ms .n {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: calc(var(--u) * 10px);
+    height: calc(var(--u) * 10px);
+    background: var(--paper-lo);
+    box-shadow: 0 0 0 var(--px) var(--ink);
+  }
+  .ms li.got .n {
+    background: var(--gold);
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .glass {
     display: grid;
     gap: calc(var(--u) * 6px);

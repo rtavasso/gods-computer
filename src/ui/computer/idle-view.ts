@@ -31,7 +31,7 @@ import {
   tuneFit,
   visibleParts,
 } from '../../core/engine.ts';
-import { ladderOf } from '../../core/economy/defs.ts';
+import { REFLECTION_MILESTONES, ladderOf } from '../../core/economy/defs.ts';
 import { META_CONSTANTS, REFLECT_AT, insightFor } from '../../core/meta.ts';
 import { PARTS } from '../../core/parts.ts';
 import { UNIVERSES, universeById } from '../../core/registry.ts';
@@ -357,6 +357,8 @@ export interface Mirror {
   resets: string[];
   keeps: string[];
   meta: MetaRow[];
+  /** What each Reflection teaches him (D-036), reached or still to come. */
+  milestones: { id: string; n: number; label: string; about: string; reached: boolean }[];
 }
 
 export function mirror(state: GameState): Mirror {
@@ -373,7 +375,14 @@ export function mirror(state: GameState): Mirror {
     insight: state.meta.insight,
     reflections: state.counters.reflections,
     resets: ['cycles, hardware and installs', 'every universe and its constants', 'parts, materials, cables and pipes', 'the build'],
-    keeps: ['God’s own constants (below)', 'what he installed and exposed, at half price next time', `his best complexity (${format(Math.floor(Math.max(state.meta.bestComplexity, god)))})`, 'the log'],
+    keeps: [
+      'God’s own constants (below)',
+      'what he installed and exposed, at half price next time',
+      ...REFLECTION_MILESTONES.filter((m) => m.reached(state, undefined)).map((m) => m.about),
+      `his best complexity (${format(Math.floor(Math.max(state.meta.bestComplexity, god)))})`,
+      'the log',
+    ],
+    milestones: REFLECTION_MILESTONES.map((m, i) => ({ id: m.id, n: i + 1, label: m.label.replace(/^Reflection \d+: /, ''), about: m.about, reached: m.reached(state, undefined) })),
     meta: META_CONSTANTS.map((def) => {
       const level = metaLevel(state, def.id);
       const maxed = level >= def.maxLevel;

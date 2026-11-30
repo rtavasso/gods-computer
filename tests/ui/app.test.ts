@@ -408,6 +408,43 @@ describe('the computer, organized (D-034)', () => {
     expect(document.querySelector('[data-testid="back-to-universe"]')?.textContent).toContain('Back to Hello, World');
   });
 
+  it('prayers wait on the corkboard and pay when answered; a blessing counts down (D-036)', () => {
+    const game = setup('systems', 1366, { tab: 'unlocks' });
+    const group = document.querySelector('[data-group="prayers"]')!;
+    const cards = group.querySelectorAll('[data-card^="pr-"]');
+    expect(cards.length).toBe(2);
+    expect(group.querySelector('[data-testid="effect"]')?.textContent).toMatch(/blessing.*18 s/i);
+    const before = game.state.inbox.items.length;
+    (cards[0]!.querySelector('button[data-act="prayer"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.inbox.items.length).toBe(before - 1);
+    expect(game.state.counters.answered).toBeGreaterThan(0);
+  });
+
+  it('the tests group opens the suite, with every written game’s tests', () => {
+    const game = setup('systems', 1366, { tab: 'unlocks' });
+    const group = document.querySelector('[data-group="tests"]')!;
+    expect(group.textContent).toMatch(/\d+ of \d+ passing/);
+    (group.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement).click();
+    flushSync();
+    const dlg = document.querySelector('[role="dialog"]')!;
+    expect(dlg.textContent).toContain('TESTS');
+    expect(dlg.querySelectorAll('li.pass').length).toBe(game.state.meta.tests.length);
+  });
+
+  it('after Reflections, the cron jobs have switches and the mirror lists what each taught', () => {
+    const game = setup('systems', 1366, { tab: 'unlocks' });
+    const cron = document.querySelector('[data-card="auto-auto:cron"]')!;
+    const sw = cron.querySelector('button[aria-pressed]') as HTMLButtonElement;
+    expect(sw.getAttribute('aria-pressed')).toBe('false');
+    sw.click();
+    flushSync();
+    expect(game.state.automatorsOff).not.toContain('auto:cron');
+    button(/^LOOK|^REFLECT/).click();
+    flushSync();
+    for (let n = 1; n <= 5; n++) expect(document.querySelector(`[data-testid="reflection-${n}"]`)?.className).toContain('got');
+  });
+
   it('panels appear as they are unlocked: no faders or patch bay before their installs', () => {
     const game = setup('earning', 1366, { tab: 'computer' });
     expect(document.querySelector('[data-testid^="fader-"]')).toBeNull();

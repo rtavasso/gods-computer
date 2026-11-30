@@ -14,7 +14,7 @@ import { Decimal, format } from '../../core/bignum.ts';
 import { SHARED_CONSTANTS } from '../../core/build.ts';
 import { compileMult, isInstall } from '../../core/computer.ts';
 import { isStable } from '../../core/constants.ts';
-import { BACKGROUND_GATE, ladderOf, rungPoints } from '../../core/economy/defs.ts';
+import { BACKGROUND_GATE, BLESSING, BLESSING_MULT, PRAYER, REFLECTION_MILESTONES, TEST_BONUS, ladderOf, rungPoints } from '../../core/economy/defs.ts';
 import { firstMissing } from '../../core/economy/kernel.ts';
 import {
   canRefactor,
@@ -50,6 +50,10 @@ import {
   workbenchOpen,
   writeCheck,
   canReflect,
+  AUTOMATORS,
+  allTests,
+  arrivalText,
+  automatorOn,
 } from '../../core/engine.ts';
 import { REFLECT_AT, insightFor, thinkingMult } from '../../core/meta.ts';
 import { PARTS, clockMult } from '../../core/parts.ts';
@@ -71,7 +75,7 @@ export const CURRENCY_TIPS = {
 
 // ---------------------------------------------------------------- cards
 
-export type CardKind = 'constant' | 'expose' | 'refactor' | 'hardware' | 'part' | 'reflect' | 'automator';
+export type CardKind = 'constant' | 'expose' | 'refactor' | 'hardware' | 'part' | 'reflect' | 'automator' | 'prayer';
 
 export interface Card {
   key: string;
@@ -81,6 +85,8 @@ export interface Card {
   part?: string;
   constant?: string;
   automator?: string;
+  /** A waiting prayer's serial. */
+  n?: number;
   /** A constant's line in config.h. */
   define?: { name: string; value: string; unstable: boolean };
   /** A constant's running level, of the levels bought, set with − and +. */
@@ -579,7 +585,7 @@ export function extraCurrencies(state: GameState): Currency[] {
 
 // ---------------------------------------------------------------- the computer, by subsystem
 
-export type GroupId = 'hardware' | 'patch' | 'parts' | 'build' | 'reflect';
+export type GroupId = 'hardware' | 'patch' | 'parts' | 'build' | 'prayers' | 'tests' | 'reflect';
 
 export interface Group {
   id: GroupId;
@@ -590,7 +596,9 @@ export interface Group {
   /** How it stands, once it is installed. */
   summary: string | null;
   /** A key that opens its own screen. */
-  open: { label: string; to: 'patch' | 'mirror' } | null;
+  open: { label: string; to: 'patch' | 'mirror' | 'tests' } | null;
+  /** A running effect, counting down. */
+  effect?: { label: string; left: number; of: number } | null;
   /** What opens the next thing inside it, if anything is still to come. */
   next: string | null;
 }
@@ -610,7 +618,7 @@ function groupOf(upgrade: string): GroupId {
 
 export function computerBoard(state: GameState, colors: (id: string) => string): Board {
   const c = state.computer.compute;
-  const byGroup: Record<GroupId, Card[]> = { hardware: [], patch: [], parts: [], build: [], reflect: [] };
+  const byGroup: Record<GroupId, Card[]> = { hardware: [], patch: [], parts: [], build: [], prayers: [], tests: [], reflect: [] };
   const visible = new Set(visibleUpgrades(state).map((u) => u.id));
   for (const u of visibleUpgrades(state)) {
     const level = upgradeLevel(state, u.id);
@@ -671,6 +679,50 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
     });
   }
 
+  // Automators, once a Reflection milestone opens them (D-036).
+  for (const a of AUTOMATORS) {
+    const st = automatorOn(state, a.id);
+    if (!st.open) continue;
+    byGroup.reflect.push({
+      key: `auto-${a.id}`,
+      kind: 'automator',
+      automator: a.id,
+      color: '#7fb8c8',
+      icon: 'clock',
+      title: a.label,
+      sub: a.about,
+      toggle: { on: st.on, label: st.on ? 'Running' : 'Off' },
+      badge: st.on ? 'ON' : undefined,
+    });
+  }
+  const nextMilestone = REFLECTION_MILESTONES.find((m) => !m.reached(state, undefined));
+
+  // Prayers: arrivals waiting on the computer, each with its reward.
+  const prayersOpen = firstMissing(PRAYER.shows, state, undefined) === null || state.inbox.items.length > 0;
+  for (const item of state.inbox.items) {
+    const text = arrivalText(state, item.n);
+    if (!text) continue;
+    byGroup.prayers.push({
+      key: `pr-${item.n}`,
+      kind: 'prayer',
+      n: item.n,
+      universe: item.from,
+      color: colors(item.from),
+      icon: 'quill',
+      title: text.title,
+      sub: `Answer for ${text.reward}.`,
+      action: { label: 'ANSWER', enabled: true },
+      badge: 'READY',
+    });
+  }
+  const blessing = state.effects.find((x) => x.id === BLESSING.id);
+  const nextAt = state.inbox.next[PRAYER.id];
+  const waitMin = nextAt !== undefined ? Math.max(1, Math.ceil((nextAt - state.time) / 60)) : null;
+
+  // Tests: each passing one is +1% cycles, for good.
+  const tests = allTests(state);
+  const passing = tests.filter((x) => x.passed).length;
+
   const bin = patchBayOpen(state);
   const routes = UNIVERSES.filter((u) => state.universes[u.id]?.unlocked).map((u) => routeOf(state, u.id));
   const count = (r: string) => routes.filter((x) => x === r).length;
@@ -723,13 +775,43 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
       opens: 'Opens once you’ve written a second universe.',
     },
     {
+      id: 'prayers',
+      name: 'PRAYERS',
+      what: 'The people in God’s games pray, or file bugs. Answer for a reward. Three wait at most, so time away costs nothing.',
+      cards: byGroup.prayers,
+      summary:
+        byGroup.prayers.length === 0
+          ? state.inbox.items.length === 0 && waitMin !== null
+            ? `Nothing waiting. The next comes in about ${waitMin} min.`
+            : 'Nothing waiting.'
+          : byGroup.prayers.length >= PRAYER.waits
+            ? `${byGroup.prayers.length} waiting: no more come until one is answered.`
+            : null,
+      open: null,
+      effect: blessing ? { label: `${BLESSING.label}: ×${BLESSING_MULT} cycles`, left: blessing.left, of: BLESSING.lasts } : null,
+      next: null,
+      isOpen: prayersOpen,
+      opens: 'Opens once you’ve written a second universe.',
+    },
+    {
+      id: 'tests',
+      name: 'TESTS',
+      what: `Every test that passes makes cycles ${Math.round(TEST_BONUS * 100)}% faster, for good. Each game declares its own.`,
+      cards: byGroup.tests,
+      summary: `${passing} of ${tests.length} passing: ×${format(1 + TEST_BONUS * passing, { fraction: true })} cycles`,
+      open: { label: 'Run the suite', to: 'tests' },
+      next: null,
+      isOpen: passing > 0,
+      opens: 'Opens when the first test passes.',
+    },
+    {
       id: 'reflect',
       name: 'REFLECTION',
       what: 'God starts over, wiser: everything resets but insight and what he has learned.',
       cards: byGroup.reflect,
       summary: null,
       open: null,
-      next: null,
+      next: nextMilestone && reflectOpen ? `${nextMilestone.label}. ${nextMilestone.about}` : null,
       isOpen: reflectOpen,
       opens: `The mirror appears at complexity ${REFLECT_AT / 2}.`,
     },

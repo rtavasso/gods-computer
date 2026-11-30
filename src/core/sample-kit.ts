@@ -6,7 +6,8 @@ import { Decimal } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
 import { faderId } from './computer.ts';
 import { advance, dispatch, newGame, sharedRead } from './engine.ts';
-import { UNIVERSES } from './registry.ts';
+import { ladderOf, rungPoints } from './economy/defs.ts';
+import { UNIVERSES, universeById } from './registry.ts';
 import type { OfflineReport } from './offline.ts';
 import type { GameState } from './state.ts';
 
@@ -65,6 +66,18 @@ export function runInBackground(s: GameState, universe: string): void {
   s.computer.upgrades.memory = 1;
   slot.background = true;
   slot.resident = true;
+}
+
+/** A game that has made enough this run to reach `rungs` of its output milestones (and a bit toward the next). */
+export function reachRungs(s: GameState, universe: string, rungs: number): void {
+  const sim = universeById(universe)!;
+  const slot = s.universes[universe]!;
+  const ladder = ladderOf(sim);
+  const at = ladder[Math.min(ladder.length, rungs) - 1] ?? 0;
+  const next = ladder[rungs];
+  slot.totalOutput = new Decimal(next !== undefined ? at + (next - at) * 0.4 : at);
+  slot.milestones = Math.min(ladder.length, rungs);
+  slot.peak = rungPoints(sim, slot.milestones);
 }
 
 export { Decimal, advance, dispatch, newGame };

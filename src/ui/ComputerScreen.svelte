@@ -19,6 +19,7 @@
   import GameScreen from './computer/GameScreen.svelte';
   import Ledger from './computer/Ledger.svelte';
   import Mirror from './computer/Mirror.svelte';
+  import TestSuite from './computer/TestSuite.svelte';
   import PatchBay from './computer/PatchBay.svelte';
   import Printout from './computer/Printout.svelte';
   import Recompile from './computer/Recompile.svelte';
@@ -62,6 +63,7 @@
   let patching = $state<{ at: string | null } | null>(untrack(() => (initialDialog === 'patch' ? { at: null } : null)));
   let sheet = $state(untrack(() => initialDialog === 'sheet'));
   let looking = $state(untrack(() => initialDialog === 'mirror'));
+  let suite = $state(untrack(() => initialDialog === 'tests'));
   let cw = $state(0);
   let ch = $state(0);
 
@@ -144,7 +146,7 @@
       />
     {/snippet}
     {#snippet board()}
-      <Corkboard {game} onmirror={() => (looking = true)} onpatch={() => (patching = { at: null })} />
+      <Corkboard {game} onmirror={() => (looking = true)} onpatch={() => (patching = { at: null })} ontests={() => (suite = true)} />
     {/snippet}
     {#if layout === 'desktop'}
       <div class="room desktop">
@@ -229,6 +231,9 @@
         looking = true;
       }}
     />
+  {/if}
+  {#if suite}
+    <TestSuite {game} onclose={() => (suite = false)} />
   {/if}
   {#if looking}
     <Mirror {game} onclose={() => (looking = false)} />

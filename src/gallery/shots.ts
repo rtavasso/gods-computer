@@ -17,6 +17,7 @@ export const PHONE_TABS: Record<string, string[]> = {
   'two-universes': ['unlocks'],
   earning: ['unlocks'],
   'idle-layer': ['unlocks'],
+  systems: ['unlocks'],
   late: ['unlocks'],
 };
 
@@ -27,9 +28,10 @@ export const DIALOGS: Record<string, string[]> = {
   'idle-layer': ['patch', 'sheet', 'game'],
   'reflection-ready': ['sheet', 'mirror'],
   'after-reflection': ['mirror'],
+  systems: ['tests', 'mirror', 'game'],
 };
 
-const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror', ledger: 'cycles ledger', game: 'a universe’s screen' };
+const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror', ledger: 'cycles ledger', game: 'a universe’s screen', tests: 'the test suite' };
 
 export interface Shot {
   sample: string;

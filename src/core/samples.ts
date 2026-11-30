@@ -2,7 +2,9 @@
 // tests use them as fixtures. The computer's own screens are here; each
 // universe keeps its screens in src/universes/<id>/samples.ts, found
 // automatically (no list to edit when a universe is added).
-import { Decimal, advance, dispatch, newGame, runInBackground, withUniverses, type Sample } from './sample-kit.ts';
+import { Decimal, advance, dispatch, newGame, reachRungs, runInBackground, withUniverses, type Sample } from './sample-kit.ts';
+import { BLESSING, PRAYER } from './economy/defs.ts';
+import { checkTests } from './engine.ts';
 import { RECOMPILE_SECONDS } from './computer.ts';
 import type { GameState } from './state.ts';
 import { UNIVERSES } from './registry.ts';
@@ -176,6 +178,33 @@ const COMPUTER_SAMPLES: Sample[] = [
       s.parts.ram = 2;
       s.parts.clock = 2;
       s.focus = null;
+      return { state: s };
+    },
+  },
+  {
+    id: 'systems',
+    title: 'Prayers waiting, tests passing, cron jobs running',
+    checks: 'Two prayers wait with ANSWER keys and their rewards; a blessing counts down; the tests group says how many pass and opens the suite; after five Reflections the mirror lists what each taught and the cron jobs have switches.',
+    build: () => {
+      const s = twoUniverses();
+      s.universes[THIRD]!.unlocked = true;
+      s.counters.reflections = 5;
+      s.meta = { insight: 3, insightTotal: 14, levels: { THINKING_SPEED: 2 }, bestComplexity: 410, known: [], tests: [] };
+      runInBackground(s, 'hello-world');
+      reachRungs(s, 'hello-world', 5);
+      reachRungs(s, SECOND, 3);
+      reachRungs(s, THIRD, 1);
+      s.inbox.items = [
+        { n: 7, event: PRAYER.id, from: SECOND, reward: 0 },
+        { n: 8, event: PRAYER.id, from: 'hello-world', reward: 2 },
+      ];
+      s.inbox.serial = 9;
+      s.inbox.next[PRAYER.id] = s.time + 200;
+      s.effects = [{ id: BLESSING.id, left: 18 }];
+      s.automatorsOff = ['auto:cron'];
+      s.focus = null;
+      advance(s, 0.1);
+      checkTests(s);
       return { state: s };
     },
   },

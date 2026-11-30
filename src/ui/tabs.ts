@@ -14,10 +14,10 @@ export function parseTab(value: string | null): Tab | null {
 }
 
 /** A dialog on the computer screen that ?dialog=<name> opens at start (review and gallery shots). */
-export type Dialog = 'patch' | 'sheet' | 'mirror' | 'ledger' | 'game';
-const DIALOGS: readonly Dialog[] = ['patch', 'sheet', 'mirror', 'ledger', 'game'];
+export type Dialog = 'patch' | 'sheet' | 'mirror' | 'ledger' | 'game' | 'tests';
+const DIALOGS: readonly Dialog[] = ['patch', 'sheet', 'mirror', 'ledger', 'game', 'tests'];
 
-/** Read a ?dialog= value: patch (the patch bay), sheet (complexity), mirror (Reflection), ledger (where cycles come from) or game (the open or first universe's own screen). */
+/** Read a ?dialog= value: patch (the patch bay), sheet (complexity), mirror (Reflection), ledger (where cycles come from), game (the open or first universe's own screen) or tests (the test suite). */
 export function parseDialog(value: string | null): Dialog | null {
   return DIALOGS.includes(value as Dialog) ? (value as Dialog) : null;
 }

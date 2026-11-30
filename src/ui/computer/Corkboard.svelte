@@ -1,7 +1,8 @@
 <script lang="ts">
   // The computer itself, on a corkboard, grouped by what each part does
   // (D-034): hardware that makes cycles, the patch bay that routes output,
-  // parts built from material, god.conf and its faders, and the mirror.
+  // parts built from material, god.conf and its faders, prayers waiting to
+  // be answered, the test suite, and the mirror with its cron jobs (D-036).
   // Each group appears once it is unlocked; the next one still locked is
   // pinned up as a note that says what opens it. Each universe's own
   // upgrades live on its screen, not here.
@@ -13,7 +14,13 @@
   import { computerBoard } from './board.ts';
   import { tip } from './tip.ts';
 
-  let { game, onmirror, onpatch }: { game: Game; onmirror: () => void; onpatch: () => void } = $props();
+  let { game, onmirror, onpatch, ontests = () => {} }: { game: Game; onmirror: () => void; onpatch: () => void; ontests?: () => void } = $props();
+
+  function open(to: 'patch' | 'mirror' | 'tests'): void {
+    if (to === 'patch') onpatch();
+    else if (to === 'tests') ontests();
+    else onmirror();
+  }
 
   const board = $derived.by(() => {
     void game.frame;
@@ -47,8 +54,17 @@
           <div class="summary">
             {#if g.summary}<span>{g.summary}</span>{/if}
             {#if g.open}
-              <button class="key" type="button" aria-haspopup="dialog" onclick={() => (g.open?.to === 'patch' ? onpatch() : onmirror())}>{g.open.label}</button>
+              <button class="key" type="button" aria-haspopup="dialog" onclick={() => g.open && open(g.open.to)}>{g.open.label}</button>
             {/if}
+          </div>
+        {/if}
+        {#if g.effect}
+          <div class="effect" data-testid="effect">
+            <span>{g.effect.label}</span>
+            <span class="bar" role="progressbar" aria-label={`${g.effect.label}: ${Math.ceil(g.effect.left)} s left`} aria-valuemin="0" aria-valuemax={g.effect.of} aria-valuenow={Math.ceil(g.effect.left)}>
+              <i style:width={`${(g.effect.left / g.effect.of) * 100}%`}></i>
+            </span>
+            <span class="num">{Math.ceil(g.effect.left)} s</span>
           </div>
         {/if}
         {#each g.cards as card (card.key)}<CardView {game} {card} {onmirror} />{/each}
@@ -120,6 +136,26 @@
     padding: calc(var(--u) * 3px) calc(var(--u) * 4px);
     background: var(--paper);
     box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 #8a6a3e;
+  }
+  .effect {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 4px);
+    padding: calc(var(--u) * 3px) calc(var(--u) * 4px);
+    background: var(--paper);
+    box-shadow:
+      0 0 0 var(--px) var(--gold),
+      calc(var(--px) * 2) calc(var(--px) * 2) 0 #8a6a3e;
+  }
+  .effect .bar {
+    flex: 1;
+    height: calc(var(--u) * 4px);
+    background: #c8bba0;
+  }
+  .effect .bar i {
+    display: block;
+    height: 100%;
+    background: var(--gold);
   }
   .next {
     color: #3a2a1a;

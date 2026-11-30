@@ -3,18 +3,9 @@
     "width": 1440,
     "height": 900,
     "fonts": [
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 loaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded"
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 loaded"
     ],
     "overflow": [],
     "outside": [],
@@ -46,7 +37,12 @@
       "Geist Mono 600 loaded"
     ],
     "overflow": [],
-    "outside": [],
+    "outside": [
+      "div.part \"/bin/sh socket Fit 1.00M Pipes output between univ\" [30,853,442,907]",
+      "div \"RecompileNothing changed. A recompile pauses runni\" [486,870,998,916]",
+      "button \"Recompile\" [486,870,586,916]",
+      "span \"Nothing changed. A recompile pauses running univer\" [598,885,961,902]"
+    ],
     "docSize": [
       1440,
       900
@@ -423,18 +419,9 @@
     "width": 1440,
     "height": 900,
     "fonts": [
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 loaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded"
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 loaded"
     ],
     "overflow": [],
     "outside": [],
@@ -447,18 +434,9 @@
     "width": 390,
     "height": 844,
     "fonts": [
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 loaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded"
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 loaded"
     ],
     "overflow": [],
     "outside": [],
@@ -471,18 +449,9 @@
     "width": 390,
     "height": 844,
     "fonts": [
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 unloaded",
-      "Geist Mono 400 loaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 unloaded",
-      "Geist Mono 600 loaded"
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 unloaded",
+      "Archivo 400 900 loaded"
     ],
     "overflow": [],
     "outside": [],

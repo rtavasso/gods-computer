@@ -2,8 +2,7 @@
 // large steps. Nobody is watching while you're away, so only the computer and
 // universes that earned background running make progress.
 import { Decimal } from './bignum.ts';
-import { OFFLINE_CAP_SECONDS } from './computer.ts';
-import { advance, setPaused, universeStatus } from './engine.ts';
+import { advance, offlineCap, setPaused, universeStatus } from './engine.ts';
 import { UNIVERSES } from './registry.ts';
 import type { GameState } from './state.ts';
 
@@ -20,7 +19,7 @@ export interface OfflineReport {
 /** Steps used for catch-up never exceed this many, whatever the time away. */
 const MAX_STEPS = 20_000;
 
-export function catchUp(state: GameState, awaySeconds: number, cap = OFFLINE_CAP_SECONDS): OfflineReport {
+export function catchUp(state: GameState, awaySeconds: number, cap = offlineCap(state)): OfflineReport {
   const away = Number.isFinite(awaySeconds) ? Math.max(0, awaySeconds) : 0;
   const simulated = Math.min(away, cap);
   const cyclesBefore = state.computer.totalCompute;

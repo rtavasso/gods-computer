@@ -6,7 +6,12 @@ import { RECOMPILE_SECONDS, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP } from 
 import { pastEdge } from '../../src/core/constants.ts';
 import {
   COMPLEXITY_POINTS,
+  CORRUPTION_MULT,
   CORRUPTION_SECONDS,
+  GRANT_K,
+  constantValues,
+  cyclesPerOutput,
+  cyclesPerSecFromCpu,
   complexityScale,
   rawComplexity,
   advance,
@@ -98,7 +103,7 @@ describe('memory', () => {
     expect(dispatch(s, { type: 'setResident', universe: NL, on: true }).reason).toBe('out of memory');
     expect(dispatch(s, { type: 'setResident', universe: HW, on: false }).ok).toBe(true);
     expect(dispatch(s, { type: 'setResident', universe: NL, on: true }).ok).toBe(true);
-    expect(dispatch(s, { type: 'buyUpgrade', id: 'ram' }).ok).toBe(true);
+    s.parts.ram = 1;
     expect(memoryTotal(s)).toBe(2);
     expect(dispatch(s, { type: 'setResident', universe: HW, on: true }).ok).toBe(true);
   });
@@ -217,11 +222,12 @@ describe('pipes and interference (brief: How universes connect)', () => {
   function piped(): GameState {
     const s = twoUniverses();
     dispatch(s, { type: 'buyUpgrade', id: 'shell' });
-    dispatch(s, { type: 'buyUpgrade', id: 'ram' });
+    s.parts.ram = 1;
     dispatch(s, { type: 'buyBackground', universe: HW });
     dispatch(s, { type: 'buyBackground', universe: NL });
     dispatch(s, { type: 'focus', universe: null });
-    hello(s).loop = 100;
+    // A flow of a few hundred cycles/s tunes one level.
+    hello(s).loop = 5000;
     (s.universes[NL]!.state as PulseState).rate = 6;
     return s;
   }
@@ -235,20 +241,26 @@ describe('pipes and interference (brief: How universes connect)', () => {
     expect(dispatch(s, { type: 'pipe', from: NL, to: HW }).reason).toMatch(/loop/);
   });
 
-  it('piped stdout stops compiling into cycles and buffs the universe downstream', () => {
+  it('piped stdout stops compiling into cycles and tunes a constant downstream (D-032 §3)', () => {
     const s = piped();
-    const nlBefore = outputMult(s, s.universes[NL]!);
-    const rateBefore = cyclesPerSec(s).toNumber();
-    dispatch(s, { type: 'pipe', from: HW, to: NL });
-    expect(outputMult(s, s.universes[NL]!)).toBeGreaterThan(nlBefore * 1.5);
-    // hello.c's own cycles are gone; Number Line's grew.
-    expect(cyclesPerSec(s).toNumber()).not.toBeCloseTo(rateBefore, 3);
+    const nlBefore = outputRate(s, s.universes[NL]!).toNumber();
+    const hwFlow = outputRate(s, s.universes[HW]!).toNumber() * cyclesPerOutput(s, helloWorld);
+    expect(dispatch(s, { type: 'pipe', from: HW, to: NL }).ok).toBe(true);
+    const pipe = s.pipes[0]!;
+    expect(pipe).toMatchObject({ from: HW, to: NL, port: 'GAIN' });
+    expect(pipe.grant).toBe(Math.floor(GRANT_K * Math.log10(1 + hwFlow)));
+    expect(pipe.grant).toBeGreaterThan(0);
+    // GAIN runs past what was bought, so Pulse makes more by its own rules.
+    expect(constantValues(s, NL).GAIN).toBe(1 + pipe.grant);
+    expect(outputRate(s, s.universes[NL]!).toNumber()).toBeCloseTo(nlBefore * (1 + pipe.grant), 6);
+    // hello.c's own cycles are gone.
     const cycles = s.computer.totalCompute;
     const hwOut = s.universes[HW]!.totalOutput;
     advance(s, 10);
     expect(s.universes[HW]!.totalOutput.gt(hwOut)).toBe(true);
     const gained = s.computer.totalCompute.sub(cycles).toNumber();
     expect(gained).toBeCloseTo(cyclesPerSec(s).toNumber() * 10, 0);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(cyclesPerSecFromCpu(s) + outputRate(s, s.universes[NL]!).toNumber() * cyclesPerOutput(s, pulse), 6);
   });
 
   it('manual play still pays God directly when stdout is piped', () => {
@@ -260,9 +272,10 @@ describe('pipes and interference (brief: How universes connect)', () => {
     expect(s.computer.compute.gt(before)).toBe(true);
   });
 
-  it('a crash leaks corruption downstream for a while', () => {
+  it('a crash leaks corruption downstream for a while, and the tuning stops', () => {
     const s = piped();
     dispatch(s, { type: 'pipe', from: HW, to: NL });
+    expect(s.pipes[0]!.grant).toBeGreaterThan(0);
     const c = s.universes[HW]!.constants.PRINT_SPEED!;
     c.level = 10;
     c.setting = 10;
@@ -273,17 +286,21 @@ describe('pipes and interference (brief: How universes connect)', () => {
     const nl = s.universes[NL]!;
     expect(nl.corrupted).toBeGreaterThan(0);
     expect(nl.corrupted).toBeLessThanOrEqual(CORRUPTION_SECONDS);
+    expect(outputMult(s, nl)).toBeCloseTo(clean * CORRUPTION_MULT, 9);
+    // A crashed source sends nothing, so it tunes nothing.
+    expect(s.pipes[0]!.grant).toBe(0);
     advance(s, CORRUPTION_SECONDS);
     expect(nl.corrupted).toBe(0);
-    // No crashed source, no buff, no corruption: back to its own rate.
-    expect(outputMult(s, nl)).toBeLessThan(clean);
+    expect(outputMult(s, nl)).toBeCloseTo(clean, 9);
   });
 
-  it('unpiping restores compiling', () => {
+  it('unpiping restores compiling, and the constant drops back to its setting', () => {
     const s = piped();
     dispatch(s, { type: 'pipe', from: HW, to: NL });
+    expect(constantValues(s, NL).GAIN).toBeGreaterThan(1);
     expect(dispatch(s, { type: 'unpipe', from: HW }).ok).toBe(true);
     expect(s.pipes).toEqual([]);
+    expect(constantValues(s, NL).GAIN).toBe(1);
   });
 });
 
@@ -379,7 +396,7 @@ describe('Reflection: God starts over, wiser', () => {
   });
 });
 
-describe('save schema 2', () => {
+describe('save schemas', () => {
   it('migrates a schema 1 save: background universes keep running', () => {
     const v1 = {
       format: 'gods-computer-save',
@@ -407,7 +424,7 @@ describe('save schema 2', () => {
         counters: { refactors: {}, reflections: 0 },
       },
     };
-    expect(SAVE_SCHEMA).toBe(2);
+    expect(SAVE_SCHEMA).toBe(3);
     const { state } = fromSaveFile(v1);
     const slot = state.universes[HW]!;
     expect(slot.background).toBe(true);
@@ -430,7 +447,7 @@ describe('save schema 2', () => {
       { from: HW, to: HW },
     ];
     const { state } = fromSaveFile(file);
-    expect(state.pipes).toEqual([{ from: HW, to: NL }]);
+    expect(state.pipes).toEqual([{ from: HW, to: NL, port: 'GAIN', grant: 0 }]);
   });
 });
 

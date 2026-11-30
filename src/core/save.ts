@@ -8,13 +8,14 @@ import { RECOMPILE_SECONDS } from './computer.ts';
 import { clampShared } from './constants.ts';
 import { newGame } from './engine.ts';
 import { META_CONSTANTS } from './meta.ts';
+import { PARTS } from './parts.ts';
 import { UNIVERSES } from './registry.ts';
 import type { RngState } from './rng.ts';
 import { LOG_CAP, type GameState, type LogEntry, type Pipe } from './state.ts';
 import type { Json } from './universe.ts';
 
 export const SAVE_FORMAT = 'gods-computer-save';
-export const SAVE_SCHEMA = 2;
+export const SAVE_SCHEMA = 3;
 const EXPORT_PREFIX = 'GC1:';
 
 export interface SaveFile {
@@ -43,6 +44,17 @@ export const MIGRATIONS: Record<number, (game: any) => any> = {
       universes[id] = { ...u, resident: u.background === true, refactors: 0, peak: 0, corrupted: 0 };
     }
     return { ...g, universes, recompile: 0, presets: [], pipes: [], proficiencies: [], meta: {} };
+  },
+  // 2 → 3 (2026-11-30): the idle layer (D-032). RAM moves from the computer's
+  // upgrades to the parts, keeping its level; pipes gain a port, chosen when
+  // the game loads (the target's first constant); nothing is binned yet.
+  2: (game) => {
+    const g = isObj(game) ? { ...game } : {};
+    const computer = isObj(g.computer) ? { ...g.computer } : {};
+    const upgrades = isObj(computer.upgrades) ? { ...computer.upgrades } : {};
+    const ram = upgrades.ram;
+    delete upgrades.ram;
+    return { ...g, computer: { ...computer, upgrades }, parts: typeof ram === 'number' ? { ram } : {}, materials: {}, bins: [] };
   },
 };
 
@@ -85,7 +97,10 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       shared: { ...state.shared },
       recompile: state.recompile,
       presets: state.presets.map((p) => (p ? { ...p } : null)),
-      pipes: state.pipes.map((p) => ({ from: p.from, to: p.to })),
+      pipes: state.pipes.map((p) => ({ from: p.from, to: p.to, port: p.port, grant: p.grant })),
+      bins: [...state.bins],
+      materials: Object.fromEntries(Object.entries(state.materials).map(([k, v]) => [k, toSaved(v)])),
+      parts: { ...state.parts },
       proficiencies: [...state.proficiencies],
       focus: state.focus,
       rng: rngJson(state.rng),
@@ -185,7 +200,29 @@ function loadGame(g: Record<string, unknown>): GameState {
         p.from !== p.to &&
         !state.pipes.some((q) => q.from === p.from || q.to === p.to) &&
         !reaches(state.pipes, p.to as string, p.from as string);
-      if (ok) state.pipes.push({ from: p.from, to: p.to });
+      if (!ok) continue;
+      // The port must be one of the target's constants; else its first.
+      const target = UNIVERSES.find((u) => u.id === p.to)!;
+      const port = target.constants.find((c) => c.id === p.port)?.id ?? target.constants[0]?.id;
+      if (!port) continue;
+      state.pipes.push({ from: p.from, to: p.to, port, grant: Math.min(64, level(p.grant)) });
+    }
+  }
+  if (Array.isArray(g.bins)) {
+    for (const id of g.bins) {
+      if (typeof id === 'string' && state.universes[id]?.unlocked && !state.bins.includes(id) && !state.pipes.some((p) => p.from === id)) state.bins.push(id);
+    }
+  }
+  if (isObj(g.materials)) {
+    for (const sim of UNIVERSES) {
+      const m = nonNeg(fromSaved(g.materials[sim.id]));
+      if (m.gt(0)) state.materials[sim.id] = m;
+    }
+  }
+  if (isObj(g.parts)) {
+    for (const def of PARTS) {
+      const l = Math.min(def.maxLevel, level(g.parts[def.id]));
+      if (l > 0) state.parts[def.id] = l;
     }
   }
   if (Array.isArray(g.proficiencies)) {

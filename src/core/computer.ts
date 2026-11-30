@@ -1,7 +1,8 @@
 // The computer: the idle wrapper and an idle game of its own. It always runs.
 // It earns cycles from its CPU, compiles each running universe's output into
 // more cycles, and spends cycles on hardware, on writing universes, on letting
-// them run in the background, and on editing their constants.
+// them run in the background, and on editing their constants. The parts built
+// from the universes' own materials (RAM among them) are in parts.ts.
 //
 // All numbers here are provisional; balance/targets.json holds the pacing they
 // are tuned against (run `npm run balance`).
@@ -47,15 +48,6 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     effect: (level) => `×${format1(compileMult(level))} cycles from output`,
   },
   {
-    id: 'ram',
-    name: 'Install RAM',
-    description: 'Room for one more universe to run in the background.',
-    cost: geometricCost(40_000, 25),
-    maxLevel: 12,
-    effect: (level) => `${memoryFrom(level)} memory`,
-    visible: (v) => v.written >= 2,
-  },
-  {
     id: 'profiler',
     name: 'Install a profiler',
     description: 'Shows how each universe responds to every setting of the build.',
@@ -84,12 +76,10 @@ export function compileMult(level: number): number {
   return 1 + 0.25 * level;
 }
 
-/** Background memory: one universe to start, one more per RAM level. */
-export function memoryFrom(ramLevel: number): number {
-  return 1 + ramLevel;
-}
-
-/** Offline time is capped (provisional) so a long absence doesn't skip the game. */
+/**
+ * Offline time is capped (provisional) so a long absence doesn't skip the
+ * game. The Scheduler part raises it (D-032); see offlineCap in the engine.
+ */
 export const OFFLINE_CAP_SECONDS = 8 * 3600;
 
 /** Seconds a recompile takes; running universes pause meanwhile. */

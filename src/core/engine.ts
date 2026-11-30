@@ -13,12 +13,13 @@
 //  6. Each universe's best complexity is recorded: God's complexity (D-013).
 import { Decimal, clampNonNegative, format } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
-import { COMPUTER_UPGRADES, RECOMPILE_SECONDS, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP, compileMult, cpuRate, memoryFrom, type ComputerUpgradeDef } from './computer.ts';
-import { clampShared, isStable, pastEdge, type SharedEffect } from './constants.ts';
+import { COMPUTER_UPGRADES, OFFLINE_CAP_SECONDS, RECOMPILE_SECONDS, RESPEC_MIN_PER_STEP, RESPEC_SECONDS_PER_STEP, compileMult, cpuRate, type ComputerUpgradeDef } from './computer.ts';
+import { PARTS, awayHours, backgroundMult, busMult, clockMult, coolingMult, memoryFrom, partById, pipeSlots, toolchainMult, type PartDef } from './parts.ts';
+import { clampShared, isStable, pastEdge, type LocalConstantDef, type SharedEffect } from './constants.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, insightFor, refactorMult, thinkingMult } from './meta.ts';
 import { UNIVERSES, universeById } from './registry.ts';
 import { createRng, deriveSeed, nextFloat, nextU32 } from './rng.ts';
-import { LOG_CAP, PRESET_SLOTS, type GameState, type UniverseSlot } from './state.ts';
+import { LOG_CAP, PRESET_SLOTS, type GameState, type Pipe, type Route, type UniverseSlot } from './state.ts';
 import type { ActResult, LogKind, UniverseContext, UniverseSim, UniverseStatus } from './universe.ts';
 
 import { TICK, simulateUniverse, sinceStepFor, stepSizeFor } from './stepping.ts';
@@ -36,8 +37,11 @@ export const COMPLEXITY_POINTS = [100, 150, 250, 400] as const;
 export const CORRUPTION_SECONDS = 30;
 /** Output multiplier while corrupted. */
 export const CORRUPTION_MULT = 0.5;
-/** Strength of a pipe: stdin buff = 1 + PIPE_K · log10(1 + cycles/s piped in). */
-export const PIPE_K = 0.5;
+/**
+ * Strength of a pipe (D-032 §3): it tunes its port by
+ * floor(GRANT_K · Bus · log10(1 + cycles/s piped in)) levels.
+ */
+export const GRANT_K = 0.5;
 
 function freshSlot(sim: UniverseSim, seed: number, label: string): UniverseSlot {
   const uSeed = deriveSeed(seed, label);
@@ -83,6 +87,9 @@ export function newGame(seed = 1): GameState {
     recompile: 0,
     presets: Array.from({ length: PRESET_SLOTS }, () => null),
     pipes: [],
+    bins: [],
+    materials: {},
+    parts: {},
     proficiencies: [],
     focus: null,
     paused: false,
@@ -115,17 +122,36 @@ export function visibleUpgrades(state: GameState): readonly ComputerUpgradeDef[]
   return COMPUTER_UPGRADES.filter((u) => u.visible?.(view) ?? true);
 }
 
+export function partLevel(state: GameState, id: string): number {
+  return state.parts[id] ?? 0;
+}
+
+/** Multiplier on every cycle the computer earns: THINKING_SPEED and the Clock. */
+export function cycleMult(state: GameState): number {
+  return thinkingMult(metaLevel(state, 'THINKING_SPEED')) * clockMult(partLevel(state, 'clock'));
+}
+
 export function cyclesPerSecFromCpu(state: GameState): number {
-  return cpuRate(upgradeLevel(state, 'cpu')) * thinkingMult(metaLevel(state, 'THINKING_SPEED'));
+  return cpuRate(upgradeLevel(state, 'cpu')) * cycleMult(state);
 }
 
 /** Cycles compiled from one unit of a universe's output. */
 export function cyclesPerOutput(state: GameState, sim: UniverseSim): number {
-  return sim.cyclesPerOutput * compileMult(upgradeLevel(state, 'compiler')) * thinkingMult(metaLevel(state, 'THINKING_SPEED'));
+  return sim.cyclesPerOutput * compileMult(upgradeLevel(state, 'compiler')) * cycleMult(state);
 }
 
 export function memoryTotal(state: GameState): number {
-  return memoryFrom(upgradeLevel(state, 'ram')) + metaLevel(state, 'PARALLELISM');
+  return memoryFrom(partLevel(state, 'ram')) + metaLevel(state, 'PARALLELISM');
+}
+
+/** What a local constant's next level costs in cycles, after the Toolchain. */
+export function constantCost(state: GameState, def: LocalConstantDef, level: number): Decimal {
+  return def.cost(level).mul(toolchainMult(partLevel(state, 'toolchain'))).floor();
+}
+
+/** How much time away counts (the Scheduler raises it). */
+export function offlineCap(state: GameState): number {
+  return Math.max(OFFLINE_CAP_SECONDS, awayHours(partLevel(state, 'scheduler')) * 3600);
 }
 
 export function memoryUsed(state: GameState): number {
@@ -142,13 +168,24 @@ export function knowledge(state: GameState, slot: UniverseSlot): number {
   return slot.refactors + metaLevel(state, 'INTUITION');
 }
 
-/** Resolved local-constant values for a universe, from each constant's setting. */
+/**
+ * The level a local constant runs at: its setting, plus whatever a pipe into
+ * this universe tunes it by (D-032 §3), up to its maximum.
+ */
+export function effectiveLevel(state: GameState, universeId: string, def: LocalConstantDef): number {
+  const setting = state.universes[universeId]?.constants[def.id]?.setting ?? 0;
+  const pipe = pipeInto(state, universeId);
+  const grant = pipe && pipe.port === def.id ? pipe.grant : 0;
+  return Math.min(def.maxLevel, setting + grant);
+}
+
+/** Resolved local-constant values for a universe, from each constant's setting and any pipe tuning it. */
 export function constantValues(state: GameState, universeId: string): Record<string, number> {
   const sim = universeById(universeId);
   const slot = state.universes[universeId];
   const out: Record<string, number> = {};
   if (!sim || !slot) return out;
-  for (const c of sim.constants) out[c.id] = c.value(slot.constants[c.id]?.setting ?? 0);
+  for (const c of sim.constants) out[c.id] = c.value(effectiveLevel(state, universeId, c));
   return out;
 }
 
@@ -163,6 +200,27 @@ export function profilerInstalled(state: GameState): boolean {
 
 export function pipesEnabled(state: GameState): boolean {
   return upgradeLevel(state, 'shell') > 0;
+}
+
+/** How many pipes can run at once: one, and one more per Bus level. */
+export function pipeLimit(state: GameState): number {
+  return pipeSlots(partLevel(state, 'bus'));
+}
+
+/** The patch bay opens with the second universe (D-032 §1). */
+export function patchBayOpen(state: GameState): boolean {
+  return writtenCount(state) >= 2;
+}
+
+/** Where a universe's stdout goes: a pipe, the bin, or the compiler. */
+export function routeOf(state: GameState, id: string): Route | 'pipe' {
+  if (pipeFrom(state, id)) return 'pipe';
+  return state.bins.includes(id) ? 'bin' : 'compiler';
+}
+
+/** Material kept in the bin for a universe. */
+export function materialOf(state: GameState, id: string): Decimal {
+  return state.materials[id] ?? new Decimal(0);
 }
 
 /**
@@ -185,7 +243,7 @@ export function respecPlan(state: GameState, values: Readonly<Record<string, num
     }
   }
   const perStep = Decimal.max(new Decimal(RESPEC_MIN_PER_STEP), cyclesPerSec(state).mul(RESPEC_SECONDS_PER_STEP));
-  return { next, changes, steps, cost: perStep.mul(steps).ceil() };
+  return { next, changes, steps, cost: perStep.mul(steps).mul(coolingMult(partLevel(state, 'cooling'))).ceil() };
 }
 
 /** The shared constants a universe reads, with what each does there (D-025). */
@@ -256,7 +314,7 @@ export function contextFor(state: GameState, slot: UniverseSlot): UniverseContex
   let stdin: UniverseContext['stdin'] = null;
   if (pipe) {
     const src = state.universes[pipe.from];
-    stdin = { from: pipe.from, perSec: src ? outputRate(state, src, 1).toNumber() : 0 };
+    stdin = { from: pipe.from, perSec: src ? outputRate(state, src).toNumber() : 0 };
   }
   return baseContext(state, slot, stdin);
 }
@@ -275,37 +333,70 @@ function baseContext(state: GameState, slot: UniverseSlot, stdin: UniverseContex
   };
 }
 
-/** Multiplier a universe gets from the stdin piped into it (1 if none). */
-export function pipeBuff(state: GameState, slot: UniverseSlot, depth = 0): number {
-  const pipe = pipeInto(state, slot.id);
-  if (!pipe || depth >= 8 || state.recompile > 0) return 1;
-  const src = state.universes[pipe.from];
-  const srcSim = universeById(pipe.from);
-  if (!src || !srcSim || !isRunning(state, src)) return 1;
-  const cycles = outputRate(state, src, depth + 1).toNumber() * cyclesPerOutput(state, srcSim);
-  return 1 + PIPE_K * Math.log10(1 + Math.max(0, cycles));
-}
-
 /**
  * Output multiplier for a universe from everything outside it: knowledge,
- * stdin piped in and corruption. Not the build: shared constants act through
- * each universe's own rules (D-025). `depth` guards against loops in a
- * hostile save (valid pipes never loop).
+ * corruption, and the Scheduler while it runs unopened. Not the build:
+ * shared constants act through each universe's own rules (D-025). Not stdin
+ * either: a pipe tunes one of its constants, so it acts through its rules
+ * too (D-032 §3).
  */
-export function outputMult(state: GameState, slot: UniverseSlot, depth = 0): number {
+export function outputMult(state: GameState, slot: UniverseSlot): number {
   const sim = universeById(slot.id);
   if (!sim) return 0;
   let m = KNOWLEDGE_MULT ** knowledge(state, slot);
   if (slot.corrupted > 0) m *= CORRUPTION_MULT;
-  return m * pipeBuff(state, slot, depth);
+  if (focusedId(state) !== slot.id) m *= backgroundMult(partLevel(state, 'scheduler'));
+  return m;
 }
 
 /** A universe's output per second, after every multiplier, while running. */
-export function outputRate(state: GameState, slot: UniverseSlot, depth = 0): Decimal {
+export function outputRate(state: GameState, slot: UniverseSlot): Decimal {
   const sim = universeById(slot.id);
   if (!sim || !isRunning(state, slot)) return new Decimal(0);
   const raw = sim.status(slot.state, baseContext(state, slot, null)).outputPerSec;
-  return raw.mul(outputMult(state, slot, depth));
+  return raw.mul(outputMult(state, slot));
+}
+
+/** A pipe's flow: the cycles its source would have compiled each second. */
+export function pipeFlow(state: GameState, pipe: Pick<Pipe, 'from'>): number {
+  const src = state.universes[pipe.from];
+  const sim = universeById(pipe.from);
+  if (!src || !sim) return 0;
+  const f = outputRate(state, src).toNumber() * cyclesPerOutput(state, sim);
+  return Number.isFinite(f) && f > 0 ? f : 0;
+}
+
+/** Levels a flow tunes its port by, before the port's own maximum: floor of {@link grantValue}. */
+export function grantValue(state: GameState, flow: number): number {
+  return GRANT_K * busMult(partLevel(state, 'bus')) * Math.log10(1 + Math.max(0, flow));
+}
+
+/**
+ * Bring each pipe's tuning up to date with its flow. A grant rises as soon
+ * as the flow reaches the next level, and falls only once it is clearly
+ * below (a tenth of a level), so a flow sitting on a boundary doesn't flap.
+ * The target hears about the change like any edit to its constants.
+ */
+function updateGrants(state: GameState): void {
+  // A recompile pauses the universes, not the tuning already compiled in.
+  if (state.recompile > 0) return;
+  for (const pipe of state.pipes) {
+    const v = grantValue(state, pipeFlow(state, pipe));
+    const up = Math.floor(v);
+    const next = up > pipe.grant ? up : v < pipe.grant - 0.1 ? Math.floor(v + 0.1) : pipe.grant;
+    if (next !== pipe.grant) setGrant(state, pipe, next);
+  }
+}
+
+function setGrant(state: GameState, pipe: Pipe, grant: number): void {
+  const sim = universeById(pipe.to);
+  const slot = state.universes[pipe.to];
+  const def = sim?.constants.find((c) => c.id === pipe.port);
+  const before = def ? effectiveLevel(state, pipe.to, def) : 0;
+  pipe.grant = Math.max(0, grant);
+  if (!sim || !slot || !def) return;
+  const after = effectiveLevel(state, pipe.to, def);
+  if (after !== before) sim.onConstantChange?.(slot.state, def.id, def.value(after), contextFor(state, slot));
 }
 
 /**
@@ -340,6 +431,19 @@ function compile(state: GameState, sim: UniverseSim, output: Decimal): void {
   const cycles = output.mul(cyclesPerOutput(state, sim));
   state.computer.compute = state.computer.compute.add(cycles);
   state.computer.totalCompute = state.computer.totalCompute.add(cycles);
+}
+
+/**
+ * Send a universe's output down its cable (D-032 §1): into the bin as its
+ * material, down a pipe (where it is spent tuning the target, so nothing
+ * comes out here), or into the compiler. Output from playing a piped game
+ * still compiles, so playing is never wasted.
+ */
+function deliver(state: GameState, sim: UniverseSim, output: Decimal, played: boolean): void {
+  if (output.lte(0)) return;
+  const route = routeOf(state, sim.id);
+  if (route === 'bin') state.materials[sim.id] = materialOf(state, sim.id).add(output);
+  else if (route === 'compiler' || played) compile(state, sim, output);
 }
 
 // ---------------------------------------------------------------- complexity
@@ -410,6 +514,7 @@ export function step(state: GameState, dt: number): void {
     if (state.recompile === 0) log(state, 'Recompiled. Every universe now runs on the new build.', 'system');
   }
 
+  updateGrants(state);
   if (runDt > 1e-12) {
     // Rates are read at the start of the step, before anything changes.
     const plan = UNIVERSES.flatMap((sim) => {
@@ -421,7 +526,7 @@ export function step(state: GameState, dt: number): void {
     for (const { sim, slot, mult, ctx } of plan) {
       const output = simulateUniverse(sim, slot, runDt, ctx).mul(mult);
       if (output.gt(0)) slot.totalOutput = slot.totalOutput.add(output);
-      if (!pipeFrom(state, sim.id)) compile(state, sim, output);
+      deliver(state, sim, output, false);
     }
     // Interference: a crash leaks corruption into whatever it was piped into.
     for (const { sim, slot, health } of plan) {
@@ -462,7 +567,7 @@ export function cyclesPerSec(state: GameState): Decimal {
   if (state.recompile > 0) return total;
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
-    if (!slot || !isRunning(state, slot) || pipeFrom(state, sim.id)) continue;
+    if (!slot || !isRunning(state, slot) || routeOf(state, sim.id) !== 'compiler') continue;
     total = total.add(outputRate(state, slot).mul(cyclesPerOutput(state, sim)));
   }
   return total;
@@ -531,7 +636,46 @@ export function pipeProblem(state: GameState, from: string, to: string): string 
     if (cur === from) return 'that would make a loop';
     cur = pipeFrom(state, cur)?.to;
   }
+  if (!pipeFrom(state, from) && state.pipes.length >= pipeLimit(state)) {
+    return state.pipes.length === 1 ? 'the Bus carries one pipe: build it up for more' : `the Bus carries ${state.pipes.length} pipes: build it up for more`;
+  }
   return null;
+}
+
+/** Take a universe's pipe out, if any; its target's constant drops back to the setting. */
+function unpipe(state: GameState, from: string): void {
+  const pipe = pipeFrom(state, from);
+  if (!pipe) return;
+  setGrant(state, pipe, 0);
+  state.pipes = state.pipes.filter((p) => p !== pipe);
+}
+
+/** How many levels a part can have now: one once its universe is written, up to all of them as it grows (D-032 §2). */
+export function partCap(state: GameState, def: PartDef): number {
+  const sim = universeById(def.universe);
+  const slot = state.universes[def.universe];
+  if (!sim || !slot?.unlocked) return 0;
+  const tier = Math.max(0, Math.min(COMPLEXITY_POINTS.length - 1, Math.floor(sim.tier) || 0));
+  const share = Math.min(1, slot.peak / COMPLEXITY_POINTS[tier]!);
+  return Math.min(def.maxLevel, 1 + Math.floor((def.maxLevel - 1) * share + 1e-9));
+}
+
+/** What a part's next level costs: cycles, and its universe's material worth as many cycles. */
+export function partCost(state: GameState, def: PartDef, level: number): { cycles: Decimal; material: Decimal } {
+  const cycles = def.cost(level);
+  const sim = universeById(def.universe);
+  const per = sim && sim.cyclesPerOutput > 0 ? sim.cyclesPerOutput : 1;
+  return { cycles, material: cycles.div(per).ceil() };
+}
+
+/** The parts the player can see: those whose universe is written. */
+export function visibleParts(state: GameState): readonly PartDef[] {
+  return PARTS.filter((p) => state.universes[p.universe]?.unlocked);
+}
+
+/** Seconds a recompile takes now (Cooling shortens it). */
+export function recompileSeconds(state: GameState): number {
+  return RECOMPILE_SECONDS * coolingMult(partLevel(state, 'cooling'));
 }
 
 // ---------------------------------------------------------------- actions
@@ -547,8 +691,11 @@ export type Action =
   | { type: 'setBuild'; values: Record<string, number> }
   | { type: 'savePreset'; slot: number }
   | { type: 'loadPreset'; slot: number }
-  | { type: 'pipe'; from: string; to: string }
+  /** `port`: the target's constant to tune; kept from the old pipe into `to`, else its first. */
+  | { type: 'pipe'; from: string; to: string; port?: string }
   | { type: 'unpipe'; from: string }
+  | { type: 'route'; universe: string; to: Route }
+  | { type: 'buyPart'; id: string }
   | { type: 'refactor'; universe: string }
   | { type: 'reflect' }
   | { type: 'buyMeta'; id: string }
@@ -649,11 +796,11 @@ function apply(state: GameState, action: Action): ActResult {
       if (!sim || !slot || !def || !cslot) return { ok: false, reason: 'unknown constant' };
       if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
       if (cslot.level >= def.maxLevel) return { ok: false, reason: 'max level' };
-      if (!spend(state, def.cost(cslot.level))) return { ok: false, reason: 'not enough cycles' };
-      const before = def.value(cslot.setting);
+      if (!spend(state, constantCost(state, def, cslot.level))) return { ok: false, reason: 'not enough cycles' };
+      const before = def.value(effectiveLevel(state, sim.id, def));
       cslot.level += 1;
       cslot.setting = cslot.level;
-      const after = def.value(cslot.setting);
+      const after = def.value(effectiveLevel(state, sim.id, def));
       commit(state, `${sim.file}: ${def.name} ${fmtConst(before)} → ${fmtConst(after)}`);
       sim.onConstantChange?.(slot.state, def.id, after, contextFor(state, slot));
       return { ok: true };
@@ -667,9 +814,9 @@ function apply(state: GameState, action: Action): ActResult {
       const setting = Math.floor(action.setting);
       if (!(setting >= 0 && setting <= cslot.level)) return { ok: false, reason: 'not owned' };
       if (setting === cslot.setting) return { ok: false, reason: 'unchanged' };
-      const before = def.value(cslot.setting);
+      const before = def.value(effectiveLevel(state, sim.id, def));
       cslot.setting = setting;
-      const after = def.value(setting);
+      const after = def.value(effectiveLevel(state, sim.id, def));
       const note = isStable(def, after) ? '' : ' (past the stable range)';
       commit(state, `${sim.file}: set ${def.name} ${fmtConst(before)} → ${fmtConst(after)}${note}`);
       sim.onConstantChange?.(slot.state, def.id, after, contextFor(state, slot));
@@ -705,7 +852,7 @@ function apply(state: GameState, action: Action): ActResult {
       if (state.computer.compute.lt(cost)) return { ok: false, reason: 'not enough cycles' };
       state.computer.compute = state.computer.compute.sub(cost);
       state.shared = next;
-      state.recompile = RECOMPILE_SECONDS;
+      state.recompile = recompileSeconds(state);
       commit(state, `recompile /etc/god.conf: ${changes.join(', ')}  (${format(cost)} cycles)`);
       return { ok: true };
     }
@@ -724,18 +871,61 @@ function apply(state: GameState, action: Action): ActResult {
     case 'pipe': {
       const problem = pipeProblem(state, action.from, action.to);
       if (problem) return { ok: false, reason: problem };
-      if (pipeFrom(state, action.from)?.to === action.to) return { ok: false, reason: 'unchanged' };
-      state.pipes = state.pipes.filter((p) => p.from !== action.from);
-      state.pipes.push({ from: action.from, to: action.to });
-      const a = universeById(action.from)!;
       const b = universeById(action.to)!;
-      commit(state, `./${bin(a)} | ./${bin(b)}  (${a.name}'s stdout feeds ${b.name})`);
+      const port = action.port ?? pipeInto(state, action.to)?.port ?? b.constants[0]?.id;
+      const def = b.constants.find((c) => c.id === port);
+      if (!def) return { ok: false, reason: `${b.name} has no constant ${port ?? ''}`.trim() };
+      const old = pipeFrom(state, action.from);
+      if (old?.to === action.to && old.port === def.id) return { ok: false, reason: 'unchanged' };
+      unpipe(state, action.from);
+      const pipe: Pipe = { from: action.from, to: action.to, port: def.id, grant: 0 };
+      state.pipes.push(pipe);
+      state.bins = state.bins.filter((id) => id !== action.from);
+      const a = universeById(action.from)!;
+      setGrant(state, pipe, Math.floor(grantValue(state, pipeFlow(state, pipe))));
+      commit(state, `./${bin(a)} | ./${bin(b)} --tune ${def.name}  (${a.name}'s stdout tunes ${b.name}: ${def.name} +${pipe.grant})`);
       return { ok: true };
     }
     case 'unpipe': {
       if (!pipeFrom(state, action.from)) return { ok: false, reason: 'not piped' };
-      state.pipes = state.pipes.filter((p) => p.from !== action.from);
+      unpipe(state, action.from);
       log(state, `Unpiped ${universeById(action.from)?.file ?? action.from}; its stdout compiles into cycles again.`, 'system');
+      return { ok: true };
+    }
+    case 'route': {
+      const sim = universeById(action.universe);
+      const slot = state.universes[action.universe];
+      if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
+      if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
+      if (!patchBayOpen(state)) return { ok: false, reason: 'the patch bay opens with the second universe' };
+      if (routeOf(state, sim.id) === action.to) return { ok: false, reason: 'unchanged' };
+      unpipe(state, sim.id);
+      state.bins = state.bins.filter((id) => id !== sim.id);
+      if (action.to === 'bin') state.bins.push(sim.id);
+      log(
+        state,
+        action.to === 'bin'
+          ? `$ ./${bin(sim)} > /bin/${sim.outputUnit}  (${sim.name}'s ${sim.outputUnit} are kept, not compiled)`
+          : `$ ./${bin(sim)} | cc  (${sim.name}'s stdout compiles into cycles again)`,
+        'system',
+      );
+      return { ok: true };
+    }
+    case 'buyPart': {
+      const def = partById(action.id);
+      if (!def) return { ok: false, reason: 'unknown part' };
+      const sim = universeById(def.universe);
+      if (!sim || !state.universes[def.universe]?.unlocked) return { ok: false, reason: `write ${sim?.file ?? def.universe} first` };
+      const level = partLevel(state, def.id);
+      if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
+      if (level >= partCap(state, def)) return { ok: false, reason: `${sim.name} must grow more first` };
+      const { cycles, material } = partCost(state, def, level);
+      if (state.computer.compute.lt(cycles)) return { ok: false, reason: 'not enough cycles' };
+      if (materialOf(state, def.universe).lt(material)) return { ok: false, reason: `not enough ${sim.outputUnit}` };
+      spend(state, cycles);
+      state.materials[def.universe] = clampNonNegative(materialOf(state, def.universe).sub(material));
+      state.parts[def.id] = level + 1;
+      commit(state, `install ${def.name.toLowerCase()}: level ${level + 1}, built from ${sim.name}'s ${sim.outputUnit}`);
       return { ok: true };
     }
     case 'refactor': {
@@ -791,10 +981,10 @@ function apply(state: GameState, action: Action): ActResult {
       const mult = outputMult(state, slot);
       const result = sim.act(slot.state, parsed, ctx);
       if (result.output && result.output.gt(0)) {
-        // Manual play always pays God directly, even when stdout is piped.
+        // Played output follows the cable, except down a pipe: then it pays God directly.
         const output = result.output.mul(mult);
         slot.totalOutput = slot.totalOutput.add(output);
-        compile(state, sim, output);
+        deliver(state, sim, output, true);
         return { ...result, output };
       }
       return result;
@@ -817,6 +1007,9 @@ function reflect(state: GameState): void {
   state.shared = defaultShared();
   state.recompile = 0;
   state.pipes = [];
+  state.bins = [];
+  state.materials = {};
+  state.parts = {};
   state.focus = null;
   log(state, `Reflection ${n}: God looked at everything he had made (complexity ${Math.floor(complexity)}) and began again. +${gained} insight.`, 'system');
 }
@@ -858,9 +1051,15 @@ export function parseAction(raw: unknown): Action | null {
     case 'loadPreset':
       return num(a.slot) ? { type: a.type, slot: a.slot } : null;
     case 'pipe':
-      return str(a.from) && str(a.to) ? { type: 'pipe', from: a.from, to: a.to } : null;
+      if (!str(a.from) || !str(a.to)) return null;
+      if (a.port === undefined) return { type: 'pipe', from: a.from, to: a.to };
+      return str(a.port) ? { type: 'pipe', from: a.from, to: a.to, port: a.port } : null;
     case 'unpipe':
       return str(a.from) ? { type: 'unpipe', from: a.from } : null;
+    case 'route':
+      return str(a.universe) && (a.to === 'compiler' || a.to === 'bin') ? { type: 'route', universe: a.universe, to: a.to } : null;
+    case 'buyPart':
+      return str(a.id) ? { type: 'buyPart', id: a.id } : null;
     case 'refactor':
       return str(a.universe) ? { type: 'refactor', universe: a.universe } : null;
     case 'reflect':

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { format } from '../core/bignum.ts';
   import { isStable } from '../core/constants.ts';
+  import { constantCost, effectiveLevel, pipeInto } from '../core/engine.ts';
   import { UNIVERSES, universeById } from '../core/registry.ts';
   import type { Game } from './game.svelte.ts';
 
@@ -14,14 +15,17 @@
     const sim = id ? universeById(id) : undefined;
     const slot = id ? s.universes[id] : undefined;
     if (!sim || !slot || !slot.unlocked) return null;
+    const pipe = pipeInto(s, sim.id);
+    const from = pipe ? universeById(pipe.from) : undefined;
     return {
       id: sim.id,
       file: sim.file,
       rows: sim.constants.map((c) => {
         const cs = slot.constants[c.id]!;
-        const value = c.value(cs.setting);
+        const level = effectiveLevel(s, sim.id, c);
+        const value = c.value(level);
         const maxed = cs.level >= c.maxLevel;
-        const cost = c.cost(cs.level);
+        const cost = constantCost(s, c, cs.level);
         const show = (v: number) => (c.display ? c.display(v) : fmtVal(v));
         return {
           id: c.id,
@@ -32,6 +36,7 @@
           edge: c.stable ? `stable ${c.stable.min}–${c.stable.max}` : null,
           setting: cs.setting,
           level: cs.level,
+          tuned: level > cs.setting && from ? `+${level - cs.setting} from ${from.file.replace(/\.\w+$/, '')}'s stdin` : null,
           canDown: cs.setting > 0,
           canUp: cs.setting < cs.level,
           next: maxed ? null : fmtVal(c.value(cs.level + 1)),
@@ -73,6 +78,7 @@
             <span class="kw">#define</span>
             <span class="name">{r.name}</span>
             <span class="val num">{r.value}</span>
+            {#if r.tuned}<span class="tuned">// {r.tuned}</span>{/if}
             {#if !r.stable}<span class="flag">// past the stable range</span>{/if}
           </div>
           <div class="controls">
@@ -126,6 +132,10 @@
   }
   .kw {
     color: var(--kw);
+  }
+  .tuned {
+    color: var(--kw);
+    font-style: italic;
   }
   .name {
     color: var(--text);

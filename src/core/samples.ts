@@ -76,7 +76,7 @@ const COMPUTER_SAMPLES: Sample[] = [
     build: () => {
       const s = twoUniverses();
       s.computer.upgrades.shell = 1;
-      s.computer.upgrades.ram = 1;
+      s.parts.ram = 1;
       runInBackground(s, 'hello-world');
       runInBackground(s, SECOND);
       dispatch(s, { type: 'pipe', from: 'hello-world', to: SECOND });

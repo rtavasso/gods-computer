@@ -3,7 +3,7 @@
   // universe, full screen, with one quiet button back; and God's Computer,
   // its own screen, summoned over the game and dismissed to return.
   import { onMount, untrack } from 'svelte';
-  import { upgradeLevel, visibleUpgrades, writeCheck } from '../core/engine.ts';
+  import { constantCost, upgradeLevel, visibleUpgrades, writeCheck } from '../core/engine.ts';
   import { UNIVERSES } from '../core/registry.ts';
   import ComputerScreen from './ComputerScreen.svelte';
   import DevPanel from './DevPanel.svelte';
@@ -96,7 +96,7 @@
       if (!slot.background && c.gte(sim.backgroundCost)) programs = true;
       for (const def of sim.constants) {
         const cs = slot.constants[def.id]!;
-        if (cs.level < def.maxLevel && c.gte(def.cost(cs.level))) config = true;
+        if (cs.level < def.maxLevel && c.gte(constantCost(s, def, cs.level))) config = true;
       }
     }
     return { programs, config, hardware };

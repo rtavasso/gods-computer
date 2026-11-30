@@ -8,6 +8,7 @@ import { clampShared, pastEdge } from '../../core/constants.ts';
 import {
   buildFit,
   canRefactor,
+  constantCost,
   cyclesPerOutput,
   cyclesPerSec,
   godComplexity,
@@ -154,7 +155,7 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
     }
     const ready = sim.constants.some((c) => {
       const cs = slot.constants[c.id]!;
-      return cs.level < c.maxLevel && state.computer.compute.gte(c.cost(cs.level));
+      return cs.level < c.maxLevel && state.computer.compute.gte(constantCost(state, c, cs.level));
     });
     out.push({
       id: sim.id,

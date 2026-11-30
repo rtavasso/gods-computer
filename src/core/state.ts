@@ -52,11 +52,21 @@ export interface ComputerState {
   upgrades: Record<string, number>;
 }
 
-/** stdout of one universe piped into another's stdin. */
+/**
+ * stdout of one universe piped into another's stdin (D-032 §3). The flow
+ * tunes one of the target's constants, its port, past what has been bought.
+ */
 export interface Pipe {
   from: string;
   to: string;
+  /** The target's local constant this pipe tunes. */
+  port: string;
+  /** Levels the flow adds to the port now; the engine keeps it current each step. */
+  grant: number;
 }
+
+/** Where a universe's stdout goes when it isn't piped (D-032 §1). */
+export type Route = 'compiler' | 'bin';
 
 /** What survives a Reflection. */
 export interface MetaState {
@@ -83,6 +93,12 @@ export interface GameState {
   /** Saved builds. */
   presets: (Record<string, number> | null)[];
   pipes: Pipe[];
+  /** Universes whose stdout goes to the bin as their material, not into cycles. */
+  bins: string[];
+  /** Material kept in the bin, by universe, in that universe's own unit. */
+  materials: Record<string, Decimal>;
+  /** Levels of the computer's parts, built from materials (parts.ts). */
+  parts: Record<string, number>;
   /** Proficiencies God holds (D-018). */
   proficiencies: string[];
   /** Universe currently open on screen, if any. */

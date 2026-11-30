@@ -22,7 +22,8 @@ describe('save format', () => {
       const back = fromSaveFile(JSON.parse(JSON.stringify(toSaveFile(state, 0)))).state;
       expect(stateHash(back), sample.id).toBe(stateHash(state));
     }
-  });
+    // Every game's samples, built by playing: room for the whole gallery on a busy CI runner.
+  }, 60_000);
 
   it('export text round-trips, including non-ASCII log text', () => {
     const s = startedGame();

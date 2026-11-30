@@ -77,10 +77,12 @@ jobs:
       # token, so they're skipped. clean-up-pr-reports.yml deletes a PR's
       # branch when the PR closes.
       - name: Publish the report branch
-        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        # A run started by hand on another branch goes to ci-report-dispatch,
+        # so a branch can be reviewed without a pull request.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET: ${{ github.event_name == 'pull_request' && format('ci-report-pr/{0}', github.head_ref) || 'ci-report' }}
+          TARGET: ${{ github.event_name == 'pull_request' && format('ci-report-pr/{0}', github.head_ref) || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') && 'ci-report-dispatch' || 'ci-report' }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           cd reports/out

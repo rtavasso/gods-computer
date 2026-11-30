@@ -62,16 +62,30 @@ export async function backToUniverse(page: Page): Promise<void> {
   await expect(page.locator('[data-screen="universe"]')).toBeVisible();
 }
 
-/** Open the computer on one of its panels (tabs on a phone; all visible on desktop). */
-export async function openTab(page: Page, name: 'Programs' | 'Config' | 'Hardware' | 'Log'): Promise<void> {
+/** Show one half of the computer: the console or the corkboard of unlocks (tabs on a phone; both on screen elsewhere). */
+export async function openTab(page: Page, name: 'Computer' | 'Unlocks'): Promise<void> {
   await openComputer(page);
-  if (!(await isPhone(page))) {
-    // The tablet layout keeps Config and Log as side tabs.
-    const side = page.getByRole('tablist', { name: 'Panels' });
-    if ((name === 'Config' || name === 'Log') && (await side.count())) await side.getByRole('tab', { name: new RegExp('^' + name) }).click();
-    return;
-  }
+  if (!(await isPhone(page))) return;
   await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: new RegExp('^' + name) }).click();
+}
+
+/** Open a cartridge's config.h dialog. */
+export async function openConfig(page: Page, universe: string): Promise<void> {
+  await openTab(page, 'Computer');
+  await page.getByRole('button', { name: new RegExp('^Config for ' + universe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+}
+
+/** Open the whole log from the display at the top of the console. */
+export async function openLog(page: Page): Promise<void> {
+  await openTab(page, 'Computer');
+  await page.getByRole('button', { name: /^Log:/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+}
+
+export async function closeDialog(page: Page): Promise<void> {
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 export async function startFresh(page: Page): Promise<void> {

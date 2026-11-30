@@ -216,3 +216,12 @@ What writing a universe costs, by tier (D-014: simple to complex). A fully grown
 ## D-030 A universe can keep running on its own page while you're away (2026-11-30, Duet, asked for by Tickworld)
 
 Inside God's Computer, time away is played for universes with background running. On their own page (play.html) games used to wait for the player. A universe that sets `awayProgress: true` now has its time away played on return, unattended and capped like the computer's offline time (8 hours), whether the page was closed (the save carries `savedAt`) or the tab was hidden. The universe is told it was left and then that the player came back (`onFocusChange`), so it reports what happened in its own way. Songs and races leave it unset.
+
+## D-031 The computer is drawn as pixel art, and a new build is paid for when you jump in (2026-11-30, Duet, Riley's approved round 6 look)
+
+Riley approved the round 6 design (the pixel-art desk computer, design/computer-looks on the design branch) and asked for it on the live site. The computer screen is now that design, made in code: pixel fonts built from the design's glyphs (scripts/fonts), sprites drawn on small canvases scaled by whole pixels (src/ui/px), and the panels in src/ui/computer.
+
+- One screen, not tabs: the cartridge bay (written games), the shared-constant faders, the recompile panel, saved builds on floppies, and an Unlocks corkboard (what your play and the computer unlock). On a phone the corkboard is a second panel behind a bottom bar.
+- The faders set a draft build. Nothing is paid or applied while you move them; RESUME (or opening a cartridge, or Escape) recompiles with the D-027 price. Short of cycles, you go back on the old build and are told so. Undo puts the faders back on the running build.
+- Each cartridge's lamp comes from the stable ranges its game declares: stable, mixed, past the edge, or untouched (it reads no unlocked constant). Whether a setting helps or hurts a game would need a new contract field and waits for the builders.
+- The faders are drawn controls with slider semantics (keyboard, pointer, screen reader), keeping Riley's rule against stock controls.

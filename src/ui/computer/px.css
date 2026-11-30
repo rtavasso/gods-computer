@@ -1,0 +1,165 @@
+/* God's computer, in the approved round 6 pixel art (design/computer-looks,
+   px2). Everything is measured in art pixels: --u is how many CSS pixels one
+   art pixel takes on this screen, so the lettering and the bevels stay as
+   crisp as the canvas art beside them. The two typefaces are the design's own
+   pixel lettering, built by scripts/fonts/build_fonts.py. */
+
+@font-face {
+  font-family: 'GC Body';
+  src: url('../fonts/gc-body.woff2') format('woff2');
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'GC Head';
+  src: url('../fonts/gc-head.woff2') format('woff2');
+  font-display: block;
+}
+
+.gc {
+  --u: 2;
+  --px: calc(var(--u) * 1px);
+  --ink: #2e241b;
+  --ink2: #4a3c2c;
+  --cream-hi: #fff8e6;
+  --cream: #efe3c4;
+  --cream-md: #ddcca4;
+  --cream-lo: #bfa97f;
+  --cream-dk: #8c7656;
+  --pit: #2a241e;
+  --pit-hi: #4a4136;
+  --pit-lo: #1a1612;
+  --vfd-bg: #0e1d1c;
+  --vfd-on: #7ff5dc;
+  --gold: #f6c453;
+  --paper: #fffaf0;
+  --paper-lo: #e6dcc6;
+  --paper-dk: #c8bba0;
+  --red: #e0463c;
+  --green: #3f8f52;
+  --wood: #93603b;
+  --wood-lo: #6f442a;
+  --wood-dk: #4a2b1a;
+  font-family: 'GC Body', var(--mono);
+  font-size: calc(var(--u) * 11px);
+  line-height: calc(var(--u) * 11px);
+  color: var(--ink);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  color-scheme: light;
+}
+
+.gc .head {
+  font-family: 'GC Head', var(--mono);
+  font-size: calc(var(--u) * 13px);
+  line-height: calc(var(--u) * 13px);
+  font-weight: normal;
+  margin: 0;
+}
+
+.gc p,
+.gc h1,
+.gc h2,
+.gc h3 {
+  margin: 0;
+}
+
+/* A raised cream panel with a one-pixel ink edge. */
+.gc .raised {
+  background: var(--cream);
+  box-shadow:
+    0 0 0 var(--px) var(--ink),
+    inset var(--px) var(--px) 0 var(--cream-hi),
+    inset calc(var(--px) * -1) calc(var(--px) * -1) 0 var(--cream-lo);
+}
+
+/* A recessed dark well. */
+.gc .well {
+  background: var(--pit);
+  box-shadow:
+    0 0 0 var(--px) var(--ink),
+    inset var(--px) var(--px) 0 var(--pit-lo),
+    inset calc(var(--px) * -1) calc(var(--px) * -1) 0 var(--pit-hi);
+}
+
+/* A keycap: paper face, darker skirt, pressed one pixel down. */
+.gc .key {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  padding: calc(var(--u) * 2px) calc(var(--u) * 5px) calc(var(--u) * 3px);
+  min-height: calc(var(--u) * 16px);
+  box-shadow:
+    0 0 0 var(--px) var(--ink),
+    inset 0 calc(var(--px) * -2) 0 var(--paper-dk),
+    0 var(--px) 0 var(--px) var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+}
+.gc .key:active:not(:disabled) {
+  transform: translateY(var(--px));
+  box-shadow:
+    0 0 0 var(--px) var(--ink),
+    inset 0 calc(var(--px) * -1) 0 var(--paper-dk);
+}
+.gc .key.gold {
+  background: var(--gold);
+  box-shadow:
+    0 0 0 var(--px) var(--ink),
+    inset 0 calc(var(--px) * -2) 0 #b8862e,
+    0 var(--px) 0 var(--px) var(--ink);
+}
+.gc .key:disabled {
+  cursor: default;
+  color: #5e5040;
+  background: var(--paper-lo);
+  box-shadow:
+    0 0 0 var(--px) var(--cream-dk),
+    inset 0 calc(var(--px) * -2) 0 var(--paper-dk);
+}
+
+.gc :focus-visible {
+  outline: calc(var(--px) * 2) solid #2f6bff;
+  outline-offset: calc(var(--px) * 2);
+}
+
+.gc .dim {
+  color: var(--ink2);
+}
+
+/* Small sticker: READY, ON, NEW. */
+.gc .badge {
+  display: inline-block;
+  padding: 0 calc(var(--u) * 2px);
+  color: #fffaf0;
+  background: #b3261e;
+}
+.gc .badge.on {
+  background: #2f6f3f;
+}
+
+.gc .scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cream-dk) transparent;
+}
+
+/* Phones: every control at least 44px square (tests/e2e/more.spec.ts). */
+.gc.phone .key {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gc * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

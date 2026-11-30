@@ -10,11 +10,12 @@ export const WIDTHS = [
   { id: 'desktop', w: 1366, h: 820 },
 ] as const;
 
-/** Extra phone frames for the computer's tabs (programs is the default tab). */
+/** Extra phone frames for the computer's unlocks tab (the console is the default tab). */
 export const PHONE_TABS: Record<string, string[]> = {
-  early: ['config', 'hardware', 'log'],
-  fragile: ['config'],
-  late: ['config', 'hardware'],
+  'first-launch': ['unlocks'],
+  early: ['unlocks'],
+  'two-universes': ['unlocks'],
+  late: ['unlocks'],
 };
 
 export interface Shot {
@@ -39,7 +40,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
     for (const size of WIDTHS) {
       if (filter.width && String(size.w) !== filter.width) continue;
       const tabs: (string | undefined)[] = [undefined];
-      if (open) tabs.push('programs');
+      if (open) tabs.push('computer');
       if (size.id === 'phone') tabs.push(...(PHONE_TABS[sample.id] ?? []).filter((t) => !tabs.includes(t)));
       for (const tab of tabs) {
         const q = new URLSearchParams({ sample: sample.id, freeze: '1' });
@@ -49,7 +50,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           title: sample.title,
           checks: sample.checks,
           name: [sample.id, size.id, tab].filter(Boolean).join('-'),
-          label: tab ? `${size.id} · computer${tab === 'programs' ? '' : `: ${tab}`}` : `${size.id} ${size.w}px`,
+          label: tab ? `${size.id} · computer${tab === 'computer' ? '' : `: ${tab}`}` : `${size.id} ${size.w}px`,
           w: size.w,
           h: size.h,
           tab,

@@ -1,123 +1,163 @@
 <script lang="ts">
-  // God's Computer: its own screen (D-024). Programs, the build, hardware and
-  // the log. A universe never shares the screen with it: when one is open,
-  // this screen is summoned over it and dismissed to go back.
+  // God's Computer: its own screen (D-024), in the approved round 6 pixel art
+  // (design/computer-looks, px2). A cream console with the cartridge bay, the
+  // shared-constant faders and the big red RESUME; a corkboard of unlocks;
+  // saved builds on the desk. A universe never shares the screen with it:
+  // when one is open, this screen is summoned over it and dismissed to go
+  // back, and the build on the faders is compiled on the way in.
   import { untrack } from 'svelte';
-  import { universeById } from '../core/registry.ts';
-  import BootCard from './BootCard.svelte';
-  import ConfigPanel from './ConfigPanel.svelte';
-  import HardwarePanel from './HardwarePanel.svelte';
-  import LogPanel from './LogPanel.svelte';
-  import ProgramsPanel from './ProgramsPanel.svelte';
-  import TopBar from './TopBar.svelte';
+  import { mug, scenery } from './px/art.ts';
+  import Sprite from './px/Sprite.svelte';
+  import Bay from './computer/Bay.svelte';
+  import Corkboard from './computer/Corkboard.svelte';
+  import Faders from './computer/Faders.svelte';
+  import Floppies from './computer/Floppies.svelte';
+  import Inspector from './computer/Inspector.svelte';
+  import Printout from './computer/Printout.svelte';
+  import Recompile from './computer/Recompile.svelte';
+  import Strip from './computer/Strip.svelte';
+  import { corkboard } from './computer/view.ts';
+  import { gameColor } from './px/kit.ts';
   import type { Game } from './game.svelte.ts';
   import type { Tab } from './tabs.ts';
+  import './computer/px.css';
 
   let {
     game,
     layout,
-    initialTab = 'programs',
-    badges,
+    width,
+    initialTab = 'computer',
     onmenu,
     onback,
   }: {
     game: Game;
     layout: 'desktop' | 'tablet' | 'phone';
+    /** The window's width, for the pixel scale. */
+    width: number;
     initialTab?: Tab;
-    badges: { programs: boolean; config: boolean; hardware: boolean };
     onmenu: () => void;
     /** Go back into the open universe. */
     onback: () => void;
   } = $props();
 
   let tab = $state<Tab>(untrack(() => initialTab));
-  let sideTab = $state<'config' | 'log'>(untrack(() => (initialTab === 'log' ? 'log' : 'config')));
+  let inspecting = $state<string | null>(null);
+  let printout = $state(false);
+  let cw = $state(0);
+  let ch = $state(0);
 
-  const open = $derived.by(() => {
-    void game.frame;
-    const id = game.state.focus;
-    return id ? (universeById(id) ?? null) : null;
-  });
-  const boot = $derived.by(() => {
-    void game.frame;
-    return !Object.values(game.state.universes).some((u) => u.unlocked);
+  /** CSS pixels per art pixel: whole device pixels where that is close, so the art stays crisp. */
+  const u = $derived.by(() => {
+    const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+    const raw = layout === 'desktop' ? (width >= 1800 ? 2.5 : width >= 1400 ? 2 : 1.5) : layout === 'tablet' ? 1.5 : Math.min(2, Math.max(1.25, width / 260));
+    const snapped = Math.floor(raw * dpr) / dpr;
+    return snapped >= raw * 0.9 ? snapped : raw;
   });
 
-  const TABS: { id: Tab; label: string }[] = [
-    { id: 'programs', label: 'Programs' },
-    { id: 'config', label: 'Config' },
-    { id: 'hardware', label: 'Hardware' },
-    { id: 'log', label: 'Log' },
-  ];
-  const SIDE_TABS: { id: 'config' | 'log'; label: string }[] = [
-    { id: 'config', label: 'Config' },
-    { id: 'log', label: 'Log' },
-  ];
-  const dot = (t: Tab) => (t === 'programs' && badges.programs) || (t === 'config' && badges.config) || (t === 'hardware' && badges.hardware);
+  const ready = $derived.by(() => {
+    void game.frame;
+    return corkboard(game.state, gameColor).ready;
+  });
+
+  /** Jump into a game: compile the build on the faders on the way (D-027). */
+  function enter(): void {
+    const why = game.applyDraft();
+    if (why) game.flash('Not enough cycles to recompile: kept the old build.');
+  }
+
+  function play(id: string): void {
+    inspecting = null;
+    enter();
+    if (game.state.focus !== id) game.act({ type: 'focus', universe: id });
+    onback();
+  }
+
+  function resume(): void {
+    if (game.state.focus) {
+      enter();
+      onback();
+    } else {
+      const why = game.applyDraft();
+      if (why) game.flash('Not enough cycles to recompile.');
+    }
+  }
+
+  const sky = $derived({ w: Math.max(1, Math.ceil(cw / u)), h: Math.max(1, Math.ceil(ch / u)) });
 </script>
 
-<div class="computer {layout}" data-testid="computer">
-  <TopBar {game} {onmenu} />
-  {#if open}
-    <div class="back">
-      <button class="buy primary" type="button" onclick={onback} data-testid="back-to-universe">
-        <span aria-hidden="true">▸</span> Back to {open.file}
-      </button>
-      <span class="dim mono small">{open.name} is open{#if game.state.paused}, paused{/if}</span>
-    </div>
-  {/if}
-
-  {#if layout === 'desktop'}
-    <main class="grid3">
-      <div class="col">
-        <ProgramsPanel {game} onopen={onback} />
-        <HardwarePanel {game} />
-      </div>
-      <div class="col">
-        {#if boot}<BootCard {game} />{:else}<ConfigPanel {game} />{/if}
-      </div>
-      <div class="col">
-        <LogPanel {game} />
-      </div>
-    </main>
-  {:else if layout === 'tablet'}
-    <main class="grid2">
-      <div class="col">
-        {#if boot}<BootCard {game} />{/if}
-        <ProgramsPanel {game} onopen={onback} />
-        <HardwarePanel {game} />
-      </div>
-      <div class="col">
-        <div class="tabs" role="tablist" aria-label="Panels">
-          {#each SIDE_TABS as t (t.id)}
-            <button type="button" role="tab" aria-selected={sideTab === t.id} class:active={sideTab === t.id} onclick={() => (sideTab = t.id)}>
-              {t.label}{#if dot(t.id)}<span class="dot" aria-label="something to buy"></span>{/if}
-            </button>
-          {/each}
+<div
+  class="computer gc {layout}"
+  class:stacked={layout !== 'desktop'}
+  class:phone={layout === 'phone'}
+  data-testid="computer"
+  style:--u={u}
+  bind:clientWidth={cw}
+  bind:clientHeight={ch}
+>
+  <div class="sky" aria-hidden="true">
+    {#if cw > 0}<Sprite w={sky.w} h={sky.h} key={`${sky.w}x${sky.h}`} draw={(p) => scenery(p, null)} />{/if}
+  </div>
+  <div class="scroller">
+    {#if layout === 'desktop'}
+      <div class="room desktop">
+        <main class="console raised">
+          <Strip {game} {onmenu} onlog={() => (printout = true)} />
+          <Bay {game} onplay={play} oninspect={(id) => (inspecting = id)} />
+          <div class="lower">
+            <Faders {game} />
+            <Recompile {game} onresume={resume} />
+          </div>
+        </main>
+        <aside class="side" aria-label="Unlocks">
+          <Corkboard {game} />
+        </aside>
+        <div class="desk">
+          <span class="mug"><Sprite w={30} h={36} key="mug" draw={(p) => mug(p, 2, 12)} /></span>
+          <Floppies {game} />
         </div>
-        {#if sideTab === 'config'}<ConfigPanel {game} />{:else}<LogPanel {game} />{/if}
       </div>
-    </main>
-  {:else}
-    <main class="phone-main">
-      {#if tab === 'programs'}
-        {#if boot}<BootCard {game} />{/if}
-        <ProgramsPanel {game} onopen={onback} />
-      {:else if tab === 'config'}
-        <ConfigPanel {game} />
-      {:else if tab === 'hardware'}
-        <HardwarePanel {game} />
-      {:else}
-        <LogPanel {game} />
-      {/if}
-    </main>
-    <nav class="bottom" aria-label="Panels">
-      {#each TABS as t (t.id)}
-        <button type="button" aria-current={tab === t.id ? 'page' : undefined} class:active={tab === t.id} onclick={() => (tab = t.id)}>
-          <span>{t.label}</span>{#if dot(t.id)}<span class="dot" aria-label="something to buy"></span>{/if}
-        </button>
-      {/each}
-    </nav>
+    {:else if layout === 'tablet'}
+      <div class="room tablet">
+        <main class="console raised">
+          <Strip {game} {onmenu} onlog={() => (printout = true)} />
+          <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} />
+          <Faders {game} />
+          <Recompile {game} onresume={resume} />
+          <Floppies {game} />
+        </main>
+        <aside class="side" aria-label="Unlocks">
+          <Corkboard {game} />
+        </aside>
+      </div>
+    {:else}
+      <div class="room phone">
+        <main class="console raised">
+          <Strip {game} {onmenu} onlog={() => (printout = true)} />
+          {#if tab === 'computer'}
+            <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} />
+            <Faders {game} />
+            <Recompile {game} onresume={resume} />
+            <Floppies {game} />
+          {:else}
+            <Corkboard {game} />
+          {/if}
+        </main>
+        <nav class="bottom" aria-label="Panels">
+          <button class="key" type="button" class:active={tab === 'computer'} aria-current={tab === 'computer' ? 'page' : undefined} onclick={() => (tab = 'computer')}>
+            Computer
+          </button>
+          <button class="key" type="button" class:active={tab === 'unlocks'} aria-current={tab === 'unlocks' ? 'page' : undefined} onclick={() => (tab = 'unlocks')}>
+            Unlocks{#if ready > 0}<span class="badge">{ready} READY</span>{/if}
+          </button>
+        </nav>
+      </div>
+    {/if}
+  </div>
+  {#if inspecting}
+    <Inspector {game} id={inspecting} onclose={() => (inspecting = null)} onplay={play} />
+  {/if}
+  {#if printout}
+    <Printout {game} onclose={() => (printout = false)} />
   {/if}
 </div>
 
@@ -126,103 +166,126 @@
     position: absolute;
     inset: 0;
     z-index: 30;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    background: var(--bg);
+    overflow: hidden;
+    background: #5068b8;
   }
-  .back {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--line);
-    background: var(--panel);
+  .sky {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
   }
-  .small {
-    font-size: 12px;
-  }
-  .dim {
-    color: var(--dim);
-  }
-  main {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 10px;
-    gap: 10px;
-  }
-  .grid3 {
-    display: grid;
-    grid-template-columns: 340px minmax(0, 1fr) 360px;
-  }
-  .grid2 {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-height: 0;
+  .scroller {
+    position: absolute;
+    inset: 0;
     overflow: auto;
   }
-  .col > :global(.panel) {
-    flex: 0 1 auto;
+  .room {
+    min-height: 100%;
+    display: grid;
+    gap: calc(var(--u) * 10px);
   }
-  .grid3 .col > :global(.panel:last-child) {
-    flex: 1 1 auto;
-  }
-  .tabs {
-    display: flex;
-    gap: 4px;
-  }
-  .tabs button,
-  .bottom button {
-    appearance: none;
-    position: relative;
-    flex: 1;
-    min-height: 44px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--dim);
-    font-family: var(--mono);
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .tabs button.active,
-  .bottom button.active {
-    color: var(--text);
-    border-color: var(--cycles);
-  }
-  .phone-main {
+  .console {
     display: flex;
     flex-direction: column;
-    overflow: auto;
-    padding: 8px;
+    gap: calc(var(--u) * 6px);
+    padding: calc(var(--u) * 8px);
+    min-width: 0;
   }
-  /* One scroll on a phone: panels keep their full height and the page
-     scrolls, so a long list of universes never squeezes the card above it. */
-  .phone-main > :global(.panel) {
-    flex-shrink: 0;
+  .side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .side > :global(.cork) {
+    flex: 1 1 auto;
+  }
+  .lower {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: calc(var(--u) * 6px);
+  }
+
+  /* Desktop: the console and the corkboard stand on a desk that runs the
+     width of the window; the mug and the saved builds sit on it. */
+  .room.desktop {
+    --desk: calc(var(--u) * 86px);
+    grid-template-columns: minmax(0, calc(var(--u) * 560px)) calc(var(--u) * 212px);
+    grid-template-rows: minmax(0, 1fr) var(--desk);
+    justify-content: center;
+    column-gap: calc(var(--u) * 14px);
+    row-gap: 0;
+    padding: calc(var(--u) * 10px) calc(var(--u) * 12px) 0;
+    background-image:
+      linear-gradient(#b67a4e, #b67a4e),
+      repeating-linear-gradient(#93603b 0 calc(var(--u) * 5px), #6f442a calc(var(--u) * 5px) calc(var(--u) * 6px));
+    background-size:
+      100% var(--px),
+      100% var(--desk);
+    background-position:
+      0 calc(100% - var(--desk) + var(--px)),
+      0 100%;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 calc(var(--px) * -3) 0 #4a2b1a;
+  }
+  .room.desktop .console {
+    align-self: end;
+  }
+  .room.desktop .side {
+    contain: size;
+    align-self: stretch;
+    padding: calc(var(--u) * 5px) calc(var(--u) * 5px) 0;
+  }
+  .desk {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: start;
+    padding-top: calc(var(--u) * 6px);
+  }
+  .mug {
+    justify-self: start;
+    margin-left: calc(var(--u) * 6px);
+  }
+
+  /* Tablet: the console stacked on the left, the corkboard beside it. */
+  .room.tablet {
+    grid-template-columns: minmax(0, 1fr) minmax(calc(var(--u) * 190px), calc(var(--u) * 220px));
+    padding: calc(var(--u) * 8px);
+  }
+  .room.tablet .side {
+    contain: size;
+    align-self: stretch;
+    padding: calc(var(--u) * 5px);
+  }
+
+  /* Phone: one column, with the computer and its unlocks as two tabs. */
+  .room.phone {
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: calc(var(--u) * 5px) calc(var(--u) * 5px) 0;
+    gap: 0;
+  }
+  .room.phone .console {
+    padding: calc(var(--u) * 6px);
   }
   .bottom {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(var(--u) * 6px);
+    padding: calc(var(--u) * 5px) calc(var(--u) * 5px) calc(var(--u) * 5px + env(safe-area-inset-bottom));
+    margin: 0 calc(var(--u) * -5px);
+    background: var(--cream);
+    box-shadow: 0 calc(var(--px) * -1) 0 var(--ink);
+    z-index: 2;
+  }
+  .bottom .key {
     display: flex;
-    gap: 6px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-    background: var(--panel);
-    border-top: 1px solid var(--line);
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--u) * 5px);
   }
-  .bottom button {
-    min-height: 52px;
-  }
-  .dot {
-    position: absolute;
-    top: 7px;
-    right: 9px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--cycles);
+  .bottom .key.active {
+    background: var(--cream-md);
   }
 </style>

@@ -4,12 +4,13 @@
   import { UNIVERSES, universeById } from '../core/registry.ts';
   import type { Game } from './game.svelte.ts';
 
-  let { game }: { game: Game } = $props();
+  /** `universe`: whose config.h (default: the open one, else the first written). */
+  let { game, universe = null }: { game: Game; universe?: string | null } = $props();
 
   const view = $derived.by(() => {
     void game.frame;
     const s = game.state;
-    const id = s.focus ?? UNIVERSES.find((u) => s.universes[u.id]?.unlocked)?.id ?? null;
+    const id = universe ?? s.focus ?? UNIVERSES.find((u) => s.universes[u.id]?.unlocked)?.id ?? null;
     const sim = id ? universeById(id) : undefined;
     const slot = id ? s.universes[id] : undefined;
     if (!sim || !slot || !slot.unlocked) return null;

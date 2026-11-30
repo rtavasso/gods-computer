@@ -34,6 +34,14 @@ function button(text: string | RegExp): HTMLButtonElement {
   return b as HTMLButtonElement;
 }
 
+/** Open a cartridge's config dialog. */
+function inspect(name: string): void {
+  const b = document.querySelector(`button[aria-label^="Config for ${name}"]`) as HTMLButtonElement | null;
+  if (!b) throw new Error(`no Config key for ${name}`);
+  b.click();
+  flushSync();
+}
+
 const hello = (g: Game) => g.state.universes['hello-world']!.state as HelloState;
 const settle = () => new Promise((r) => setTimeout(r, 20));
 /** The universe view is a lazy import; wait for it to mount. */
@@ -74,7 +82,7 @@ describe('two screens: the game full screen, the computer on its own (D-024)', (
     expect(document.querySelector('section.universe')?.hasAttribute('inert')).toBe(true);
     // The universe stays open underneath; going back doesn't close it.
     expect(game.state.focus).toBe('hello-world');
-    button(/Back to hello\.c/).click();
+    (document.querySelector('[data-testid="back-to-universe"]') as HTMLButtonElement).click();
     flushSync();
     expect(screen()).toBe('universe');
   });
@@ -93,7 +101,7 @@ describe('two screens: the game full screen, the computer on its own (D-024)', (
   });
 
   it('closing the program leaves the computer on screen', () => {
-    const game = setup('early', 1366, { tab: 'programs' });
+    const game = setup('early', 1366, { tab: 'computer' });
     button(/^Close$/).click();
     flushSync();
     expect(game.state.focus).toBeNull();
@@ -102,7 +110,7 @@ describe('two screens: the game full screen, the computer on its own (D-024)', (
   });
 
   it('opening a program from the computer goes straight into it', async () => {
-    const game = setup('two-universes', 1366, { tab: 'programs' });
+    const game = setup('two-universes', 1366, { tab: 'computer' });
     const row = document.querySelector('article[data-universe="hello-world"]')!;
     (row.querySelector('button') as HTMLButtonElement).click();
     flushSync();
@@ -127,13 +135,14 @@ describe('App', () => {
     expect(game.state.universes['hello-world']!.unlocked).toBe(true);
   });
 
-  it('every panel body can take focus and is named, so a keyboard can scroll it (axe: scrollable-region-focusable)', () => {
-    setup('first-launch', 1280, { tab: 'programs' });
-    const bodies = [...document.querySelectorAll('.panel .body')];
-    expect(bodies.length).toBeGreaterThanOrEqual(3);
-    for (const b of bodies) {
-      expect(b.getAttribute('tabindex')).toBe('0');
-      expect(document.getElementById(b.getAttribute('aria-labelledby') ?? '')?.textContent).toBeTruthy();
+  it('every scrolling region can take focus and is named, so a keyboard can scroll it (axe: scrollable-region-focusable)', () => {
+    setup('two-universes', 1280, { tab: 'computer' });
+    const regions = [...document.querySelectorAll('.scroll')];
+    expect(regions.length).toBeGreaterThanOrEqual(2);
+    for (const r of regions) {
+      expect(r.getAttribute('tabindex')).toBe('0');
+      const named = r.getAttribute('aria-label') || document.getElementById(r.getAttribute('aria-labelledby') ?? '')?.textContent;
+      expect(named).toBeTruthy();
     }
   });
 
@@ -150,10 +159,11 @@ describe('App', () => {
   });
 
   it('config.h buys and dials constants', () => {
-    const game = setup('early', 1366, { tab: 'config' });
+    const game = setup('early', 1366, { tab: 'computer' });
     game.state.computer.compute = new Decimal(1e6);
     game.bump();
     flushSync();
+    inspect('Hello, World');
     const row = document.querySelector('[data-testid="const-PRINT_SPEED"]')!;
     expect(row.textContent).toContain('#define');
     expect(row.textContent).toContain('PRINT_SPEED');
@@ -167,7 +177,7 @@ describe('App', () => {
   });
 
   it('hardware upgrades spend cycles', () => {
-    const game = setup('early', 1366, { tab: 'hardware' });
+    const game = setup('early', 1366, { tab: 'unlocks' });
     const before = game.state.computer.upgrades.cpu!;
     const cpu = [...document.querySelectorAll('article')].find((a) => a.textContent?.includes('Overclock CPU'))!;
     (cpu.querySelector('button') as HTMLButtonElement).click();
@@ -176,7 +186,9 @@ describe('App', () => {
   });
 
   it('fragile state shows the stability warning; crashed state offers restart', async () => {
-    let game = setup('fragile', 1366, { tab: 'config' });
+    let game = setup('fragile', 1366, { tab: 'computer' });
+    expect(document.querySelector('[data-universe="hello-world"]')?.textContent).toContain('FRAGILE');
+    inspect('Hello, World');
     expect(document.body.textContent).toContain('past the stable range');
     unmount(app!);
     game = setup('crashed');
@@ -188,7 +200,7 @@ describe('App', () => {
 
   it('big numbers never render as NaN or Infinity', () => {
     for (const id of ['late', 'beyond-doubles']) {
-      setup(id, 1366, { tab: 'programs' });
+      setup(id, 1366, { tab: 'computer' });
       const text = document.body.textContent ?? '';
       expect(text, id).not.toMatch(/NaN|Infinity|undefined/);
       unmount(app!);
@@ -196,13 +208,19 @@ describe('App', () => {
     }
   });
 
-  it('phone layout uses bottom tabs on the computer screen', () => {
-    setup('early', 360, { tab: 'programs' });
+  it('phone layout puts the computer and its unlocks on two bottom tabs', () => {
+    setup('early', 360, { tab: 'computer' });
     expect(document.querySelector('[data-layout="phone"]')).toBeTruthy();
-    const tabs = [...document.querySelectorAll('nav.bottom button')].map((b) => b.textContent?.trim());
-    expect(tabs).toEqual(['Programs', 'Config', 'Hardware', 'Log']);
-    button('Config').click();
+    const tabs = [...document.querySelectorAll('nav.bottom button')].map((b) => b.textContent?.trim() ?? '');
+    expect(tabs[0]).toBe('Computer');
+    expect(tabs[1]).toMatch(/^Unlocks/);
+    expect(document.querySelector('[data-card^="hw-"]')).toBeNull();
+    button(/^Unlocks/).click();
     flushSync();
+    expect(document.querySelector('[data-card="hw-cpu"]')).toBeTruthy();
+    button('Computer').click();
+    flushSync();
+    inspect('Hello, World');
     expect(document.querySelector('[data-testid="const-OUTPUT_RATE"]')).toBeTruthy();
   });
 
@@ -226,7 +244,7 @@ describe('App', () => {
   });
 
   it('menu wipe needs a second tap, then starts over', () => {
-    const game = setup('early', 1366, { frozen: false, tab: 'programs' });
+    const game = setup('early', 1366, { frozen: false, tab: 'computer' });
     button('Menu').click();
     flushSync();
     button('Wipe save').click();
@@ -236,5 +254,84 @@ describe('App', () => {
     flushSync();
     expect(game.state.universes['hello-world']!.unlocked).toBe(false);
     expect(document.body.textContent).toContain('Nothing exists yet.');
+  });
+});
+
+describe('the build on the faders (D-027: paid when you jump in)', () => {
+  /** Press a key on a fader `times` times. */
+  function nudge(id: string, key: string, times: number): void {
+    const el = document.querySelector(`[data-testid="fader-${id}"] [role="slider"]`) as HTMLElement | null;
+    if (!el) throw new Error(`no ${id} fader`);
+    for (let i = 0; i < times; i++) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      flushSync();
+    }
+  }
+
+  it('moving a fader drafts a build; nothing is paid until you go back in', () => {
+    const game = setup('two-universes', 1366, { tab: 'computer' });
+    game.state.computer.compute = new Decimal(1e6);
+    game.bump();
+    flushSync();
+    const before = game.state.computer.compute.toNumber();
+    nudge('TIME', 'ArrowUp', 4);
+    expect(game.draft?.TIME).toBe(1);
+    expect(game.state.shared.TIME).toBe(0);
+    expect(game.state.computer.compute.toNumber()).toBe(before);
+    expect(document.body.textContent).toContain('TIME 0 → +1');
+    expect(document.body.textContent).toContain('Paid when you jump in');
+
+    if (game.state.focus) {
+      (document.querySelector('[data-testid="back-to-universe"]') as HTMLButtonElement).click();
+    } else {
+      button('RECOMPILE').click();
+    }
+    flushSync();
+    expect(game.state.shared.TIME).toBe(1);
+    expect(game.state.recompile).toBeGreaterThan(0);
+    expect(game.state.computer.compute.toNumber()).toBeLessThan(before);
+    expect(game.draft).toBeNull();
+  });
+
+  it('Undo puts the faders back; a sealed fader says when it opens', () => {
+    const game = setup('two-universes', 1366, { tab: 'computer' });
+    nudge('ENTROPY', 'ArrowUp', 6);
+    expect(game.draft?.ENTROPY).toBe(0.6);
+    button('Undo').click();
+    flushSync();
+    expect(game.draft).toBeNull();
+    expect(document.querySelector('[data-testid="fader-GRAVITY"]')?.textContent).toContain('Unlocks at 3 programs');
+  });
+
+  it('a floppy saves the running build and loads it back onto the faders', () => {
+    const game = setup('two-universes', 1366, { tab: 'computer' });
+    (document.querySelector('button[aria-label="Save the running build on floppy 1"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.presets[0]).toEqual(game.state.shared);
+    nudge('TIME', 'ArrowDown', 4);
+    expect(game.draft?.TIME).toBe(-1);
+    (document.querySelector('button[aria-label^="Floppy 1"]') as HTMLButtonElement).click();
+    flushSync();
+    button('Load onto faders').click();
+    flushSync();
+    expect(game.draft?.TIME ?? game.state.shared.TIME).toBe(game.state.shared.TIME);
+  });
+
+  it('the corkboard buys hardware and writes the next program', () => {
+    const game = setup('two-universes', 1366, { tab: 'computer' });
+    game.state.computer.compute = new Decimal(1e9);
+    game.bump();
+    flushSync();
+    const card = document.querySelector('[data-card="hw-cpu"]')!;
+    const level = game.state.computer.upgrades.cpu ?? 0;
+    (card.querySelector('button') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.computer.upgrades.cpu).toBe(level + 1);
+    const write = [...document.querySelectorAll('[data-card^="w-"] button')].find((b) => !(b as HTMLButtonElement).disabled) as HTMLButtonElement | undefined;
+    if (write) {
+      write.click();
+      flushSync();
+      expect(Object.values(game.state.universes).filter((u) => u.unlocked).length).toBe(3);
+    }
   });
 });

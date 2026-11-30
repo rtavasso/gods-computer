@@ -4,7 +4,7 @@
 // window loses focus, offline catch-up on return, and export/import.
 // Components read `game.state` and re-render when `game.frame` changes; they
 // never mutate state, they call `game.act`.
-import { advance, dispatch, newGame, pausesOnBlur, stepSize, TICK, type Action } from '../core/engine.ts';
+import { advance, dispatch, newGame, pausesOnBlur, respecPlan, stepSize, TICK, type Action } from '../core/engine.ts';
 import { universeById } from '../core/registry.ts';
 import { catchUp, type OfflineReport } from '../core/offline.ts';
 import { SaveError, decodeSave, encodeSave, fromSaveFile, toSaveFile } from '../core/save.ts';
@@ -38,6 +38,12 @@ export class Game {
   offline = $state.raw<OfflineReport | null>(null);
   notice = $state<string | null>(null);
   lastSavedAt = $state<number | null>(null);
+  /**
+   * The build set on the computer's faders and not yet compiled. It is paid
+   * for and applied when the player jumps back into a game (D-027: "paid
+   * when you jump in"). Null: the faders show the current build.
+   */
+  draft = $state<Record<string, number> | null>(null);
 
   private now: () => number;
   private raf = 0;
@@ -212,6 +218,26 @@ export class Game {
     return result;
   }
 
+  /**
+   * Compile the build on the faders, if it changes anything and the cycles
+   * are there. Returns why not, or null when nothing needed doing or it was
+   * applied. The draft stays on the faders when it can't be paid.
+   */
+  applyDraft(): string | null {
+    const d = this.draft;
+    if (!d) return null;
+    const plan = respecPlan(this.state, d);
+    if (plan.changes.length === 0) {
+      this.draft = null;
+      return null;
+    }
+    if (this.state.computer.compute.lt(plan.cost)) return 'not enough cycles';
+    const result = this.act({ type: 'setBuild', values: d });
+    if (!result.ok) return result.reason ?? 'could not recompile';
+    this.draft = null;
+    return null;
+  }
+
   save(): void {
     if (this.frozen) return;
     try {
@@ -233,6 +259,7 @@ export class Game {
       const { state } = fromSaveFile(decodeSave(text));
       this.state = state;
       this.offline = null;
+      this.draft = null;
       this.save();
       this.bump();
       this.flash('Save imported.');
@@ -245,6 +272,7 @@ export class Game {
   reset(): void {
     this.state = newGame(randomSeed());
     this.offline = null;
+    this.draft = null;
     this.storage.clear();
     this.save();
     this.bump();
@@ -264,6 +292,7 @@ export class Game {
 
   replaceState(state: GameState): void {
     this.state = state;
+    this.draft = null;
     this.bump();
   }
 

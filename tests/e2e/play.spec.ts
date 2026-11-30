@@ -2,7 +2,7 @@
 // boot, write hello.c, type, buy, save, reload, come back after time away.
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { addCycles, backToUniverse, cycles, helloChars, openComputer, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
+import { addCycles, backToUniverse, closeDialog, cycles, helloChars, openComputer, openConfig, openLog, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
 
 test('first launch to first program, with keyboard and taps', async ({ page }) => {
   const errors = watchErrors(page);
@@ -33,22 +33,23 @@ test('buying hardware and a constant spends cycles and shows up in git log', asy
   await writeHello(page);
   await addCycles(page, 10_000);
 
-  await openTab(page, 'Hardware');
+  await openTab(page, 'Unlocks');
   const cpu = page.locator('article', { hasText: 'Overclock CPU' });
   const start = await cycles(page);
-  await cpu.getByRole('button', { name: /Upgrade/ }).click();
+  await cpu.getByRole('button', { name: /upgrade/i }).click();
   await expect.poll(() => cycles(page)).toBeLessThan(start);
 
-  await openTab(page, 'Config');
+  await openConfig(page, 'Hello, World');
   const row = page.getByTestId('const-PRINT_SPEED');
   await expect(row).toContainText('#define');
   await row.locator('button.buy:not(.step)').click();
   await expect.poll(() =>
     page.evaluate(() => (window as any).__game.state.universes['hello-world'].constants.PRINT_SPEED.level),
   ).toBe(1);
+  await closeDialog(page);
 
-  await openTab(page, 'Log');
-  await expect(page.getByText(/PRINT_SPEED 1 → 2/)).toBeVisible();
+  await openLog(page);
+  await expect(page.getByRole('dialog').getByText(/PRINT_SPEED 1 → 2/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

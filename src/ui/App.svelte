@@ -61,7 +61,11 @@
       if (e.key !== 'Escape' || e.repeat) return;
       setTimeout(() => {
         if (e.defaultPrevented || menuOpen || game.offline || !game.state.focus) return;
-        if (computerOver) computerOver = false;
+        if (computerOver) {
+          // Going back in compiles the build on the faders (D-027).
+          if (game.applyDraft()) game.flash('Not enough cycles to recompile: kept the old build.');
+          computerOver = false;
+        }
         else if (!viewOwnsPause) computerOver = true;
       }, 0);
     };
@@ -115,8 +119,8 @@
     <ComputerScreen
       {game}
       {layout}
-      {badges}
-      initialTab={initialTab ?? 'programs'}
+      {width}
+      initialTab={initialTab ?? 'computer'}
       onmenu={() => (menuOpen = true)}
       onback={() => (computerOver = false)}
     />

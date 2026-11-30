@@ -43,4 +43,7 @@ Its stdout could seed the Number Line's notes (one character per beat). Not deci
 
 ## Shared constants
 
-None yet. Candidate: TIME (tick rate), which Hello, World would want high and a rhythm universe would want exact.
+Read straight into the rules (D-025); no multiplier from the build.
+
+- **TIME:** the for loop runs on hello.c's clock, so it types 2^TIME times as fast. Your own keystrokes are your time and don't change. Stable from −2 to +1; past +1 the terminal can't keep up and instability builds (4 per point past, through the same curve as PRINT_SPEED).
+- **ENTROPY:** hello.c shrugs off the default noise (0.3). Above it, 0.8 of each point past 0.3 is the share of characters that come out garbled; they're still bytes but don't count toward the line, and the printout shows them as noise. Stable up to 0.7; past it, noise reaches memory and instability builds (10 per point past). Less noise than 0.3 doesn't help it.

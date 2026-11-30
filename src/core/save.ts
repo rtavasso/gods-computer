@@ -42,7 +42,7 @@ export const MIGRATIONS: Record<number, (game: any) => any> = {
       if (!isObj(u)) continue;
       universes[id] = { ...u, resident: u.background === true, refactors: 0, peak: 0, corrupted: 0 };
     }
-    return { ...g, universes, recompile: 0, presets: [], drift: {}, pipes: [], proficiencies: [], meta: {} };
+    return { ...g, universes, recompile: 0, presets: [], pipes: [], proficiencies: [], meta: {} };
   },
 };
 
@@ -85,7 +85,6 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       shared: { ...state.shared },
       recompile: state.recompile,
       presets: state.presets.map((p) => (p ? { ...p } : null)),
-      drift: Object.fromEntries(Object.entries(state.drift).map(([k, v]) => [k, { ...v }])),
       pipes: state.pipes.map((p) => ({ from: p.from, to: p.to })),
       proficiencies: [...state.proficiencies],
       focus: state.focus,
@@ -174,18 +173,8 @@ function loadGame(g: Record<string, unknown>): GameState {
       state.presets[i] = preset;
     }
   }
-  if (isObj(g.drift)) {
-    for (const sim of UNIVERSES) {
-      const d = g.drift[sim.id];
-      if (!isObj(d)) continue;
-      const out: Record<string, number> = {};
-      for (const id of Object.keys(sim.sharedResponses)) {
-        const v = d[id];
-        if (typeof v === 'number' && Number.isFinite(v)) out[id] = Math.max(-10, Math.min(10, v));
-      }
-      state.drift[sim.id] = out;
-    }
-  }
+  // Saves from before D-025 may hold `drift` (Reflection moving response
+  // curves); there are no curves now, so it is dropped.
   if (Array.isArray(g.pipes)) {
     for (const p of g.pipes) {
       if (!isObj(p) || typeof p.from !== 'string' || typeof p.to !== 'string') continue;

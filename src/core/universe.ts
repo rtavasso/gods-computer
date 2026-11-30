@@ -5,7 +5,7 @@
 // The rendering half lives next to it (src/universes/<id>/view.ts) and only
 // reads state and sends actions back. Only the open universe renders.
 import type { Decimal } from './bignum.ts';
-import type { LocalConstantDef, ResponseSpec } from './constants.ts';
+import type { LocalConstantDef, SharedEffect } from './constants.ts';
 import type { RngState } from './rng.ts';
 import type { UniverseBot } from './bot.ts';
 
@@ -14,7 +14,11 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 export interface UniverseContext {
   /** Resolved values of this universe's local constants (from their settings). */
   readonly constants: Readonly<Record<string, number>>;
-  /** Current shared-constant settings: the player's build. */
+  /**
+   * Current shared-constant settings: the player's build. Physics, not a
+   * bonus (D-025): read the ones you declare in `sharedEffects` in your own
+   * rules (TIME as your clock's speed, ENTROPY as your noise, ...).
+   */
   readonly shared: Readonly<Record<string, number>>;
   /**
    * True when the player has this universe open. Open universes run their
@@ -120,8 +124,20 @@ export interface UniverseSim<S = unknown, A = unknown> {
    */
   bots?: readonly UniverseBot<S, A>[];
   constants: readonly LocalConstantDef[];
-  /** Response to each shared constant this universe reads. */
-  sharedResponses: Readonly<Record<string, ResponseSpec>>;
+  /**
+   * Every shared constant this universe's rules read, with what it does here
+   * and the range it stays stable in (D-025). The rules read `ctx.shared`
+   * directly; there is no multiplier on output from the build, so a setting
+   * helps or hurts only through what it does to play. Leave out a constant
+   * the universe ignores. The contract test checks that an undeclared one
+   * changes nothing.
+   */
+  sharedEffects?: Readonly<Record<string, SharedEffect>>;
+  /**
+   * @deprecated D-025 replaced response curves with `sharedEffects`; this is
+   * ignored. Kept only until the games on their own branches have moved.
+   */
+  sharedResponses?: unknown;
 
   create(seed: number, version: number): S;
   /**

@@ -82,8 +82,6 @@ export interface GameState {
   recompile: number;
   /** Saved builds. */
   presets: (Record<string, number> | null)[];
-  /** Per universe, per shared constant: how far Reflection has moved its ideal. */
-  drift: Record<string, Record<string, number>>;
   pipes: Pipe[];
   /** Proficiencies God holds (D-018). */
   proficiencies: string[];

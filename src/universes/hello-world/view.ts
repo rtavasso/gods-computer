@@ -4,7 +4,20 @@
 import { Decimal, format } from '../../core/bignum.ts';
 import { hashFloat } from '../../core/rng.ts';
 import type { UniverseView, ViewApi } from '../view.ts';
-import { STABLE_SPEED, TARGET, UPGRADES, type HelloState, type HelloUpgradeId } from './sim.ts';
+import { STABLE_SPEED, TARGET, UPGRADES, garbleShare, type HelloState, type HelloUpgradeId } from './sim.ts';
+
+/** What ENTROPY's noise turns a character into. */
+const NOISE = '#%&@*~?$^';
+/** The line as it came out: ENTROPY garbles a share of the characters, the same ones every time for a given line. */
+function garbled(text: string, share: number, line: number): string {
+  if (share <= 0) return text;
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    out += c !== ' ' && hashFloat(i, line, 7) < share ? NOISE[Math.floor(hashFloat(i, line, 13) * NOISE.length)]! : c;
+  }
+  return out;
+}
 
 const CSS = `
 .hw { display:flex; flex-direction:column; height:100%; min-height:0; background:#cfc6b0; color:#2a2620;
@@ -93,7 +106,8 @@ export default function createHelloView(): UniverseView {
       const text = TARGET.slice(0, lineLen());
       const n = Math.min(HISTORY, added.toNumber());
       for (let i = n - 1; i >= 0; i--) {
-        history.push({ label: labelFor(s.lines.sub(i)), text });
+        const no = s.lines.sub(i);
+        history.push({ label: labelFor(no), text: garbled(text, garbleShare(api!.shared()), no.toNumber() % 1e6) });
       }
       if (history.length > HISTORY) history.splice(0, history.length - HISTORY);
       seenLines = s.lines;
@@ -155,7 +169,7 @@ export default function createHelloView(): UniverseView {
     let y = h - LINE_H * 1.5;
     const len = lineLen();
     if (!s.crashed) {
-      const typed = TARGET.slice(0, Math.min(len, Math.floor(s.progress)));
+      const typed = garbled(TARGET.slice(0, Math.min(len, Math.floor(s.progress))), garbleShare(api!.shared()), (s.lines.toNumber() + 1) % 1e6);
       drawText(g, typed, x0, y, '#1d2a3a', jitter, 0);
       const blink = api.frozen || Math.floor(now / 500) % 2 === 0;
       if (blink && api.running()) {
@@ -314,7 +328,10 @@ export default function createHelloView(): UniverseView {
       // Seed the printout so an opened universe isn't blank.
       const s = st();
       const seed = Math.min(30, s.lines.lt(30) ? s.lines.toNumber() : 30);
-      for (let i = seed - 1; i >= 0; i--) history.push({ label: labelFor(s.lines.sub(i)), text: TARGET.slice(0, lineLen()) });
+      for (let i = seed - 1; i >= 0; i--) {
+        const no = s.lines.sub(i);
+        history.push({ label: labelFor(no), text: garbled(TARGET.slice(0, lineLen()), garbleShare(api!.shared()), no.toNumber() % 1e6) });
+      }
       seenLines = s.lines;
       if (s.crashed) {
         history.push({ label: '', text: 'Segmentation fault (core dumped)' });

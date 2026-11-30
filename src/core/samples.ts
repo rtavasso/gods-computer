@@ -123,7 +123,6 @@ const COMPUTER_SAMPLES: Sample[] = [
       const s = newGame(7);
       s.counters.reflections = 1;
       s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290 };
-      s.drift = { 'hello-world': { TIME: -0.5, ENTROPY: 0.1 }, [SECOND]: { TIME: 0.25, ENTROPY: -0.1 } };
       advance(s, 3.2);
       return { state: s };
     },

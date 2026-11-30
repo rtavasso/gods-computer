@@ -2,9 +2,10 @@
 // computer reads (brief: "Shared constants"). Changing it is a recompile:
 // running universes pause for a few seconds, so a build is a commitment.
 //
-// Each universe declares a ResponseSpec per shared constant it reads; the
-// product of its responses multiplies its output. Universes may also read the
-// raw settings for rule effects (TIME shrinks the rhythm game's window).
+// A shared constant is physics, not a bonus (D-025): each universe reads the
+// setting in its own rules (TIME runs its clock, ENTROPY is its noise), so a
+// setting helps or hurts a universe only through what it does to its play
+// and stability. Each declares what a constant does there in `sharedEffects`.
 import type { SharedConstantDef } from './constants.ts';
 
 export const SHARED_CONSTANTS: readonly SharedConstantDef[] = [

@@ -8,9 +8,11 @@
 //    output but makes the universe fragile (fine-tuning pushback).
 //  * SharedConstantDef: God's global config, read by several universes. A
 //    setting the player chooses (their "build"), not a level that only climbs.
-//    Each universe declares a ResponseSpec for each shared constant it reads.
-//    Specs are data, not functions, so the profiler can draw them, Reflection
-//    can move them, and balance scripts can search builds.
+//    It is physics, not a bonus (D-025): each universe reads the value in its
+//    own rules (TIME runs its clock, ENTROPY adds its noise), so whether a
+//    setting helps or hurts comes out of play and stability. A universe
+//    declares a SharedEffect for each one it reads: what it does there, in a
+//    line, and the range it stays stable in.
 import { Decimal } from './bignum.ts';
 
 export interface LocalConstantDef {
@@ -43,39 +45,30 @@ export interface SharedConstantDef {
 }
 
 /**
- * How well a universe runs at a setting of a shared constant, as a multiplier
- * on its output. A bell around `ideal` from `floor` up to `peak`, plus an
- * optional cliff: past `cliff.at` on one side, output is also multiplied by
- * `cliff.mult`. Non-linear by design, so averaging ideals isn't the best build.
+ * What one shared constant does inside one universe (D-025). The universe's
+ * own rules read the value; this only describes it, for the computer and the
+ * player. There is no hidden multiplier: if a setting is good for a universe,
+ * it's because its game plays better (or produces more) under it.
  */
-export interface ResponseSpec {
-  ideal: number;
-  /** Distance from the ideal at which the bonus has fallen to about a third. */
-  width: number;
-  /** Multiplier at the ideal. Default 1.5. */
-  peak?: number;
-  /** Multiplier far from the ideal. Default 0.5. */
-  floor?: number;
-  cliff?: { at: number; side: 'above' | 'below'; mult: number };
+export interface SharedEffect {
+  /**
+   * What the setting does here, in one line God can read in god.conf, e.g.
+   * "Notes come faster and the timing window shrinks."
+   */
+  effect: string;
+  /**
+   * Settings this universe stays stable in. Outside, its own rules decide
+   * what breaks (glitches, instability, a crash); the computer marks it as
+   * past the edge. Leave out if no setting breaks it.
+   */
+  stable?: { min: number; max: number };
 }
 
-/** Changes to a spec, e.g. from Reflection drift. */
-export interface ResponseMods {
-  /** Added to the ideal. */
-  shift?: number;
-  /** Width is multiplied by this (bigger = more forgiving). */
-  widen?: number;
-}
-
-export function responseAt(spec: ResponseSpec, value: number, mods: ResponseMods = {}): number {
-  const peak = spec.peak ?? 1.5;
-  const floor = spec.floor ?? 0.5;
-  const ideal = spec.ideal + (mods.shift ?? 0);
-  const width = Math.max(1e-6, spec.width * (mods.widen ?? 1));
-  let m = floor + (peak - floor) * Math.exp(-(((value - ideal) / width) ** 2));
-  const c = spec.cliff;
-  if (c && ((c.side === 'above' && value > c.at) || (c.side === 'below' && value < c.at))) m *= c.mult;
-  return m;
+/** How far a setting is past a universe's stable range, in setting units (0 inside it). */
+export function pastEdge(effect: SharedEffect | undefined, value: number): number {
+  const r = effect?.stable;
+  if (!r) return 0;
+  return value > r.max ? value - r.max : value < r.min ? r.min - value : 0;
 }
 
 export function isStable(def: LocalConstantDef, value: number): boolean {

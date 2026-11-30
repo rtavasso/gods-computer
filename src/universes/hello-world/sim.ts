@@ -16,9 +16,19 @@
 //   OUTPUT_RATE  stdout lines per finished line (×2 per level).
 //   LINE_LENGTH  how much of "Hello, World!" God bothers to print (13 → 1).
 //
+// The build (shared constants, D-025), read straight into the rules:
+//   TIME     the for loop runs on this universe's clock, so it types 2^TIME
+//            times as fast; your own keystrokes are your time and don't
+//            change. Past +1 the terminal can't keep up: instability.
+//   ENTROPY  hello.c was written to shrug off the default noise (0.3).
+//            Above that, noise garbles a share of the characters
+//            (0.8 per point past 0.3), and a garbled one doesn't count
+//            toward the line (it is still a byte). Past 0.7 the noise
+//            reaches memory: instability. Less noise doesn't help it.
+//
 // Design notes and numbers: docs/universes/hello-world.md
 import { Decimal, fromSaved, toSaved } from '../../core/bignum.ts';
-import { geometricCost, type LocalConstantDef } from '../../core/constants.ts';
+import { geometricCost, pastEdge, type LocalConstantDef, type SharedEffect } from '../../core/constants.ts';
 import { pick } from '../../core/rng.ts';
 import type { ActResult, Json, UniverseContext, UniverseSim, UniverseStatus } from '../../core/universe.ts';
 
@@ -27,6 +37,9 @@ export const STABLE_SPEED = 6;
 /** Instability per second at one point of PRINT_SPEED past the stable edge. */
 export const INSTABILITY_RATE = 5;
 export const INSTABILITY_EXPONENT = 1.5;
+/** Instability per second also comes from the build pushed past this universe's edges (per unit past). */
+export const TIME_INSTABILITY = 4;
+export const ENTROPY_INSTABILITY = 10;
 /** Instability shed per second while inside the stable range. */
 export const INSTABILITY_DECAY = 20;
 export const MAX_KEYS_PER_ACTION = 30;
@@ -112,6 +125,29 @@ export const CONSTANTS: readonly LocalConstantDef[] = [
   },
 ];
 
+export const SHARED_EFFECTS: Readonly<Record<string, SharedEffect>> = {
+  TIME: {
+    effect: "The for loop types faster or slower; your own keystrokes don't change. Past +1 the terminal can't keep up.",
+    stable: { min: -2, max: 1 },
+  },
+  ENTROPY: {
+    effect: "Noise garbles characters, and garbled ones don't count toward the line. Past 0.7 it reaches memory.",
+    stable: { min: 0, max: 0.7 },
+  },
+};
+
+/** How fast this universe's clock runs (the for loop is on it). */
+export function timeScale(shared: Readonly<Record<string, number>>): number {
+  return 2 ** (shared.TIME ?? 0);
+}
+/** Noise hello.c shrugs off: the default build's ENTROPY. */
+export const NOISE_TOLERANCE = 0.3;
+/** Share of characters that come out garbled under a build. */
+export function garbleShare(shared: Readonly<Record<string, number>>): number {
+  const e = Math.max(0, Math.min(1, shared.ENTROPY ?? 0));
+  return Math.max(0, e - NOISE_TOLERANCE) * 0.8;
+}
+
 function speedOf(ctx: UniverseContext): number {
   return ctx.constants.PRINT_SPEED ?? 1;
 }
@@ -130,10 +166,13 @@ export function charsPerKey(state: HelloState, ctx: UniverseContext): number {
   return state.version >= 2 ? base * PRINTF_CHARS : base;
 }
 export function loopCharsPerSec(state: HelloState, ctx: UniverseContext): number {
-  return state.loop * speedOf(ctx);
+  return state.loop * speedOf(ctx) * timeScale(ctx.shared);
 }
 export function instabilityPerSec(ctx: UniverseContext): number {
-  const excess = Math.max(0, speedOf(ctx) - STABLE_SPEED);
+  const excess =
+    Math.max(0, speedOf(ctx) - STABLE_SPEED) +
+    TIME_INSTABILITY * pastEdge(SHARED_EFFECTS.TIME, ctx.shared.TIME ?? 0) +
+    ENTROPY_INSTABILITY * pastEdge(SHARED_EFFECTS.ENTROPY, ctx.shared.ENTROPY ?? 0);
   return excess > 0 ? INSTABILITY_RATE * excess ** INSTABILITY_EXPONENT : -INSTABILITY_DECAY;
 }
 
@@ -143,7 +182,7 @@ function addChars(state: HelloState, chars: number, ctx: UniverseContext): Decim
   const len = lineLengthOf(ctx);
   state.bytes = state.bytes.add(chars);
   state.chars = state.chars.add(chars);
-  const total = state.progress + chars;
+  const total = state.progress + chars * (1 - garbleShare(ctx.shared));
   if (total < len) {
     state.progress = total;
     return new Decimal(0);
@@ -191,11 +230,8 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
   ],
   stateVersion: 2,
   constants: CONSTANTS,
-  sharedResponses: {
-    // Likes time running fast; noise garbles the text, badly past 0.7.
-    TIME: { ideal: 1, width: 1.25, peak: 1.6, floor: 0.6 },
-    ENTROPY: { ideal: 0.1, width: 0.3, peak: 1.5, floor: 0.5, cliff: { at: 0.7, side: 'above', mult: 0.5 } },
-  },
+  // Likes time running fast, up to the edge; noise only hurts it.
+  sharedEffects: SHARED_EFFECTS,
 
   create(_seed, version): HelloState {
     return {
@@ -281,7 +317,7 @@ export const helloWorld: UniverseSim<HelloState, HelloAction> = {
   },
 
   status(state, ctx): UniverseStatus {
-    const outputPerSec = new Decimal(loopCharsPerSec(state, ctx) / lineLengthOf(ctx)).mul(outputRateOf(ctx));
+    const outputPerSec = new Decimal((loopCharsPerSec(state, ctx) * (1 - garbleShare(ctx.shared))) / lineLengthOf(ctx)).mul(outputRateOf(ctx));
     if (state.crashed) return { outputPerSec: new Decimal(0), health: 'crashed', detail: 'segfault: restart needed' };
     if (instabilityPerSec(ctx) > 0 || state.instability > 0) {
       return { outputPerSec, health: 'fragile', detail: `instability ${Math.floor(state.instability)}%` };

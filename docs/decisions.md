@@ -52,7 +52,7 @@ Details and numbers in `docs/universes/hello-world.md`. A teletype on green-bar 
 
 ## D-009 Constant schema (2026-11-29, Duet)
 
-A universe's own constant is a level-based upgrade with a dial: buying raises the level, and God can set the constant anywhere from its base up to that level (so a fragile constant can be turned back down). A shared constant (from Milestone 3) is a single setting with a min, max and step, and each universe declares a response curve to it; the optimizer in the brief reads those curves.
+A universe's own constant is a level-based upgrade with a dial: buying raises the level, and God can set the constant anywhere from its base up to that level (so a fragile constant can be turned back down). A shared constant (from Milestone 3) is a single setting with a min, max and step, and each universe declares a response curve to it; the optimizer in the brief reads those curves. *(Superseded by D-025: no response curves; each universe's rules read the setting directly.)*
 
 ## D-010 First pacing targets and tuning (2026-11-29, Duet)
 
@@ -155,3 +155,15 @@ Complexity: each game measures complexity in its own unit, whatever suits it, ca
 ## D-024 An open universe gets the whole screen (2026-11-30, Riley)
 
 Riley, on the mockups with a game framed by the computer's panels: "the subgames are full games in their own right, and they deserve the full screen, not to be cluttered with idle game chatter around it." So the shell has two modes. The computer is its own screen, for managing programs, the build and God's progress. Opening a universe gives it the whole window; the computer reduces to one small, quiet control to go back, and its panels open only on request, as an overlay over a paused-looking game. No idle-layer chatter (ticking cycles, log lines, upgrade prompts) sits around a game while it's played. The single-universe page is the same game with no computer at all.
+
+## D-025 Shared constants act through each game's own rules (2026-11-30, Riley; the contract shape is Duet's)
+
+Riley, on the mockups: "The constants having random different multipliers per universe doesn't make sense. We set the constants, each universe either benefits from it or not, maybe as a stability factor or a improvement in gameplay quality, for rhythm game, time being faster might be good, or might not."
+
+- A shared constant (TIME, ENTROPY, GRAVITY) is physics God sets once for every program. Each universe reads the value in its own rules (`ctx.shared`), and whether a setting is good for it comes out of play: faster time runs hello.c's loop faster, and makes the rhythm game's notes come faster, which a good player may like and a weaker one won't.
+- Gone: the per-universe response curves that multiplied output (`sharedResponses`, `buildMult`), and Reflection's random drift of their ideals. The computer puts no multiplier on output for the build.
+- Each universe declares `sharedEffects`: for each constant it reads, one line on what it does there (shown in god.conf) and the range it stays stable in. Past the edge, the universe's own rules decide what breaks (Hello, World builds instability and segfaults). `pastStableEdge` lists who the current build pushes past an edge.
+- The contract test checks that every declared constant exists and that an undeclared one changes nothing in play, so no effect is hidden from the player.
+- Balance and the profiler measure builds by playing (each game's bots and background rates), instead of reading declared curves. What moves a universe's best setting over time (the brief's "Refactor versions, libraries, Reflection") now has to be a change in its rules, such as a version that handles fast time better; Reflection no longer moves anything at random.
+- Hello, World: TIME runs its for loop at 2^TIME (your own keystrokes don't change), stable up to +1; ENTROPY above the default 0.3 garbles characters, which don't count toward the line, stable up to 0.7.
+

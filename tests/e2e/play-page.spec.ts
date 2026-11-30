@@ -36,7 +36,7 @@ test('a universe fills the window; the menu comes and goes; the run survives a r
 
   await page.evaluate(() => (window as any).__play.save());
   const before = await page.evaluate(() => (window as any).__play.solo.time);
-  await page.reload();
+  await page.goto('./play.html?u=hello-world');
   await expect(view).toBeVisible();
   expect(await page.evaluate(() => (window as any).__play.solo.time)).toBeGreaterThanOrEqual(before);
   expect(errors).toEqual([]);

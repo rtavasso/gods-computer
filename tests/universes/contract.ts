@@ -106,13 +106,49 @@ export function contractSuite(sim: AnySim): void {
       });
     });
 
-    it('reads only shared constants that exist, with sane response curves', () => {
-      const known = new Set(SHARED_CONSTANTS.map((c) => c.id));
-      for (const [id, spec] of Object.entries(sim.sharedResponses)) {
-        expect(known.has(id), id).toBe(true);
-        expect(spec.width).toBeGreaterThan(0);
-        expect(spec.peak ?? 1.5).toBeGreaterThanOrEqual(spec.floor ?? 0.5);
-        expect(spec.floor ?? 0.5).toBeGreaterThan(0);
+    it('declares each shared constant it reads: what it does here, and a stable range inside the setting range (D-025)', () => {
+      for (const [id, e] of Object.entries(sim.sharedEffects ?? {})) {
+        const def = SHARED_CONSTANTS.find((c) => c.id === id);
+        expect(def, `${id} is not a shared constant`).toBeDefined();
+        expect(e.effect.trim().length, `${id} effect`).toBeGreaterThan(8);
+        if (e.stable) {
+          expect(e.stable.min).toBeLessThanOrEqual(e.stable.max);
+          // A stable range that covers every setting says nothing: leave it out.
+          expect(e.stable.min > def!.min || e.stable.max < def!.max, `${id} stable range covers every setting`).toBe(true);
+          // The default build is stable everywhere.
+          expect(def!.default >= e.stable.min && def!.default <= e.stable.max, `${id} default is past the edge`).toBe(true);
+        }
+      }
+    });
+
+    // Undeclared constants must change nothing, so god.conf never hides an
+    // effect from the player. Played by the first bot where there is one.
+    const legacy = !sim.sharedEffects && 'sharedResponses' in sim;
+    it.skipIf(legacy)('an undeclared shared constant changes nothing in play', () => {
+      const declared = new Set(Object.keys(sim.sharedEffects ?? {}));
+      const bot = sim.bots?.[0];
+      const final = sim.versions.length;
+      const play = (shared: Record<string, number>, version: number) => {
+        const setup = { seed: 21, version, shared };
+        if (bot) return JSON.stringify(runBot(sim, setup, bot, 15, 3).solo.save());
+        const solo = new Solo(sim, setup);
+        solo.advance(15);
+        return JSON.stringify(solo.save());
+      };
+      const base = Object.fromEntries(SHARED_CONSTANTS.map((c) => [c.id, c.default]));
+      for (const c of SHARED_CONSTANTS) {
+        if (declared.has(c.id)) continue;
+        for (const version of new Set([1, final])) {
+          const strip = (j: string) => {
+            const d = JSON.parse(j) as Record<string, Json>;
+            delete d.shared;
+            return JSON.stringify(d);
+          };
+          const ref = strip(play(base, version));
+          for (const v of [c.min, c.max]) {
+            expect(strip(play({ ...base, [c.id]: v }, version)), `${c.id}=${v} at v${version} changed the game but isn't in sharedEffects`).toBe(ref);
+          }
+        }
       }
     });
 

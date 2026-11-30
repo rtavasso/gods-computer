@@ -75,12 +75,18 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: auto repeat(3, 1fr);
+    /* minmax(0, …): a long sample title in the select must not widen the panel off screen. */
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
     gap: 4px;
     align-items: center;
   }
   .lbl {
     color: var(--dim);
+  }
+  select {
+    min-width: 0;
+    width: 100%;
+    text-overflow: ellipsis;
   }
   button,
   select {

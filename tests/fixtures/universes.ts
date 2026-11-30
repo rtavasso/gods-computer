@@ -26,6 +26,11 @@ export interface PulseState {
 
 export type PulseAction = { type: 'press' } | { type: 'rate'; value: number } | { type: 'crash' } | { type: 'restart' };
 
+/** GAIN, slowed by fast time (the build is a rule here, not a multiplier from outside). */
+function pulseScale(ctx: { constants: Readonly<Record<string, number>>; shared: Readonly<Record<string, number>> }): number {
+  return (ctx.constants.GAIN ?? 1) * 2 ** -(ctx.shared.TIME ?? 0);
+}
+
 function makePulse(id: string, realtime?: { hz: number }): UniverseSim<PulseState, PulseAction> {
   const sim: UniverseSim<PulseState, PulseAction> = {
     id,
@@ -46,8 +51,8 @@ function makePulse(id: string, realtime?: { hz: number }): UniverseSim<PulseStat
     stateVersion: 1,
     ...(realtime ? { realtime } : {}),
     constants: [{ id: 'GAIN', name: 'GAIN', description: 'More output.', value: (l) => 1 + l, cost: geometricCost(10, 2), maxLevel: 10 }],
-    // Prefers time slow, unlike Hello, World.
-    sharedResponses: { TIME: { ideal: -0.5, width: 1, peak: 1.4, floor: 0.6 } },
+    // Prefers time slow, unlike Hello, World: each pulse takes 2^TIME as long.
+    sharedEffects: { TIME: { effect: 'Each pulse takes longer when time runs fast.', stable: { min: -2, max: 0.5 } } },
     create: (_seed, version) => ({
       version: Math.max(1, Math.min(2, Math.floor(version) || 1)),
       clock: 0,
@@ -67,7 +72,7 @@ function makePulse(id: string, realtime?: { hz: number }): UniverseSim<PulseStat
         state.maxFocusedDt = Math.max(state.maxFocusedDt, dt);
       }
       if (state.crashed) return { output: new Decimal(0) };
-      return { output: new Decimal(state.rate * dt * (ctx.constants.GAIN ?? 1)) };
+      return { output: new Decimal(state.rate * dt * pulseScale(ctx)) };
     },
     act(state, action, ctx) {
       state.lastSinceStep = ctx.sinceStep;
@@ -92,7 +97,7 @@ function makePulse(id: string, realtime?: { hz: number }): UniverseSim<PulseStat
     },
     status(state, ctx) {
       return {
-        outputPerSec: new Decimal(state.crashed ? 0 : state.rate * (ctx.constants.GAIN ?? 1)),
+        outputPerSec: new Decimal(state.crashed ? 0 : state.rate * pulseScale(ctx)),
         health: state.crashed ? 'crashed' : 'ok',
         detail: state.crashed ? 'crashed' : `${state.rate}/s`,
       };

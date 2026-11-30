@@ -3,14 +3,13 @@
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
 import { RECOMPILE_SECONDS } from '../../src/core/computer.ts';
-import { responseAt } from '../../src/core/constants.ts';
+import { pastEdge } from '../../src/core/constants.ts';
 import {
   COMPLEXITY_POINTS,
   CORRUPTION_SECONDS,
   complexityScale,
   rawComplexity,
   advance,
-  buildMult,
   canRefactor,
   cyclesPerSec,
   dispatch,
@@ -18,7 +17,10 @@ import {
   memoryTotal,
   newGame,
   outputMult,
+  outputRate,
+  pastStableEdge,
   refactorThreshold,
+  universeStatus,
   universeComplexity,
 } from '../../src/core/engine.ts';
 import { insightFor, REFLECT_AT } from '../../src/core/meta.ts';
@@ -147,20 +149,33 @@ describe('the build: shared constants (brief: Shared constants)', () => {
     expect(s.log.some((e) => e.text.startsWith('Recompiled'))).toBe(true);
   });
 
-  it('each universe responds differently: the build is a tradeoff', () => {
+  it('the build acts through each universe\'s own rules, so one setting is a tradeoff (D-025)', () => {
     const s = twoUniverses();
-    const fast = { ...s.shared, TIME: 1 };
-    const slow = { ...s.shared, TIME: -0.5 };
-    expect(buildMult(s, helloWorld, fast)).toBeGreaterThan(buildMult(s, helloWorld, slow));
-    expect(buildMult(s, pulse, slow)).toBeGreaterThan(buildMult(s, pulse, fast));
+    hello(s).loop = 3;
+    (s.universes[NL]!.state as PulseState).rate = 2;
+    for (const id of [HW, NL]) Object.assign(s.universes[id]!, { background: true, resident: true });
+    const rateAt = (id: string, TIME: number) => {
+      const was = s.shared;
+      s.shared = { ...was, TIME };
+      const r = outputRate(s, s.universes[id]!).toNumber();
+      s.shared = was;
+      return r;
+    };
+    // Hello, World's loop runs on its clock; Pulse's pulses take longer.
+    expect(rateAt(HW, 0)).toBeGreaterThan(0);
+    expect(rateAt(HW, 1)).toBeCloseTo(rateAt(HW, 0) * 2, 6);
+    expect(rateAt(NL, 1)).toBeCloseTo(rateAt(NL, 0) / 2, 6);
+    // No multiplier from outside: at the default build only knowledge, pipes and corruption touch output.
+    expect(outputMult(s, s.universes[HW]!)).toBe(1);
   });
 
-  it('response curves peak at the ideal and fall off a cliff', () => {
-    const spec = { ideal: 1, width: 0.5, peak: 2, floor: 0.5, cliff: { at: 1.5, side: 'above' as const, mult: 0.1 } };
-    expect(responseAt(spec, 1)).toBeCloseTo(2, 9);
-    expect(responseAt(spec, 1.4)).toBeLessThan(2);
-    expect(responseAt(spec, 1.6)).toBeLessThan(responseAt(spec, 1.4) * 0.2);
-    expect(responseAt(spec, 100)).toBeCloseTo(0.05, 6);
+  it('pushing the build past a universe\'s edge makes it unstable, by its own rules', () => {
+    const s = twoUniverses();
+    expect(pastStableEdge(s)).toEqual([]);
+    s.shared = { ...s.shared, ENTROPY: 0.9 };
+    expect(pastStableEdge(s).map((p) => p.universe)).toContain(HW);
+    expect(pastEdge(helloWorld.sharedEffects!.ENTROPY, 0.9)).toBeCloseTo(0.2, 9);
+    expect(universeStatus(s, HW)!.health).toBe('fragile');
   });
 
   it('saves and loads presets; loading one recompiles', () => {
@@ -320,7 +335,6 @@ describe('Reflection: God starts over, wiser', () => {
     expect(s.computer.compute.toNumber()).toBe(0);
     expect(godComplexity(s)).toBe(0);
     expect(s.meta.bestComplexity).toBeGreaterThanOrEqual(300);
-    expect(Object.keys(s.drift[HW] ?? {})).toContain('TIME');
   });
 
   it('meta-constants survive and change the next run', () => {

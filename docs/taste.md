@@ -51,6 +51,20 @@ What it changed:
 - **The computer is its own screen.** You go to it to optimize the build and manage programs, then go back into a game. The two don't share the screen.
 - The single-universe page (`play.html`) is the same game with no computer at all.
 
+**2026-11-30**, on the computer-look mockups again, about shared constants:
+> "Bench is closest, but still not very close. The constants having random different multipliers per universe doesn't make sense. We set the constants, each universe either benefits from it or not, maybe as a stability factor or a improvement in gameplay quality, for rhythm game, time being faster might be good, or might not."
+
+What it changed (D-025):
+- **A shared constant is physics, not a bonus.** God sets it once; each universe reads the value in its own rules, and whether that's good for it comes out of what it does there: faster time means faster notes in the rhythm game, a quicker loop in hello.c, and so on.
+- **No hidden multiplier per universe**, and no random drift of one at Reflection.
+- **Stability is part of it:** each universe says what range it stays stable in, and its own rules decide what breaks past the edge.
+
+**2026-11-30**, asked what feels off about the computer-look mockups (which showed the current screens):
+> "Visual styling, the actual content and structure of what we do in the idle game itself"
+
+What it changed:
+- **The idle layer's design isn't settled**, in look or in what the player actually does there. A design pass on what the idle layer is comes later. Until then the core systems stay flexible, and the computer's panels and their layout get no polish beyond working and passing their checks.
+
 ## From the brief (Riley, 2026-11-29)
 
 - The computer's interface is the brand: it appears in every screenshot, trailer and store page, so it needs a real identity even though its job is menus and numbers.

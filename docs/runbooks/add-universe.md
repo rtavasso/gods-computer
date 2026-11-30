@@ -1,7 +1,7 @@
 # Add a universe
 
 1. Get Riley's yes on the concept (the brief: new universe concepts are his to approve).
-2. Write `docs/universes/<id>.md`: core play, constants with numbers and stable ranges, pushback type, response curves to shared constants, versions, connections.
+2. Write `docs/universes/<id>.md`: core play, constants with numbers and stable ranges, pushback type, what each shared constant it reads does to its rules and where it stops being stable (D-025), versions, connections.
 3. `src/universes/<id>/sim.ts` implementing `UniverseSim` (`src/core/universe.ts`). Pure: no DOM, clock or Math.random; use `ctx.rng`. Register it in `src/core/registry.ts` and give it a write cost in `src/core/computer.ts`.
 4. Unit tests for its rules, then add it to the property-test action generator (`tests/property/arbitraries.ts`) so the invariants cover it.
 5. Simulated players for it in `scripts/balance.ts`, targets in `balance/targets.json`.

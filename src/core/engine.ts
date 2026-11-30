@@ -14,7 +14,7 @@
 import { Decimal, clampNonNegative } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
 import { COMPUTER_UPGRADES, RECOMPILE_SECONDS, compileMult, cpuRate, memoryFrom, type ComputerUpgradeDef } from './computer.ts';
-import { clampShared, isStable, responseAt } from './constants.ts';
+import { clampShared, isStable, pastEdge, type SharedEffect } from './constants.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, insightFor, refactorMult, thinkingMult } from './meta.ts';
 import { UNIVERSES, universeById } from './registry.ts';
 import { createRng, deriveSeed, nextFloat, nextU32 } from './rng.ts';
@@ -81,7 +81,6 @@ export function newGame(seed = 1): GameState {
     shared: defaultShared(),
     recompile: 0,
     presets: Array.from({ length: PRESET_SLOTS }, () => null),
-    drift: {},
     pipes: [],
     proficiencies: [],
     focus: null,
@@ -165,14 +164,26 @@ export function pipesEnabled(state: GameState): boolean {
   return upgradeLevel(state, 'shell') > 0;
 }
 
-/** How well a universe suits a build (default: the current one), as an output multiplier. */
-export function buildMult(state: GameState, sim: UniverseSim, shared: Record<string, number> = state.shared): number {
-  let m = 1;
-  for (const [id, spec] of Object.entries(sim.sharedResponses)) {
-    if (!sharedUnlocked(state, id)) continue;
-    m *= responseAt(spec, shared[id] ?? 0, { shift: state.drift[sim.id]?.[id] ?? 0 });
+/** The shared constants a universe reads, with what each does there (D-025). */
+export function sharedEffectsOf(sim: UniverseSim): Readonly<Record<string, SharedEffect>> {
+  return sim.sharedEffects ?? {};
+}
+
+/**
+ * Universes the build (default: the current one) pushes past their stable
+ * range, with how far, for god.conf and the profiler. What breaks is up to
+ * each universe's own rules.
+ */
+export function pastStableEdge(state: GameState, shared: Record<string, number> = state.shared): { universe: string; constant: string; by: number }[] {
+  const out: { universe: string; constant: string; by: number }[] = [];
+  for (const sim of UNIVERSES) {
+    if (!state.universes[sim.id]?.unlocked) continue;
+    for (const [id, effect] of Object.entries(sharedEffectsOf(sim))) {
+      const by = pastEdge(effect, shared[id] ?? 0);
+      if (by > 0) out.push({ universe: sim.id, constant: id, by });
+    }
   }
-  return m;
+  return out;
 }
 
 export function log(state: GameState, text: string, kind: LogKind = 'system'): void {
@@ -196,13 +207,12 @@ export function isRunning(state: GameState, slot: UniverseSlot): boolean {
   return slot.unlocked && (focusedId(state) === slot.id || (slot.background && slot.resident));
 }
 
-/** Real seconds per step right now: finer while a realtime universe is open and watched. */
 /** Fast games (fine steps, or a focus hook) pause when the window loses focus. */
 export function pausesOnBlur(sim: Pick<UniverseSim, 'realtime' | 'onFocusChange'>): boolean {
   return !!(sim.realtime || sim.onFocusChange);
 }
 
-/** The step the computer should take now: the open universe's own, or 0.1 s. */
+/** Real seconds per step right now: the open universe's own (finer for a realtime one, while watched), or 0.1 s. */
 export function stepSize(state: GameState): number {
   const id = focusedId(state);
   const sim = id ? universeById(id) : undefined;
@@ -253,14 +263,15 @@ export function pipeBuff(state: GameState, slot: UniverseSlot, depth = 0): numbe
 }
 
 /**
- * Output multiplier for a universe from everything outside it: the build,
- * knowledge, stdin piped in and corruption. `depth` guards against loops in a
+ * Output multiplier for a universe from everything outside it: knowledge,
+ * stdin piped in and corruption. Not the build: shared constants act through
+ * each universe's own rules (D-025). `depth` guards against loops in a
  * hostile save (valid pipes never loop).
  */
 export function outputMult(state: GameState, slot: UniverseSlot, depth = 0): number {
   const sim = universeById(slot.id);
   if (!sim) return 0;
-  let m = buildMult(state, sim) * KNOWLEDGE_MULT ** knowledge(state, slot);
+  let m = KNOWLEDGE_MULT ** knowledge(state, slot);
   if (slot.corrupted > 0) m *= CORRUPTION_MULT;
   return m * pipeBuff(state, slot, depth);
 }
@@ -748,10 +759,7 @@ function apply(state: GameState, action: Action): ActResult {
   }
 }
 
-/**
- * Reflection: reset the run, pay insight for the complexity reached, and move
- * every universe's ideal build a little (brief: Reflection moves the ideals).
- */
+/** Reflection: reset the run and pay insight for the complexity reached. */
 function reflect(state: GameState): void {
   const complexity = godComplexity(state);
   const gained = insightFor(complexity);
@@ -767,17 +775,6 @@ function reflect(state: GameState): void {
   state.recompile = 0;
   state.pipes = [];
   state.focus = null;
-  const rng = createRng(deriveSeed(state.seed, `drift#${n}`));
-  state.drift = {};
-  for (const sim of UNIVERSES) {
-    const d: Record<string, number> = {};
-    for (const [id, spec] of Object.entries(sim.sharedResponses)) {
-      const def = SHARED_CONSTANTS.find((s) => s.id === id);
-      const shift = (nextFloat(rng) * 2 - 1) * spec.width * 0.75;
-      d[id] = def ? Number((Math.round(shift / def.step) * def.step).toFixed(6)) : shift;
-    }
-    state.drift[sim.id] = d;
-  }
   log(state, `Reflection ${n}: God looked at everything he had made (complexity ${Math.floor(complexity)}) and began again. +${gained} insight.`, 'system');
 }
 

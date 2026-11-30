@@ -147,6 +147,19 @@
     -webkit-line-clamp: 1;
     line-clamp: 1;
   }
+  /* Phones: too narrow for the plate, wheels and menu in one row. */
+  :global(.gc.phone) .strip {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'plate menu' 'readouts readouts' 'vfd vfd';
+  }
+  :global(.gc.phone) .plate {
+    justify-self: start;
+  }
+  :global(.gc.phone) .readouts {
+    grid-auto-flow: column;
+    justify-content: space-between;
+    justify-self: stretch;
+  }
   :global(.gc.phone) .vfd {
     min-height: 44px;
     align-content: center;

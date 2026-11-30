@@ -76,7 +76,7 @@
     display: grid;
     align-content: start;
     gap: calc(var(--u) * 4px);
-    min-width: calc(var(--u) * 128px);
+    min-width: 0;
   }
   .cost {
     display: flex;
@@ -91,13 +91,37 @@
   .short {
     color: #9e2a24;
   }
+  /* The big button with its label, and Esc and Undo tucked under the label. */
   .go {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: calc(var(--u) * 6px);
+    flex-direction: column;
+    align-items: flex-start;
     margin-top: auto;
     padding-top: calc(var(--u) * 4px);
+  }
+  .go .big {
+    align-items: flex-start;
+  }
+  .go .big .head {
+    padding-top: calc(var(--u) * 5px);
+  }
+  .go .keys {
+    margin: calc(var(--u) * -17px) 0 0 calc(var(--u) * 40px);
+  }
+  :global(.gc.phone) .go {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--u) * 6px);
+  }
+  :global(.gc.phone) .go .big {
+    align-items: center;
+  }
+  :global(.gc.phone) .go .big .head {
+    padding-top: 0;
+  }
+  :global(.gc.phone) .go .keys {
+    margin: 0;
   }
   .big {
     appearance: none;

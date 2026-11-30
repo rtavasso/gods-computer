@@ -228,6 +228,13 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  :global(.gc.phone) .faders {
+    padding: calc(var(--u) * 4px) calc(var(--u) * 4px) calc(var(--u) * 3px);
+  }
+  :global(.gc.phone) .cols {
+    justify-content: space-between;
+    gap: calc(var(--u) * 2px);
+  }
   :global(.gc.phone) .hit {
     min-width: 44px;
     left: calc(var(--u) * 26px - 22px);

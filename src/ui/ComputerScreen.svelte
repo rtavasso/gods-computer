@@ -49,7 +49,7 @@
   /** CSS pixels per art pixel: whole device pixels where that is close, so the art stays crisp. */
   const u = $derived.by(() => {
     const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-    const raw = layout === 'desktop' ? (width >= 1800 ? 2.5 : width >= 1400 ? 2 : 1.5) : layout === 'tablet' ? 1.5 : Math.min(2, Math.max(1.25, width / 260));
+    const raw = layout === 'desktop' ? (width >= 1800 ? 2.5 : width >= 1400 ? 2 : 1.5) : layout === 'tablet' ? 1.5 : Math.min(2, Math.max(1.2, width / 290));
     const snapped = Math.floor(raw * dpr) / dpr;
     return snapped >= raw * 0.9 ? snapped : raw;
   });
@@ -201,7 +201,8 @@
   }
   .lower {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* A fixed width, so the panel doesn't shift as its status text changes. */
+    grid-template-columns: minmax(0, 1fr) calc(var(--u) * 150px);
     gap: calc(var(--u) * 6px);
   }
 
@@ -261,11 +262,11 @@
   /* Phone: one column, with the computer and its unlocks as two tabs. */
   .room.phone {
     grid-template-rows: minmax(0, 1fr) auto;
-    padding: calc(var(--u) * 5px) calc(var(--u) * 5px) 0;
+    padding: calc(var(--u) * 3px) calc(var(--u) * 3px) 0;
     gap: 0;
   }
   .room.phone .console {
-    padding: calc(var(--u) * 6px);
+    padding: calc(var(--u) * 4px);
   }
   .bottom {
     position: sticky;

@@ -1,376 +1,710 @@
-// Number Line: a rhythm game on a one-dimensional universe. STAND-IN (D-017):
-// small enough to build the wrapper against, not one of Riley's chosen games.
+// Number Line (line.c): God's first universe with a clock in it. A one-lane
+// rhythm game: notes are numbers counting down a number line to zero, and
+// the player hits each one as it lands. The universe composes every song
+// itself (song.sim.ts), cuts charts from the music (chart.sim.ts), and
+// judges each press to the millisecond (play.sim.ts).
 //
-// Core play: notes travel along a line toward the hit point; press on the
-// beat. Hits pay beats (the universe's currency) and output to the computer,
-// more with a longer combo and more for a perfect. A miss breaks the combo.
+// Open, it runs at 100 Hz and judges every press at its own time (the view
+// sends the song time it measured; otherwise the step plus ctx.sinceStep).
+// In the background it plays its setlist to itself: notes per second of the
+// best band cleared × the average accuracy there × 0.25. Past TEMPO's stable
+// range instability fills, and a run crashes at the exact moment it's full.
 //
-// Unattended (in the background, or offline) nobody presses anything: a drum
-// machine plays instead, at an accuracy bought with beats. That's the idle
-// rate model (D-015): simpler, and linear in time.
-//
-// TIME (shared) is a rule here, not only a multiplier: the universe's clock
-// runs at 2^TIME, so notes come faster and the window feels tighter.
-//
-// Versions: v1 one lane; v2 "polyrhythm" adds a lane at three against two;
-// v3 "loop" adds a third lane, and a miss halves the combo instead of ending it.
-import { Decimal, fromSaved, toSaved } from '../../core/bignum.ts';
+// Rules as numbers, and where they differ from the spec: docs/universes/number-line.md.
+import { Decimal } from '../../core/bignum.ts';
 import { geometricCost, type LocalConstantDef } from '../../core/constants.ts';
-import { hashFloat } from '../../core/rng.ts';
-import type { ActResult, Json, UniverseContext, UniverseSim, UniverseStatus } from '../../core/universe.ts';
+import { deriveSeed, pick } from '../../core/rng.ts';
+import type { Json, UniverseContext, UniverseSim } from '../../core/universe.ts';
+import { timingBot } from './bot.sim.ts';
+import { CLEARS_TO_OPEN, TRACK_COUNT, TRACKS_PER_BAND, bandOf, chartFor, notesPerSecond, starsUnder, titles } from './setlist.sim.ts';
+import {
+  advanceRun,
+  gradeAtLeast,
+  instabilityRate,
+  pauseRun,
+  press,
+  release,
+  resultOf,
+  resumeRun,
+  startRun,
+  windows,
+  NEVER,
+  HIST_BINS,
+  type Grade,
+  type Result,
+  type Rules,
+  type Run,
+} from './play.sim.ts';
 
-/** Lane periods in beats, by version. */
-export const LANES: readonly (readonly number[])[] = [[1], [1, 2 / 3], [1, 2 / 3, 1 / 2]];
-/** Share of beat slots that hold a note, per lane. */
-export const DENSITY = [0.7, 0.45, 0.35];
-/** A hit within this share of the window is perfect. */
-export const PERFECT_SHARE = 0.35;
-/** Slots scanned ahead for the next note. */
-const SCAN = 64;
+export const ID = 'number-line';
+/** Real steps per second while open. */
+export const HZ = 100;
+/** Background output: this share of what playing the best band would give, before the multiplier. */
+export const IDLE_SHARE = 0.25;
+/** Instability drains this fast (per real second) once TEMPO is back in its stable range. */
+const INSTABILITY_DRAIN = 1 / 40;
+/** How far a stamped press may sit from the song's own clock, in real seconds. */
+export const STAMP_SLACK = 0.25;
+/** Audio offset range, ms. */
+export const OFFSET_LIMIT = 300;
+/** Most key ids an input can use (keyboard keys and touch points). */
+export const KEY_LIMIT = 64;
+/** Calibration: taps asked for, taps needed to set the offset, and the most kept. */
+export const CAL_TAPS = 16;
+export const CAL_MIN_TAPS = 8;
+const CAL_KEEP = 32;
+/** Calibration taps further than this from a beat are ignored, ms. */
+export const CAL_LIMIT = 400;
 
-export interface LaneState {
-  /** Index of the next slot to judge. */
-  cursor: number;
-}
-
-export interface NoteState {
-  version: number;
-  seed: number;
-  /** Universe seconds (runs at 2^TIME). */
-  clock: number;
-  lanes: LaneState[];
-  combo: number;
+export interface TrackRecord {
+  attempts: number;
+  clears: number;
+  bestScore: number;
+  /** 0..1 */
+  bestAcc: number;
+  bestGrade: Grade | null;
   bestCombo: number;
-  hits: number;
-  perfects: number;
-  misses: number;
-  /** Spendable in-universe currency. */
-  beats: Decimal;
-  totalBeats: Decimal;
-  metronome: number;
-  headphones: number;
-  /** Last judgement, for the view. */
-  last: { kind: 'perfect' | 'good' | 'miss'; lane: number; at: number } | null;
+  /** Best rating of a clear at grade A or better, under the rules it was played at. 0 if none. */
+  starsA: number;
 }
 
-export type NoteAction =
-  | { type: 'hit'; lane: number; t: number }
-  | { type: 'buy'; upgrade: NoteUpgradeId };
+export interface NLState {
+  /** Setlist seed: a Refactor reseeds and the universe composes a new setlist. */
+  seed: number;
+  version: number;
+  run: Run | null;
+  /** The last run's results, shown until the player retries, picks again or closes. */
+  result: Result | null;
+  records: TrackRecord[];
+  /** Runs started, ever (seeds each run's jitter and the bots' error). */
+  runs: number;
+  /** Audio offset from calibration, real ms: presses are judged this much earlier. */
+  offsetMs: number;
+  crashed: boolean;
+  crashes: number;
+  /** Background instability, 0..1. */
+  instability: number;
+  /** Real seconds spent playing. */
+  played: number;
+  /** Last track picked, for the select screen's cursor. */
+  lastTrack: number;
+  /** Calibration under way: each tap's distance from its beat, real ms (+ late). */
+  calib: number[] | null;
+}
 
-export type NoteUpgradeId = 'metronome' | 'headphones';
+export type NLAction =
+  /** `practice`: no-fail, and the result doesn't count. */
+  | { type: 'start'; track: number; practice?: boolean }
+  /** `t`: song seconds the view measured; without it, the step plus ctx.sinceStep. */
+  | { type: 'press'; key: number; t?: number }
+  | { type: 'release'; key: number; t?: number }
+  | { type: 'pause' }
+  | { type: 'resume' }
+  | { type: 'quit' }
+  | { type: 'retry' }
+  | { type: 'close' }
+  | { type: 'restart' }
+  | { type: 'offset'; ms: number }
+  /** Calibration: start, record one tap (ms from its beat), finish (sets the offset), cancel. */
+  | { type: 'calibrate' }
+  | { type: 'calTap'; ms: number }
+  | { type: 'calDone' }
+  | { type: 'calCancel' };
 
-export const UPGRADES: Record<NoteUpgradeId, { id: NoteUpgradeId; name: string; description: string; cost: (l: number) => Decimal; maxLevel: number }> = {
-  metronome: {
-    id: 'metronome',
-    name: 'Drum machine',
-    description: 'Plays when nobody is watching: +accuracy in the background',
-    cost: geometricCost(20, 2.2),
-    maxLevel: 12,
-  },
-  headphones: {
-    id: 'headphones',
-    name: 'Better headphones',
-    description: '+12 ms timing window',
-    cost: geometricCost(15, 2.6),
-    maxLevel: 6,
-  },
-};
+export const WINDOW_LEVELS = [25, 30, 36, 44, 54, 66, 80, 100, 120] as const;
+export const TEMPO_LEVELS = [1, 1.125, 1.25, 1.375, 1.5, 1.625, 1.75, 1.875, 2] as const;
+export const APPROACH_LEVELS = [1.2, 1.4, 1.6, 1.8, 2] as const;
+export const COMBO_LEVELS = [2, 3, 4, 6, 8, 12, 16] as const;
+
+function level(levels: readonly number[], l: number): number {
+  return levels[Math.max(0, Math.min(levels.length - 1, Math.floor(l) || 0))]!;
+}
 
 export const CONSTANTS: readonly LocalConstantDef[] = [
   {
-    id: 'BPM',
-    name: 'BPM',
-    description: 'Beats per minute. More notes, more output, and harder to hit. Stable up to 160.',
-    value: (level) => 90 + 10 * level,
-    cost: geometricCost(300, 3),
-    maxLevel: 12,
-    stable: { min: 60, max: 160 },
-  },
-  {
-    id: 'WINDOW',
-    name: 'WINDOW',
-    description: 'Timing window in milliseconds either side of the beat. Wider is easier.',
-    value: (level) => 90 + 15 * level,
-    cost: geometricCost(500, 3.5),
-    maxLevel: 8,
+    id: 'TIMING_WINDOW',
+    name: 'TIMING_WINDOW',
+    description: 'The Perfect window either side of the beat, in ms (Great is twice it, Good 3.4×). Wider is easier, and every rating drops.',
+    value: (l) => level(WINDOW_LEVELS, l),
+    cost: geometricCost(400, 3),
+    maxLevel: WINDOW_LEVELS.length - 1,
     display: (v) => `${v}  /* ms */`,
   },
   {
-    id: 'NOTE_VALUE',
-    name: 'NOTE_VALUE',
-    description: 'Output for every note hit.',
-    value: (level) => 2 ** level,
-    cost: geometricCost(2000, 10),
-    maxLevel: 30,
+    id: 'TEMPO',
+    name: 'TEMPO',
+    description: 'Every song faster: more notes a second, higher ratings. Stable to ×1.5; past it notes drift off the beat and the scheduler crashes.',
+    value: (l) => level(TEMPO_LEVELS, l),
+    cost: geometricCost(600, 3.2),
+    maxLevel: TEMPO_LEVELS.length - 1,
+    stable: { min: 1, max: 1.5 },
+    display: (v) => `×${v}`,
+  },
+  {
+    id: 'APPROACH',
+    name: 'APPROACH',
+    description: 'Seconds a note is in view before it lands. Longer is easier to read, and every rating drops.',
+    value: (l) => level(APPROACH_LEVELS, l),
+    cost: geometricCost(300, 3),
+    maxLevel: APPROACH_LEVELS.length - 1,
+    display: (v) => `${v}  /* s */`,
+  },
+  {
+    id: 'COMBO_CAP',
+    name: 'COMBO_CAP',
+    description: 'The highest score multiplier a combo reaches (one step per 10 hits). A miss at a high multiplier costs more health: 40% at ×16.',
+    value: (l) => level(COMBO_LEVELS, l),
+    cost: geometricCost(1500, 4),
+    maxLevel: COMBO_LEVELS.length - 1,
+    display: (v) => `×${v}`,
   },
 ];
 
-function lanesFor(version: number): readonly number[] {
-  return LANES[Math.min(LANES.length, Math.max(1, version)) - 1]!;
-}
-/** What the rate helpers read: the view passes the same values it shows. */
-type Rules = Pick<UniverseContext, 'constants' | 'shared'>;
+// ------------------------------------------------------------------ rules and records
 
-/** Universe seconds per real second. */
-export function clockSpeed(ctx: Rules): number {
-  return 2 ** (ctx.shared.TIME ?? 0);
-}
-/** Universe seconds per beat. */
-export function beatLength(ctx: Rules): number {
-  return 60 / (ctx.constants.BPM ?? 90);
-}
-/** Timing window either side of a note, in universe seconds. */
-export function windowSeconds(state: NoteState, ctx: Rules): number {
-  return ((ctx.constants.WINDOW ?? 90) + 12 * state.headphones) / 1000;
-}
-export function lanePeriods(version: number): readonly number[] {
-  return lanesFor(version);
-}
-function noteValue(ctx: Rules): number {
-  return ctx.constants.NOTE_VALUE ?? 1;
-}
-export function hasNote(state: NoteState, lane: number, slot: number): boolean {
-  return slot >= 1 && hashFloat(state.seed, lane, slot) < (DENSITY[lane] ?? 0.4);
-}
-export function noteTime(lane: number, slot: number, version: number, ctx: Rules): number {
-  return slot * lanesFor(version)[lane]! * beatLength(ctx);
-}
-/** Background accuracy from the drum machine. */
-export function autoAccuracy(state: NoteState): number {
-  return 1 - 0.8 ** state.metronome;
-}
-/** Notes per real second across every lane. */
-export function notesPerSec(state: NoteState, ctx: Rules): number {
-  const beat = beatLength(ctx);
-  return lanesFor(state.version).reduce((sum, period, lane) => sum + (DENSITY[lane] ?? 0.4) / (period * beat), 0) * clockSpeed(ctx);
-}
-/** Payout multiplier for a hit at this combo. */
-export function comboMult(combo: number): number {
-  return 1 + Math.min(combo, 100) / 20;
+function finite(v: number | undefined, d: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : d;
 }
 
-/**
- * The slot at universe time `t`. The nudge keeps a clock that lands on a slot
- * exactly (one big step) and one a hair short of it (many small steps) on the
- * same slot, so offline catch-up matches play.
- */
-function slotAt(t: number, spacing: number): number {
-  return Math.floor(t / spacing + 1e-7);
+/** The rules a song starts under, from the constants and the build. */
+export function rulesFrom(ctx: Pick<UniverseContext, 'constants' | 'shared'>): Rules {
+  const c = ctx.constants;
+  const tempo = finite(c.TEMPO, 1);
+  const time = finite(ctx.shared.TIME, 0);
+  return {
+    rate: Math.max(0.25, Math.min(8, tempo * 2 ** time)),
+    tempo,
+    ...windows(finite(c.TIMING_WINDOW, 25)),
+    approach: finite(c.APPROACH, 1.2),
+    comboCap: Math.max(1, finite(c.COMBO_CAP, 2)),
+    gravity: Math.max(0, Math.min(2, finite(ctx.shared.GRAVITY, 1))),
+    entropy: Math.max(0, Math.min(1, finite(ctx.shared.ENTROPY, 0.3))),
+  };
 }
 
-/** Judge every note on a lane whose window has closed by `t`: each is a miss. */
-function sweep(state: NoteState, lane: number, t: number, ctx: Rules): void {
-  const ls = state.lanes[lane]!;
-  const period = lanesFor(state.version)[lane]! * beatLength(ctx);
-  const win = windowSeconds(state, ctx);
-  // Last slot whose window has closed.
-  const closed = slotAt(t - win, period);
-  if (closed < ls.cursor) return;
-  if (closed - ls.cursor > SCAN) {
-    // Long gap (nobody was pressing): count it as one broken combo.
-    miss(state, lane, t);
-    ls.cursor = closed + 1;
-    return;
+function freshRecord(): TrackRecord {
+  return { attempts: 0, clears: 0, bestScore: 0, bestAcc: 0, bestGrade: null, bestCombo: 0, starsA: 0 };
+}
+
+/** Tracks cleared in a band. */
+export function clearedIn(state: NLState, band: number): number {
+  let n = 0;
+  for (let i = band * TRACKS_PER_BAND; i < (band + 1) * TRACKS_PER_BAND; i++) if ((state.records[i]?.clears ?? 0) > 0) n++;
+  return n;
+}
+
+/** Band 0 is open from the start; each band after opens at two clears in the one before. */
+export function bandOpen(state: NLState, band: number): boolean {
+  return band <= 0 || clearedIn(state, band - 1) >= CLEARS_TO_OPEN;
+}
+
+export function trackOpen(state: NLState, index: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < TRACK_COUNT && bandOpen(state, bandOf(index));
+}
+
+/** The highest band with a clear, or -1. */
+export function bestBand(state: NLState): number {
+  let b = -1;
+  state.records.forEach((r, i) => {
+    if (r.clears > 0) b = Math.max(b, bandOf(i));
+  });
+  return b;
+}
+
+/** Background beats per second: the best band's notes a second × the average best accuracy there × 0.25. */
+export function idleRate(state: NLState, rules: Pick<Rules, 'rate' | 'entropy'>): number {
+  const band = bestBand(state);
+  if (band < 0) return 0;
+  let nps = 0;
+  let acc = 0;
+  let n = 0;
+  for (let i = band * TRACKS_PER_BAND; i < (band + 1) * TRACKS_PER_BAND; i++) {
+    const r = state.records[i]!;
+    if (r.clears === 0) continue;
+    nps += notesPerSecond(state.seed, i, rules);
+    acc += r.bestAcc;
+    n++;
   }
-  for (let slot = ls.cursor; slot <= closed; slot++) if (hasNote(state, lane, slot)) miss(state, lane, t);
-  ls.cursor = closed + 1;
+  return n > 0 ? (nps / n) * (acc / n) * IDLE_SHARE : 0;
 }
 
-function miss(state: NoteState, lane: number, at: number): void {
-  state.misses += 1;
-  state.combo = state.version >= 3 ? Math.floor(state.combo / 2) : 0;
-  state.last = { kind: 'miss', lane, at };
+/** The rating the hardest A-or-better clear holds under the rules in play now (never more than it was cleared at). */
+export function complexityOf(state: NLState, rules: Rules): number {
+  let best = 0;
+  state.records.forEach((r, i) => {
+    if (r.starsA <= 0) return;
+    best = Math.max(best, Math.min(r.starsA, starsUnder(state.seed, i, rules)));
+  });
+  return best;
 }
 
-export const numberLine: UniverseSim<NoteState, NoteAction> = {
-  id: 'number-line',
+// ------------------------------------------------------------------ the fiction
+
+const LINES: Record<string, readonly string[]> = {
+  TIMING_WINDOW: [
+    'Ticket #{n} from line.c: "the beat feels loose. Everyone is on time now, which means nobody is."',
+    'An inhabitant of line.c reports that 0 is now a neighbourhood, not a point.',
+    'Patch note, line.c: "TIMING_WINDOW changed. Ratings recomputed. Some of us are less impressive than we were."',
+  ],
+  TEMPO: [
+    'line.c: the metronome has been asked to hurry. It filed a complaint, in 7/8.',
+    'Patch note, line.c: "TEMPO changed. Every song plays at the new speed. Please hold on to something."',
+    'An inhabitant of line.c counts down 3, 2, 1 and arrives early.',
+  ],
+  APPROACH: [
+    'line.c: the numbers can see further down the line. They seem calmer about it.',
+    'Patch note, line.c: "APPROACH changed. Notes set out from a different distance. Ratings recomputed."',
+  ],
+  COMBO_CAP: [
+    'line.c: the score has discovered multiplication. Health has discovered fear.',
+    'Patch note, line.c: "COMBO_CAP changed. Streaks pay more. Falling off one hurts more."',
+  ],
+};
+
+const CRASH_LINES: readonly string[] = [
+  'segfault in line.c: the scheduler starved past ×1.5 and the beat fell through.',
+  'line.c crashed: notes arrived before they were sent. Restart needed.',
+  'Bug filed by an inhabitant of line.c: "the clock ran out of clock."',
+];
+
+// ------------------------------------------------------------------ actions
+
+function crash(state: NLState, ctx: UniverseContext): void {
+  state.crashed = true;
+  state.crashes++;
+  state.instability = 1;
+  ctx.log(pick(ctx.rng, CRASH_LINES), 'bug');
+}
+
+function finishRun(state: NLState, ctx: UniverseContext): void {
+  const run = state.run;
+  if (!run || !run.end) return;
+  const chart = chartFor(state.seed, run.track, run.rules.entropy);
+  const result = resultOf(run, chart, starsUnder(state.seed, run.track, run.rules));
+  const rec = state.records[run.track]!;
+  if (run.end === 'cleared' && !run.practice) {
+    rec.clears++;
+    if (result.score > rec.bestScore) {
+      rec.bestScore = result.score;
+      result.best = true;
+    }
+    rec.bestAcc = Math.max(rec.bestAcc, result.accuracy);
+    rec.bestCombo = Math.max(rec.bestCombo, result.maxCombo);
+    if (result.grade && (!rec.bestGrade || gradeAtLeast(result.grade, rec.bestGrade))) rec.bestGrade = result.grade;
+    if (gradeAtLeast(result.grade, 'A')) rec.starsA = Math.max(rec.starsA, result.stars);
+  }
+  if (run.end === 'crashed') crash(state, ctx);
+  state.played += run.played;
+  state.result = result;
+  state.run = null;
+}
+
+/** Song time of a press: the view's stamp (kept near the song's clock), or the step plus sinceStep; less the audio offset. */
+export function pressTime(run: Pick<Run, 't' | 'rules'>, offsetMs: number, t: number | undefined, sinceStep: number): number {
+  const r = run.rules.rate;
+  const at = t === undefined ? run.t + Math.max(0, sinceStep) * r : Math.max(run.t - STAMP_SLACK * r, Math.min(run.t + STAMP_SLACK * r, t));
+  return at - (offsetMs / 1000) * r;
+}
+
+function clampOffset(ms: number): number {
+  return Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, Math.round(ms * 10) / 10));
+}
+
+/** The offset calibration sets: the median tap (robust to a stray tap or two). */
+export function calibratedOffset(taps: readonly number[]): number {
+  if (taps.length === 0) return 0;
+  const s = [...taps].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
+function begin(state: NLState, track: number, ctx: UniverseContext, practice = false): void {
+  state.run = startRun(track, rulesFrom(ctx), deriveSeed(state.seed, `run:${state.runs}`), practice);
+  state.runs++;
+  if (!practice) state.records[track]!.attempts++;
+  state.result = null;
+  state.calib = null;
+  state.lastTrack = track;
+  if (!ctx.focused) pauseRun(state.run);
+}
+
+// ------------------------------------------------------------------ save and load
+
+function num(v: unknown, d = 0): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : d;
+}
+function int(v: unknown, d = 0, lo = -Infinity, hi = Infinity): number {
+  return Math.max(lo, Math.min(hi, Math.floor(num(v, d))));
+}
+function obj(v: unknown): Record<string, unknown> | null {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+const GRADES: readonly Grade[] = ['S', 'A', 'B', 'C', 'D'];
+function grade(v: unknown): Grade | null {
+  return typeof v === 'string' && (GRADES as readonly string[]).includes(v) ? (v as Grade) : null;
+}
+function endOf(v: unknown): Run['end'] {
+  return v === 'cleared' || v === 'failed' || v === 'crashed' ? v : null;
+}
+
+function loadRecord(v: unknown): TrackRecord {
+  const r = obj(v);
+  if (!r) return freshRecord();
+  return {
+    attempts: int(r.attempts, 0, 0),
+    clears: int(r.clears, 0, 0),
+    bestScore: Math.max(0, num(r.bestScore)),
+    bestAcc: Math.max(0, Math.min(1, num(r.bestAcc))),
+    bestGrade: grade(r.bestGrade),
+    bestCombo: int(r.bestCombo, 0, 0),
+    starsA: Math.max(0, Math.min(12, num(r.starsA))),
+  };
+}
+
+function loadRules(v: unknown): Rules | null {
+  const r = obj(v);
+  if (!r) return null;
+  const perfect = num(r.perfect, NaN);
+  const rate = num(r.rate, NaN);
+  if (!(perfect > 0) || !(rate > 0)) return null;
+  return {
+    rate: Math.max(0.25, Math.min(8, rate)),
+    tempo: Math.max(1, Math.min(4, num(r.tempo, 1))),
+    ...windows(Math.min(500, perfect)),
+    approach: Math.max(0.2, Math.min(5, num(r.approach, 1.2))),
+    comboCap: Math.max(1, Math.min(64, num(r.comboCap, 2))),
+    gravity: Math.max(0, Math.min(2, num(r.gravity, 1))),
+    entropy: Math.max(0, Math.min(1, num(r.entropy, 0.3))),
+  };
+}
+
+function loadRun(v: unknown, seed: number): Run | null {
+  const r = obj(v);
+  if (!r) return null;
+  const rules = loadRules(r.rules);
+  const track = int(r.track, -1);
+  if (!rules || track < 0 || track >= TRACK_COUNT) return null;
+  const notes = chartFor(seed, track, rules.entropy).notes;
+  const run = startRun(track, rules, int(r.jitterSeed, 0, 0, 2 ** 32 - 1), r.practice === true);
+  const counts = Array.isArray(r.counts) ? r.counts : [];
+  const hold = obj(r.hold);
+  const holdNote = hold ? int(hold.note, -1) : -1;
+  const last = obj(r.last);
+  Object.assign(run, {
+    t: num(r.t),
+    played: Math.max(0, num(r.played)),
+    cursor: int(r.cursor, 0, 0, notes.length),
+    hold: hold && holdNote >= 0 && holdNote < notes.length && notes[holdNote]!.hold ? { note: holdNote, key: int(hold.key, 0, 0, KEY_LIMIT - 1) } : null,
+    keys: Array.isArray(r.keys) ? [...new Set(r.keys.map((k) => int(k, 0, 0, KEY_LIMIT - 1)))] : [],
+    health: Math.max(0, Math.min(1, num(r.health, 1))),
+    combo: int(r.combo, 0, 0),
+    maxCombo: int(r.maxCombo, 0, 0),
+    score: Math.max(0, num(r.score)),
+    output: Math.max(0, num(r.output)),
+    counts: [0, 1, 2, 3].map((i) => int(counts[i], 0, 0)) as Run['counts'],
+    tails: int(r.tails, 0, 0),
+    broken: int(r.broken, 0, 0),
+    weight: Math.max(0, num(r.weight)),
+    judged: int(r.judged, 0, 0),
+    errs: Array.isArray(r.errs) ? r.errs.map((e) => num(e)) : [],
+    strays: int(r.strays, 0, 0),
+    last: last ? { kind: int(last.kind, 0, 0, 6), t: num(last.t), err: num(last.err) } : null,
+    lastPress: num(r.lastPress, NEVER),
+    paused: r.paused === true,
+    countdown: Math.max(0, Math.min(10, num(r.countdown))),
+    instability: Math.max(0, Math.min(1, num(r.instability))),
+    end: endOf(r.end),
+  });
+  return run;
+}
+
+function loadResult(v: unknown): Result | null {
+  const r = obj(v);
+  if (!r) return null;
+  const track = int(r.track, -1);
+  if (track < 0 || track >= TRACK_COUNT) return null;
+  const end = endOf(r.end) ?? 'failed';
+  const counts = Array.isArray(r.counts) ? r.counts : [];
+  const hist = Array.isArray(r.hist) ? r.hist : [];
+  return {
+    track,
+    end,
+    grade: end === 'cleared' ? grade(r.grade) : null,
+    accuracy: Math.max(0, Math.min(1, num(r.accuracy))),
+    score: Math.max(0, num(r.score)),
+    maxCombo: int(r.maxCombo, 0, 0),
+    counts: [0, 1, 2, 3].map((i) => int(counts[i], 0, 0)) as Result['counts'],
+    tails: int(r.tails, 0, 0),
+    broken: int(r.broken, 0, 0),
+    meanErr: num(r.meanErr),
+    hist: Array.from({ length: HIST_BINS }, (_, i) => int(hist[i], 0, 0)),
+    progress: Math.max(0, Math.min(1, num(r.progress))),
+    stars: Math.max(0, num(r.stars)),
+    output: Math.max(0, num(r.output)),
+    best: r.best === true,
+    practice: r.practice === true,
+  };
+}
+
+// ------------------------------------------------------------------ the universe
+
+/** The spec's four timing bots: σ 10, 20, 40 and 70 ms. */
+export const BOTS = [10, 20, 40, 70].map((sigma) => timingBot({ sigma }, trackOpen));
+
+export const numberLine: UniverseSim<NLState, NLAction> = {
+  id: ID,
   name: 'Number Line',
   file: 'line.c',
-  tagline: 'A one-dimensional universe with a beat.',
-  draft: true,
+  tagline: 'A one-dimensional universe with a heartbeat.',
   tier: 1,
   unlock: { cycles: 3000, complexity: 10 },
   backgroundCost: 60000,
   memory: 1,
   outputUnit: 'beats',
   cyclesPerOutput: 6,
-  versions: [
-    { version: 1, name: 'one lane', summary: 'Notes on a single line.', refactorAt: 20, cap: 24 },
-    { version: 2, name: 'polyrhythm', summary: 'A second lane, three against two.', refactorAt: 34, cap: 40 },
-    { version: 3, name: 'loop', summary: 'A third lane; a miss halves the combo instead of ending it.', refactorAt: 54, cap: 60 },
-  ],
+  // Complexity is in stars (D-022): the rating of the hardest A clear.
+  versions: [{ version: 1, name: 'one line', summary: 'One lane, taps and holds, 12 tracks in four bands.', refactorAt: 2.2, cap: 5 }],
   stateVersion: 1,
+  realtime: { hz: HZ },
+  bots: BOTS,
   constants: CONSTANTS,
   sharedResponses: {
-    // Prefers time a little slow; unplayable past ×2.8.
-    TIME: { ideal: -0.5, width: 1, peak: 1.4, floor: 0.6, cliff: { at: 1.5, side: 'above', mult: 0.4 } },
-    // Needs a little swing.
-    ENTROPY: { ideal: 0.45, width: 0.3, peak: 1.4, floor: 0.7 },
+    // It likes time a little slow.
+    TIME: { ideal: -0.5, width: 0.75 },
+    GRAVITY: { ideal: 0.6, width: 0.5 },
+    // A little noise makes ghost notes; too much and the line falls apart.
+    ENTROPY: { ideal: 0.1, width: 0.25, cliff: { at: 0.6, side: 'above', mult: 0.5 } },
   },
 
-  create(seed, version): NoteState {
-    const v = Math.max(1, Math.min(LANES.length, Math.floor(version) || 1));
+  create(seed) {
     return {
-      version: v,
       seed: seed >>> 0,
-      clock: 0,
-      lanes: lanesFor(v).map(() => ({ cursor: 1 })),
-      combo: 0,
-      bestCombo: 0,
-      hits: 0,
-      perfects: 0,
-      misses: 0,
-      beats: new Decimal(0),
-      totalBeats: new Decimal(0),
-      metronome: 0,
-      headphones: 0,
-      last: null,
+      version: 1,
+      run: null,
+      result: null,
+      records: Array.from({ length: TRACK_COUNT }, freshRecord),
+      runs: 0,
+      offsetMs: 0,
+      crashed: false,
+      crashes: 0,
+      instability: 0,
+      played: 0,
+      lastTrack: 0,
+      calib: null,
     };
   },
 
   simulate(state, dt, ctx) {
-    if (dt <= 0) return { output: new Decimal(0) };
-    const uDt = dt * clockSpeed(ctx);
-    state.clock += uDt;
+    if (!(dt > 0)) return { output: new Decimal(0) };
+    const run = state.run;
     if (ctx.focused) {
-      for (let lane = 0; lane < state.lanes.length; lane++) sweep(state, lane, state.clock, ctx);
-      return { output: new Decimal(0) };
+      if (state.crashed || !run || run.paused || run.end) return { output: new Decimal(0) };
+      const chart = chartFor(state.seed, run.track, run.rules.entropy);
+      const before = run.output;
+      advanceRun(run, chart, dt);
+      const out = run.output - before;
+      if (run.end) finishRun(state, ctx);
+      return { output: new Decimal(Math.max(0, out)) };
     }
-    // Unattended: the drum machine plays. Cursors follow the clock.
-    const beat = beatLength(ctx);
-    lanesFor(state.version).forEach((period, lane) => {
-      state.lanes[lane]!.cursor = Math.max(state.lanes[lane]!.cursor, slotAt(state.clock, period * beat) + 1);
-    });
-    const notes = notesPerSec(state, ctx) * dt * autoAccuracy(state);
-    if (notes <= 0) return { output: new Decimal(0) };
-    const output = new Decimal(notes * noteValue(ctx));
-    state.beats = state.beats.add(notes);
-    state.totalBeats = state.totalBeats.add(notes);
-    return { output };
+    // Unattended: an open song waits; the universe plays its setlist to itself.
+    if (run && !run.paused && !run.end) pauseRun(run);
+    if (state.crashed) return { output: new Decimal(0) };
+    const rules = rulesFrom(ctx);
+    const rate = idleRate(state, rules);
+    const grow = instabilityRate(rules.tempo);
+    if (grow > 0) {
+      const fillIn = (1 - state.instability) / grow;
+      if (fillIn <= dt) {
+        const out = rate * fillIn;
+        crash(state, ctx);
+        return { output: new Decimal(out) };
+      }
+      state.instability = Math.min(1, state.instability + grow * dt);
+    } else {
+      state.instability = Math.max(0, state.instability - INSTABILITY_DRAIN * dt);
+    }
+    return { output: new Decimal(rate * dt) };
   },
 
-  act(state, action, ctx): ActResult {
+  act(state, action, ctx) {
+    const run = state.run;
     switch (action.type) {
-      case 'hit': {
-        const lane = Math.floor(action.lane);
-        if (!(lane >= 0 && lane < state.lanes.length)) return { ok: false, reason: 'no such lane' };
-        // The view sends when the press happened, between ticks; keep it near the clock.
-        const speed = clockSpeed(ctx);
-        const t = Math.min(state.clock + 0.2 * speed, Math.max(state.clock - 0.25 * speed, action.t));
-        sweep(state, lane, t, ctx);
-        const ls = state.lanes[lane]!;
-        let slot = ls.cursor;
-        while (slot < ls.cursor + SCAN && !hasNote(state, lane, slot)) slot++;
-        const at = noteTime(lane, slot, state.version, ctx);
-        const win = windowSeconds(state, ctx);
-        if (Math.abs(t - at) > win) {
-          miss(state, lane, t);
-          return { ok: true, reason: 'miss' };
-        }
-        const perfect = Math.abs(t - at) <= win * PERFECT_SHARE;
-        ls.cursor = slot + 1;
-        state.combo += 1;
-        state.bestCombo = Math.max(state.bestCombo, state.combo);
-        state.hits += 1;
-        if (perfect) state.perfects += 1;
-        state.last = { kind: perfect ? 'perfect' : 'good', lane, at: t };
-        const earned = comboMult(state.combo) * (perfect ? 1.5 : 1);
-        state.beats = state.beats.add(earned);
-        state.totalBeats = state.totalBeats.add(earned);
-        return { ok: true, output: new Decimal(earned * noteValue(ctx)) };
+      case 'start': {
+        if (state.crashed) return { ok: false, reason: 'crashed' };
+        if (!trackOpen(state, action.track)) return { ok: false, reason: 'locked' };
+        if (run && !run.end) return { ok: false, reason: 'playing' };
+        begin(state, action.track, ctx, action.practice === true);
+        return { ok: true };
       }
-      case 'buy': {
-        const def = UPGRADES[action.upgrade];
-        const level = state[action.upgrade];
-        if (level >= def.maxLevel) return { ok: false, reason: 'max level' };
-        const cost = def.cost(level);
-        if (state.beats.lt(cost)) return { ok: false, reason: 'not enough beats' };
-        state.beats = state.beats.sub(cost);
-        state[action.upgrade] = level + 1;
+      case 'retry': {
+        if (state.crashed) return { ok: false, reason: 'crashed' };
+        const track = run?.track ?? state.result?.track ?? state.lastTrack;
+        const practice = run?.practice ?? state.result?.practice ?? false;
+        if (!trackOpen(state, track)) return { ok: false, reason: 'locked' };
+        // Retrying mid-song abandons it: an attempt, no result.
+        if (run) state.played += run.played;
+        state.run = null;
+        begin(state, track, ctx, practice);
+        return { ok: true };
+      }
+      case 'press':
+      case 'release': {
+        if (!run || run.end || run.paused || run.countdown > 0) return { ok: false, reason: 'not playing' };
+        const chart = chartFor(state.seed, run.track, run.rules.entropy);
+        const before = run.output;
+        const t = pressTime(run, state.offsetMs, action.t, ctx.sinceStep);
+        if (action.type === 'press') press(run, chart, action.key, t);
+        else release(run, chart, action.key, t);
+        const out = run.output - before;
+        if (run.end) finishRun(state, ctx);
+        return out > 0 ? { ok: true, output: new Decimal(out) } : { ok: true };
+      }
+      case 'pause': {
+        if (!run || run.end || run.paused) return { ok: false, reason: 'not playing' };
+        pauseRun(run);
+        return { ok: true };
+      }
+      case 'resume': {
+        if (!run || !run.paused) return { ok: false, reason: 'not paused' };
+        resumeRun(run);
+        return { ok: true };
+      }
+      case 'quit': {
+        if (!run) return { ok: false, reason: 'not playing' };
+        state.played += run.played;
+        state.run = null;
+        return { ok: true };
+      }
+      case 'close': {
+        if (!state.result) return { ok: false, reason: 'no results' };
+        state.result = null;
+        return { ok: true };
+      }
+      case 'restart': {
+        if (!state.crashed) return { ok: false, reason: 'not crashed' };
+        state.crashed = false;
+        state.instability = 0;
+        state.run = null;
+        ctx.log('$ ./line  (restarted)', 'system');
+        return { ok: true };
+      }
+      case 'offset': {
+        state.offsetMs = clampOffset(action.ms);
+        return { ok: true };
+      }
+      case 'calibrate': {
+        if (run && !run.end && !run.paused) return { ok: false, reason: 'playing' };
+        state.calib = [];
+        return { ok: true };
+      }
+      case 'calTap': {
+        if (!state.calib) return { ok: false, reason: 'not calibrating' };
+        if (Math.abs(action.ms) > CAL_LIMIT) return { ok: false, reason: 'off the beat' };
+        state.calib.push(Math.round(action.ms * 100) / 100);
+        if (state.calib.length > CAL_KEEP) state.calib.shift();
+        return { ok: true };
+      }
+      case 'calDone': {
+        if (!state.calib) return { ok: false, reason: 'not calibrating' };
+        if (state.calib.length < CAL_MIN_TAPS) return { ok: false, reason: 'too few taps' };
+        state.offsetMs = clampOffset(calibratedOffset(state.calib));
+        state.calib = null;
+        ctx.log(`line.c: audio offset set to ${state.offsetMs} ms.`, 'system');
+        return { ok: true };
+      }
+      case 'calCancel': {
+        if (!state.calib) return { ok: false, reason: 'not calibrating' };
+        state.calib = null;
         return { ok: true };
       }
     }
   },
 
+  onFocusChange(state, focused) {
+    if (!focused && state.run) pauseRun(state.run);
+  },
+
   onConstantChange(state, id, value, ctx) {
-    if (id === 'BPM') {
-      // Slots are counted in beats, so a new tempo renumbers them: carry on
-      // from now rather than judging (or skipping) a run of notes at once.
-      const win = windowSeconds(state, ctx);
-      lanesFor(state.version).forEach((period, lane) => {
-        state.lanes[lane]!.cursor = Math.max(1, slotAt(state.clock - win, period * beatLength(ctx)) + 1);
-      });
-      if (value > 160) ctx.log(`line.c: the line hums at ${value} BPM. The inhabitants can barely keep up.`, 'universe');
+    const lines = LINES[id];
+    if (!lines) return;
+    ctx.log(pick(ctx.rng, lines).replace('{n}', String(1000 + state.runs + Math.round(value * 10))), 'universe');
+  },
+
+  status(state, ctx) {
+    if (state.crashed) return { outputPerSec: new Decimal(0), health: 'crashed', detail: 'segfault: restart needed' };
+    const rules = rulesFrom(ctx);
+    const fragile = state.instability > 0 || instabilityRate(rules.tempo) > 0;
+    const health = fragile ? 'fragile' : 'ok';
+    const run = state.run;
+    if (ctx.focused && run && !run.paused) {
+      const rate = run.played > 0 ? run.output / run.played : 0;
+      return { outputPerSec: new Decimal(Math.max(0, rate)), health, detail: `playing ${titles(state.seed)[run.track]}` };
+    }
+    const rate = idleRate(state, rules);
+    const detail = fragile ? `instability ${Math.round(state.instability * 100)}%` : rate > 0 ? 'playing its setlist to itself' : 'no track cleared yet';
+    return { outputPerSec: new Decimal(rate), health, detail };
+  },
+
+  complexity(state, ctx) {
+    return Math.min(numberLine.versions[0]!.cap, complexityOf(state, rulesFrom(ctx)));
+  },
+
+  parseAction(raw) {
+    const a = obj(raw);
+    if (!a || typeof a.type !== 'string') return null;
+    const key = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < KEY_LIMIT ? v : null);
+    switch (a.type) {
+      case 'start': {
+        const t = a.track;
+        if (!(typeof t === 'number' && Number.isInteger(t) && t >= 0 && t < TRACK_COUNT)) return null;
+        return a.practice === true ? { type: 'start', track: t, practice: true } : { type: 'start', track: t };
+      }
+      case 'press':
+      case 'release': {
+        const k = key(a.key);
+        if (k === null) return null;
+        if (a.t === undefined) return { type: a.type, key: k };
+        return typeof a.t === 'number' && Number.isFinite(a.t) ? { type: a.type, key: k, t: a.t } : null;
+      }
+      case 'pause':
+      case 'resume':
+      case 'quit':
+      case 'retry':
+      case 'close':
+      case 'restart':
+        return { type: a.type };
+      case 'offset':
+      case 'calTap':
+        return typeof a.ms === 'number' && Number.isFinite(a.ms) ? { type: a.type, ms: a.ms } : null;
+      case 'calibrate':
+      case 'calDone':
+      case 'calCancel':
+        return { type: a.type };
+      default:
+        return null;
     }
   },
 
-  complexity(state): number {
-    const cap = numberLine.versions[Math.min(numberLine.versions.length, state.version) - 1]!.cap;
-    return Math.min(cap, 4 * Math.log2(1 + state.bestCombo) + Math.log10(1 + state.totalBeats.toNumber()));
+  save(state) {
+    return JSON.parse(JSON.stringify(state)) as Json;
   },
 
-  status(state, ctx): UniverseStatus {
-    if (ctx.focused) {
-      return { outputPerSec: new Decimal(0), health: 'ok', detail: state.combo > 0 ? `combo ${state.combo}` : 'waiting for you to play' };
-    }
-    const outputPerSec = new Decimal(notesPerSec(state, ctx) * autoAccuracy(state) * noteValue(ctx));
-    const detail = state.metronome > 0 ? `drum machine ${Math.round(autoAccuracy(state) * 100)}%` : 'silent: nobody is playing';
-    return { outputPerSec, health: 'ok', detail };
-  },
-
-  parseAction(raw): NoteAction | null {
-    if (typeof raw !== 'object' || raw === null) return null;
-    const a = raw as Record<string, unknown>;
-    if (a.type === 'hit' && typeof a.lane === 'number' && Number.isFinite(a.lane) && typeof a.t === 'number' && Number.isFinite(a.t)) {
-      return { type: 'hit', lane: a.lane, t: a.t };
-    }
-    if (a.type === 'buy' && (a.upgrade === 'metronome' || a.upgrade === 'headphones')) return { type: 'buy', upgrade: a.upgrade };
-    return null;
-  },
-
-  save(state): Json {
-    return {
-      version: state.version,
-      seed: state.seed,
-      clock: state.clock,
-      lanes: state.lanes.map((l) => l.cursor),
-      combo: state.combo,
-      bestCombo: state.bestCombo,
-      hits: state.hits,
-      perfects: state.perfects,
-      misses: state.misses,
-      beats: toSaved(state.beats),
-      totalBeats: toSaved(state.totalBeats),
-      metronome: state.metronome,
-      headphones: state.headphones,
-    };
-  },
-
-  load(data): NoteState {
-    const d = (typeof data === 'object' && data !== null && !Array.isArray(data) ? data : {}) as Record<string, Json>;
-    const num = (v: Json | undefined, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
-    const int = (v: Json | undefined, max = Number.MAX_SAFE_INTEGER) => Math.min(max, Math.max(0, Math.floor(num(v))));
-    const version = Math.max(1, Math.min(LANES.length, int(d.version) || 1));
-    const saved = Array.isArray(d.lanes) ? d.lanes : [];
-    return {
-      version,
-      seed: int(d.seed) >>> 0,
-      clock: Math.max(0, num(d.clock)),
-      lanes: lanesFor(version).map((_, i) => ({ cursor: Math.max(1, int(saved[i] as Json)) })),
-      combo: int(d.combo),
-      bestCombo: int(d.bestCombo),
-      hits: int(d.hits),
-      perfects: int(d.perfects),
-      misses: int(d.misses),
-      beats: nonNeg(fromSaved(d.beats)),
-      totalBeats: nonNeg(fromSaved(d.totalBeats)),
-      metronome: int(d.metronome, UPGRADES.metronome.maxLevel),
-      headphones: int(d.headphones, UPGRADES.headphones.maxLevel),
-      last: null,
-    };
+  load(data) {
+    const d = obj(data) ?? {};
+    const s = numberLine.create(int(d.seed, 1, 0, 2 ** 32 - 1), 1);
+    if (Array.isArray(d.records)) s.records = Array.from({ length: TRACK_COUNT }, (_, i) => loadRecord((d.records as unknown[])[i]));
+    s.run = loadRun(d.run, s.seed);
+    s.result = loadResult(d.result);
+    s.runs = int(d.runs, 0, 0);
+    s.offsetMs = clampOffset(num(d.offsetMs));
+    s.crashed = d.crashed === true;
+    s.crashes = int(d.crashes, 0, 0);
+    s.instability = Math.max(0, Math.min(1, num(d.instability)));
+    s.played = Math.max(0, num(d.played));
+    s.lastTrack = int(d.lastTrack, 0, 0, TRACK_COUNT - 1);
+    s.calib = Array.isArray(d.calib)
+      ? d.calib.slice(-CAL_KEEP).map((v) => Math.max(-CAL_LIMIT, Math.min(CAL_LIMIT, num(v))))
+      : null;
+    return s;
   },
 };
-
-function nonNeg(d: Decimal): Decimal {
-  return d.lt(0) || Number.isNaN(d.mag) ? new Decimal(0) : d;
-}

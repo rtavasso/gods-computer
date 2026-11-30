@@ -4,6 +4,18 @@ Riley's feedback goes here in his own words, dated, with what it changed. Read t
 
 ## Riley's feedback
 
+**2026-11-30**, answering Duet's questions about what the universes should be:
+> "The games are likely probably going to be developed more simple ones to more complex ones, and we can make that part of the sort of lore and narrative as God gets better at creating or borrows on ideas, or maybe as the library of code that he writes gets larger, that the games get potential to be more complex or something. I don't know exactly. And I want the games to be like stimulating on their own. I want you to be able to just like play them as they are, and the idle game sort of wrapping around multiple games like this is just a cherry on top. It, if anything, makes it more important that each game is individually compelling rather than being thought of like a mini game. He's interested in creating complexity. That's what God wants, and sort of the rules that enable that. I'm not sure what games should be, though. I mean, I've got the idea of like, something as complex as like old school RuneScape or like WoW as one of the games, or something as simple as like a rhythm game or like a 2D style thing, or maybe it's a platformer, or maybe one of them is an idle game within an idle game. Yeah. So I mean, like, when you are actively playing the game, most of your time is going to be spent within the games, the sub games. A little bit of time, obviously, in the idle game to optimize the build or whatever. I don't need my audio ML work to show. Like, it doesn't have to use that at all. Like, trying to shoehorn that in is not the goal. What the goal is to create like a really compelling game. And let's not worry about a deadline right now. Let's just, think about the actual game concepts and worry less about everything else."
+
+What it changed:
+- **God wants complexity, and the rules that enable it.** That is the game's goal (D-013). The idle layer's long-run measure becomes the complexity God has created, not cycles.
+- **Simple to complex is the arc, and it can be lore.** God gets better, borrows ideas, and his library of code grows; a bigger library lets him write more complex universes (D-014). Riley's "I don't know exactly" means the mechanism is a proposal, not settled.
+- **Each universe has to be worth playing on its own.** The idle wrapper is "a cherry on top", which makes each game's own quality matter more, not less.
+- **Active play happens inside the universes.** The computer is where you spend "a little bit of time" optimizing the build (D-015). Its panels should be quick to use and get out of the way.
+- **The range:** from a rhythm game, a 2D game or a platformer, through an idle game inside the idle game, up to something as complex as Old School RuneScape or WoW. The roster is not settled; concepts are still being worked out with Riley.
+- **Audio ML doesn't need to show.** Don't shoehorn it in.
+- **No deadline for now** (D-016). Concepts first, everything else second.
+
 **2026-11-30**, after Milestones 1–2 (before playing the preview):
 > "I want each game to feel like an actual game that you would just buy standalone, not like a shallow minigame. [...] Can you work autonomously to build this app completely, leaving the complexity of the actual games as scaffold we can develop on, just so you aren't sitting idle while we are working out the subgame ideas"
 
@@ -21,7 +33,7 @@ What it changed:
 
 ## Reference games
 
-None named by Riley yet. Duet's working references for the idle layer's feel, to confirm with him: Universal Paperclips (a text-first interface that keeps revealing new systems), Antimatter Dimensions (clean big-number presentation and layered prestige), Kittens Game (dense but readable panels).
+Riley named a range on 2026-11-30, not favourites: Old School RuneScape and WoW as the most complex a universe might get; a rhythm game, a 2D game or a platformer as the simplest; an idle game inside the idle game. His favourites and what hooked him are still to ask. Duet's working references for the idle layer's feel, to confirm with him: Universal Paperclips (a text-first interface that keeps revealing new systems), Antimatter Dimensions (clean big-number presentation and layered prestige), Kittens Game (dense but readable panels).
 
 ## Patterns to avoid (Duet's list, until Riley adds his)
 

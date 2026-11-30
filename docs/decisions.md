@@ -69,3 +69,41 @@ This sandbox can't install Playwright's browsers. Locally: unit, property and ha
 ## D-012 Hosting: GitHub Pages from Actions (2026-11-29, Riley approved Pages; Duet chose the setup)
 
 Every push to main deploys `dist/` to GitHub Pages with the report under `_ci/`. It deploys even when a check fails, so the report shows what broke; `npm run check` gates commits locally. Needs Pages' source set to "GitHub Actions" once in the repo settings. CI also force-pushes the report (screenshots included) as a single commit to the `ci-report` branch, so a session that can't open the site or download artifacts can read it with `git fetch`. Rejected: Netlify/Vercel previews (new accounts, which need Riley's yes).
+
+## D-013 What God wants: complexity, and the rules that enable it (2026-11-30, Riley decided the goal; the measure is Duet's PROVISIONAL proposal)
+
+Riley: "He's interested in creating complexity. That's what God wants, and sort of the rules that enable that." This answers the brief's main open question and replaces the placeholder in D-005 as the game's goal.
+
+Proposal for the measure, until Riley says otherwise:
+- **Complexity** is God's headline number: what he has made. It is not spent. Cycles stay the computer's spendable power, the means.
+- Each universe defines its own complexity from structure that emerged in it (distinct patterns in a cellular automaton, a combo chain in a rhythm game, a food web), on a shared rough scale. A universe's complexity is capped by its version and the rules it has, so the way to raise it is more rules (Refactor versions, libraries), not more grinding.
+- God's complexity is the sum of the best complexity each universe reached since the last Reflection, so a Refactor or a crash doesn't erase what he made.
+- Complexity thresholds unlock new universes and computer features (D-014). Reflection's insight comes from the complexity reached, not from lifetime cycles.
+
+## D-014 Universes grow from simple to complex, through God's library (2026-11-30, Riley's idea; the mechanism is Duet's PROVISIONAL proposal)
+
+Riley: games go "more simple ones to more complex ones", as lore: "God gets better at creating or borrows on ideas, or maybe as the library of code that he writes gets larger". He added "I don't know exactly", so this is a proposal.
+- Universes have tiers. Writing one needs cycles, a complexity threshold and particular libraries.
+- Libraries are the rules God extracts by Refactoring a universe. Importing one into another universe changes how that universe plays, as a rule where possible and as a number otherwise, and a later universe can't be written until God's library has what it's built from.
+- So the arc is: play simple universes, refactor them into libraries, and those libraries let God write more complex universes.
+
+## D-015 Active play lives inside the universes; the computer is the quick optimizing layer (2026-11-30, Riley)
+
+Riley: "when you are actively playing the game, most of your time is going to be spent within the games [...] A little bit of time, obviously, in the idle game to optimize the build." And the idle wrapper "is just a cherry on top", which "makes it more important that each game is individually compelling".
+- The open universe gets the detailed simulation and most of the screen. Universes running in the background use a simpler rate model (`ctx.focused`).
+- The computer's decisions should be few and worth making: the build, pipes, which universes are in memory, when to Refactor. Its panels should be quick to use and get out of the way.
+- Every universe must be playable as a game in its own right, with or without the computer.
+
+## D-016 No deadline for now (2026-11-30, Riley)
+
+Riley: "let's not worry about a deadline right now. Let's just, think about the actual game concepts and worry less about everything else." The brief's December 31 beta target is set aside until he brings it back.
+
+## D-017 Stand-in universes to build the wrapper against (2026-11-30, Duet; the roster is Riley's)
+
+The roster isn't chosen, and concepts are being worked out with Riley. So the wrapper is built against a few small stand-ins spanning the range he named, each labelled as a draft in the game, and each replaceable without changing the wrapper:
+- **Number Line** (tier 1): a rhythm stand-in.
+- **Automaton** (tier 2): a cellular automaton where God edits the birth and survival rules, the premise itself.
+- **Little Computer** (tier 2): an idle game inside the idle game.
+- **Open World** (tier 3): a locked placeholder that needs libraries from the others, to exercise dependencies.
+
+Each stand-in is minimal: enough play to exercise output, complexity, constants, Refactor, libraries and pipes. None is the standalone game Riley's bar asks for, and none should be mistaken for one.

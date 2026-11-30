@@ -1,6 +1,6 @@
 # God's Computer
 
-An idle game where you play God on his computer, writing, running and refactoring universes, each a full game of its own. Web first, paid product, beta target Dec 31, 2026. Duet (Claude) owns the code, architecture and plan; Riley owns vision, taste and fun.
+An idle game where you play God on his computer, writing, running and refactoring universes, each a full game of its own. Web first, paid product. No deadline for now (Riley, 2026-11-30, D-016). Duet (Claude) owns the code, architecture and plan; Riley owns vision, taste and fun.
 
 - Design brief (Riley's, verbatim): `docs/brief.md`. Changes to it go through `docs/decisions.md`, never edits to the brief.
 - Where things stand: `docs/progress.md` (newest first) and `docs/features.json`.

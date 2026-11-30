@@ -196,7 +196,15 @@ export function bayNote(state: GameState): string {
   const next = UNIVERSES.filter((u) => !state.universes[u.id]?.unlocked);
   if (next.length === 0) return 'Every universe is written.';
   const first = next[0]!;
-  const parts = [first.unlock.complexity > 0 ? `${first.name} unlocks at complexity ${format(first.unlock.complexity)}.` : `${first.name} is next.`];
+  const check = writeCheck(state, first.id);
+  const from = check.material ? universeById(check.material.from) : undefined;
+  let lead = `${first.name} is next.`;
+  if (godComplexity(state) < first.unlock.complexity) lead = `${first.name} unlocks at complexity ${format(first.unlock.complexity)}.`;
+  else if (check.material && check.material.have.lt(check.material.amount)) {
+    const what = `${format(check.material.amount)} ${from?.outputUnit ?? ''} from ${from?.name ?? check.material.from}'s bin`.replace('  ', ' ');
+    lead = patchBayOpen(state) ? `${first.name} is built from ${what}.` : `${first.name} is built from ${what}: install mkdir /bin.`;
+  }
+  const parts = [lead];
   if (next.length > 1) parts.push(next.length === 2 ? `${next[1]!.name} is sealed.` : `${next.length - 1} more are sealed.`);
   return parts.join('  ');
 }

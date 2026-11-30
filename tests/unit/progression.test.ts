@@ -273,3 +273,14 @@ describe('the earning sample (gallery)', () => {
     expect(write?.sub ?? '').toMatch(/bin/);
   });
 });
+
+describe('the bay note', () => {
+  it('names the material the next universe is built from once its complexity is reached', async () => {
+    const { sampleById } = await import('../../src/core/samples.ts');
+    const { bayNote } = await import('../../src/ui/computer/view.ts');
+    const s = sampleById('earning')!.build().state;
+    expect(bayNote(s)).toMatch(/built from 400 .* bin: install mkdir \/bin\./);
+    s.computer.upgrades.bin = 1;
+    expect(bayNote(s)).toMatch(/built from 400 .* bin\.  /);
+  });
+});

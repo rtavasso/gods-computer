@@ -58,11 +58,7 @@
       "Geist Mono 600 loaded"
     ],
     "overflow": [],
-    "outside": [
-      "div.part \"/bin/sh socket Fit 1.00M Pipes one universe's outp\" [30,851,378,920]",
-      "button.bt \"Fit 1.00M\" [278,866,378,906]",
-      "span.ef \"Pipes one universe's output into another\" [74,880,268,913]"
-    ],
+    "outside": [],
     "docSize": [
       1440,
       900

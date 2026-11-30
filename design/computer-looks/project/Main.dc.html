@@ -9,57 +9,75 @@
 <x-dc>
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400..900&amp;display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#0e1621}
-a{color:#f4f1e8}a:hover{color:#fff}
-.nl{position:relative;overflow:hidden;background:#0e1621;color:#f4f1e8;font-family:'Geist Mono',ui-monospace,monospace}
+body{margin:0;background:#f2efe6}
+a{color:#111111}a:hover{color:#000}
+.nl{position:relative;overflow:hidden;background:#f2efe6;color:#111111;font-family:'Archivo',system-ui,sans-serif}
 .nl *{box-sizing:border-box}
 .nl svg.scene{position:absolute;inset:0;display:block}
-.nl .pause{position:absolute;width:44px;height:44px;border:2px solid #5b6b7d;background:transparent;border-radius:0;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:0}
-.nl .pause i{display:block;width:4px;height:14px;background:#8fa0b3}
-.nl .veil{position:absolute;inset:0;background:rgba(14,22,33,.86)}
+.nl .pause{position:absolute;width:44px;height:44px;border:3px solid #111111;background:#f2efe6;border-radius:0;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:0}
+.nl .pause i{display:block;width:5px;height:16px;background:#111111}
+.nl .veil{position:absolute;inset:0;background:rgba(242,239,230,.9)}
 .nl .menu{position:absolute;display:flex;flex-direction:column;gap:12px}
-.nl .menu h2{margin:0 0 6px;font-size:14px;letter-spacing:.3em;color:#8fa0b3;font-weight:400}
-.nl .menu button{font:inherit;font-size:17px;height:52px;border:2px solid #5b6b7d;background:transparent;color:#f4f1e8;border-radius:0;display:flex;align-items:center;justify-content:space-between;padding:0 16px;cursor:pointer}
-.nl .menu button.go{background:#f4f1e8;color:#0e1621;border-color:#f4f1e8;font-weight:600}
-.nl .menu kbd{font:inherit;font-size:13px;color:#8fa0b3;border:1px solid #5b6b7d;padding:1px 6px}
-.nl .menu .stat{font-size:14px;color:#8fa0b3;line-height:1.5}
-.nl .menu hr{border:0;border-top:1px solid #2a3a4c;margin:6px 0}
+.nl .menu h2{margin:0;font-size:44px;font-weight:900;letter-spacing:-.01em;line-height:1}
+.nl .menu .stat{font-size:15px;color:#4a4740;margin-bottom:8px}
+.nl .menu button{font:inherit;font-size:18px;font-weight:600;height:54px;border:3px solid #111111;background:#f2efe6;color:#111111;border-radius:0;display:flex;align-items:center;justify-content:space-between;padding:0 18px;cursor:pointer}
+.nl .menu button.go{background:#111111;color:#f2efe6}
+.nl .menu kbd{font:inherit;font-size:13px;font-weight:600;border:2px solid currentColor;padding:0 6px;opacity:.75}
+.nl .menu hr{border:0;border-top:2px solid #111111;margin:6px 0;width:100%}
 </style>
 </helmet>
 <div class="nl" style="width:1440px;height:900px">
-      <svg class="scene" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-label="Number Line, full screen: notes travel along a line toward zero; combo 37, accuracy 96.2%">
-        <rect width="1440" height="900" fill="#0e1621"></rect>
-        <path d="M0 3H1440" stroke="#1f2c3b" stroke-width="6"></path><path d="M0 3H547" stroke="#5b6b7d" stroke-width="6"></path>
-        <g font-family="'Geist Mono',monospace">
-        <text x="64" y="96" fill="#8fa0b3" font-size="14" letter-spacing="3">COMBO</text>
-        <text x="64" y="178" fill="#f4f1e8" font-size="84" font-weight="600">37</text>
-        <text x="64" y="214" fill="#8fa0b3" font-size="16">best 112</text>
-        <text x="1300" y="96" fill="#8fa0b3" font-size="14" letter-spacing="3" text-anchor="end">ACCURACY</text>
-        <text x="1300" y="152" fill="#f4f1e8" font-size="48" font-weight="600" text-anchor="end">96.2%</text>
-        <text x="1300" y="186" fill="#8fa0b3" font-size="16" text-anchor="end">section 3 of 8</text>
-        <text x="720.0" y="382" fill="#ffd23f" font-size="26" letter-spacing="6" text-anchor="middle">PERFECT</text>
-        <text x="120.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">−8</text>
-        <text x="420.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">−4</text>
-        <text x="720.0" y="580" fill="#f4f1e8" font-size="18" text-anchor="middle">0</text>
-        <text x="1020.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">4</text>
-        <text x="1320.0" y="580" fill="#8fa0b3" font-size="18" text-anchor="middle">8</text>
-        <text x="720.0" y="820" fill="#8fa0b3" font-size="16" letter-spacing="1" text-anchor="middle">space, any key or a click, on the beat</text>
+      <svg class="scene" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-label="Number Line, full screen: numerals count down along a line toward 0; combo 37, accuracy 96.2%">
+        <rect width="1440" height="900" fill="#f2efe6"></rect>
+        <path d="M0 4H1440" stroke="#d8d3c6" stroke-width="8"></path><path d="M0 4H547" stroke="#111111" stroke-width="8"></path>
+        <path d="M200 520H1320" stroke="#111111" stroke-width="6"></path>
+        <path d="M200 490V550" stroke="#e0241b" stroke-width="6"></path>
+        <path d="M340 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M480 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M620 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M760 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M900 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M1040 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M1180 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M1320 502V538" stroke="#111111" stroke-width="3"></path>
+        <path d="M340 494V546" stroke="#111111" stroke-width="6"></path>
+        <rect x="154" y="474" width="92" height="92" fill="none" stroke="#e0241b" stroke-width="4"></rect>
+        <rect x="317.0" y="480.3" width="46.1" height="79.4" fill="#f2efe6"></rect>
+        <rect x="457.0" y="480.3" width="46.1" height="79.4" fill="#f2efe6"></rect>
+        <rect x="667.0" y="480.3" width="46.1" height="79.4" fill="#f2efe6"></rect>
+        <rect x="877.0" y="480.3" width="46.1" height="79.4" fill="#f2efe6"></rect>
+        <rect x="1017.0" y="480.3" width="46.1" height="79.4" fill="#f2efe6"></rect>
+        <rect x="1124.0" y="510" width="196.0" height="20" fill="#111111"></rect>
+        <rect x="779.0" y="480.3" width="46.1" height="79.4" fill="#f2efe6"></rect>
+        <g font-family="'Archivo',system-ui,sans-serif">
+        <text x="64" y="96" fill="#111111" font-size="14" font-weight="700" letter-spacing="3">COMBO</text>
+        <text x="58" y="200" fill="#111111" font-size="120" font-weight="900" letter-spacing="-4">37</text>
+        <text x="64" y="236" fill="#4a4740" font-size="17">best 112</text>
+        <text x="1300" y="96" fill="#111111" font-size="14" font-weight="700" letter-spacing="3" text-anchor="end">ACCURACY</text>
+        <text x="1300" y="152" fill="#111111" font-size="52" font-weight="800" text-anchor="end">96.2%</text>
+        <text x="1300" y="186" fill="#4a4740" font-size="17" text-anchor="end">track 7 · <tspan font-family="system-ui,sans-serif">★★★</tspan> · section 3 of 8</text>
+        <rect x="560" y="84" width="320" height="12" fill="none" stroke="#111111" stroke-width="2"></rect><rect x="560" y="84" width="252" height="12" fill="#111111"></rect>
+        <text x="720" y="120" fill="#4a4740" font-size="13" font-weight="700" letter-spacing="3" text-anchor="middle">HEALTH</text>
+        <text x="200" y="370" fill="#e0241b" font-size="30" font-weight="900" letter-spacing="5" text-anchor="middle">PERFECT</text>
+        <text x="720" y="830" fill="#4a4740" font-size="17" text-anchor="middle">any key, or Z and X, on the beat</text>
+        <text x="200" y="578" fill="#e0241b" font-size="20" font-weight="800" text-anchor="middle">0</text>
+        <text x="340" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">1</text>
+        <text x="480" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">2</text>
+        <text x="620" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">3</text>
+        <text x="760" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">4</text>
+        <text x="900" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">5</text>
+        <text x="1040" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">6</text>
+        <text x="1180" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">7</text>
+        <text x="1320" y="566" fill="#111111" font-size="20" font-weight="500" text-anchor="middle">8</text>
+        <text x="340" y="543.0" fill="#111111" font-size="64" font-weight="900" text-anchor="middle">1</text>
+        <text x="480" y="543.0" fill="#111111" font-size="64" font-weight="900" text-anchor="middle">2</text>
+        <text x="690.0" y="543.0" fill="#111111" font-size="64" font-weight="900" text-anchor="middle">3</text>
+        <text x="900" y="543.0" fill="#111111" font-size="64" font-weight="900" text-anchor="middle">5</text>
+        <text x="1040" y="543.0" fill="#111111" font-size="64" font-weight="900" text-anchor="middle">6</text>
+        <text x="802.0" y="543.0" fill="none" stroke="#111111" stroke-width="2" stroke-dasharray="6 4" font-size="64" font-weight="900" text-anchor="middle">4</text>
         </g>
-        <rect x="675" y="88" width="18" height="18" fill="#f4f1e8"></rect>
-        <rect x="699" y="88" width="18" height="18" fill="none" stroke="#5b6b7d" stroke-width="2"></rect>
-        <rect x="723" y="88" width="18" height="18" fill="none" stroke="#5b6b7d" stroke-width="2"></rect>
-        <rect x="747" y="88" width="18" height="18" fill="none" stroke="#5b6b7d" stroke-width="2"></rect>
-        <path d="M120 500H1320" stroke="#f4f1e8" stroke-width="3"></path>
-        <path d="M120.0 484.6v30.8M195.0 491.6v16.8M270.0 491.6v16.8M345.0 491.6v16.8M420.0 484.6v30.8M495.0 491.6v16.8M570.0 491.6v16.8M645.0 491.6v16.8M795.0 491.6v16.8M870.0 491.6v16.8M945.0 491.6v16.8M1020.0 484.6v30.8M1095.0 491.6v16.8M1170.0 491.6v16.8M1245.0 491.6v16.8M1320.0 484.6v30.8" stroke="#f4f1e8" stroke-width="2.5"></path>
-        <circle cx="720.0" cy="500" r="28" fill="none" stroke="#f4f1e8" stroke-width="3"></circle>
-        <path d="M764.8 500.0L778.8 500.0M751.7 531.7L761.6 541.6M720.0 544.8L720.0 558.8M688.3 531.7L678.4 541.6M675.2 500.0L661.2 500.0M688.3 468.3L678.4 458.4M720.0 455.2L720.0 441.2M751.7 468.3L761.6 458.4" stroke="#ffd23f" stroke-width="3"></path>
-        <circle cx="840.0" cy="500" r="12" fill="#ff6b3d"></circle>
-        <circle cx="960.0" cy="500" r="12" fill="#ff6b3d"></circle>
-        <circle cx="1177.5" cy="500" r="12" fill="#ff6b3d"></circle>
-        <rect x="529.0" y="489.0" width="22" height="22" transform="rotate(45 540.0 500)" fill="#4cc9f0"></rect>
-        <rect x="334.0" y="489.0" width="22" height="22" transform="rotate(45 345.0 500)" fill="#4cc9f0"></rect>
       </svg>
       <button class="pause" type="button" aria-label="Pause" style="right:40px;top:58px"><i></i><i></i></button>
 </div>

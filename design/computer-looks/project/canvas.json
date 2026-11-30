@@ -1,48 +1,179 @@
 {
   "v": 3,
-  "createdOnFiles": {"v": 1, "at": "2026-11-30T01:38:49Z"},
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-30T01:38:49Z"
+  },
   "title": "God's Computer: three looks",
-  "launch": {"view": "canvas"},
+  "launch": {
+    "view": "canvas"
+  },
   "pages": [],
   "boards": {
-    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 900, "title": "Playing · desktop · nothing but the game"},
-    "universe-desktop-paused.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 900, "title": "Paused · desktop · the one way back"},
-    "universe-phone.dc.html": {"x": 3040, "y": 0, "w": 390, "h": 844, "title": "Playing · phone"},
-    "universe-phone-paused.dc.html": {"x": 3510, "y": 0, "w": 390, "h": 844, "title": "Paused · phone"},
-    "dayzero-desktop.dc.html": {"x": 0, "y": 1400, "w": 1440, "h": 900, "title": "Day Zero · the computer · desktop"},
-    "dayzero-phone-home.dc.html": {"x": 1520, "y": 1400, "w": 390, "h": 844, "title": "Day Zero · phone · after a run"},
-    "dayzero-phone-config.dc.html": {"x": 1990, "y": 1400, "w": 390, "h": 844, "title": "Day Zero · phone · build.h, mid-edit"},
-    "bench-desktop.dc.html": {"x": 0, "y": 2800, "w": 1440, "h": 900, "title": "The Bench · the computer · desktop"},
-    "bench-phone-home.dc.html": {"x": 1520, "y": 2800, "w": 390, "h": 844, "title": "The Bench · phone · after a run"},
-    "bench-phone-config.dc.html": {"x": 1990, "y": 2800, "w": 390, "h": 844, "title": "The Bench · phone · constants, mid-edit"},
-    "scripture-desktop.dc.html": {"x": 0, "y": 4200, "w": 1440, "h": 900, "title": "Scripture · the computer · desktop"},
-    "scripture-phone-home.dc.html": {"x": 1520, "y": 4200, "w": 390, "h": 844, "title": "Scripture · phone · after a reading"},
-    "scripture-phone-config.dc.html": {"x": 1990, "y": 4200, "w": 390, "h": 844, "title": "Scripture · phone · the laws, mid-amendment"}
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Number Line · playing · desktop"
+    },
+    "universe-desktop-paused.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Paused · the one way back"
+    },
+    "universe-phone.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Playing · phone"
+    },
+    "universe-phone-paused.dc.html": {
+      "x": 3510,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Paused · phone"
+    },
+    "dayzero-desktop.dc.html": {
+      "x": 0,
+      "y": 2800,
+      "w": 1440,
+      "h": 900,
+      "title": "Day Zero · desktop"
+    },
+    "dayzero-phone-home.dc.html": {
+      "x": 1520,
+      "y": 2800,
+      "w": 390,
+      "h": 844,
+      "title": "Day Zero · phone · after a run"
+    },
+    "dayzero-phone-config.dc.html": {
+      "x": 1990,
+      "y": 2800,
+      "w": 390,
+      "h": 844,
+      "title": "Day Zero · phone · build.h"
+    },
+    "bench-desktop.dc.html": {
+      "x": 0,
+      "y": 1400,
+      "w": 1440,
+      "h": 900,
+      "title": "The Bench · the computer · desktop"
+    },
+    "bench-phone-home.dc.html": {
+      "x": 1520,
+      "y": 1400,
+      "w": 390,
+      "h": 844,
+      "title": "The Bench · phone · after a run"
+    },
+    "bench-phone-config.dc.html": {
+      "x": 1990,
+      "y": 1400,
+      "w": 390,
+      "h": 844,
+      "title": "The Bench · phone · TIME turned, before recompile"
+    },
+    "scripture-desktop.dc.html": {
+      "x": 0,
+      "y": 4200,
+      "w": 1440,
+      "h": 900,
+      "title": "Scripture · desktop"
+    },
+    "scripture-phone-home.dc.html": {
+      "x": 1520,
+      "y": 4200,
+      "w": 390,
+      "h": 844,
+      "title": "Scripture · phone · after a reading"
+    },
+    "scripture-phone-config.dc.html": {
+      "x": 1990,
+      "y": 4200,
+      "w": 390,
+      "h": 844,
+      "title": "Scripture · phone · the laws"
+    }
   },
   "order": [
     "Main.dc.html",
     "universe-desktop-paused.dc.html",
     "universe-phone.dc.html",
     "universe-phone-paused.dc.html",
-    "dayzero-desktop.dc.html",
-    "dayzero-phone-home.dc.html",
-    "dayzero-phone-config.dc.html",
     "bench-desktop.dc.html",
     "bench-phone-home.dc.html",
     "bench-phone-config.dc.html",
+    "dayzero-desktop.dc.html",
+    "dayzero-phone-home.dc.html",
+    "dayzero-phone-config.dc.html",
     "scripture-desktop.dc.html",
     "scripture-phone-home.dc.html",
     "scripture-phone-config.dc.html"
   ],
   "notes": {
-    "uniTitle": {"x": 0, "y": -300, "text": "In a universe: the game gets the whole screen", "kind": "title1", "maxW": 3900},
-    "uniNote": {"x": 3980, "y": 0, "w": 440, "fill": "blue", "text": "While you play, nothing from the computer is on screen: no cycles, no complexity, no log, no pop-ups. The universe draws everything, in its own look, with its own pause button.\n\nThe only way back is the game's own pause menu (Esc, or the pause button on a phone): Back to God's Computer.\n\nWhat the run earned waits for you on the computer, so the game never has to show it."},
-    "dzTitle": {"x": 0, "y": 1100, "text": "1. Day Zero", "kind": "title1", "maxW": 2380},
-    "dzNote": {"x": 2460, "y": 1400, "w": 440, "fill": "gray", "text": "The computer God built on the first day, before there was colour.\n\nYou come here between runs. The last run's results open on top, each universe has a Run button, and build.h, the shared constants, sits in the middle because tuning it is the computer's main job.\n\nOne-bit windows on a dithered desk, pixel type, a narrow terminal face for numbers.\n\nAvoids: glass and gradients, neon glow, green-on-black terminal clichés, scanlines, rounded cards with soft shadows."},
-    "bnTitle": {"x": 0, "y": 2500, "text": "2. The Bench", "kind": "title1", "maxW": 2380},
-    "bnNote": {"x": 2460, "y": 2800, "w": 440, "fill": "orange", "text": "A machine God soldered by hand.\n\nUniverses are labelled cartridges you run; when you come back, the one you played is ejected with its readouts. Constants are knobs, upgrades are parts on the mainboard, and the log comes out of a receipt printer. Workshop greys with one orange for anything live.\n\nAvoids: wood and brushed-metal textures, screws everywhere, sci-fi HUD lines, a dark dashboard of KPI tiles and charts."},
-    "scTitle": {"x": 0, "y": 3900, "text": "3. Scripture", "kind": "title1", "maxW": 2380},
-    "scNote": {"x": 2460, "y": 4200, "w": 440, "fill": "red", "text": "The source code is scripture, and God edits it.\n\nUniverses are Books you open; the last reading is told as a short passage. Shared constants are Laws written as verses (\"Let time run at ×0.71\"), with a figure of how each book takes them. The log is a Chronicle. Garamond on paper, rubric red, one blackletter title per page.\n\nAvoids: parchment textures, burnt edges, gold foil, stained glass, faux-medieval frames around everything."}
+    "uniTitle": {
+      "x": 0,
+      "y": -300,
+      "text": "In a universe: the game gets the whole screen",
+      "kind": "title1",
+      "maxW": 3900
+    },
+    "uniNote": {
+      "x": 3980,
+      "y": 0,
+      "w": 440,
+      "fill": "blue",
+      "text": "Number Line in the look its spec gives it: Swiss print, black ink, one red for Perfect, notes as numerals counting down to 0. The dashed 4 is a ghost note from ENTROPY.\n\nNothing from the computer is on screen while you play: no cycles, no complexity, no log, no pop-ups. The game draws everything, with its own pause button.\n\nThe only way back is its pause menu (Esc, or the pause button on a phone): Back to God's Computer. What the run earned waits on the computer."
+    },
+    "dzTitle": {
+      "x": 0,
+      "y": 2500,
+      "text": "Set aside: Day Zero",
+      "kind": "title1",
+      "maxW": 2380
+    },
+    "dzNote": {
+      "x": 2460,
+      "y": 2800,
+      "w": 440,
+      "fill": "gray",
+      "text": "Set aside after round 2, when the Bench was picked as closest. Kept for reference.\n\nThese boards still show the old per-universe multipliers and the stand-in universes, which the Bench row replaces."
+    },
+    "bnTitle": {
+      "x": 0,
+      "y": 1100,
+      "text": "The Bench, round 3",
+      "kind": "title1",
+      "maxW": 2380
+    },
+    "bnNote": {
+      "x": 2460,
+      "y": 1400,
+      "w": 440,
+      "fill": "orange",
+      "text": "A machine God soldered by hand. Universes are labelled cartridges; the one you just played is ejected with its readouts. Upgrades are parts on the mainboard, and the log comes out of a receipt printer.\n\nEach global constant is one knob for every universe. Under it, a lamp per universe: green when that game gains, red when it suffers, in its own terms. Slow time reads Number Line's songs cleanly but makes Momentum's physics drag. No multipliers.\n\nThe phone shows TIME turned up before a recompile: Hello, World and Momentum flip to gains, and Number Line goes unstable at its tempo.\n\nThe roster is the specs': Hello, World, Number Line and Momentum written, Strata next, Cooldown and Tickworld sealed."
+    },
+    "scTitle": {
+      "x": 0,
+      "y": 3900,
+      "text": "Set aside: Scripture",
+      "kind": "title1",
+      "maxW": 2380
+    },
+    "scNote": {
+      "x": 2460,
+      "y": 4200,
+      "w": 440,
+      "fill": "gray",
+      "text": "Set aside after round 2, when the Bench was picked as closest. Kept for reference.\n\nThese boards still show the old per-universe multipliers and the stand-in universes, which the Bench row replaces."
+    }
   },
   "designSystems": []
 }

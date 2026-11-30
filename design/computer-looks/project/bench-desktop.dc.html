@@ -77,6 +77,32 @@ a{color:#1b1a17}a:hover{color:#000}
 .bn .readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .bn .readouts .lcd{font-size:22px;display:block;text-align:right}
 .bn .gk2{display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:start;padding-bottom:12px;border-bottom:1px solid #a9a393}
+.bn .lamp{width:13px;height:13px;border-radius:50%;border:2px solid #1b1a17;background:#3b3a35;flex:none;display:inline-block}
+.bn .lamp.g{background:#45c35a}
+.bn .lamp.r{background:#e2382c}
+.bn .lamp.u{background:#e2382c;outline:2px dashed #1b1a17;outline-offset:2px}
+.bn .lamp.n{background:#cfc9b9}
+.bn .vd{font-stretch:75%;font-weight:700;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;padding:1px 6px;border:1.5px solid #1b1a17;border-radius:2px;white-space:nowrap}
+.bn .vd.g{background:#cfe9c4}
+.bn .vd.r{background:#f4cbc3}
+.bn .vd.u{background:#1b1a17;color:#ffd23f;border-color:#1b1a17}
+.bn .vd.n{background:transparent;border-color:#a9a393;color:#5a564d}
+.bn .was{font-size:12px;color:#5a564d;white-space:nowrap}
+.bn .was s{text-decoration-thickness:1.5px}
+.bn .cg{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:start;padding-bottom:12px;border-bottom:1px solid #a9a393}
+.bn .cg .knob .lcd{font-size:19px;padding:1px 8px}
+.bn .fx{display:flex;flex-direction:column;gap:8px;padding-top:2px}
+.bn .fx .q{font-size:13px;color:#3b3a35}
+.bn .eff{display:grid;grid-template-columns:13px 1fr auto;gap:2px 9px;align-items:center}
+.bn .eff .u{font-weight:700;font-size:14px}
+.bn .eff .u small{font-weight:400;font-size:12px;color:#5a564d;margin-left:4px}
+.bn .eff .d{grid-column:2/-1;font-size:13px;line-height:1.3}
+.bn .eff.off .u{font-weight:400;color:#5a564d}
+.bn .star{font-family:system-ui,sans-serif;font-weight:700}
+.bn .readouts .lcd{font-size:21px}
+.bn .lk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bn .lk .knob .lcd{font-size:17px}
+.bn .lk .knob button{height:40px;padding:0 8px}
 </style>
 </helmet>
 <div class="bn">
@@ -94,25 +120,25 @@ a{color:#1b1a17}a:hover{color:#000}
       <div class="slot">
         <span class="dymo">hello.c</span><span class="st silk" style="justify-content:flex-start"><span class="led ok" aria-hidden="true"></span>Background</span><span class="out dot">+412/s</span>
         <button class="rn" type="button">Run</button>
-        <span class="sub" style="grid-column:1/4">Hello, World · v2 printf</span>
+        <span class="sub" style="grid-column:1/4">Hello, World · v2 printf · the tutorial</span>
       </div>
       <div class="slot sel">
-        <span class="dymo">numberline.c</span><span class="st silk" style="justify-content:flex-start"><span class="led ok" aria-hidden="true"></span>Drum machine</span><span class="out dot">+3.1K/s</span>
+        <span class="dymo">numberline.c</span><span class="st silk" style="justify-content:flex-start"><span class="led ok" aria-hidden="true"></span>Background</span><span class="out dot">+3.1K/s</span>
         <button class="rn go" type="button">Run</button>
-        <span class="sub" style="grid-column:1/4">Number Line · v1 · complexity 64/100 to v2</span>
+        <span class="sub" style="grid-column:1/4">Number Line · rhythm · v1 · <span class="star">3★</span> of <span class="star">5★</span> to v2</span>
       </div>
       <div class="slot">
-        <span class="dymo">life.c</span><span class="st silk" style="justify-content:flex-start"><span class="led" aria-hidden="true"></span>Stopped</span><span class="out dot">0/s</span>
+        <span class="dymo">momentum.c</span><span class="st silk" style="justify-content:flex-start"><span class="led" aria-hidden="true"></span>Stopped</span><span class="out dot">0/s</span>
         <button class="rn" type="button">Run</button>
-        <span class="sub" style="grid-column:1/4">Automaton · v1 · no free memory</span>
+        <span class="sub" style="grid-column:1/4">Momentum · runner · v1 · no free RAM</span>
       </div>
       <div class="slot empty">
-        <span class="sub" style="grid-column:1/4">little.c · Little Computer<br>Empty slot: not written yet</span>
+        <span class="sub" style="grid-column:1/4">strata.c · Strata · mining and crafting<br>Empty slot: not written yet</span>
         <button class="rn" type="button" disabled>Write <span class="dot">2.50M</span></button>
       </div>
       <div class="slot sealed" style="grid-template-columns:1fr">
-        <span class="silk">Sealed slot</span>
-        <span class="sub">world.c · Open World opens at complexity 1,000</span>
+        <span class="silk">Sealed slots</span>
+        <span class="sub">cooldown.c opens at complexity 400 · tickworld.c at 1,000</span>
       </div>
     </div>
   </section>
@@ -130,19 +156,19 @@ a{color:#1b1a17}a:hover{color:#000}
         <svg class="ic" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="8" width="24" height="14" fill="none" stroke="#1b1a17" stroke-width="2"></rect><path d="M8 15h14" stroke="#1b1a17" stroke-width="2"></path></svg>
         <span class="nm">Compiler · lv 11</span>
         <button class="go bt" type="button">Upgrade <span class="dot">123K</span></button>
-        <span class="ef"><span class="dot">×3.75 → ×4</span> from output</span>
+        <span class="ef">More cycles from every universe's output</span>
       </div>
       <div class="part">
         <svg class="ic" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="10" width="26" height="10" fill="#1b1a17"></rect><path d="M6 20v4M10 20v4M14 20v4M18 20v4M22 20v4" stroke="#1b1a17" stroke-width="2"></path></svg>
         <span class="nm">RAM · <span class="dimms" style="display:inline-flex;vertical-align:middle"><i></i><i></i><i class="e"></i></span></span>
         <button class="go bt" type="button">Install <span class="dot">1.00M</span></button>
-        <span class="ef"><span class="dot">2 → 3</span> universes at once</span>
+        <span class="ef"><span class="dot">2 → 3</span> universes running at once</span>
       </div>
       <div class="part">
         <svg class="ic" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="10" fill="none" stroke="#1b1a17" stroke-width="2"></circle><path d="M15 15l6-5" stroke="#1b1a17" stroke-width="2"></path></svg>
         <span class="nm">Profiler</span>
         <span class="bt silk" style="display:flex;align-items:center;gap:7px"><span class="led on" aria-hidden="true"></span>Fitted</span>
-        <span class="ef">Shows how each universe takes a build</span>
+        <span class="ef">Lights who gains and who suffers before you recompile</span>
       </div>
       <div class="part">
         <svg class="ic" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="5" y="5" width="20" height="20" fill="none" stroke="#1b1a17" stroke-width="2" stroke-dasharray="3 3"></rect></svg>
@@ -153,83 +179,68 @@ a{color:#1b1a17}a:hover{color:#000}
     </div>
   </section>
 
-  <section class="mod" style="left:472px;top:92px;width:540px;height:214px" aria-label="Last run">
+  <section class="mod" style="left:472px;top:92px;width:540px;height:196px" aria-label="Last run">
     <div class="h" style="background:#ff5a1f;color:#1b1a17"><span class="silk">Ejected · numberline.c</span><span class="silk r">Just now</span></div>
     <div class="b">
       <div class="readouts">
         <div class="rd"><span class="silk">Played</span><span class="lcd">12:40</span></div>
         <div class="rd"><span class="silk">Cycles</span><span class="lcd">+1.92M</span></div>
-        <div class="rd"><span class="silk">Complexity</span><span class="lcd">61→64</span></div>
-        <div class="rd"><span class="silk">Best combo</span><span class="lcd">112</span></div>
+        <div class="rd"><span class="silk">Hardest clear</span><span class="lcd"><span class="star">3★</span> A</span></div>
+        <div class="rd"><span class="silk">Complexity</span><span class="lcd">181→187</span></div>
       </div>
-      <div style="display:flex;align-items:center;gap:12px;margin-top:auto"><span style="flex:1;font-size:13px">Inhabitants filed bug #13: "the 4 keeps arriving early".</span><button class="go" type="button" style="height:44px">Run again</button></div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:auto"><span style="flex:1;font-size:13px">Inhabitants filed bug #13: "a 4 keeps showing up that nobody wrote".</span><button class="go" type="button" style="height:44px">Run again</button></div>
     </div>
   </section>
 
-  <section class="mod" style="left:472px;top:322px;width:540px;height:562px" aria-label="Build">
-    <div class="h"><span class="silk">Global constants</span><span class="silk r">build.h · every universe reads these</span></div>
+  <section class="mod" style="left:472px;top:304px;width:540px;height:580px" aria-label="Build">
+    <div class="h"><span class="silk">Global constants</span><span class="silk r">build.h · one setting for every universe</span></div>
     <div class="b" style="gap:12px">
-      <div class="gk2">
-        <div class="knob">
-          <svg width="120" height="120" viewBox="0 0 104 104" role="img" aria-label="TIME knob at −0.5">
-            <path d="M21.6 82.4A43 43 0 1 1 82.4 82.4" fill="none" stroke="#1b1a17" stroke-width="2"></path>
-            <path d="M21.6 82.4l5-5M82.4 82.4l-5-5M52 9v7M14.3 33l6 3.5M89.7 33l-6 3.5" stroke="#1b1a17" stroke-width="2"></path>
-            <circle cx="52" cy="52" r="31" fill="#2a2925"></circle>
-            <path d="M52 52L37.4 25" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path>
-          </svg>
-          <span class="silk">Time</span><span class="lcd" style="font-size:20px;padding:1px 8px">−0.5</span>
+        <div class="cg">
+          <div class="knob"><svg width="96" height="96" viewBox="0 0 104 104" role="img" aria-label="Time knob at −0.5"><path d="M21.6 82.4A43 43 0 1 1 82.4 82.4" fill="none" stroke="#1b1a17" stroke-width="2"></path><path d="M21.6 82.4l5-5M82.4 82.4l-5-5M52 9v7M14.3 33l6 3.5M89.7 33l-6 3.5" stroke="#1b1a17" stroke-width="2"></path><circle cx="52" cy="52" r="31" fill="#2a2925"></circle><path d="M52 52L37.0 29.6" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path></svg>
+            <span class="silk">Time</span><span class="lcd">−0.5</span>
+          </div>
+          <div class="fx">
+            <span class="q">Slow. Every universe runs at this speed of time.</span>
+            <div class="eff"><span class="lamp r" aria-hidden="true"></span><span class="u">Hello, World</span><span><span class="vd r">Suffers</span></span><span class="d">Prints slower.</span></div>
+            <div class="eff"><span class="lamp g" aria-hidden="true"></span><span class="u">Number Line</span><span><span class="vd g">Gains</span></span><span class="d">Songs play slower, so dense streams read cleanly.</span></div>
+            <div class="eff"><span class="lamp r" aria-hidden="true"></span><span class="u">Momentum<small>stopped</small></span><span><span class="vd r">Suffers</span></span><span class="d">Physics drags: jumps hang and runs lose their snap.</span></div>
+          </div>
         </div>
-        <div class="meters" style="gap:10px">
-          <span style="font-size:13px">Time runs ×0.71. How each universe takes it:</span>
-          <div class="mtr"><span class="nm">Number Line</span><span class="dot">×1.34</span><span class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></span></div>
-          <div class="mtr"><span class="nm">Hello, World</span><span class="dot">×0.68</span><span class="seg"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-          <div class="mtr"><span class="nm">Automaton · stopped</span><span class="dot">×0.59</span><span class="seg"><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="cg">
+          <div class="knob"><svg width="96" height="96" viewBox="0 0 104 104" role="img" aria-label="Entropy knob at 0.35"><path d="M21.6 82.4A43 43 0 1 1 82.4 82.4" fill="none" stroke="#1b1a17" stroke-width="2"></path><path d="M21.6 82.4l5-5M82.4 82.4l-5-5M52 9v7M14.3 33l6 3.5M89.7 33l-6 3.5" stroke="#1b1a17" stroke-width="2"></path><circle cx="52" cy="52" r="31" fill="#2a2925"></circle><path d="M52 52L34.5 31.5" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path></svg>
+            <span class="silk">Entropy</span><span class="lcd">0.35</span>
+          </div>
+          <div class="fx">
+            <span class="q">Some disorder: small surprises everywhere.</span>
+            <div class="eff off"><span class="lamp n" aria-hidden="true"></span><span class="u">Hello, World doesn't read it</span><span></span></div>
+            <div class="eff"><span class="lamp r" aria-hidden="true"></span><span class="u">Number Line</span><span><span class="vd r">Suffers</span></span><span class="d">Ghost notes land off the beat. Past 0.6 songs fall apart.</span></div>
+            <div class="eff"><span class="lamp g" aria-hidden="true"></span><span class="u">Momentum<small>stopped</small></span><span><span class="vd g">Gains</span></span><span class="d">Gusts and crumbling platforms open new lines.</span></div>
+          </div>
         </div>
-      </div>
-      <div class="gk2">
-        <div class="knob">
-          <svg width="120" height="120" viewBox="0 0 104 104" role="img" aria-label="ENTROPY knob at 0.35">
-            <path d="M21.6 82.4A43 43 0 1 1 82.4 82.4" fill="none" stroke="#1b1a17" stroke-width="2"></path>
-            <path d="M21.6 82.4l5-5M82.4 82.4l-5-5M52 9v7M14.3 33l6 3.5M89.7 33l-6 3.5" stroke="#1b1a17" stroke-width="2"></path>
-            <circle cx="52" cy="52" r="31" fill="#2a2925"></circle>
-            <path d="M52 52L32 31" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path>
-          </svg>
-          <span class="silk">Entropy</span><span class="lcd" style="font-size:20px;padding:1px 8px">0.35</span>
+        <div class="cg">
+          <div class="knob"><svg width="96" height="96" viewBox="0 0 104 104" role="img" aria-label="Gravity knob at 1.0"><path d="M21.6 82.4A43 43 0 1 1 82.4 82.4" fill="none" stroke="#1b1a17" stroke-width="2"></path><path d="M21.6 82.4l5-5M82.4 82.4l-5-5M52 9v7M14.3 33l6 3.5M89.7 33l-6 3.5" stroke="#1b1a17" stroke-width="2"></path><circle cx="52" cy="52" r="31" fill="#2a2925"></circle><path d="M52 52L52.0 25.0" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path></svg>
+            <span class="silk">Gravity</span><span class="lcd">1.0</span>
+          </div>
+          <div class="fx">
+            <span class="q">Normal pull.</span>
+            <div class="eff off"><span class="lamp n" aria-hidden="true"></span><span class="u">Hello, World doesn't read it</span><span></span></div>
+            <div class="eff"><span class="lamp r" aria-hidden="true"></span><span class="u">Number Line</span><span><span class="vd r">Suffers</span></span><span class="d">Notes rush into zero and are harder to read.</span></div>
+            <div class="eff"><span class="lamp g" aria-hidden="true"></span><span class="u">Momentum<small>stopped</small></span><span><span class="vd g">Gains</span></span><span class="d">Slopes turn into real speed and jumps land true.</span></div>
+          </div>
         </div>
-        <div class="meters" style="gap:10px">
-          <span style="font-size:13px">How much disorder creeps in.</span>
-          <div class="mtr"><span class="nm">Number Line</span><span class="dot">×0.87</span><span class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-          <div class="mtr"><span class="nm">Automaton · stopped</span><span class="dot">×1.43</span><span class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span></div>
-          <span style="font-size:13px">Hello, World doesn't read it.</span>
-        </div>
-      </div>
-      <div class="sealed-plate"><span class="silk">Gravity</span><span style="font-size:13px">Sealed until the 4th universe is written</span></div>
-      <div style="margin-top:auto;display:flex;align-items:center;gap:12px"><button type="button" disabled style="height:48px">Recompile</button><span style="font-size:13px">Nothing changed. A recompile pauses running universes for 8 s.</span></div>
+      <div style="margin-top:auto;display:flex;align-items:center;gap:12px"><button type="button" disabled style="height:46px">Recompile</button><span style="font-size:13px">Nothing changed. A recompile pauses running universes for 8 s.</span></div>
     </div>
   </section>
 
   <section class="mod" style="left:1028px;top:92px;width:396px;height:316px" aria-label="Number Line constants">
     <div class="h"><span class="silk">numberline.c</span><span class="silk r">This universe only</span></div>
-    <div class="b" style="gap:8px">
-      <div class="knobs" style="gap:12px;justify-content:space-between">
-        <div class="knob"><svg width="80" height="80" viewBox="0 0 92 92" role="img" aria-label="HIT_WINDOW knob at 90 ms">
-              <path d="M18.9 73.1A38 38 0 1 1 73.1 73.1" fill="none" stroke="#1b1a17" stroke-width="2"></path>
-              <path d="M73.1 73.1l-5-5M18.9 73.1l5-5M46 8v6" stroke="#1b1a17" stroke-width="2"></path>
-              <circle cx="46" cy="46" r="27" fill="#2a2925"></circle>
-              <path d="M46 46L52 22" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path>
-            </svg><span class="silk">Hit window</span><span class="lcd">90 ms</span><button class="go" type="button" style="height:44px">To 110 <span class="dot">412K</span></button></div>
-        <div class="knob"><svg width="80" height="80" viewBox="0 0 92 92" role="img" aria-label="BPM knob at 128">
-              <path d="M18.9 73.1A38 38 0 1 1 73.1 73.1" fill="none" stroke="#1b1a17" stroke-width="2"></path>
-              <path d="M73.1 73.1l-5-5M18.9 73.1l5-5M46 8v6" stroke="#1b1a17" stroke-width="2"></path>
-              <circle cx="46" cy="46" r="27" fill="#2a2925"></circle>
-              <path d="M46 46L44.4 21" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path>
-            </svg><span class="silk">BPM</span><span class="lcd">128</span><button class="go" type="button" style="height:44px">To 136 <span class="dot">96.0K</span></button></div>
-        <div class="knob">
-          <div style="width:80px;height:80px;display:flex;align-items:center;justify-content:center"><svg width="40" height="64" viewBox="0 0 44 70" role="img" aria-label="LANES switch fixed at 1"><rect x="4" y="2" width="36" height="66" rx="4" fill="#cfc9b9" stroke="#1b1a17" stroke-width="2"></rect><rect x="10" y="38" width="24" height="24" rx="2" fill="#2a2925"></rect></svg></div>
-          <span class="silk">Lanes</span><span class="lcd">1</span><span style="font-size:12px;text-align:center;max-width:96px">Fixed in v1</span>
-        </div>
+    <div class="b" style="gap:10px">
+      <div class="lk">
+        <div class="knob"><svg width="76" height="76" viewBox="0 0 92 92" role="img" aria-label="TIMING_WINDOW knob at 40 ms"><path d="M18.9 73.1A38 38 0 1 1 73.1 73.1" fill="none" stroke="#1b1a17" stroke-width="2"></path><path d="M73.1 73.1l-5-5M18.9 73.1l5-5M46 8v6" stroke="#1b1a17" stroke-width="2"></path><circle cx="46" cy="46" r="27" fill="#2a2925"></circle><path d="M46 46L22.0 47.0" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path></svg><span class="silk">Hit window</span><span class="lcd">±40ms</span><button class="go" type="button">±45 <span class="dot">412K</span></button></div>
+        <div class="knob"><svg width="76" height="76" viewBox="0 0 92 92" role="img" aria-label="TEMPO knob at 1.3"><path d="M18.9 73.1A38 38 0 1 1 73.1 73.1" fill="none" stroke="#1b1a17" stroke-width="2"></path><path d="M73.1 73.1l-5-5M18.9 73.1l5-5M46 8v6" stroke="#1b1a17" stroke-width="2"></path><circle cx="46" cy="46" r="27" fill="#2a2925"></circle><path d="M46 46L26.6 31.9" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path></svg><span class="silk">Tempo</span><span class="lcd">×1.3</span><button class="go" type="button">×1.4 <span class="dot">96.0K</span></button></div>
+        <div class="knob"><svg width="76" height="76" viewBox="0 0 92 92" role="img" aria-label="APPROACH knob at 1.2 s"><path d="M18.9 73.1A38 38 0 1 1 73.1 73.1" fill="none" stroke="#1b1a17" stroke-width="2"></path><path d="M73.1 73.1l-5-5M18.9 73.1l5-5M46 8v6" stroke="#1b1a17" stroke-width="2"></path><circle cx="46" cy="46" r="27" fill="#2a2925"></circle><path d="M46 46L42.2 22.3" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path></svg><span class="silk">Approach</span><span class="lcd">1.2 s</span><span style="font-size:12px;text-align:center;line-height:1.25;padding-top:3px">Turn freely,<br>0.5 to 2 s</span></div>
       </div>
-      <span style="font-size:13px">Hit window: how late a tap still counts, stable to 140 ms.</span>
+      <span style="font-size:13px;margin-top:auto">Tempo is stable up to ×1.5, counting the speed TIME adds. Past it the beat stutters and can crash.</span>
     </div>
   </section>
 
@@ -238,12 +249,12 @@ a{color:#1b1a17}a:hover{color:#000}
     <div style="padding-top:12px;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden">
       <div class="printer" aria-hidden="true"></div>
       <div class="paper">
-        <div><span class="t">2:05:31</span> numberline.c ejected. 12:40 played, +1.92M cycles, complexity 61 → 64.</div>
-        <div><span class="t">2:01:12</span> bug #13 from Number Line: "the 4 keeps arriving early".</div>
-        <div><span class="t">1:52:10</span> recompile: TIME 0 → −0.5. Number Line says the beat feels roomier.</div>
-        <div><span class="t">1:47:33</span> refactor hello.c to v2 printf. Kept all 38 complexity.</div>
-        <div><span class="t">1:31:02</span> segfault in hello.c. Bug #12: "the H keeps happening".</div>
-        <div><span class="t">1:12:45</span> add life.c: a grid that decides for itself.</div>
+        <div><span class="t">2:05:31</span> numberline.c ejected. 12:40 played, +1.92M cycles, first A on a 3-star track.</div>
+        <div><span class="t">2:01:12</span> bug #13 from Number Line: "a 4 keeps showing up that nobody wrote".</div>
+        <div><span class="t">1:52:10</span> recompile: TIME 0 → −0.5. Number Line gains, Momentum and Hello, World suffer.</div>
+        <div><span class="t">1:47:33</span> add momentum.c: run so fast physics stops keeping up.</div>
+        <div><span class="t">1:31:02</span> refactor hello.c to v2 printf.</div>
+        <div><span class="t">1:12:45</span> segfault in hello.c. Bug #12: "the H keeps happening".</div>
       </div>
     </div>
   </section>

@@ -44,19 +44,32 @@ export class SoloGame {
   private away = false;
   private menu = false;
   private gameMenu = false;
+  private now: () => number;
+  /** When the tab was hidden (wall clock ms) and the universe's clock then. */
+  private hidden: { at: number; time: number } | null = null;
+  /** The last time away that was played on return (`awayProgress` universes). */
+  lastAway: ReturnType<Solo['catchUp']> | null = null;
 
-  constructor(sim: UniverseSim, opts: { store: PlayStore | null; frozen?: boolean; seed?: number }) {
+  constructor(sim: UniverseSim, opts: { store: PlayStore | null; frozen?: boolean; seed?: number; now?: () => number }) {
     this.sim = sim;
     this.store = opts.store;
     this.frozen = opts.frozen ?? false;
-    this.solo = this.load() ?? new Solo(sim, { seed: opts.seed ?? randomSeed() });
+    this.now = opts.now ?? Date.now;
+    const saved = this.load();
+    this.solo = saved?.solo ?? new Solo(sim, { seed: opts.seed ?? randomSeed() });
+    if (saved?.savedAt !== undefined) this.catchUp((this.now() - saved.savedAt) / 1000);
   }
 
-  private load(): Solo | null {
+  /** A save is `{ savedAt, solo }`; older ones are the bare run (no time away). */
+  private load(): { solo: Solo; savedAt?: number } | null {
     const text = this.store?.read();
     if (!text) return null;
     try {
-      return Solo.load(this.sim, JSON.parse(text));
+      const data: unknown = JSON.parse(text);
+      const wrapped = typeof data === 'object' && data !== null && 'solo' in data && 'savedAt' in data;
+      if (!wrapped) return { solo: Solo.load(this.sim, data) };
+      const { solo, savedAt } = data as { solo: unknown; savedAt: unknown };
+      return { solo: Solo.load(this.sim, solo), savedAt: typeof savedAt === 'number' && Number.isFinite(savedAt) ? savedAt : undefined };
     } catch {
       return null;
     }
@@ -65,10 +78,18 @@ export class SoloGame {
   save(): void {
     if (this.frozen) return;
     try {
-      this.store?.write(JSON.stringify(this.solo.save()));
+      this.store?.write(JSON.stringify({ savedAt: this.now(), solo: this.solo.save() }));
     } catch {
       // Storage full or blocked: this visit only.
     }
+  }
+
+  /** Play time away unattended, for universes that keep running alone (`awayProgress`). */
+  private catchUp(seconds: number): void {
+    if (this.frozen || !this.sim.awayProgress || !(seconds > 0)) return;
+    this.lastAway = this.solo.catchUp(seconds);
+    this.save();
+    this.bump();
   }
 
   /** Start over: a fresh run of this universe at a version (keeps constants and build). */
@@ -126,9 +147,16 @@ export class SoloGame {
 
   private onVisibility = (): void => {
     if (document.visibilityState === 'hidden') {
+      this.hidden = { at: this.now(), time: this.solo.time };
       this.setAway(true);
       this.save();
-    } else if (document.hasFocus()) this.setAway(false);
+    } else {
+      // Whatever the page didn't step while hidden is time away.
+      const h = this.hidden;
+      this.hidden = null;
+      if (h) this.catchUp((this.now() - h.at) / 1000 - (this.solo.time - h.time));
+      if (document.hasFocus()) this.setAway(false);
+    }
   };
   private onHide = (): void => this.save();
   private onBlur = (): void => this.setAway(true);

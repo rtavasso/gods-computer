@@ -192,3 +192,27 @@ Riley: "Respecing shouldn't be free in the idle game, you have to earn enough cu
 - Pricing it by income keeps it meaningful from the first build to the late game without a separate currency. Whether it should be its own currency, or cost something the games produce, is for the idle-layer design pass.
 - The few seconds of recompile (running universes pause) still follow a paid change. Reflection resets the build to its defaults for free.
 
+
+## D-028 Tickworld is 2D isometric pixel art made in code (2026-11-30, Tickworld's builder, within Riley's word)
+
+Riley: "2d or 3d doesn't matter to me, whatever is best for development speed and quality". Tickworld's builder chose 2D isometric pixel art on one canvas, every sprite, tile, glyph and panel drawn in code. Reasons (docs/universes/tickworld.md): pixel art made in code reads as hand-made at small sizes where code-made low-poly 3D reads as a tech demo; the whole interface, menus included, is drawn in the same style (taste.md, no generic web look); one canvas scaled by whole pixels is light on a phone. Other universes choose their own look; this binds only Tickworld.
+
+## D-029 Prices by tier (2026-11-30, Duet, PROVISIONAL until the balance harness plays every game)
+
+What writing a universe costs, by tier (D-014: simple to complex). A fully grown universe adds COMPLEXITY_POINTS[tier] to God's complexity (100, 150, 250, 400), so with the beta roster God has at most 900 before tier 3 (Hello World 100, Number Line and Momentum 150 each, Strata and Cooldown 250 each).
+
+| Tier | Universes | Unlock (cycles, complexity) | Background | Memory |
+|---|---|---|---|---|
+| 0 | Hello World | 5, 0 | 15,000 | 1 |
+| 1 | Number Line, Momentum | 3,000 to 5,000, 10 to 12 | 60,000 | 1 |
+| 2 | Strata, Cooldown | 25,000 to 40,000, 25 to 30 | 150,000 to 200,000 | 2 |
+| 3 | Tickworld | **1,000,000, 120** | **2,000,000** | **3** |
+
+- Tier 3 asks for real time in the tier-1 and tier-2 games (120 is Hello World grown plus a fair share of the others, about an eighth of what's there), not all of them finished: Tickworld's proposed 350 would have demanded nearly everything.
+- Memory 3 fits RAM level 2 (1,000,000 cycles); 4 would have needed level 3 at 25,000,000 before Tickworld could run alone in the background.
+- Cycles per unit of output stay each game's own call, since only the game knows what its unit is worth.
+- Set by hand from the table's pattern, not measured. The generic balance harness (every game's bots inside the computer) replaces them with measured numbers.
+
+## D-030 A universe can keep running on its own page while you're away (2026-11-30, Duet, asked for by Tickworld)
+
+Inside God's Computer, time away is played for universes with background running. On their own page (play.html) games used to wait for the player. A universe that sets `awayProgress: true` now has its time away played on return, unattended and capped like the computer's offline time (8 hours), whether the page was closed (the save carries `savedAt`) or the tab was hidden. The universe is told it was left and then that the player came back (`onFocusChange`), so it reports what happened in its own way. Songs and races leave it unset.

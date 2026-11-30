@@ -65,6 +65,48 @@ describe('SoloGame', () => {
     expect(slow.pauseReason()).toBe('menu');
   });
 
+  it('a game that keeps running alone plays the time away on return, capped like the computer', () => {
+    const idle = { ...pulse, awayProgress: true } as UniverseSim;
+    const store = memoryStore();
+    let clock = 1_000_000;
+    const now = () => clock;
+    const a = new SoloGame(idle, { store, seed: 4, now });
+    a.solo.step(1);
+    a.save();
+    clock += 3600 * 1000;
+    const b = new SoloGame(idle, { store, seed: 4, now });
+    expect(b.lastAway?.simulated).toBe(3600);
+    expect(b.lastAway?.capped).toBe(false);
+    expect(b.solo.time).toBeCloseTo(3601, 6);
+    // It was told it was left alone and that the player came back, so it can report.
+    expect((b.solo.state as { focusChanges: boolean[] }).focusChanges.slice(-2)).toEqual([false, true]);
+    expect(b.solo.focused).toBe(true);
+    // The same hour played unattended in one go gives the same run.
+    const ref = new SoloGame(idle, { store: null, seed: 4, now });
+    ref.solo.step(1);
+    ref.solo.catchUp(3600);
+    expect(b.solo.save()).toEqual(ref.solo.save());
+
+    clock += 30 * 3600 * 1000;
+    const c = new SoloGame(idle, { store, seed: 4, now });
+    expect(c.lastAway?.simulated).toBe(8 * 3600);
+    expect(c.lastAway?.capped).toBe(true);
+  });
+
+  it('a game that waits for you skips time away, and an old save without a time still loads', () => {
+    const store = memoryStore();
+    let clock = 0;
+    const g = new SoloGame(pulse as UniverseSim, { store, seed: 5, now: () => clock });
+    g.solo.step(2);
+    g.save();
+    clock += 3600 * 1000;
+    const back = new SoloGame(pulse as UniverseSim, { store, seed: 5, now: () => clock });
+    expect(back.lastAway).toBeNull();
+    expect(back.solo.time).toBe(2);
+    store.text = JSON.stringify(g.solo.save());
+    expect(new SoloGame({ ...pulse, awayProgress: true } as UniverseSim, { store, now: () => clock }).solo.time).toBe(2);
+  });
+
   it('a frozen page never saves', () => {
     const store = memoryStore();
     const g = new SoloGame(pulse as UniverseSim, { store, frozen: true, seed: 1 });

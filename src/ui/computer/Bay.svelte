@@ -8,6 +8,7 @@
   import Sprite from '../px/Sprite.svelte';
   import BootCard from '../BootCard.svelte';
   import type { Game } from '../game.svelte.ts';
+  import { patchBayOpen } from '../../core/engine.ts';
   import { bayNote, cartridges, pendingBuild, type Lamp } from './view.ts';
 
   let {
@@ -15,19 +16,22 @@
     compact = false,
     onplay,
     oninspect,
+    onpatch,
   }: {
     game: Game;
     /** Phone and tablet: smaller cartridges, notes listed under the row. */
     compact?: boolean;
     onplay: (id: string) => void;
     oninspect: (id: string) => void;
+    /** Open the patch bay, at this universe's cable. */
+    onpatch: (id: string | null) => void;
   } = $props();
 
   const view = $derived.by(() => {
     void game.frame;
     const s = game.state;
     const build = pendingBuild(s, game.draft);
-    return { carts: cartridges(s, build), note: bayNote(s) };
+    return { carts: cartridges(s, build), note: bayNote(s), patch: patchBayOpen(s) };
   });
 
   const LAMP: Record<Lamp, string> = { green: '#7dff9a', amber: '#ffc94a', red: '#ff5a4f', off: '#a89a84' };
@@ -59,6 +63,11 @@
             <button class="key" type="button" onclick={() => oninspect(c.id)} aria-haspopup="dialog" aria-label={`Config for ${c.name}${c.ready ? ', something to buy' : ''}`}>
               Config{#if c.ready}<span class="dot" aria-hidden="true"></span>{/if}
             </button>
+            {#if view.patch}
+              <button class="key jack" type="button" onclick={() => onpatch(c.id)} aria-haspopup="dialog" aria-label={`${c.name}'s cable: ${c.jackLabel}`} title={`stdout → ${c.jackLabel}`}>
+                <span class="plug" style:background={gameColor(c.id)} aria-hidden="true"></span>{c.jack}
+              </button>
+            {/if}
             {#if c.open}
               <button class="key" type="button" onclick={() => game.act({ type: 'focus', universe: null })} title="Stops it, unless it runs in the background">Close</button>
             {/if}
@@ -74,7 +83,10 @@
       </ul>
     {/if}
   </div>
-  <p class="below">{view.note}</p>
+  <div class="below">
+    <p>{view.note}</p>
+    {#if view.patch}<button class="key" type="button" onclick={() => onpatch(null)} aria-haspopup="dialog">Patch bay</button>{/if}
+  </div>
 {/if}
 
 <style>
@@ -151,8 +163,20 @@
   }
   .keys {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: calc(var(--u) * 4px);
     margin-top: calc(var(--u) * 2px);
+  }
+  .jack {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--u) * 3px);
+  }
+  .plug {
+    width: calc(var(--u) * 5px);
+    height: calc(var(--u) * 5px);
+    box-shadow: 0 0 0 var(--px) var(--ink);
   }
   .dot {
     position: absolute;
@@ -173,6 +197,10 @@
     gap: calc(var(--u) * 2px);
   }
   .below {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--u) * 6px);
     padding: 0 calc(var(--u) * 2px);
     color: var(--ink2);
   }

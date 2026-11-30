@@ -99,8 +99,9 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       presets: state.presets.map((p) => (p ? { ...p } : null)),
       pipes: state.pipes.map((p) => ({ from: p.from, to: p.to, port: p.port, grant: p.grant })),
       bins: [...state.bins],
-      materials: Object.fromEntries(Object.entries(state.materials).map(([k, v]) => [k, toSaved(v)])),
-      parts: { ...state.parts },
+      // Canonical order (the ladder's, the parts list's), so a save and its hash don't depend on what was built first.
+      materials: Object.fromEntries(UNIVERSES.flatMap((u) => (state.materials[u.id]?.gt(0) ? [[u.id, toSaved(state.materials[u.id]!)]] : []))),
+      parts: Object.fromEntries(PARTS.flatMap((p) => ((state.parts[p.id] ?? 0) > 0 ? [[p.id, state.parts[p.id]!]] : []))),
       proficiencies: [...state.proficiencies],
       focus: state.focus,
       rng: rngJson(state.rng),

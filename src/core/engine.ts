@@ -426,6 +426,29 @@ export function buildFit(state: GameState, id: string, build: Readonly<Record<st
   return under / base;
 }
 
+/**
+ * What tuning one of a universe's constants by `grant` levels (past its
+ * setting, as a pipe would) does to its unattended output: 1.3 makes 30%
+ * more. Null when it makes nothing idle either way, or the constant is
+ * unknown. Changes nothing.
+ */
+export function tuneFit(state: GameState, id: string, port: string, grant: number): number | null {
+  const sim = universeById(id);
+  const slot = state.universes[id];
+  const def = sim?.constants.find((c) => c.id === port);
+  if (!sim || !slot || !def) return null;
+  const setting = slot.constants[def.id]?.setting ?? 0;
+  const ctx = { ...baseContext(state, slot, null), focused: false, log: () => {} };
+  const rate = (level: number) => {
+    const r = sim.status(slot.state, { ...ctx, constants: { ...ctx.constants, [def.id]: def.value(Math.min(def.maxLevel, level)) } }).outputPerSec.toNumber();
+    return Number.isFinite(r) && r > 0 ? r : 0;
+  };
+  const base = rate(setting);
+  const tuned = rate(setting + Math.max(0, grant));
+  if (base <= 0) return tuned > 0 ? Infinity : null;
+  return tuned / base;
+}
+
 function compile(state: GameState, sim: UniverseSim, output: Decimal): void {
   if (output.lte(0)) return;
   const cycles = output.mul(cyclesPerOutput(state, sim));

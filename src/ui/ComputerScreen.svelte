@@ -12,14 +12,17 @@
   import Corkboard from './computer/Corkboard.svelte';
   import Faders from './computer/Faders.svelte';
   import Floppies from './computer/Floppies.svelte';
+  import ComplexitySheet from './computer/ComplexitySheet.svelte';
   import Inspector from './computer/Inspector.svelte';
+  import Mirror from './computer/Mirror.svelte';
+  import PatchBay from './computer/PatchBay.svelte';
   import Printout from './computer/Printout.svelte';
   import Recompile from './computer/Recompile.svelte';
   import Strip from './computer/Strip.svelte';
   import { corkboard } from './computer/view.ts';
   import { gameColor } from './px/kit.ts';
   import type { Game } from './game.svelte.ts';
-  import type { Tab } from './tabs.ts';
+  import type { Dialog, Tab } from './tabs.ts';
   import './computer/px.css';
 
   let {
@@ -27,6 +30,7 @@
     layout,
     width,
     initialTab = 'computer',
+    initialDialog = null,
     onmenu,
     onback,
   }: {
@@ -35,6 +39,8 @@
     /** The window's width, for the pixel scale. */
     width: number;
     initialTab?: Tab;
+    /** Open this dialog at start (?dialog=, for review). */
+    initialDialog?: Dialog | null;
     onmenu: () => void;
     /** Go back into the open universe. */
     onback: () => void;
@@ -43,6 +49,10 @@
   let tab = $state<Tab>(untrack(() => initialTab));
   let inspecting = $state<string | null>(null);
   let printout = $state(false);
+  /** The patch bay, open at one universe's cable (or at none: the whole bay). */
+  let patching = $state<{ at: string | null } | null>(untrack(() => (initialDialog === 'patch' ? { at: null } : null)));
+  let sheet = $state(untrack(() => initialDialog === 'sheet'));
+  let looking = $state(untrack(() => initialDialog === 'mirror'));
   let cw = $state(0);
   let ch = $state(0);
 
@@ -107,15 +117,15 @@
     {#if layout === 'desktop'}
       <div class="room desktop">
         <main class="console raised">
-          <Strip {game} {onmenu} onlog={() => (printout = true)} />
-          <Bay {game} onplay={play} oninspect={(id) => (inspecting = id)} />
+          <Strip {game} {onmenu} onlog={() => (printout = true)} onsheet={() => (sheet = true)} />
+          <Bay {game} onplay={play} oninspect={(id) => (inspecting = id)} onpatch={(at) => (patching = { at })} />
           <div class="lower">
             <Faders {game} />
             <Recompile {game} onresume={resume} />
           </div>
         </main>
         <aside class="side" aria-label="Unlocks">
-          <Corkboard {game} />
+          <Corkboard {game} onmirror={() => (looking = true)} />
         </aside>
         <div class="desk">
           <span class="mug"><Sprite w={30} h={36} key="mug" draw={(p) => mug(p, 2, 12)} /></span>
@@ -125,27 +135,27 @@
     {:else if layout === 'tablet'}
       <div class="room tablet">
         <main class="console raised">
-          <Strip {game} {onmenu} onlog={() => (printout = true)} />
-          <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} />
+          <Strip {game} {onmenu} onlog={() => (printout = true)} onsheet={() => (sheet = true)} />
+          <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} onpatch={(at) => (patching = { at })} />
           <Faders {game} />
           <Recompile {game} onresume={resume} />
           <Floppies {game} />
         </main>
         <aside class="side" aria-label="Unlocks">
-          <Corkboard {game} />
+          <Corkboard {game} onmirror={() => (looking = true)} />
         </aside>
       </div>
     {:else}
       <div class="room phone">
         <main class="console raised">
-          <Strip {game} {onmenu} onlog={() => (printout = true)} />
+          <Strip {game} {onmenu} onlog={() => (printout = true)} onsheet={() => (sheet = true)} />
           {#if tab === 'computer'}
-            <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} />
+            <Bay {game} compact onplay={play} oninspect={(id) => (inspecting = id)} onpatch={(at) => (patching = { at })} />
             <Faders {game} />
             <Recompile {game} onresume={resume} />
             <Floppies {game} />
           {:else}
-            <Corkboard {game} />
+            <Corkboard {game} onmirror={() => (looking = true)} />
           {/if}
         </main>
         <nav class="bottom" aria-label="Panels">
@@ -164,6 +174,22 @@
   {/if}
   {#if printout}
     <Printout {game} onclose={() => (printout = false)} />
+  {/if}
+  {#if patching}
+    <PatchBay {game} focus={patching.at} onclose={() => (patching = null)} />
+  {/if}
+  {#if sheet}
+    <ComplexitySheet
+      {game}
+      onclose={() => (sheet = false)}
+      onmirror={() => {
+        sheet = false;
+        looking = true;
+      }}
+    />
+  {/if}
+  {#if looking}
+    <Mirror {game} onclose={() => (looking = false)} />
   {/if}
 </div>
 

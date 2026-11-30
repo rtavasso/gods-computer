@@ -12,3 +12,11 @@ export function parseTab(value: string | null): Tab | null {
   if (value === 'computer' || value === 'programs' || value === 'config' || value === 'log') return 'computer';
   return null;
 }
+
+/** A dialog on the computer screen that ?dialog=<name> opens at start (review and gallery shots). */
+export type Dialog = 'patch' | 'sheet' | 'mirror';
+
+/** Read a ?dialog= value: patch (the patch bay), sheet (complexity) or mirror (Reflection). */
+export function parseDialog(value: string | null): Dialog | null {
+  return value === 'patch' || value === 'sheet' || value === 'mirror' ? value : null;
+}

@@ -7,6 +7,7 @@ import { SHARED_CONSTANTS } from '../../core/build.ts';
 import { clampShared, pastEdge } from '../../core/constants.ts';
 import {
   buildFit,
+  canReflect,
   canRefactor,
   constantCost,
   cyclesPerOutput,
@@ -21,6 +22,7 @@ import {
   rawComplexity,
   refactorThreshold,
   respecPlan,
+  routeOf,
   sharedEffectsOf,
   sharedUnlocked,
   universeStatus,
@@ -29,8 +31,12 @@ import {
   writeCheck,
   writtenCount,
 } from '../../core/engine.ts';
-import { UNIVERSES } from '../../core/registry.ts';
+import { UNIVERSES, universeById } from '../../core/registry.ts';
 import { PRESET_SLOTS, type GameState } from '../../core/state.ts';
+import { REFLECT_AT, insightFor } from '../../core/meta.ts';
+import { FIT_DEADBAND, fmtFit, partRows } from './idle-view.ts';
+
+export { FIT_DEADBAND, fmtFit };
 
 export type Lamp = 'green' | 'amber' | 'red' | 'off';
 
@@ -77,16 +83,9 @@ export interface Cartridge {
   reads: { id: string; effect: string; stable: string | null; past: boolean }[];
   /** Something to buy in its config.h. */
   ready: boolean;
-}
-
-/** Within this of 1, a build leaves a game's idle output alone (D-032 §4). */
-export const FIT_DEADBAND = 0.05;
-
-/** A fit as the lamp prints it: idle ×1.4, idle ×0.5, starts it idling. */
-export function fmtFit(fit: number): string {
-  if (fit === Infinity) return 'starts it idling';
-  const r = fit >= 10 ? Math.round(fit) : fit >= 0.995 ? Math.round(fit * 10) / 10 : Math.round(fit * 100) / 100;
-  return `idle ×${r}`;
+  /** Where its cable goes, short (CC, BIN, |tick) and in words. */
+  jack: string;
+  jackLabel: string;
 }
 
 /**
@@ -171,9 +170,18 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
       fit,
       reads,
       ready,
+      ...jackOf(state, sim.id),
     });
   }
   return out;
+}
+
+function jackOf(state: GameState, id: string): { jack: string; jackLabel: string } {
+  const route = routeOf(state, id);
+  if (route === 'compiler') return { jack: 'CC', jackLabel: 'the compiler, as cycles' };
+  if (route === 'bin') return { jack: 'BIN', jackLabel: 'the bin, kept as material' };
+  const to = universeById(pipeFrom(state, id)?.to ?? '');
+  return { jack: `|${to ? to.file.replace(/\.\w+$/, '') : '?'}`, jackLabel: `a pipe into ${to?.name ?? '?'}` };
 }
 
 /** The line under the bay: what gets written next, and what is still sealed. */
@@ -317,16 +325,17 @@ export function floppies(state: GameState, build: Record<string, number>): Flopp
 
 // ---------------------------------------------------------------- the corkboard
 
-export type CardKind = 'background' | 'refactor' | 'write' | 'fader' | 'hardware';
+export type CardKind = 'background' | 'refactor' | 'write' | 'fader' | 'hardware' | 'part' | 'reflect';
 
 export interface Card {
   key: string;
   kind: CardKind;
   universe?: string;
   upgrade?: string;
+  part?: string;
   /** The pin and the icon's colour. */
   color: string;
-  icon: 'clock' | 'loop' | 'quill' | 'sign' | 'chip' | 'lock';
+  icon: 'clock' | 'loop' | 'quill' | 'sign' | 'chip' | 'lock' | 'gear' | 'mirror';
   title: string;
   sub: string;
   /** Progress toward it, 0..1, with its words. */
@@ -337,10 +346,14 @@ export interface Card {
   second?: { label: string; enabled: boolean };
   badge?: 'READY' | 'ON';
   dim?: boolean;
+  /** A line under the card's progress. */
+  note?: string;
 }
 
 export interface Corkboard {
   play: Card[];
+  /** The computer's parts, built from what the universes make (D-032 §2). */
+  parts: Card[];
   computer: Card[];
   ready: number;
 }
@@ -480,8 +493,41 @@ export function corkboard(state: GameState, colors: (id: string) => string): Cor
     });
   }
 
-  const ready = [...play, ...computer].filter((x) => x.badge === 'READY').length;
-  return { play, computer, ready };
+  // Reflection: once there is a second universe, how close God is.
+  if (written >= 2 || state.counters.reflections > 0) {
+    const god = godComplexity(state);
+    const can = canReflect(state);
+    computer.push({
+      key: 'reflect',
+      kind: 'reflect',
+      color: '#7fb8c8',
+      icon: 'mirror',
+      title: 'Reflection',
+      sub: can ? `Start over, wiser: +${insightFor(god)} insight` : state.meta.insight > 0 ? `${state.meta.insight} insight to spend on God himself` : 'God steps back and starts over, wiser',
+      progress: can ? undefined : { at: Math.min(1, god / REFLECT_AT), text: `${format(Math.floor(god))}/${REFLECT_AT}` },
+      action: { label: can ? 'MIRROR' : 'LOOK', enabled: true },
+      badge: can ? 'READY' : undefined,
+    });
+  }
+
+  const parts: Card[] = partRows(state).map((r) => ({
+    key: `p-${r.id}`,
+    kind: 'part',
+    part: r.id,
+    universe: r.universe,
+    color: colors(r.universe),
+    icon: 'gear',
+    title: `${r.name}  lv ${r.level}/${r.cap}`,
+    sub: r.next ? `${r.effect} → ${r.next}` : r.effect,
+    progress: r.next && r.level < r.cap ? { at: r.progress, text: `${r.have} ${r.unit}` } : undefined,
+    action: r.next ? (r.level < r.cap ? { label: `BUILD ${r.cycles}`, enabled: r.can, title: `${r.cycles} cycles and ${r.material}` } : undefined) : { label: 'MAX', enabled: false },
+    badge: r.can ? 'READY' : undefined,
+    dim: r.next !== null && r.level >= r.cap,
+    note: r.next && r.level >= r.cap ? `${r.universeName} must grow for more` : undefined,
+  }));
+
+  const ready = [...play, ...parts, ...computer].filter((x) => x.badge === 'READY').length;
+  return { play, parts, computer, ready };
 }
 
 /** Cycles a second, for the readout under the cycles wheels. */

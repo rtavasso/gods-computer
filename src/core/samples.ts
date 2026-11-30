@@ -18,6 +18,7 @@ function hello(state: GameState): HelloState {
  * about the computer, so they touch nothing inside it: they only write it,
  * open it and run it. */
 const SECOND = (UNIVERSES.find((u) => u.id !== 'hello-world') ?? UNIVERSES[0]!).id;
+const THIRD = (UNIVERSES.find((u) => u.id !== 'hello-world' && u.id !== SECOND) ?? UNIVERSES[0]!).id;
 const SECOND_FINAL = (UNIVERSES.find((u) => u.id === SECOND)!).versions.length;
 
 /** hello.c and a second program written, plenty of cycles, the build unlocked. */
@@ -80,6 +81,40 @@ const COMPUTER_SAMPLES: Sample[] = [
       runInBackground(s, 'hello-world');
       runInBackground(s, SECOND);
       dispatch(s, { type: 'pipe', from: 'hello-world', to: SECOND });
+      s.focus = null;
+      advance(s, 30);
+      return { state: s };
+    },
+  },
+  {
+    id: 'idle-layer',
+    title: 'Three universes on the patch bay',
+    checks: 'Each cable says where its output goes (compiler, bin or pipe); the pipe says which constant it tunes and by how much; parts show what they cost in cycles and material, and why a capped one is capped.',
+    build: () => {
+      const s = withUniverses(['hello-world', SECOND, THIRD]);
+      s.time = 5400;
+      const h = hello(s);
+      h.keyboard = 18;
+      h.loop = 5000;
+      h.lines = new Decimal(80_000);
+      h.chars = new Decimal(1.2e6);
+      h.bytes = new Decimal(9000);
+      s.computer.upgrades.cpu = 24;
+      s.computer.upgrades.compiler = 10;
+      s.computer.upgrades.profiler = 1;
+      s.computer.upgrades.shell = 1;
+      s.computer.compute = new Decimal(4.1e6);
+      s.computer.totalCompute = new Decimal(2.2e7);
+      s.parts.ram = 2;
+      s.parts.toolchain = 2;
+      s.parts.clock = 1;
+      s.universes['hello-world']!.peak = 70;
+      s.universes[SECOND]!.peak = 45;
+      s.universes[THIRD]!.peak = 20;
+      for (const id of ['hello-world', SECOND, THIRD]) runInBackground(s, id);
+      dispatch(s, { type: 'pipe', from: 'hello-world', to: SECOND });
+      dispatch(s, { type: 'route', universe: THIRD, to: 'bin' });
+      s.materials = { 'hello-world': new Decimal(2400), [SECOND]: new Decimal(310), [THIRD]: new Decimal(1800) };
       s.focus = null;
       advance(s, 30);
       return { state: s };

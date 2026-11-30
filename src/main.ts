@@ -2,11 +2,12 @@
 //   ?sample=<id>   start from a gallery sample state (see src/core/samples.ts)
 //   ?freeze=1      still frame: no ticking, no saving (gallery, screenshots)
 //   ?tab=<tab>     open the computer screen on a tab: programs | config | hardware | log
+//   ?dialog=<d>    open a dialog on the computer screen: patch | sheet | mirror
 //   ?dev=1         developer tools (time warp, add cycles, load samples)
 import { mount } from 'svelte';
 import { sampleById } from './core/samples.ts';
 import App from './ui/App.svelte';
-import { parseTab } from './ui/tabs.ts';
+import { parseDialog, parseTab } from './ui/tabs.ts';
 import { Game } from './ui/game.svelte.ts';
 import { browserStorage, memoryStorage } from './ui/storage.ts';
 import './ui/theme.css';
@@ -15,6 +16,7 @@ const params = new URLSearchParams(location.search);
 const sample = sampleById(params.get('sample') ?? '');
 const frozen = params.get('freeze') === '1';
 const built = sample?.build();
+const dialog = parseDialog(params.get('dialog'));
 
 const game = new Game({
   // Samples never touch the real save.
@@ -29,7 +31,8 @@ mount(App, {
   props: {
     game,
     dev: params.get('dev') === '1',
-    initialTab: parseTab(params.get('tab')),
+    initialTab: parseTab(params.get('tab')) ?? (dialog ? 'computer' : null),
+    initialDialog: dialog,
   },
 });
 

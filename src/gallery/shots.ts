@@ -15,8 +15,18 @@ export const PHONE_TABS: Record<string, string[]> = {
   'first-launch': ['unlocks'],
   early: ['unlocks'],
   'two-universes': ['unlocks'],
+  'idle-layer': ['unlocks'],
   late: ['unlocks'],
 };
+
+/** Frames with one of the computer's dialogs open (?dialog=), at every width. */
+export const DIALOGS: Record<string, string[]> = {
+  'idle-layer': ['patch', 'sheet'],
+  'reflection-ready': ['sheet', 'mirror'],
+  'after-reflection': ['mirror'],
+};
+
+const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror' };
 
 export interface Shot {
   sample: string;
@@ -28,6 +38,7 @@ export interface Shot {
   w: number;
   h: number;
   tab?: string;
+  dialog?: string;
   /** Path and query relative to the site root. */
   url: string;
 }
@@ -54,6 +65,20 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           w: size.w,
           h: size.h,
           tab,
+          url: `index.html?${q}`,
+        });
+      }
+      for (const dialog of DIALOGS[sample.id] ?? []) {
+        const q = new URLSearchParams({ sample: sample.id, freeze: '1', dialog });
+        shots.push({
+          sample: sample.id,
+          title: sample.title,
+          checks: sample.checks,
+          name: [sample.id, size.id, dialog].join('-'),
+          label: `${size.id} · ${DIALOG_NAMES[dialog] ?? dialog}`,
+          w: size.w,
+          h: size.h,
+          dialog,
           url: `index.html?${q}`,
         });
       }

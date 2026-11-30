@@ -11,7 +11,7 @@
   import type { Game } from '../game.svelte.ts';
   import { digits, rate } from './view.ts';
 
-  let { game, onmenu, onlog }: { game: Game; onmenu: () => void; onlog: () => void } = $props();
+  let { game, onmenu, onlog, onsheet }: { game: Game; onmenu: () => void; onlog: () => void; onsheet: () => void } = $props();
 
   const view = $derived.by(() => {
     void game.frame;
@@ -39,10 +39,10 @@
     <span class="line">{view.line}</span><span class="cursor" aria-hidden="true"></span>
   </button>
   <div class="readouts">
-    <div class="readout">
+    <button class="readout sheet" type="button" onclick={onsheet} aria-haspopup="dialog" title="Open the complexity sheet">
       <Odo value={view.complexity} />
       <span class="what"><span>COMPLEXITY <span class="sr">{view.complexity}</span></span><span class="dim">{view.goal}</span></span>
-    </div>
+    </button>
     <div class="readout" data-testid="cycles">
       <Odo value={view.cycles} />
       <span class="what"><span>CYCLES <span class="sr">{view.cyclesText}</span></span><span class="dim">+{view.rate}/s</span></span>
@@ -113,6 +113,20 @@
   }
   .what {
     display: grid;
+  }
+  .sheet {
+    appearance: none;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    cursor: pointer;
+  }
+  .sheet:hover .what > span:first-child {
+    text-decoration: underline;
   }
   .sr {
     position: absolute;

@@ -12,18 +12,21 @@
   import UniverseHost from './UniverseHost.svelte';
   import { Device } from './device.ts';
   import type { Game } from './game.svelte.ts';
-  import type { Tab } from './tabs.ts';
+  import type { Dialog, Tab } from './tabs.ts';
 
   let {
     game,
     dev = false,
     initialTab = null,
+    initialDialog = null,
     device = new Device(),
   }: {
     game: Game;
     dev?: boolean;
     /** Open the computer on this tab at start (null: show the open universe, if any). */
     initialTab?: Tab | null;
+    /** Open this dialog on the computer screen at start. */
+    initialDialog?: Dialog | null;
     device?: Device;
   } = $props();
 
@@ -121,6 +124,7 @@
       {layout}
       {width}
       initialTab={initialTab ?? 'computer'}
+      {initialDialog}
       onmenu={() => (menuOpen = true)}
       onback={() => (computerOver = false)}
     />

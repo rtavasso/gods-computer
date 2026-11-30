@@ -1,7 +1,9 @@
 <script lang="ts">
   // The corkboard of unlocks: what your play has earned or is working
-  // toward (running games in the background, their next versions), and what
-  // the computer offers (programs to write, faders still sealed, hardware).
+  // toward (running games in the background, their next versions), the
+  // computer's parts built from what the universes make (D-032), and what the
+  // computer offers (programs to write, faders still sealed, hardware, and
+  // the mirror for Reflection).
   import { onMount } from 'svelte';
   import { cork, icon, pin } from '../px/art.ts';
   import { gameColor, pxCanvas } from '../px/kit.ts';
@@ -9,7 +11,7 @@
   import type { Game } from '../game.svelte.ts';
   import { corkboard, type Card } from './view.ts';
 
-  let { game }: { game: Game } = $props();
+  let { game, onmirror }: { game: Game; onmirror: () => void } = $props();
 
   const board = $derived.by(() => {
     void game.frame;
@@ -55,6 +57,12 @@
       case 'hardware':
         game.act({ type: 'buyUpgrade', id: card.upgrade! });
         return;
+      case 'part':
+        game.act({ type: 'buyPart', id: card.part! });
+        return;
+      case 'reflect':
+        onmirror();
+        return;
       case 'fader':
         return;
     }
@@ -76,7 +84,7 @@
           <p class="warn">{game.state.universes[card.universe!] ? 'It starts over from nothing, with its constants reset. It keeps what God learned: ×1.25 output for each refactor.' : ''}</p>
         {/if}
         <div class="acts">
-          <button class="key" class:gold={card.action.enabled && card.kind !== 'hardware'} type="button" disabled={!card.action.enabled} title={card.action.title} onclick={() => act(card)}>
+          <button class="key" class:gold={card.action.enabled && card.kind !== 'hardware' && !(card.kind === 'reflect' && card.badge !== 'READY')} type="button" disabled={!card.action.enabled} title={card.action.title} onclick={() => act(card)}>
             {card.kind === 'refactor' && confirming === card.key ? 'Refactor now' : card.action.label}
           </button>
           {#if card.kind === 'refactor' && confirming === card.key}
@@ -93,6 +101,7 @@
           <span class="num">{card.progress.text}</span>
         </div>
       {/if}
+      {#if card.note}<p class="dim">{card.note}</p>{/if}
     </div>
   </article>
 {/snippet}
@@ -104,6 +113,10 @@
     {#if board.play.length}
       <h3 class="label small">FROM YOUR PLAY</h3>
       {#each board.play as card (card.key)}{@render cardView(card)}{/each}
+    {/if}
+    {#if board.parts.length}
+      <h3 class="label small">PARTS, BUILT FROM YOUR UNIVERSES</h3>
+      {#each board.parts as card (card.key)}{@render cardView(card)}{/each}
     {/if}
     <h3 class="label small">FROM THE COMPUTER</h3>
     {#each board.computer as card (card.key)}{@render cardView(card)}{/each}

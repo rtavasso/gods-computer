@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Bench, phone, constants</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;family=Doto:wght@600..900&amp;family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#e4dfd2}
+a{color:#1b1a17}a:hover{color:#000}
+.bn{position:relative;width:390px;height:844px;overflow:hidden;display:flex;flex-direction:column;background:#e4dfd2;color:#1b1a17;font-family:'Archivo',system-ui,sans-serif;font-stretch:100%;font-size:14px;line-height:1.3}
+.bn *{box-sizing:border-box}
+.bn .silk{font-stretch:75%;font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.bn .lcd{font-family:'Doto',ui-monospace,monospace;font-weight:900;background:#b9c59d;color:#1c2414;border:2px solid #1b1a17;padding:2px 10px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bn .dot{font-family:'Doto',ui-monospace,monospace;font-weight:900;font-variant-numeric:tabular-nums}
+
+.bn .plate{display:flex;flex-direction:column;gap:2px;padding-right:22px;border-right:2px solid #1b1a17}
+.bn .plate b{font-stretch:62%;font-weight:800;font-size:30px;line-height:1;letter-spacing:.02em;text-transform:uppercase}
+.bn .rd{display:flex;flex-direction:column;gap:3px}
+.bn .rd .lcd{font-size:28px}
+.bn .pwr{margin-left:auto;display:flex;align-items:center;gap:10px}
+.bn .led{width:12px;height:12px;border-radius:50%;border:2px solid #1b1a17;background:#3b3a35;flex:none}
+.bn .led.on{background:#ff5a1f}
+.bn .led.ok{background:#f4efe2}
+.bn .mod{position:relative;border:2px solid #1b1a17;background:#e4dfd2;display:flex;flex-direction:column}
+.bn .mod>.h{height:30px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:2px solid #1b1a17;background:#1b1a17;color:#e4dfd2}
+.bn .mod>.h .r{margin-left:auto}
+.bn .mod>.b{padding:12px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.bn button{font-family:'Archivo',system-ui,sans-serif;font-stretch:75%;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#1b1a17;background:#f4efe2;border:2px solid #1b1a17;border-bottom-width:5px;border-radius:3px;height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;cursor:pointer}
+.bn button.go{background:#ff5a1f}
+.bn button:disabled{background:#d6d0c2;color:#4f4b43;border-bottom-width:2px;cursor:default}
+.bn button .dot{font-size:15px;letter-spacing:0}
+.bn .slot{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px 10px;background:#3a3833;color:#e4dfd2;border:2px solid #1b1a17;border-radius:3px}
+.bn .slot.sel{outline:3px solid #ff5a1f;outline-offset:2px}
+.bn .dymo{justify-self:start;background:#111;color:#f4f4f0;font-stretch:75%;font-weight:700;letter-spacing:.14em;font-size:15px;padding:3px 9px;border-radius:2px;text-transform:uppercase}
+.bn .slot .st{display:flex;align-items:center;gap:7px;justify-content:flex-end}
+.bn .slot .sub{font-size:13px;color:#d9d3c4}
+.bn .slot .out{justify-self:end;font-size:17px;color:#e4dfd2}
+.bn .slot.empty{background:#2a2925;border-style:dashed}
+.bn .slot.sealed{background:#cfc9b9;color:#1b1a17;border-style:solid}
+.bn .slot.sealed .sub{color:#3b3a35}
+.bn .dimms{display:flex;gap:6px;align-items:center}
+.bn .dimms i{width:34px;height:16px;border:2px solid #1b1a17;background:#1b1a17;display:block}
+.bn .dimms i.e{background:transparent;border-style:dashed}
+.bn .part{display:grid;grid-template-columns:34px 1fr auto;gap:2px 10px;align-items:center;padding:7px 0;border-bottom:1px solid #a9a393}
+.bn .part:last-child{border-bottom:0}
+.bn .part .ic{grid-row:1/3;grid-column:1}
+.bn .part .nm{font-weight:700;font-size:15px;grid-column:2;grid-row:1}
+.bn .part .ef{font-size:13px;grid-column:2;grid-row:2}
+.bn .part .ef .dot{font-size:15px}
+.bn .part .bt{grid-row:1/3;grid-column:3}
+.bn .bezel{background:#24231f;border-radius:10px;padding:12px}
+.bn .bezel svg{display:block;width:100%;height:auto;border-radius:4px}
+.bn .knobs{display:flex;gap:18px;align-items:flex-start}
+.bn .knob{display:flex;flex-direction:column;align-items:center;gap:4px}
+.bn .knob .lcd{font-size:19px;padding:1px 8px}
+.bn .gk{display:grid;grid-template-columns:112px 1fr;gap:10px;align-items:start;padding-bottom:12px;border-bottom:1px solid #a9a393}
+.bn .meters{display:flex;flex-direction:column;gap:7px;padding-top:6px}
+.bn .mtr{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center}
+.bn .mtr .nm{font-size:13px;font-weight:600}
+.bn .mtr .dot{font-size:16px}
+.bn .seg{grid-column:1/-1;display:flex;gap:2px}
+.bn .seg i{flex:1;height:9px;background:#c9c3b3;display:block}
+.bn .seg i.f{background:#1b1a17}
+.bn .seg i.c{background:#ff5a1f}
+.bn .sealed-plate{border:2px solid #1b1a17;background:#cfc9b9;padding:10px 12px;display:flex;align-items:center;gap:10px;border-radius:3px}
+.bn .printer{background:#24231f;border-radius:6px;height:14px;margin:0 6px;flex:none}
+.bn .paper{background:#fbfaf5;margin:-6px 18px 0;padding:12px 14px 22px;font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;line-height:1.45;display:flex;flex-direction:column;gap:8px;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),96% 100%,92% calc(100% - 8px),88% 100%,84% calc(100% - 8px),80% 100%,76% calc(100% - 8px),72% 100%,68% calc(100% - 8px),64% 100%,60% calc(100% - 8px),56% 100%,52% calc(100% - 8px),48% 100%,44% calc(100% - 8px),40% 100%,36% calc(100% - 8px),32% 100%,28% calc(100% - 8px),24% 100%,20% calc(100% - 8px),16% 100%,12% calc(100% - 8px),8% 100%,4% calc(100% - 8px),0 100%)}
+.bn .paper .t{font-weight:600}
+.bn button{height:44px}
+.bn .top{height:58px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px;border-bottom:2px solid #1b1a17}
+.bn .top .plate{padding-right:10px;gap:0}
+.bn .top .plate b{font-size:17px;line-height:.95}
+.bn .rd{gap:1px}
+.bn .rd .lcd{font-size:21px;padding:1px 7px}
+.bn .rd .silk{font-size:10px}
+.bn .area{flex:1;min-height:0;padding:10px;display:flex;flex-direction:column;gap:10px}
+.bn .mod>.b{padding:10px}
+.bn .slot{padding:6px 8px}
+.bn .keys{height:66px;flex:none;background:#24231f;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px 8px 9px}
+.bn .keys button{height:50px;width:100%;justify-content:center;font-size:12px;letter-spacing:.06em;padding:0 4px;position:relative}
+.bn .keys button.on{border-bottom-width:2px;background:#ff5a1f;transform:translateY(3px)}
+.bn .keys .led{position:absolute;top:5px;right:5px;width:9px;height:9px;border-width:1.5px}
+.bn .gk{grid-template-columns:96px 1fr;padding-bottom:10px}
+.bn .knob .lcd{font-size:18px}
+.bn .mtr .was{font-size:12px;color:#4f4b43;font-weight:400}
+.bn .lc{display:grid;grid-template-columns:52px 1fr auto;gap:0 10px;align-items:center}
+.bn .lc .nm{display:flex;flex-direction:column;gap:2px}
+.bn .lc .lcd{font-size:17px;padding:0 6px;justify-self:start}
+</style>
+</helmet>
+<div class="bn">
+  <header class="top">
+    <div class="plate"><b>God's<br>Computer</b></div>
+    <div class="rd"><span class="silk">Complexity</span><span class="lcd">184</span></div>
+    <div class="rd"><span class="silk">Cycles</span><span class="lcd">842K</span></div>
+    <div class="rd"><span class="silk">Per second</span><span class="lcd">+31.5K</span></div>
+  </header>
+  <div class="area">
+    <section class="mod" aria-label="Build">
+      <div class="h"><span class="silk">Global constants</span><span class="silk r">build.h · changed</span></div>
+      <div class="b">
+        <div class="gk">
+          <div class="knob">
+          <svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="TIME knob at −0.75">
+            <path d="M18.5 69.5A36 36 0 1 1 69.5 69.5" fill="none" stroke="#1b1a17" stroke-width="2"></path>
+            <path d="M18.3 69.7l4.2-4.2M69.7 69.7l-4.2-4.2M44 7.6v5.9M12.1 27.9l5.1 3M75.9 27.9l-5.1 3" stroke="#1b1a17" stroke-width="2"></path>
+            <circle cx="44" cy="44" r="26" fill="#2a2925"></circle>
+            <path d="M44 44L24.7 28.1" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path>
+          </svg>
+            <span class="silk">Time</span><span class="lcd">−0.75</span>
+          </div>
+          <div class="meters">
+            <span style="font-size:13px">Time runs ×0.59. How each universe takes it:</span>
+            <div class="mtr"><span class="nm">Number Line <span class="was">was 1.34</span></span><span class="dot">×1.41</span><span class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></span></div>
+            <div class="mtr"><span class="nm">Hello, World <span class="was">was 0.68</span></span><span class="dot">×0.62</span><span class="seg"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div class="mtr"><span class="nm">Automaton · stopped</span><span class="dot">×0.55</span><span class="seg"><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          </div>
+        </div>
+        <div class="gk">
+          <div class="knob">
+          <svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="ENTROPY knob at 0.35">
+            <path d="M18.5 69.5A36 36 0 1 1 69.5 69.5" fill="none" stroke="#1b1a17" stroke-width="2"></path>
+            <path d="M18.3 69.7l4.2-4.2M69.7 69.7l-4.2-4.2M44 7.6v5.9M12.1 27.9l5.1 3M75.9 27.9l-5.1 3" stroke="#1b1a17" stroke-width="2"></path>
+            <circle cx="44" cy="44" r="26" fill="#2a2925"></circle>
+            <path d="M44 44L27.8 25" stroke="#f4efe2" stroke-width="4" stroke-linecap="round"></path>
+          </svg>
+            <span class="silk">Entropy</span><span class="lcd">0.35</span>
+          </div>
+          <div class="meters">
+            <span style="font-size:13px">How much disorder creeps in.</span>
+            <div class="mtr"><span class="nm">Number Line</span><span class="dot">×0.87</span><span class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div class="mtr"><span class="nm">Automaton · stopped</span><span class="dot">×1.43</span><span class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span></div>
+            <span style="font-size:13px">Hello, World doesn't read it.</span>
+          </div>
+        </div>
+        <div class="sealed-plate" style="padding:6px 10px"><span class="silk">Gravity</span><span style="font-size:13px">Sealed until the 4th universe</span></div>
+        <div style="display:flex;align-items:center;gap:10px"><button class="go" type="button" style="height:48px">Recompile</button><span style="font-size:13px">Pauses Number Line and Hello, World for 8 s.</span></div>
+      </div>
+    </section>
+    <section class="mod" aria-label="numberline.c constants" style="flex:1;min-height:0">
+      <div class="h"><span class="silk">numberline.c</span><span class="silk r">this universe only</span></div>
+      <div class="b" style="gap:6px;padding:6px 10px">
+        <div class="lc"><svg width="52" height="52" viewBox="0 0 92 92" role="img" aria-label="HIT_WINDOW knob at 90 ms">
+              <path d="M18.9 73.1A38 38 0 1 1 73.1 73.1" fill="none" stroke="#1b1a17" stroke-width="3"></path>
+              <circle cx="46" cy="46" r="27" fill="#2a2925"></circle>
+              <path d="M46 46L52 22" stroke="#f4efe2" stroke-width="6" stroke-linecap="round"></path>
+            </svg><span class="nm"><span class="silk">Hit window</span><span class="lcd">90 ms</span></span><button class="go" type="button">To 110 <span class="dot">412K</span></button></div>
+        <div class="lc"><svg width="52" height="52" viewBox="0 0 92 92" role="img" aria-label="BPM knob at 128">
+              <path d="M18.9 73.1A38 38 0 1 1 73.1 73.1" fill="none" stroke="#1b1a17" stroke-width="3"></path>
+              <circle cx="46" cy="46" r="27" fill="#2a2925"></circle>
+              <path d="M46 46L44.4 21" stroke="#f4efe2" stroke-width="6" stroke-linecap="round"></path>
+            </svg><span class="nm"><span class="silk">BPM</span><span class="lcd">128</span></span><button class="go" type="button">To 136 <span class="dot">96.0K</span></button></div>
+      </div>
+    </section>
+  </div>
+  <nav class="keys" aria-label="Panels">
+    <button type="button">Monitor</button>
+    <button type="button" class="on" aria-current="page">Constants</button>
+    <button type="button">Mainboard<span class="led on" aria-label="something to buy"></span></button>
+    <button type="button">Printer</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

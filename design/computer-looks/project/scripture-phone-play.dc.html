@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scripture, phone, the book</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&amp;family=UnifrakturMaguntia&amp;family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f4ede0}
+a{color:#a8281e}a:hover{color:#7d1d16}
+.sc{position:relative;width:390px;height:844px;overflow:hidden;display:flex;flex-direction:column;background:#f4ede0;color:#1f1a14;font-family:'EB Garamond',Garamond,Georgia,serif;font-size:17px;line-height:1.35;font-variant-numeric:lining-nums tabular-nums}
+.sc *{box-sizing:border-box}
+.sc .sm{font-variant:small-caps;letter-spacing:.06em}
+.sc .red{color:#a8281e}
+.sc .blue{color:#1f4e8c}
+.sc .faint{color:#5c5246}
+
+.sc .head .mark{font-weight:600;font-size:19px;letter-spacing:.14em;text-transform:uppercase;color:#a8281e}
+.sc .head .fig{font-size:24px;font-weight:600}
+.sc .head .r{margin-left:auto;display:flex;gap:28px;align-items:baseline}
+.sc .col{position:absolute;top:84px;bottom:22px;display:flex;flex-direction:column;gap:14px}
+.sc .rule-l{border-right:1px solid #c9b89a;padding-right:22px}
+.sc .rule-r{border-left:1px solid #c9b89a;padding-left:22px}
+.sc h2{margin:0;font-weight:600;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:#a8281e}
+.sc h1{margin:0;font-family:'UnifrakturMaguntia',serif;font-weight:400;font-size:46px;line-height:1.05}
+.sc p{margin:0}
+.sc .book{display:grid;grid-template-columns:30px 1fr auto;gap:0 8px;align-items:baseline;padding:5px 0}
+.sc .book .rn{color:#a8281e;font-weight:600}
+.sc .book .nm{font-weight:600;font-size:18px}
+.sc .book .d{grid-column:2/-1;font-style:italic;font-size:15.5px;color:#5c5246}
+.sc .book.open .nm{color:#a8281e}
+.sc .book .fig{font-size:17px}
+.sc button{font-family:'EB Garamond',Garamond,Georgia,serif;font-size:16px;font-variant:small-caps;letter-spacing:.06em;color:#a8281e;background:transparent;border:1.5px solid #a8281e;border-radius:0;height:34px;padding:0 12px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+.sc button .fig{font-variant:normal;letter-spacing:0;font-weight:600}
+.sc button:disabled{color:#5c5246;border:1.5px dashed #8a7d6a;cursor:default}
+.sc .verse{display:grid;grid-template-columns:34px 1fr auto;gap:2px 10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #e0d3bb}
+.sc .verse:last-child{border-bottom:0}
+.sc .verse .vn{color:#a8281e;font-size:13px;font-weight:600}
+.sc .verse .g{grid-column:2/-1;font-style:italic;font-size:15px;color:#5c5246}
+.sc .law{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid #e0d3bb}
+.sc .law .t{font-size:20px}
+.sc .law .t b{font-weight:600;font-variant:small-caps;letter-spacing:.05em;font-size:21px}
+.sc .gloss{display:grid;grid-template-columns:1fr auto;gap:1px 10px;font-size:16px}
+.sc .gloss .fig{font-weight:600}
+.sc .gloss i{color:#5c5246}
+.sc .chron{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:15.5px}
+.sc .chron li{display:grid;grid-template-columns:44px 1fr;gap:8px}
+.sc .chron .tm{color:#a8281e;font-weight:600}
+.sc .illum{border:6px double #a8281e;padding:5px;outline:1px solid #1f4e8c;outline-offset:-15px}
+.sc .illum svg{display:block;width:100%;height:auto}
+.sc .initial{float:left;font-family:'UnifrakturMaguntia',serif;font-size:58px;line-height:.8;color:#a8281e;margin:4px 8px 0 0}
+.sc input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0}
+.sc input[type=range]::-webkit-slider-runnable-track{height:1px;background:#1f1a14}
+.sc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-7px;background:#a8281e;border:0;transform:rotate(45deg)}
+.sc input[type=range]::-moz-range-track{height:1px;background:#1f1a14}
+.sc input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:0;background:#a8281e}
+.sc .ticks{display:flex;justify-content:space-between;font-size:13px;color:#5c5246;margin-top:-4px}
+.sc button{height:44px}
+.sc .head{height:54px;flex:none;margin:0 14px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #a8281e}
+.sc .head .mark{font-size:15px;line-height:1.05;letter-spacing:.12em}
+.sc .head .st{display:flex;flex-direction:column;line-height:1.1}
+.sc .head .st .fig{font-size:21px}
+.sc .head .st .sm{font-size:14px}
+.sc .pg{flex:1;min-height:0;padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.sc h1{font-size:31px}
+.sc .verse{grid-template-columns:30px 1fr auto;align-items:center}
+.sc .illum{padding:4px;outline-offset:-13px}
+.sc input[type=range]{height:44px}
+.sc input[type=range]::-webkit-slider-thumb{width:20px;height:20px;margin-top:-10px}
+.sc .tabs{height:64px;flex:none;margin:0 14px;border-top:1px solid #a8281e;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.sc .tabs button{border:0;height:63px;width:100%;justify-content:center;flex-direction:column;gap:2px;color:#1f1a14;font-size:17px;padding:0}
+.sc .tabs button.on{color:#a8281e;box-shadow:inset 0 3px 0 #a8281e;font-weight:600}
+.sc .tabs .pip{width:7px;height:7px;background:#a8281e;transform:rotate(45deg);display:block}
+</style>
+</helmet>
+<div class="sc">
+  <header class="head">
+    <span class="mark">God's<br>Computer</span>
+    <span class="st"><span class="sm faint">complexity</span><span class="fig">184</span></span>
+    <span class="st"><span class="sm faint">cycles</span><span><span class="fig">842K</span> <span class="faint" style="font-size:15px">+31.5K/s</span></span></span>
+  </header>
+  <main class="pg" aria-label="Number Line">
+    <div><h1>The Book of Number Line</h1><p class="faint" style="font-style:italic;font-size:15.5px">first edition · open · +31.1K cycles a second</p></div>
+    <div class="illum">
+      <svg viewBox="0 20 390 400" role="img" aria-label="Number Line: notes travel along a line toward zero; combo 37, accuracy 96.2%">
+        <rect width="390" height="440" fill="#0e1621"></rect>
+        <g font-family="'Geist Mono',monospace">
+          <text x="20" y="40" fill="#8fa0b3" font-size="12" letter-spacing="2">COMBO</text>
+          <text x="20" y="80" fill="#f4f1e8" font-size="36" font-weight="600">37</text>
+          <text x="370" y="40" fill="#8fa0b3" font-size="12" letter-spacing="2" text-anchor="end">ACCURACY</text>
+          <text x="370" y="72" fill="#f4f1e8" font-size="24" font-weight="600" text-anchor="end">96.2%</text>
+          <text x="195" y="198" fill="#ffd23f" font-size="13" letter-spacing="3" text-anchor="middle">PERFECT</text>
+          <text x="22" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">−8</text>
+          <text x="107" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">−4</text>
+          <text x="195" y="288" fill="#f4f1e8" font-size="13" text-anchor="middle">0</text>
+          <text x="283" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">4</text>
+          <text x="368" y="282" fill="#8fa0b3" font-size="12" text-anchor="middle">8</text>
+          <text x="195" y="408" fill="#8fa0b3" font-size="12" letter-spacing="1" text-anchor="middle">tap anywhere on the beat</text>
+        </g>
+        <g fill="#f4f1e8"><rect x="165" y="112" width="12" height="12"></rect></g>
+        <g fill="none" stroke="#5b6b7d" stroke-width="1.5"><rect x="181" y="112" width="12" height="12"></rect><rect x="197" y="112" width="12" height="12"></rect><rect x="213" y="112" width="12" height="12"></rect></g>
+        <path d="M19 250H371" stroke="#f4f1e8" stroke-width="2"></path>
+        <path d="M19 243v14M41 246v8M63 246v8M85 246v8M107 243v14M129 246v8M151 246v8M173 246v8M217 246v8M239 246v8M261 246v8M283 243v14M305 246v8M327 246v8M349 246v8M371 243v14" stroke="#f4f1e8" stroke-width="1.5"></path>
+        <circle cx="195" cy="250" r="15" fill="none" stroke="#f4f1e8" stroke-width="2"></circle>
+        <path d="M195 226v-7M195 274v7M171 250h-7M219 250h7M178 233l-5-5M212 233l5-5M178 267l-5 5M212 267l5 5" stroke="#ffd23f" stroke-width="2"></path>
+        <circle cx="239" cy="250" r="6.5" fill="#ff6b3d"></circle>
+        <circle cx="283" cy="250" r="6.5" fill="#ff6b3d"></circle>
+        <circle cx="349" cy="250" r="6.5" fill="#ff6b3d"></circle>
+        <rect x="123" y="244" width="12" height="12" transform="rotate(45 129 250)" fill="#4cc9f0"></rect>
+        <rect x="57" y="244" width="12" height="12" transform="rotate(45 63 250)" fill="#4cc9f0"></rect>
+      </svg>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="sm faint">complexity</span><span style="font-weight:600">61 of 100</span>
+      <div style="flex:1;height:1px;background:#1f1a14;position:relative" role="img" aria-label="61 of 100"><i style="position:absolute;left:0;top:-2px;height:5px;width:61%;background:#a8281e"></i></div>
+      <button type="button" disabled>Refactor</button>
+    </div>
+    <section style="display:flex;flex-direction:column">
+      <div class="verse"><span class="vn">II:1</span><span>Let the <span class="sm">hit_window</span> be <b>90 ms</b>.</span><button type="button">Amend <span class="fig">412K</span></button></div>
+      <div class="verse"><span class="vn">II:2</span><span>Let the <span class="sm">bpm</span> be <b>128</b>.</span><button type="button">Amend <span class="fig">96.0K</span></button></div>
+    </section>
+    <p class="faint" style="font-style:italic;font-size:15.5px;margin-top:auto">Hello, World runs behind it at +412. Automaton rests, for want of memory.</p>
+  </main>
+  <nav class="tabs" aria-label="Panels">
+    <button type="button" class="on" aria-current="page">Book</button>
+    <button type="button">Laws</button>
+    <button type="button">Machine<span class="pip" aria-label="something to buy"></span></button>
+    <button type="button">Chronicle</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

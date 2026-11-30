@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scripture, phone, the laws</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&amp;family=UnifrakturMaguntia&amp;family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f4ede0}
+a{color:#a8281e}a:hover{color:#7d1d16}
+.sc{position:relative;width:390px;height:844px;overflow:hidden;display:flex;flex-direction:column;background:#f4ede0;color:#1f1a14;font-family:'EB Garamond',Garamond,Georgia,serif;font-size:17px;line-height:1.35;font-variant-numeric:lining-nums tabular-nums}
+.sc *{box-sizing:border-box}
+.sc .sm{font-variant:small-caps;letter-spacing:.06em}
+.sc .red{color:#a8281e}
+.sc .blue{color:#1f4e8c}
+.sc .faint{color:#5c5246}
+
+.sc .head .mark{font-weight:600;font-size:19px;letter-spacing:.14em;text-transform:uppercase;color:#a8281e}
+.sc .head .fig{font-size:24px;font-weight:600}
+.sc .head .r{margin-left:auto;display:flex;gap:28px;align-items:baseline}
+.sc .col{position:absolute;top:84px;bottom:22px;display:flex;flex-direction:column;gap:14px}
+.sc .rule-l{border-right:1px solid #c9b89a;padding-right:22px}
+.sc .rule-r{border-left:1px solid #c9b89a;padding-left:22px}
+.sc h2{margin:0;font-weight:600;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:#a8281e}
+.sc h1{margin:0;font-family:'UnifrakturMaguntia',serif;font-weight:400;font-size:46px;line-height:1.05}
+.sc p{margin:0}
+.sc .book{display:grid;grid-template-columns:30px 1fr auto;gap:0 8px;align-items:baseline;padding:5px 0}
+.sc .book .rn{color:#a8281e;font-weight:600}
+.sc .book .nm{font-weight:600;font-size:18px}
+.sc .book .d{grid-column:2/-1;font-style:italic;font-size:15.5px;color:#5c5246}
+.sc .book.open .nm{color:#a8281e}
+.sc .book .fig{font-size:17px}
+.sc button{font-family:'EB Garamond',Garamond,Georgia,serif;font-size:16px;font-variant:small-caps;letter-spacing:.06em;color:#a8281e;background:transparent;border:1.5px solid #a8281e;border-radius:0;height:34px;padding:0 12px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+.sc button .fig{font-variant:normal;letter-spacing:0;font-weight:600}
+.sc button:disabled{color:#5c5246;border:1.5px dashed #8a7d6a;cursor:default}
+.sc .verse{display:grid;grid-template-columns:34px 1fr auto;gap:2px 10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #e0d3bb}
+.sc .verse:last-child{border-bottom:0}
+.sc .verse .vn{color:#a8281e;font-size:13px;font-weight:600}
+.sc .verse .g{grid-column:2/-1;font-style:italic;font-size:15px;color:#5c5246}
+.sc .law{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid #e0d3bb}
+.sc .law .t{font-size:20px}
+.sc .law .t b{font-weight:600;font-variant:small-caps;letter-spacing:.05em;font-size:21px}
+.sc .gloss{display:grid;grid-template-columns:1fr auto;gap:1px 10px;font-size:16px}
+.sc .gloss .fig{font-weight:600}
+.sc .gloss i{color:#5c5246}
+.sc .chron{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:15.5px}
+.sc .chron li{display:grid;grid-template-columns:44px 1fr;gap:8px}
+.sc .chron .tm{color:#a8281e;font-weight:600}
+.sc .illum{border:6px double #a8281e;padding:5px;outline:1px solid #1f4e8c;outline-offset:-15px}
+.sc .illum svg{display:block;width:100%;height:auto}
+.sc .initial{float:left;font-family:'UnifrakturMaguntia',serif;font-size:58px;line-height:.8;color:#a8281e;margin:4px 8px 0 0}
+.sc input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0}
+.sc input[type=range]::-webkit-slider-runnable-track{height:1px;background:#1f1a14}
+.sc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-7px;background:#a8281e;border:0;transform:rotate(45deg)}
+.sc input[type=range]::-moz-range-track{height:1px;background:#1f1a14}
+.sc input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:0;background:#a8281e}
+.sc .ticks{display:flex;justify-content:space-between;font-size:13px;color:#5c5246;margin-top:-4px}
+.sc button{height:44px}
+.sc .head{height:54px;flex:none;margin:0 14px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #a8281e}
+.sc .head .mark{font-size:15px;line-height:1.05;letter-spacing:.12em}
+.sc .head .st{display:flex;flex-direction:column;line-height:1.1}
+.sc .head .st .fig{font-size:21px}
+.sc .head .st .sm{font-size:14px}
+.sc .pg{flex:1;min-height:0;padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.sc h1{font-size:31px}
+.sc .verse{grid-template-columns:30px 1fr auto;align-items:center}
+.sc .illum{padding:4px;outline-offset:-13px}
+.sc input[type=range]{height:44px}
+.sc input[type=range]::-webkit-slider-thumb{width:20px;height:20px;margin-top:-10px}
+.sc .tabs{height:64px;flex:none;margin:0 14px;border-top:1px solid #a8281e;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.sc .tabs button{border:0;height:63px;width:100%;justify-content:center;flex-direction:column;gap:2px;color:#1f1a14;font-size:17px;padding:0}
+.sc .tabs button.on{color:#a8281e;box-shadow:inset 0 3px 0 #a8281e;font-weight:600}
+.sc .tabs .pip{width:7px;height:7px;background:#a8281e;transform:rotate(45deg);display:block}
+</style>
+</helmet>
+<div class="sc">
+  <header class="head">
+    <span class="mark">God's<br>Computer</span>
+    <span class="st"><span class="sm faint">complexity</span><span class="fig">184</span></span>
+    <span class="st"><span class="sm faint">cycles</span><span><span class="fig">842K</span> <span class="faint" style="font-size:15px">+31.5K/s</span></span></span>
+  </header>
+  <main class="pg" aria-label="Build">
+    <section style="display:flex;flex-direction:column;gap:8px">
+      <h2>The Laws of All Creation</h2>
+      <p class="faint" style="font-style:italic;font-size:15.5px;margin-top:-4px">build.h. Every running book obeys them. To amend them is to recompile, and every book pauses 8 s.</p>
+      <div class="law">
+        <span class="t">Let <b>time</b> run at ×0.59 <span class="faint">(−¾)</span> <span class="red" style="font-size:15px;font-style:italic">amended</span></span>
+        <input type="range" min="-2" max="2" step="0.25" value="-0.75" aria-label="TIME">
+        <div class="ticks"><span>−2</span><span>−1</span><span>0</span><span>+1</span><span>+2</span></div>
+        <div class="gloss" style="grid-template-columns:1fr auto auto"><span>Number Line rejoices</span><span class="fig">×1.41</span><i style="font-size:14px">was 1.34</i><span>Hello, World languishes</span><span class="fig">×0.62</span><i style="font-size:14px">was 0.68</i><i>Automaton would suffer</i><span class="fig faint">×0.55</span><span></span></div>
+      </div>
+      <div class="law">
+        <span class="t">Let <b>entropy</b> be 0.35</span>
+        <input type="range" min="0" max="1" step="0.05" value="0.35" aria-label="ENTROPY">
+        <div class="gloss"><i>Automaton would thrive</i><span class="fig faint">×1.43</span><span>Number Line frets</span><span class="fig">×0.87</span><span>Hello, World heeds it not</span><span></span></div>
+      </div>
+      <p><b class="sm">Gravity</b> <span class="faint" style="font-style:italic">is sealed until the fourth book is written.</span></p>
+      <div style="display:flex;align-items:center;gap:12px"><button type="button" style="background:#a8281e;color:#f4ede0;font-weight:600">Recompile</button><span class="faint" style="font-style:italic;font-size:15.5px;line-height:1.2">Number Line and Hello, World pause 8 s.</span></div>
+    </section>
+    <section style="display:flex;flex-direction:column;border-top:1px solid #a8281e;padding-top:8px;margin-top:auto">
+      <h2>The Book of Number Line</h2>
+      <div class="verse"><span class="vn">II:1</span><span>Let the <span class="sm">hit_window</span> be <b>90 ms</b>.</span><button type="button">Amend <span class="fig">412K</span></button></div>
+      <div class="verse"><span class="vn">II:2</span><span>Let the <span class="sm">bpm</span> be <b>128</b>.</span><button type="button">Amend <span class="fig">96.0K</span></button></div>
+    </section>
+  </main>
+  <nav class="tabs" aria-label="Panels">
+    <button type="button">Book</button>
+    <button type="button" class="on" aria-current="page">Laws</button>
+    <button type="button">Machine<span class="pip" aria-label="something to buy"></span></button>
+    <button type="button">Chronicle</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

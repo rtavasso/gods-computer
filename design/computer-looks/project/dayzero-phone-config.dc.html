@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day Zero, phone, config tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&amp;family=VT323&amp;family=Geist+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#000}a:hover{color:#000}
+.dz{position:relative;width:390px;height:844px;overflow:hidden;background:#fff;color:#000;font-family:'Pixelify Sans',ui-monospace,monospace;font-size:15px;line-height:1.25;-webkit-font-smoothing:none;display:flex;flex-direction:column}
+.dz *{box-sizing:border-box}
+.dz button{font:inherit;color:#000;background:#fff;border:1px solid #000;border-radius:0;padding:0 10px;height:44px;cursor:pointer;white-space:nowrap}
+.dz .num{font-family:'VT323',ui-monospace,monospace;font-size:21px;line-height:1;font-variant-numeric:tabular-nums}
+.dz .mb{height:48px;flex:none;border-bottom:1px solid #000;display:flex;align-items:center;gap:12px;padding:0 0 0 12px}
+.dz .mb .k{font-size:13px}
+.dz .mb .stat{display:flex;flex-direction:column;gap:1px}
+.dz .mb button{margin-left:auto;height:47px;border-width:0 0 0 1px;font-weight:700;padding:0 16px}
+.dz .desk{flex:1;min-height:0;padding:10px 10px 12px;background-color:#fff;background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px;display:flex;flex-direction:column;gap:12px}
+.dz .win{background:#fff;border:1px solid #000;box-shadow:2px 2px 0 #000;display:flex;flex-direction:column}
+.dz .tb{height:28px;flex:none;border-bottom:1px solid #000;display:flex;align-items:center;gap:8px;padding:0 8px;font-weight:700;font-size:15px}
+.dz .tb .box{width:13px;height:13px;border:1px solid #000;background:#fff;flex:none}
+.dz .tb .side{margin-left:auto;font-weight:400;font-size:14px}
+.dz .win.on .tb{background:#000;color:#fff}
+.dz .win.on .tb .box{border-color:#fff;background:#000}
+.dz .body{padding:10px;display:flex;flex-direction:column;gap:10px}
+.dz .row{display:flex;align-items:center;gap:10px}
+.dz .bar{height:12px;border:1px solid #000;position:relative;flex:1}
+.dz .bar b{position:absolute;left:0;top:0;bottom:0;background:#000}
+.dz .tag{display:inline-block;border:1px solid currentColor;padding:0 4px;font-size:13px;line-height:16px}
+.dz .tabs{height:64px;flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #000}
+.dz .tabs button{height:63px;border-width:0 1px 0 0;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.dz .tabs button:last-child{border-right:0}
+.dz .tabs button.on{background:#000;color:#fff}
+.dz .tabs .pip{width:6px;height:6px;background:#000;display:block}
+.dz .uni{display:block;width:100%;height:auto;border-bottom:1px solid #000}
+.dz .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid #000}
+.dz .seg button{border:0;height:42px}
+.dz .seg button+button{border-left:1px solid #000}
+.dz .seg button.on{background:#000;color:#fff}
+.dz .blk{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid #000}
+.dz .blk .hd{display:flex;align-items:baseline;gap:10px}
+.dz .blk .hd .nm{font-weight:700;font-size:17px}
+.dz .blk .hd .r{margin-left:auto;font-size:14px}
+.dz input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;margin:0}
+.dz input[type=range]::-webkit-slider-runnable-track{height:10px;border:1px solid #000;background:linear-gradient(90deg,#000 var(--v),#fff var(--v))}
+.dz input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:36px;margin-top:-14px;background:#fff;border:1px solid #000;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 5px #000}
+.dz .scale{display:flex;justify-content:space-between;font-size:13px;margin-top:-4px}
+.dz .lg{display:grid;grid-template-columns:34px 1fr auto auto;gap:3px 8px;align-items:center;font-size:14px}
+.dz .lg .num{font-size:19px}
+.dz .lg .was{font-size:13px}
+.dz .lock{padding:8px;background-image:conic-gradient(#000 0 25%,#fff 0 100%);background-size:2px 2px}
+.dz .lock span{background:#fff;border:1px solid #000;padding:2px 6px;display:inline-block}
+.dz button.go{box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #000;font-weight:700;padding:0 16px}
+</style>
+</helmet>
+<div class="dz">
+  <header class="mb">
+    <svg width="20" height="20" viewBox="0 0 18 18" role="img" aria-label="God's Computer" shape-rendering="crispEdges"><ellipse cx="9" cy="3" rx="6" ry="2" fill="none" stroke="#000" stroke-width="1.5"></ellipse><rect x="2.5" y="7.5" width="13" height="8" fill="#fff" stroke="#000"></rect><rect x="6" y="16" width="6" height="1.5" fill="#000"></rect></svg>
+    <span class="stat"><span class="k">complexity</span><span class="num">184</span></span>
+    <span class="stat"><span class="k">cycles</span><span><span class="num">842K</span> <span class="num">+31.5K/s</span></span></span>
+    <button type="button">God</button>
+  </header>
+  <div class="desk">
+    <section class="win on" aria-label="Constants" style="flex:1;min-height:0">
+      <div class="tb"><span class="box"></span><span>build.h — global constants</span><span class="side">edited</span></div>
+      <div class="body" style="flex:1;min-height:0">
+        <div class="seg" role="tablist"><button class="on" type="button" role="tab" aria-selected="true">build.h · all</button><button type="button" role="tab" aria-selected="false">numberline.c</button></div>
+        <div class="blk">
+          <div class="hd"><span class="nm">TIME</span><span class="num">−0.75</span><span class="r">time runs ×0.59</span></div>
+          <input type="range" min="-2" max="2" step="0.25" value="-0.75" style="--v:31.25%" aria-label="TIME">
+          <div class="scale"><span>−2 slow</span><span>0</span><span>+2 fast</span></div>
+          <svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="How each universe responds to TIME; the old setting is dotted" style="border:1px solid #000;display:block;width:100%;height:78px">
+            <path d="M0 36H300" stroke="#000" stroke-dasharray="1 3"></path>
+            <path d="M0 36 L15 27 L30 19 L45 13 L60 8 L75 6 L90 8 L105 13 L120 19 L135 27 L150 36 L165 44 L180 50 L195 55 L210 59 L225 62 L240 64 L255 65 L270 66 L285 66 L300 66" fill="none" stroke="#000" stroke-width="2"></path>
+            <path d="M0 65 L15 65 L30 65 L45 64 L60 62 L75 61 L90 59 L105 57 L120 54 L135 51 L150 47 L165 44 L180 40 L195 35 L210 31 L225 26 L240 22 L255 17 L270 13 L285 10 L300 8" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 3"></path>
+            <path d="M0 66 L15 66 L30 66 L45 66 L60 66 L75 66 L90 65 L105 63 L120 58 L135 51 L150 41 L165 28 L180 17 L195 8 L210 6 L225 11 L240 22 L255 35 L270 46 L285 55 L300 61" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="1.5 2.5"></path>
+            <path d="M112.5 0V72" stroke="#000" stroke-width="1.5" stroke-dasharray="2 2"></path>
+            <path d="M93.75 0V72" stroke="#000" stroke-width="3"></path>
+          </svg>
+          <div class="lg">
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2"></path></svg><span>Number Line</span><span class="num">×1.41</span><span class="was">was ×1.34</span>
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="1.5" stroke-dasharray="6 3"></path></svg><span>Hello, World</span><span class="num">×0.62</span><span class="was">was ×0.68</span>
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="1.5" stroke-dasharray="1.5 2.5"></path></svg><span>Automaton (stopped)</span><span class="num">×0.55</span><span class="was">was ×0.59</span>
+          </div>
+        </div>
+        <div class="blk">
+          <div class="hd"><span class="nm">ENTROPY</span><span class="num">0.35</span><span class="r">unchanged</span></div>
+          <input type="range" min="0" max="1" step="0.05" value="0.35" style="--v:35%" aria-label="ENTROPY">
+          <div class="lg">
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="2"></path></svg><span>Number Line</span><span class="num">×0.87</span><span></span>
+            <svg width="34" height="8" aria-hidden="true"><path d="M0 4H34" stroke="#000" stroke-width="1.5" stroke-dasharray="1.5 2.5"></path></svg><span>Automaton (stopped)</span><span class="num">×1.43</span><span></span>
+          </div>
+        </div>
+        <div class="lock"><span><strong>GRAVITY</strong> unlocks with the 4th universe</span></div>
+        <div class="row" style="margin-top:auto"><button class="go" type="button">Recompile</button><span style="font-size:14px;flex:1">Pauses Number Line and Hello, World for 8 s.</span></div>
+      </div>
+    </section>
+  </div>
+  <nav class="tabs" aria-label="Panels">
+    <button type="button">Universe</button>
+    <button class="on" type="button" aria-current="page">Config</button>
+    <button type="button">Computer<span class="pip" aria-label="something to buy"></span></button>
+    <button type="button">Log</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

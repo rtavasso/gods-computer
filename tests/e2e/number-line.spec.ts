@@ -111,8 +111,9 @@ test('the densest track holds 60 fps on a phone under a 4× CPU throttle', async
   const sorted = [...frames].sort((a, b) => a - b);
   const worst = sorted[sorted.length - 1]!;
   const mean = frames.reduce((s, x) => s + x, 0) / frames.length;
-  // A frame that took two vsyncs (33.3 ms, plus slack for timer jitter) was dropped.
-  const dropped = frames.filter((d) => d > 34).length;
+  // A frame that missed its vsync (over 1.5 of them, 25 ms) was dropped: it
+  // took two, 33.3 ms, give or take timer jitter.
+  const dropped = frames.filter((d) => d > 25).length;
   const stats = `${frames.length} frames, mean ${mean.toFixed(2)} ms, p99 ${sorted[Math.floor(sorted.length * 0.99)]!.toFixed(1)} ms, worst ${worst.toFixed(1)} ms, ${dropped} dropped; song ${startT.toFixed(1)}→${end.t.toFixed(1)} s, ${end.judged} notes judged`;
   console.log(`number-line fps: ${stats}`);
   info.annotations.push({ type: 'fps', description: stats });

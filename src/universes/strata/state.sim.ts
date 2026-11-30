@@ -72,6 +72,8 @@ export interface Crawler {
   cd: number;
   path: number[];
   repath: number;
+  /** Seconds without a way toward the player. */
+  stuck: number;
 }
 
 export interface Bag {

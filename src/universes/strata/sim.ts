@@ -148,7 +148,7 @@ function save(s: StrataState): Json {
     sel: s.sel,
     furnaces: s.furnaces.map(saveFurnace),
     chests: s.chests.map((c) => ({ at: c.at, items: c.items.map(writeStack) })),
-    crawlers: s.crawlers.map((c) => [c.id, c.x, c.y, c.hp, c.cd, c.repath, c.path]),
+    crawlers: s.crawlers.map((c) => [c.id, c.x, c.y, c.hp, c.cd, c.repath, c.path, c.stuck]),
     bags: s.bags.map((b) => ({ id: b.id, x: b.x, y: b.y, items: b.items.map((it) => [it.id, it.n]) })),
     nextId: s.nextId,
     crafted: [...s.crafted],
@@ -237,9 +237,9 @@ function load(data: Json, _fromStateVersion: number): StrataState {
   s.crawlers = arr(d.crawlers)
     .map((v): Crawler | null => {
       const c = arr(v);
-      if (c.length !== 7) return null;
+      if (c.length !== 7 && c.length !== 8) return null;
       const path = arr(c[6]).filter((i): i is number => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < W * H);
-      return { id: int(c[0], 0, 0, 2 ** 31), x: num(c[1], 0, 0, W), y: num(c[2], 0, 0, H), hp: num(c[3], 8, 0, 8), cd: num(c[4], 0, 0, 10), repath: num(c[5], 0, -10, 10), path };
+      return { id: int(c[0], 0, 0, 2 ** 31), x: num(c[1], 0, 0, W), y: num(c[2], 0, 0, H), hp: num(c[3], 8, 0, 8), cd: num(c[4], 0, 0, 10), repath: num(c[5], 0, -10, 10), path, stuck: num(c[7], 0, 0, 60) };
     })
     .filter((c): c is Crawler => c !== null)
     .slice(0, 6);

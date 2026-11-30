@@ -9,6 +9,7 @@ import {
   CRAWLER_BITE_RANGE,
   CRAWLER_BURN,
   CRAWLER_BURN_LIGHT,
+  CRAWLER_GIVE_UP,
   CRAWLER_CAP,
   CRAWLER_DESPAWN,
   MAX_HP,
@@ -435,7 +436,8 @@ function frame(s: StrataState, w: World, ctx: UniverseContext, dt: number): numb
     const underground = p.y > surfaceAt(w, p.x) + 15;
     const chance = isNight(s.clock) ? SPAWN_NIGHT : underground ? SPAWN_UNDERGROUND : 0;
     if (s.crawlers.length < CRAWLER_CAP && chance > 0 && nextFloat(ctx.rng) < chance) {
-      const c = trySpawn(w, ctx.rng, mx, my, daylight, s.nextId);
+      // At night above ground they come over the land; otherwise out of caves.
+      const c = trySpawn(w, ctx.rng, mx, my, daylight, s.nextId, underground ? null : (x) => surfaceAt(w, x) - 16);
       if (c) {
         s.nextId++;
         s.crawlers.push(c);
@@ -453,6 +455,7 @@ function frame(s: StrataState, w: World, ctx: UniverseContext, dt: number): numb
       c.path = findPath(w, cellOf(c.x, c.y), goal, daylight);
     }
     stepCrawler(w, c, dt);
+    c.stuck = c.path.length ? 0 : c.stuck + dt;
     if (lightAt(w, cellOf(c.x, c.y), daylight) >= CRAWLER_BURN_LIGHT) c.hp -= CRAWLER_BURN * dt;
     const d = Math.hypot(c.x - mx, c.y - my);
     if (d <= bite + 0.5 && c.cd <= 0 && c.hp > 0) {
@@ -462,7 +465,7 @@ function frame(s: StrataState, w: World, ctx: UniverseContext, dt: number): numb
       p.vy = Math.min(p.vy, -6);
       p.ground = false;
     }
-    if (c.hp <= 0 || d > CRAWLER_DESPAWN) s.crawlers.splice(k, 1);
+    if (c.hp <= 0 || d > CRAWLER_DESPAWN || (c.stuck > CRAWLER_GIVE_UP && d > bite + 0.5)) s.crawlers.splice(k, 1);
   }
 
   // Death.

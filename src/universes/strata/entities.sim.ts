@@ -35,6 +35,8 @@ export const SPAWN_NIGHT = 0.5;
 export const SPAWN_UNDERGROUND = 0.15;
 export const PATH_NODES = 600;
 export const REPATH = 0.5;
+/** A crawler with no way toward the player for this long goes back into the dark. */
+export const CRAWLER_GIVE_UP = 15;
 
 function solidCell(tiles: Uint8Array, tx: number, ty: number): boolean {
   if (tx < 0 || tx >= W || ty >= H) return true;
@@ -158,19 +160,25 @@ export function lightAt(w: World, i: number, daylight: number): number {
   return Math.max(w.blk[i]!, Math.floor(w.sky[i]! * daylight));
 }
 
-/** Can a crawler stand in this cell? Open, not a door, touching a solid tile. */
+/**
+ * Can a crawler stand in this cell? Open, not a door, and touching a solid
+ * tile, corners included, so it can wrap round the edge of a ledge.
+ */
 export function crawlable(tiles: Uint8Array, i: number): boolean {
   if (i < 0 || i >= W * H) return false;
-  const t = tiles[i]!;
-  const d = tileDef(t);
+  const d = tileDef(tiles[i]!);
   if (d.solid || d.blocksCrawlers) return false;
   const x = i % W;
-  return (
-    (i + W < W * H && isSolid(tiles[i + W]!)) ||
-    (i - W >= 0 && isSolid(tiles[i - W]!)) ||
-    (x > 0 && isSolid(tiles[i - 1]!)) ||
-    (x < W - 1 && isSolid(tiles[i + 1]!))
-  );
+  const y = (i - x) / W;
+  for (let dy = -1; dy <= 1; dy++) {
+    const yy = y + dy;
+    if (yy < 0 || yy >= H) continue;
+    for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx;
+      if ((dx || dy) && xx >= 0 && xx < W && isSolid(tiles[yy * W + xx]!)) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -269,18 +277,30 @@ export function cellOf(x: number, y: number): number {
   return ty * W + tx;
 }
 
-/** Try to spawn one crawler near the player. */
-export function trySpawn(w: World, rng: RngState, px: number, py: number, daylight: number, nextId: number): Crawler | null {
+/** The open cell on top of the ground in column x (searching from row `from`). */
+export function groundTop(tiles: Uint8Array, x: number, from: number): number {
+  let y = Math.max(1, from);
+  while (y < H - 1 && !isSolid(tiles[y * W + x]!)) y++;
+  return y - 1;
+}
+
+/**
+ * Try to spawn one crawler near the player. `above` is the row to search down
+ * from for open ground (at night above ground they come over the land), or
+ * null to pick any dark cell (caves).
+ */
+export function trySpawn(w: World, rng: RngState, px: number, py: number, daylight: number, nextId: number, above: ((x: number) => number) | null = null): Crawler | null {
   for (let k = 0; k < 8; k++) {
     const dx = (12 + nextInt(rng, 19)) * (nextFloat(rng) < 0.5 ? -1 : 1);
     const dy = nextInt(rng, 21) - 10;
     const tx = Math.floor(px) + dx;
-    const ty = Math.floor(py) + dy;
-    if (tx < 1 || tx >= W - 1 || ty < 1 || ty >= H - 1) continue;
+    if (tx < 1 || tx >= W - 1) continue;
+    const ty = above ? groundTop(w.tiles, tx, above(tx)) : Math.floor(py) + dy;
+    if (ty < 1 || ty >= H - 1) continue;
     const i = ty * W + tx;
     if (!crawlable(w.tiles, i)) continue;
     if (lightAt(w, i, daylight) > SPAWN_DARK) continue;
-    return { id: nextId, x: tx + 0.5, y: ty + 0.5, hp: CRAWLER_HP, cd: 0, path: [], repath: 0 };
+    return { id: nextId, x: tx + 0.5, y: ty + 0.5, hp: CRAWLER_HP, cd: 0, path: [], repath: 0, stuck: 0 };
   }
   return null;
 }

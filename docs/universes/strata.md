@@ -77,7 +77,7 @@ A day lasts DAY_LENGTH minutes, sped up by 2^TIME. Day until 0.58 of the way thr
 | | |
 |---|---|
 | Health | 8 |
-| Speed | 3.2 tiles/s, along air cells that touch a solid tile (they climb walls and ceilings) |
+| Speed | 3.2 tiles/s, along air cells that touch a solid tile, corners included (they climb walls and ceilings and wrap round ledges) |
 | Bite | 2 damage at 0.8 tiles, once a second; with REACH above 8 they bite from REACH − 8 tiles |
 | Path | A* toward the player, at most 600 cells, again every 0.5 s; never through doors or light 6 and up |
 | Light | they burn in light 6 and up: 2 health a second |

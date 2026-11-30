@@ -1,7 +1,10 @@
 // Strata's own rules (the shared contract is in contract.ts). Acceptance
 // checks from the spec are marked "spec #n".
 import { describe, expect, it } from 'vitest';
-import { Solo } from '../../src/core/solo.ts';
+import { Solo, runBot } from '../../src/core/solo.ts';
+import type { UniverseBot } from '../../src/core/bot.ts';
+import { STRATA_BOTS } from '../../src/universes/strata/bot.sim.ts';
+import type { StrataAction } from '../../src/universes/strata/actions.sim.ts';
 import { strata, type StrataState } from '../../src/universes/strata/sim.ts';
 import { entropyKey, generate } from '../../src/universes/strata/gen.sim.ts';
 import { ensureWorld, workFurnace, mineTime } from '../../src/universes/strata/rules.sim.ts';
@@ -350,6 +353,51 @@ describe('playing', () => {
     expect(s.player.x).toBe(s.spawn!.x);
     expect(s.player.hp).toBe(20);
   });
+});
+
+// The bots play whole sessions. By default a few seeds run; set STRATA_SEEDS=50
+// to run the spec's full count (about 10 s).
+const SEEDS = Math.max(1, Number(process.env.STRATA_SEEDS) || 8);
+const progressBot = STRATA_BOTS.find((b) => b.id === 'progress')!;
+const shelterBot = STRATA_BOTS.find((b) => b.id === 'shelter')!;
+const idleBot: UniverseBot<StrataState, StrataAction> = { id: 'idle', label: 'Stands in the open', decide: () => [] };
+const ironDone = (s: StrataState): boolean => countItem(s.inv, 'iron_pick') > 0 && countItem(s.inv, 'iron_sword') > 0;
+/** A world's first night ends at clock 0.966; a world starts at 0.04 and a day is 600 s at TIME 0. */
+const FIRST_NIGHT_OVER = (0.966 - 0.04) * 600 + 5;
+
+describe('bots', () => {
+  it(`the progression bot makes iron tools within 25 game minutes on at least 90% of ${SEEDS} seeds (spec #3)`, () => {
+    let ok = 0;
+    const failed: number[] = [];
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const run = runBot(strata, { seed }, progressBot, 1500, 1, (solo) => ironDone(solo.state as StrataState));
+      if (ironDone(run.solo.state as StrataState)) ok++;
+      else failed.push(seed);
+    }
+    expect(ok / SEEDS, `failed seeds ${failed.join(', ')}`).toBeGreaterThanOrEqual(0.9);
+  }, 120_000);
+
+  it(`sealed in, the shelter bot lives through the first night on all ${SEEDS} seeds; standing in the open, most die (spec #4)`, () => {
+    let idleDied = 0;
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const sheltered = runBot(strata, { seed }, shelterBot, FIRST_NIGHT_OVER, 1).solo.state as StrataState;
+      expect(sheltered.counts.deaths, `seed ${seed}`).toBe(0);
+      const open = runBot(strata, { seed }, idleBot, FIRST_NIGHT_OVER, 1).solo.state as StrataState;
+      if (open.counts.deaths > 0) idleDied++;
+    }
+    expect(idleDied / SEEDS).toBeGreaterThanOrEqual(0.5);
+  }, 120_000);
+
+  it('after an hour of play the save is 200 KB or less and loads to the same tiles (spec #7)', () => {
+    const run = runBot(strata, { seed: 1 }, progressBot, 3600, 1);
+    const s = run.solo.state as StrataState;
+    expect(s.counts.mined).toBeGreaterThan(300);
+    const save = JSON.stringify(run.solo.save());
+    expect(save.length).toBeLessThanOrEqual(200 * 1024);
+    const back = Solo.load(strata, JSON.parse(save)) as Solo<StrataState, unknown>;
+    back.advance(0.1);
+    expect(tileHash(back.state.world!.tiles)).toBe(tileHash(s.world!.tiles));
+  }, 60_000);
 });
 
 void H;

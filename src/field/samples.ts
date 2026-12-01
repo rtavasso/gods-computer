@@ -1,9 +1,10 @@
 // Field states for the gallery, the screenshots and the tests, each built by
 // playing: clicks, placements and time, never by writing numbers in.
-import { exampleById, parseBoard } from '../toys/circuit/layouts.ts';
-import { outcome, runToEnd } from '../toys/circuit/sim.ts';
-import { SIZE, STEP } from './numbers.ts';
-import { advance, createField, type Field, found, type GenKind, place, quoteFound, quotePlace, raise, reachMilestone, upgrade } from './sim.ts';
+import { autoPlay, draftBest, fronts, layPath } from '../burnin/auto.ts';
+import { type BurnIn, newBurnIn, runRound, settle } from '../burnin/run.ts';
+import { outcome, type Part } from '../toys/circuit/sim.ts';
+import { LARGE, SIZE, STEP } from './numbers.ts';
+import { advance, createField, type Field, found, type GenKind, place, quoteFound, quotePlace, raise, reachMilestone, type Universe, upgrade } from './sim.ts';
 
 export interface FieldSample {
   id: string;
@@ -31,15 +32,44 @@ function clickFor(f: Field, x: number, y: number, seconds: number, perSec = 4): 
 }
 
 /** Three seeds around (x, y), then clicks spread over the site until a universe can be founded there; founds it. */
-function raiseUniverse(f: Field, x: number, y: number): void {
+function raiseUniverse(f: Field, x: number, y: number, r?: number): void {
   for (const [dx, dy] of [[6, 0], [-6, 0], [0, 6]] as const) raiseAndPlace(f, 'seed', x + dx, y + dy);
   const spots = [[0, 0], [4, 3], [0, 0], [-4, -3], [0, 0], [-4, 3], [0, 0], [4, -3]] as const;
-  for (let i = 0; i < 2000 && !quoteFound(f, x, y).ok; i++) {
+  for (let i = 0; i < 4000 && !quoteFound(f, x, y, r).ok; i++) {
     const [dx, dy] = spots[i % spots.length]!;
     raise(f, x + dx, y + dy);
     advance(f, 0.25, STEP);
   }
-  found(f, x, y);
+  found(f, x, y, r);
+}
+
+/** Plays Burn-In inside a universe, then lets the field hear of every milestone it earned. */
+function playIn(f: Field, u: Universe, seed: number, play: (b: BurnIn) => void): void {
+  const b = u.play ?? newBurnIn(seed);
+  play(b);
+  u.play = b;
+  for (const id of b.earned) reachMilestone(f, u, id);
+}
+
+/** Drafts if it must, then builds the first board from `options` that holds and runs it. */
+function playFront(b: BurnIn, options: Part[][]): boolean {
+  if (b.phase === 'draft') draftBest(b);
+  for (const front of options) {
+    const trial: BurnIn = structuredClone(b);
+    if (!layPath(trial, front)) continue;
+    if (!outcome(runRound(trial)).held) continue;
+    layPath(b, front);
+    settle(b, runRound(b));
+    return true;
+  }
+  return false;
+}
+
+/** A capacitor board, then a board of parts, then one with both chips on it: a chip of chips. */
+function chipOfChips(b: BurnIn): void {
+  playFront(b, [[{ kind: 'capacitor', turn: 0 }]]);
+  playFront(b, fronts(b).filter((x) => x.every((p) => p.kind !== 'chip')));
+  playFront(b, fronts(b).filter((x) => x.filter((p) => p.kind === 'chip').length === 2));
 }
 
 export const FIELD_SAMPLES: readonly FieldSample[] = [
@@ -114,16 +144,42 @@ export const FIELD_SAMPLES: readonly FieldSample[] = [
   {
     id: 'field-universe-grown',
     title: 'The field, a universe grown by playing Burn-In',
-    checks: 'Inside, Burn-In fills the screen with a way back to the field; on the field, the grown universe says its milestone is done.',
+    checks: 'Inside, Burn-In fills the screen: the run of eight forecasts, this round\'s stress, the board with its first chip, and a way back to the field. On the field, the card says the first milestone is done.',
     build: () => {
       const f = createField();
       raiseUniverse(f, C - 2, C + 2);
-      // Play Burn-In inside it: build the clamped board and run it through the surge.
-      const u = f.universes[0]!;
-      const rows = exampleById('clamped')!.rows;
-      u.play = [...rows];
-      if (outcome(runToEnd(parseBoard(rows))).held) reachMilestone(f, u, 'held');
+      // Play Burn-In inside it: hold the first round, draft for the second and wire a board around the new chip.
+      playIn(f, f.universes[0]!, 1, (b) => {
+        playFront(b, [[{ kind: 'capacitor', turn: 0 }]]);
+        draftBest(b);
+        const chip = b.chips[0]!;
+        layPath(b, [{ kind: 'chip', turn: 0, chip }]);
+      });
       advance(f, 90, STEP);
+      return f;
+    },
+  },
+  {
+    id: 'field-burn-in-deep',
+    title: 'The field, after a whole Burn-In run',
+    checks: 'Every Burn-In milestone is done on the card; a loom (rose) grows the weavers near it; a larger universe stands beside the first; entropy is slower than the base 20 s.',
+    build: () => {
+      const f = createField();
+      raiseUniverse(f, C - 12, C + 10);
+      playIn(f, f.universes[0]!, 1, (b) => {
+        chipOfChips(b);
+        autoPlay(b, 8);
+      });
+      raiseUniverse(f, C + 12, C + 12, LARGE.radius);
+      upgrade(f, 'power');
+      upgrade(f, 'power');
+      for (const [x, y] of [
+        [C + 8, C - 14],
+        [C + 14, C - 10],
+      ] as const)
+        raiseAndPlace(f, 'weaver', x, y);
+      raiseAndPlace(f, 'loom', C + 11, C - 12);
+      advance(f, 120, STEP);
       return f;
     },
   },

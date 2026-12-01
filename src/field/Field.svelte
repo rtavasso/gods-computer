@@ -4,12 +4,11 @@
   // acts with the chosen tool; the keyboard moves a cursor over it and acts
   // with Enter, so the field works without a pointer too.
   import { onMount, tick } from 'svelte';
-  import Toy from '../toys/circuit/Toy.svelte';
-  import { drawBoard, parseBoard } from '../toys/circuit/layouts.ts';
-  import { emptyBoard, type Outcome, type Part } from '../toys/circuit/sim.ts';
+  import BurnInGame from '../burnin/BurnIn.svelte';
+  import { type BurnIn, type MilestoneId, newBurnIn } from '../burnin/run.ts';
   import { cellAt, COLORS, type Cursor, drawChosen, drawField, fitView, toolRadius, type View } from './draw.ts';
   import { fmt, fmtRate } from './format.ts';
-  import { GAMES, SIZE, STEP, UNIVERSE, UPGRADES, type UpgradeId, WEAVER } from './numbers.ts';
+  import { GAMES, LARGE, SIZE, STEP, UNIVERSE, UPGRADES, type UpgradeId, WEAVER } from './numbers.ts';
   import {
     type Field,
     fadingPerSec,
@@ -28,6 +27,7 @@
     type GenKind,
     halfLife,
     makingPerSec,
+    opened,
     place,
     quotePlace,
     quoteUpgrade,
@@ -37,7 +37,7 @@
     upgrade,
   } from './sim.ts';
 
-  type Tool = 'raise' | GenKind | 'universe';
+  type Tool = 'raise' | GenKind | 'universe' | 'large';
 
   interface Props {
     field: Field;
@@ -47,7 +47,7 @@
     note?: string | null;
     onsave?: (f: Field) => void;
     /** Screenshot frames: start with this tool, cursor or the upgrades open. */
-    start?: { tool?: Tool; at?: { x: number; y: number } | null; upgrades?: boolean; card?: number | null; inside?: number | null };
+    start?: { tool?: Tool; at?: { x: number; y: number } | null; upgrades?: boolean; card?: number | null; inside?: number | null; tick?: number | null };
   }
   let { field, frozen = false, note = null, onsave, start = {} }: Props = $props();
 
@@ -95,6 +95,10 @@
   const seeds = $derived(read(() => field.gens.filter((g) => g.kind === 'seed').length));
   const weaverOpen = $derived(read(() => genOpen(field, 'weaver')));
   const universeOpen = $derived(read(() => foundOpen(field)));
+  const loomOpen = $derived(read(() => opened(field, 'loom')));
+  const largeOpen = $derived(read(() => opened(field, 'large')));
+  const looms = $derived(read(() => field.gens.filter((g) => g.kind === 'loom').length));
+  const larges = $derived(read(() => field.universes.filter((u) => u.r === LARGE.radius).length));
   const held = $derived(read(() => heldTotal(field)));
   const universes = $derived(read(() => field.universes.length));
   const grown = $derived(read(() => field.universes.some((u) => u.milestones.length > 0)));
@@ -113,7 +117,7 @@
       return { u, game, steps, left, top: above > 200 ? above : below, flip: above <= 200 };
     }),
   );
-  const prices = $derived(read(() => ({ seed: genPrice(field, 'seed'), weaver: genPrice(field, 'weaver') })));
+  const prices = $derived(read(() => ({ seed: genPrice(field, 'seed'), weaver: genPrice(field, 'weaver'), loom: genPrice(field, 'loom') })));
   const upgrades = $derived(
     read(() =>
       (Object.keys(UPGRADES) as UpgradeId[]).map((id) => ({ id, ...UPGRADES[id], level: field.up[id], quote: quoteUpgrade(field, id) })),
@@ -128,7 +132,7 @@
       const u = universeAt(field, cursor.x, cursor.y);
       if (u) return { gen: g, universe: u, quote: null, site: null };
       if (tool === 'raise') return { gen: g, universe: null, quote: null, site: null };
-      if (tool === 'universe') return { gen: g, universe: null, quote: null, site: quoteFound(field, cursor.x, cursor.y) };
+      if (tool === 'universe' || tool === 'large') return { gen: g, universe: null, quote: null, site: quoteFound(field, cursor.x, cursor.y, radiusOf(tool)) };
       return { gen: g, universe: null, quote: quotePlace(field, tool, cursor.x, cursor.y), site: null };
     }),
   );
@@ -139,15 +143,20 @@
     if (!universeOpen) return `Seeds pay from the structure around them. ${UNIVERSE.opensAt - seeds} more and a region can be held as a universe.`;
     if (universes === 0) return `Raise a thick patch and hold it as a universe: it needs ${UNIVERSE.least} inside, and as much again around it.`;
     if (!grown) return 'Open the universe and enter it. What happens inside changes the field.';
+    if (loomOpen && looms === 0) return `Looms are open: a loom grows the weavers within its reach.`;
+    if (largeOpen && larges === 0) return `A larger region can be held now: it needs ${LARGE.least} inside, and as much again around it.`;
     if (!weaverOpen) return `${WEAVER.opensAt - seeds} more seeds and weavers open.`;
     return 'Weavers grow the seeds within their reach.';
   });
 
+  const radiusOf = (t: Tool) => (t === 'large' ? LARGE.radius : UNIVERSE.radius);
+
   function ring(): Cursor | null {
     if (!cursor) return null;
     if (universeAt(field, cursor.x, cursor.y)) return null;
-    const ok = tool === 'raise' ? true : tool === 'universe' ? quoteFound(field, cursor.x, cursor.y).ok : quotePlace(field, tool, cursor.x, cursor.y).ok;
-    return { x: cursor.x, y: cursor.y, radius: toolRadius(tool, reach(field)), inner: tool === 'universe' ? UNIVERSE.radius : undefined, ok };
+    const holds = tool === 'universe' || tool === 'large';
+    const ok = tool === 'raise' ? true : tool === 'universe' || tool === 'large' ? quoteFound(field, cursor.x, cursor.y, radiusOf(tool)).ok : quotePlace(field, tool, cursor.x, cursor.y).ok;
+    return { x: cursor.x, y: cursor.y, radius: toolRadius(tool, reach(field)), inner: holds ? radiusOf(tool) : undefined, ok };
   }
 
   function act(x: number, y: number, byKey = false) {
@@ -160,10 +169,10 @@
     if (tool === 'raise') {
       raise(field, x, y);
       message = null;
-    } else if (tool === 'universe') {
-      const q = found(field, x, y);
+    } else if (tool === 'universe' || tool === 'large') {
+      const q = found(field, x, y, radiusOf(tool));
       if (q.ok) {
-        message = `A universe holds, with ${fmt(q.value)} inside it. Something can live there now.`;
+        message = `A ${tool === 'large' ? 'larger ' : ''}universe holds, with ${fmt(q.value)} inside it. Something can live there now.`;
         choose(field.universes.length - 1, byKey);
         tool = 'raise';
         onsave?.(field);
@@ -221,27 +230,40 @@
     });
   }
 
-  function played(i: number, result: Outcome) {
+  /** Milestones the game inside a universe just earned: each pays the field once. */
+  function earnedIn(i: number, ids: MilestoneId[]) {
     const u = field.universes[i];
     if (!u || frozen) return;
-    if (result.held && reachMilestone(field, u, 'held')) {
-      const m = GAMES[u.game].milestones.held;
-      news = `${m.name}: ${m.reward}. It holds ${fmt(u.value)} now.`;
-      onsave?.(field);
-      seen++;
+    const lines: string[] = [];
+    for (const id of ids) {
+      if (!reachMilestone(field, u, id)) continue;
+      const m = GAMES[u.game].milestones[id]!;
+      lines.push(`${m.name}: ${m.reward}.`);
     }
+    if (lines.length === 0) return;
+    news = `${lines.join(' ')} It holds ${fmt(u.value)} now.`;
+    onsave?.(field);
+    seen++;
   }
 
-  function keep(i: number, board: (Part | null)[]) {
+  function keepPlay(i: number, b: BurnIn) {
     const u = field.universes[i];
     if (!u || frozen) return;
-    u.play = drawBoard(board);
+    u.play = b;
     onsave?.(field);
   }
+
+  /** The seed for a universe's first Burn-In run: from where it stands and when it was entered. */
+  const seedFor = (i: number) => {
+    const u = field.universes[i]!;
+    return frozen ? 1 : ((u.x * 73856093) ^ (u.y * 19349663) ^ Math.floor(field.t * 1000)) >>> 0;
+  };
 
   function pick(t: Tool) {
     if (t === 'weaver' && !weaverOpen) return;
     if (t === 'universe' && !universeOpen) return;
+    if (t === 'loom' && !loomOpen) return;
+    if (t === 'large' && !largeOpen) return;
     tool = t;
     message = null;
   }
@@ -318,6 +340,8 @@
     else if (k === '2') pick('seed');
     else if (k === '3') pick('weaver');
     else if (k === '4') pick('universe');
+    else if (k === '5') pick('loom');
+    else if (k === '6') pick('large');
     else if (k === 'u') upgradesOpen = !upgradesOpen;
     else if (k === 'escape') {
       upgradesOpen = false;
@@ -383,8 +407,8 @@
   <header class="top" bind:this={top}>
     <h1 class="count" data-testid="structure"><span class="num">{fmt(structure)}</span> <span class="unit">structure</span></h1>
     <p class="rates">
-      <span>+{fmtRate(making)} made</span>
-      <span>−{fmtRate(fading)} fading</span>
+      {#if fmt(making) !== '0'}<span>+{fmtRate(making)} made</span>{/if}
+      {#if fmt(fading) !== '0'}<span>−{fmtRate(fading)} fading</span>{/if}
       <span>halves every {fmt(life)}s</span>
       {#if universes > 0}<span class="held" data-testid="held">{fmt(held)} held in {universes === 1 ? 'a universe' : `${universes} universes`}</span>{/if}
     </p>
@@ -402,7 +426,7 @@
 
   <footer class="tray" bind:this={tray}>
     <p class="line" data-testid="line" aria-live="polite">
-      {#if away}{away}{:else if message}{message}{:else if here?.universe}{GAMES[here.universe.game].name}: a universe holding {fmt(here.universe.value)}. Tap it to open it.{:else if here?.site}Universe here: {fmt(here.site.value)} of {fmt(here.site.least)} inside, and holding it takes {fmt(here.site.premium)} from around it ({fmt(here.site.have)} there).{:else if here?.gen}{GENS[here.gen.kind].name}: {here.gen.kind === 'seed' ? `${fmt(here.gen.n)} strong, raising ${fmtRate(here.gen.n)}` : 'growing the seeds within reach'}{:else if here?.quote}{GENS[tool as GenKind].name} here: {fmt(here.quote.have)} of {fmt(here.quote.price)} within reach{:else}{hint}{/if}
+      {#if away}{away}{:else if message}{message}{:else if here?.universe}{GAMES[here.universe.game].name}: a universe holding {fmt(here.universe.value)}. Tap it to open it.{:else if here?.site}Universe here: {fmt(here.site.value)} of {fmt(here.site.least)} inside, and holding it takes {fmt(here.site.premium)} from around it ({fmt(here.site.have)} there).{:else if here?.gen}{GENS[here.gen.kind].name}: {here.gen.kind === 'seed' ? `${fmt(here.gen.n)} strong, raising ${fmtRate(here.gen.n)}` : here.gen.kind === 'weaver' ? `${fmt(here.gen.n)} strong, growing the seeds within reach` : 'growing the weavers within reach'}{:else if here?.quote}{GENS[tool as GenKind].name} here: {fmt(here.quote.have)} of {fmt(here.quote.price)} within reach{:else}{hint}{/if}
     </p>
     <div class="tools" role="group" aria-label="Tools">
       <button class="f-key" class:on={tool === 'raise'} aria-pressed={tool === 'raise'} data-testid="tool-raise" onclick={() => pick('raise')}>
@@ -424,6 +448,16 @@
         </button>
       {:else if seeds > 0}
         <span class="f-key locked" data-testid="tool-universe-locked">Universe at {UNIVERSE.opensAt} seeds</span>
+      {/if}
+      {#if loomOpen}
+        <button class="f-key" class:on={tool === 'loom'} aria-pressed={tool === 'loom'} data-testid="tool-loom" onclick={() => pick('loom')}>
+          <span class="k">5</span> Loom <span class="price">{fmt(prices.loom)}</span>
+        </button>
+      {/if}
+      {#if largeOpen}
+        <button class="f-key" class:on={tool === 'large'} aria-pressed={tool === 'large'} data-testid="tool-large" onclick={() => pick('large')}>
+          <span class="k">6</span> Larger universe
+        </button>
       {/if}
       <button class="f-key" class:on={upgradesOpen} aria-expanded={upgradesOpen} data-testid="open-upgrades" onclick={() => (upgradesOpen = !upgradesOpen)}>
         <span class="k">U</span> Upgrades
@@ -464,7 +498,11 @@
         </p>
       {/each}
       <div class="c-keys">
-        <button class="f-key" bind:this={enterKey} data-testid="enter" onclick={() => enter(chosen!)}>Enter</button>
+        {#if card.game.enter}
+          <button class="f-key" bind:this={enterKey} data-testid="enter" onclick={() => enter(chosen!)}>Enter</button>
+        {:else}
+          <span class="c-line">Its game is still to be written.</span>
+        {/if}
         <button class="f-key" onclick={() => ((chosen = null), draw())}>Close</button>
       </div>
     </div>
@@ -478,12 +516,11 @@
         <button class="f-key" bind:this={leaveKey} data-testid="leave" onclick={leave}>Back to the field</button>
         <span class="inside-line" aria-live="polite" data-testid="news">{news ?? `A universe holding ${fmt(u.value)}.`}</span>
       </div>
-      <Toy
-        board={u.play ? parseBoard(u.play) : emptyBoard()}
-        title={GAMES[u.game].name.toUpperCase()}
-        frozenAt={frozen ? 96 : null}
-        onchange={(b: (Part | null)[]) => keep(i, b)}
-        onresult={(r: Outcome) => played(i, r)}
+      <BurnInGame
+        state={u.play ?? newBurnIn(seedFor(i))}
+        frozenAt={frozen ? (start.tick ?? null) : null}
+        onchange={(b: BurnIn) => keepPlay(i, b)}
+        onmilestone={(ids: MilestoneId[]) => earnedIn(i, ids)}
       />
     </div>
   {/if}

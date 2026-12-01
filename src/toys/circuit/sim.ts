@@ -31,6 +31,26 @@ export const opposite = (s: Side): Side => ((s + 2) % 4) as Side;
 export type Kind = 'wire' | 'splitter' | 'resistor' | 'capacitor' | 'clamp';
 export const KINDS: readonly Kind[] = ['wire', 'splitter', 'resistor', 'capacitor', 'clamp'];
 
+/**
+ * A chip: a board that held, sealed into one cell (Burn-In, src/burnin). It
+ * takes a pulse on its IN side and, `delay` ticks later, lets out the share its
+ * board passed (`gain`), never more than `cap`. Above `tolerance` it blows.
+ */
+export interface Chip {
+  id: number;
+  /** The side its board's IN pin was on, and its OUT pin, before turning. */
+  pinIn: Side;
+  pinOut: Side;
+  delay: number;
+  gain: number;
+  cap: number;
+  tolerance: number;
+  /** Parts sealed inside it, chips counted as one each. */
+  parts: number;
+  /** 1 for a chip of plain parts; one more than the deepest chip inside it. */
+  depth: number;
+}
+
 export interface PartSpec {
   name: string;
   /** The most it takes in one tick (a capacitor: the most charge it holds). */
@@ -59,11 +79,25 @@ export interface Forecast {
   /** IN sends `amp` every `period` ticks, all run long. */
   period: number;
   amp: number;
-  /** The one surge. */
+  /** The one surge (surgeAt -1: none). */
   surgeAt: number;
   surgeAmp: number;
   /** Ticks in a run. */
   length: number;
+  /** More pulses IN sends: noise, or a second surge. */
+  extra?: readonly Shot[];
+  /** From this tick on, IN's steady pulses are only `amp`. */
+  brownout?: { from: number; amp: number };
+  /** From this tick on, every part takes `drop` less before it blows. */
+  heat?: { from: number; drop: number };
+  /** OUT must first light by this tick. */
+  deadline?: number;
+}
+
+export interface Shot {
+  t: number;
+  amp: number;
+  surge: boolean;
 }
 
 export const FORECAST: Forecast = { period: 4, amp: 2, surgeAt: 42, surgeAmp: 12, length: 96 };
@@ -80,11 +114,18 @@ export const TAIL_LIGHTS = 2;
 export const CLAMP_PASS = 2;
 export const CAP_RATE = 2;
 
-export interface Part {
+export interface BasePart {
   kind: Kind;
   /** 0 .. turns-1. */
   turn: number;
 }
+export interface ChipPart {
+  kind: 'chip';
+  /** 0 .. 3: quarter turns clockwise. */
+  turn: number;
+  chip: Chip;
+}
+export type Part = BasePart | ChipPart;
 
 /** A board: ROWS x COLS cells, row by row. */
 export type Board = readonly (Part | null)[];
@@ -105,9 +146,13 @@ const WIRE_SIDES: readonly (readonly Side[])[] = [
   [W, N],
 ];
 
-/** The sides a part connects on. */
+const rot = (s: Side, k: number): Side => ((s + k) % 4) as Side;
+
+/** The sides a part connects on. A chip's IN side comes first. */
 export function sides(part: Part): readonly Side[] {
   switch (part.kind) {
+    case 'chip':
+      return [rot(part.chip.pinIn, part.turn), rot(part.chip.pinOut, part.turn)];
     case 'wire':
       return WIRE_SIDES[part.turn % 6]!;
     case 'splitter': {
@@ -120,8 +165,45 @@ export function sides(part: Part): readonly Side[] {
   }
 }
 
+export const turnsOf = (part: Part): number => (part.kind === 'chip' ? 4 : PARTS[part.kind].turns);
+
 export function turned(part: Part): Part {
+  if (part.kind === 'chip') return { kind: 'chip', turn: (part.turn + 1) % 4, chip: part.chip };
   return { kind: part.kind, turn: (part.turn + 1) % PARTS[part.kind].turns };
+}
+
+/** What a part takes before it blows, at tick t of a forecast (heat lowers it). */
+export function toleranceAt(part: Part, f: Forecast, t: number): number {
+  const base = part.kind === 'chip' ? part.chip.tolerance : PARTS[part.kind].tolerance;
+  return f.heat && t >= f.heat.from ? Math.max(0, base - f.heat.drop) : base;
+}
+
+export const partName = (part: Part): string => (part.kind === 'chip' ? `Chip ${part.chip.id}` : PARTS[part.kind].name);
+
+/** Where a pin sits: on one edge of the board, beside row (or column) `at`. */
+export interface Pin {
+  edge: Side;
+  at: number;
+}
+export interface Pins {
+  in: Pin;
+  out: Pin;
+}
+/** The toy's pins: IN left of row 2, OUT right of row 5. */
+export const TOY_PINS: Pins = { in: { edge: W, at: IN_ROW }, out: { edge: E, at: OUT_ROW } };
+
+/** The cell just off the board where a pin sits. */
+export function pinCell(pin: Pin): { x: number; y: number } {
+  switch (pin.edge) {
+    case W:
+      return { x: -1, y: pin.at };
+    case E:
+      return { x: COLS, y: pin.at };
+    case N:
+      return { x: pin.at, y: -1 };
+    default:
+      return { x: pin.at, y: ROWS };
+  }
 }
 
 /** A pulse on its way into cell (x, y) through side `from` of that cell. */
@@ -164,6 +246,8 @@ export interface PartState {
   hot: boolean;
   /** The most this part took in one tick this run. */
   peak: number;
+  /** A chip's pulses on their way through it: let out at tick `at`. */
+  queue: { at: number; amp: number; hot: boolean }[];
 }
 
 export interface Ledger {
@@ -179,6 +263,7 @@ export interface Ledger {
 export interface Run {
   board: Board;
   forecast: Forecast;
+  pins: Pins;
   /** Ticks done. */
   t: number;
   /** Pulses in flight: each arrives at the next step. */
@@ -191,13 +276,14 @@ export interface Run {
   ledger: Ledger;
 }
 
-export function startRun(board: Board, forecast: Forecast = FORECAST): Run {
+export function startRun(board: Board, forecast: Forecast = FORECAST, pins: Pins = TOY_PINS): Run {
   return {
     board: board.map((p) => (p ? { ...p } : null)),
     forecast,
+    pins,
     t: 0,
     pulses: [],
-    parts: board.map(() => ({ blown: false, blownAt: null, charge: 0, outSide: null, hot: false, peak: 0 })),
+    parts: board.map(() => ({ blown: false, blownAt: null, charge: 0, outSide: null, hot: false, peak: 0, queue: [] })),
     out: [],
     burnt: false,
     events: [],
@@ -210,7 +296,9 @@ export const finished = (run: Run): boolean => run.t >= run.forecast.length;
 /** What IN sends at tick t. */
 export function sentAt(f: Forecast, t: number): { amp: number; surge: boolean } | null {
   if (t === f.surgeAt) return { amp: f.surgeAmp, surge: true };
-  if (t % f.period === 0) return { amp: f.amp, surge: false };
+  const shot = f.extra?.find((x) => x.t === t);
+  if (shot) return { amp: shot.amp, surge: shot.surge };
+  if (t % f.period === 0) return { amp: f.brownout && t >= f.brownout.from ? f.brownout.amp : f.amp, surge: false };
   return null;
 }
 
@@ -245,8 +333,10 @@ export function step(run: Run): void {
   // 1. Arrivals, grouped by cell.
   const arrivals = new Map<number, Arrival>();
   let outThisTick = 0;
+  const out = pinCell(run.pins.out);
+  const outFrom = opposite(run.pins.out.edge);
   for (const p of run.pulses) {
-    if (p.x === COLS && p.y === OUT_ROW && p.from === W) {
+    if (p.x === out.x && p.y === out.y && p.from === outFrom) {
       outThisTick += p.amp;
       continue;
     }
@@ -257,7 +347,7 @@ export function step(run: Run): void {
     const i = cellIndex(p.x, p.y);
     const part = run.board[i];
     const state = run.parts[i]!;
-    if (!part || state.blown || !sides(part).includes(p.from)) {
+    if (!part || state.blown || (part.kind === 'chip' ? sides(part)[0] !== p.from : !sides(part).includes(p.from))) {
       leak(run, t, p.x, p.y, p.from, p.amp);
       continue;
     }
@@ -274,9 +364,9 @@ export function step(run: Run): void {
     run.out.push({ t, amp: outThisTick });
     if (outThisTick > OUT_LIMIT && !run.burnt) {
       run.burnt = true;
-      run.events.push({ t, kind: 'burn', x: COLS, y: OUT_ROW, amp: outThisTick });
+      run.events.push({ t, kind: 'burn', x: out.x, y: out.y, amp: outThisTick });
     } else if (outThisTick >= LIT_AT && !run.burnt) {
-      run.events.push({ t, kind: 'lit', x: COLS, y: OUT_ROW, amp: outThisTick });
+      run.events.push({ t, kind: 'lit', x: out.x, y: out.y, amp: outThisTick });
     }
   }
 
@@ -296,7 +386,7 @@ export function step(run: Run): void {
         state.hot ||= a.surge;
         const free = sides(part).filter((s) => !a.sides.has(s));
         if (free.length === 1) state.outSide = free[0]!;
-        if (state.charge > PARTS.capacitor.tolerance) {
+        if (state.charge > toleranceAt(part, run.forecast, t)) {
           blow(run, t, i, x, y, state.charge);
           state.charge = 0;
           continue;
@@ -318,9 +408,43 @@ export function step(run: Run): void {
       }
       continue;
     }
+    if (part.kind === 'chip') {
+      const c = part.chip;
+      const [, outSide] = sides(part) as [Side, Side];
+      if (a) {
+        state.peak = Math.max(state.peak, a.total);
+        if (a.total > toleranceAt(part, run.forecast, t)) {
+          for (const q of state.queue) run.ledger.destroyed += q.amp;
+          state.queue = [];
+          blow(run, t, i, x, y, a.total);
+          continue;
+        }
+        const passed = a.total * c.gain;
+        const amp = Math.min(c.cap, passed);
+        if (a.total - passed > 0) {
+          run.ledger.heat += a.total - passed;
+          run.events.push({ t, kind: 'heat', x, y, amp: a.total - passed });
+        }
+        if (passed > amp) {
+          run.ledger.grounded += passed - amp;
+          run.events.push({ t, kind: 'ground', x, y, amp: passed - amp });
+        }
+        state.queue.push({ at: t + Math.max(1, c.delay) - 1, amp, hot: a.surge });
+      }
+      let due = 0;
+      let hot = false;
+      state.queue = state.queue.filter((q) => {
+        if (q.at > t) return true;
+        due += q.amp;
+        hot ||= q.hot;
+        return false;
+      });
+      if (due > 0) send(x, y, outSide, due, hot);
+      continue;
+    }
     if (!a) continue;
     state.peak = Math.max(state.peak, a.total);
-    if (a.total > PARTS[part.kind].tolerance) {
+    if (a.total > toleranceAt(part, run.forecast, t)) {
       blow(run, t, i, x, y, a.total);
       continue;
     }
@@ -343,11 +467,12 @@ export function step(run: Run): void {
     for (const s of free) send(x, y, s, amp / free.length, a.surge);
   }
 
-  // 4. IN sends into the first cell of its row.
+  // 4. IN sends into the cell beside it.
   const sent = sentAt(run.forecast, t);
   if (sent) {
     run.ledger.sent += sent.amp;
-    send(-1, IN_ROW, E, sent.amp, sent.surge);
+    const at = pinCell(run.pins.in);
+    send(at.x, at.y, opposite(run.pins.in.edge), sent.amp, sent.surge);
   }
 
   run.pulses = [...next.values()];
@@ -371,12 +496,15 @@ function blow(run: Run, t: number, i: number, x: number, y: number, amp: number)
 export function unsettled(run: Run): number {
   let n = 0;
   for (const p of run.pulses) n += p.amp;
-  for (const s of run.parts) n += s.charge;
+  for (const s of run.parts) {
+    n += s.charge;
+    for (const q of s.queue) n += q.amp;
+  }
   return n;
 }
 
-export function runToEnd(board: Board, forecast: Forecast = FORECAST): Run {
-  const run = startRun(board, forecast);
+export function runToEnd(board: Board, forecast: Forecast = FORECAST, pins: Pins = TOY_PINS): Run {
+  const run = startRun(board, forecast, pins);
   while (!finished(run)) step(run);
   return run;
 }
@@ -399,19 +527,26 @@ export function outcome(run: Run): Outcome {
   const late = lights.filter((o) => o.t >= f.length - TAIL).length;
   const blown = run.events.filter((e) => e.kind === 'blow');
   const first = blown[0];
-  const firstName = first ? `the ${PARTS[run.board[cellIndex(first.x, first.y)]!.kind].name.toLowerCase()} at ${cellName(first.x, first.y)}` : '';
+  const firstPart = first ? run.board[cellIndex(first.x, first.y)]! : null;
+  const firstName = first && firstPart ? `${firstPart.kind === 'chip' ? partName(firstPart).toLowerCase() : `the ${partName(firstPart).toLowerCase()}`} at ${cellName(first.x, first.y)}` : '';
   if (run.burnt) {
     const burn = run.events.find((e) => e.kind === 'burn')!;
     return { held: false, headline: 'BLEW', detail: `OUT took ${fmt(burn.amp)} at once and burnt out; it takes ${OUT_LIMIT}.`, firstLit };
+  }
+  if (firstLit !== null && f.deadline !== undefined && firstLit > f.deadline) {
+    return { held: false, headline: 'LATE', detail: `OUT first lit at tick ${firstLit}; the forecast needed it by tick ${f.deadline}.`, firstLit };
   }
   if (firstLit === null) {
     return { held: false, headline: 'NO SIGNAL', detail: first ? `Nothing reached OUT, and ${firstName} blew.` : 'Nothing reached OUT. Wire IN to OUT.', firstLit };
   }
   if (late < TAIL_LIGHTS) {
-    return { held: false, headline: 'BLEW', detail: first ? `The surge broke the circuit: ${firstName} blew.` : 'The signal stopped reaching OUT.', firstLit };
+    if (first) return { held: false, headline: 'BLEW', detail: `${first.t >= f.surgeAt && f.surgeAt >= 0 ? 'The surge' : 'The board'} broke the circuit: ${firstName} blew.`, firstLit };
+    if (f.brownout) return { held: false, headline: 'FADED', detail: `When IN dropped to ${fmt(f.brownout.amp)}, too little reached OUT to light it.`, firstLit };
+    return { held: false, headline: 'FADED', detail: 'The signal stopped reaching OUT.', firstLit };
   }
   const lost = blown.length > 0 ? ` It cost ${blown.length === 1 ? firstName : `${blown.length} parts`}, but the signal still gets through.` : '';
-  return { held: true, headline: 'HELD', detail: `The board took the surge of ${fmt(f.surgeAmp)}.${lost}`, firstLit };
+  const took = f.surgeAt >= 0 ? `The board took the surge of ${fmt(f.surgeAmp)}.` : 'The signal got through.';
+  return { held: true, headline: 'HELD', detail: `${took}${lost}`, firstLit };
 }
 
 export function fmt(n: number): string {

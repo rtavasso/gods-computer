@@ -1,11 +1,17 @@
 // The field's save: one JSON blob under its own key, with a version number.
 // Anything missing or malformed falls back to a fresh value for that part.
-import { GAMES, type GameId, SIZE, UNIVERSE, UPGRADES } from './numbers.ts';
-import { createField, type Field, type GenKind, inField } from './sim.ts';
+import type { BurnIn } from '../burnin/run.ts';
+import { loadBurnIn } from '../burnin/save.ts';
+import { GAMES, type GameId, SIZE, UPGRADES } from './numbers.ts';
+import { capacity, createField, type Field, type GenKind, inField, reachMilestone } from './sim.ts';
 
 export const FIELD_KEY = 'gods-computer.field';
-/** 2 added universes; a version 1 save loads with none. */
-export const FIELD_VERSION = 2;
+/**
+ * 2 added universes; a version 1 save loads with none. 3 made a universe's
+ * play Burn-In's run (D-050); a version 2 save keeps its universes and starts
+ * their games afresh.
+ */
+export const FIELD_VERSION = 3;
 
 export interface FieldSave {
   v: number;
@@ -14,7 +20,7 @@ export interface FieldSave {
   t: number;
   cells: number[];
   gens: [GenKind, number, number, number][];
-  universes?: { x: number; y: number; r: number; value: number; stored?: number; game: string; milestones: string[]; play: string[] | null }[];
+  universes?: { x: number; y: number; r: number; value: number; stored?: number; game: string; milestones: string[]; play: BurnIn | string[] | null }[];
   up: Record<string, number>;
   bought: Record<string, number>;
   stats: Field['stats'];
@@ -29,7 +35,7 @@ export function saveField(f: Field, at: number): FieldSave {
     t: round(f.t),
     cells: Array.from(f.cells, round),
     gens: f.gens.map((g) => [g.kind, g.x, g.y, round(g.n)]),
-    universes: f.universes.map((u) => ({ ...u, value: round(u.value), stored: round(u.stored), milestones: [...u.milestones], play: u.play ? [...u.play] : null })),
+    universes: f.universes.map((u) => ({ ...u, value: round(u.value), stored: round(u.stored), milestones: [...u.milestones], play: u.play ? structuredClone(u.play) : null })),
     up: { ...f.up },
     bought: { ...f.bought },
     stats: { ...f.stats },
@@ -44,14 +50,14 @@ export function loadField(raw: unknown): { field: Field; at: number } {
   const f = createField();
   if (!raw || typeof raw !== 'object') return { field: f, at: 0 };
   const s = raw as Partial<FieldSave>;
-  if (s.v !== 1 && s.v !== FIELD_VERSION) return { field: f, at: 0 };
+  if (s.v !== 1 && s.v !== 2 && s.v !== FIELD_VERSION) return { field: f, at: 0 };
   f.t = num(s.t);
   if (Array.isArray(s.cells) && s.cells.length === SIZE * SIZE) s.cells.forEach((c, i) => (f.cells[i] = num(c)));
   if (Array.isArray(s.gens)) {
     for (const g of s.gens) {
       if (!Array.isArray(g)) continue;
       const [kind, x, y, n] = g;
-      if ((kind !== 'seed' && kind !== 'weaver') || !Number.isInteger(x) || !Number.isInteger(y) || !inField(x, y)) continue;
+      if ((kind !== 'seed' && kind !== 'weaver' && kind !== 'loom') || !Number.isInteger(x) || !Number.isInteger(y) || !inField(x, y)) continue;
       if (f.gens.some((o) => o.x === x && o.y === y)) continue;
       f.gens.push({ kind, x, y, n: Math.max(1, num(n, 1)) });
     }
@@ -65,13 +71,16 @@ export function loadField(raw: unknown): { field: Field; at: number } {
       if (f.universes.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 <= (o.r + r) ** 2)) continue;
       const known = Object.keys(GAMES[game as GameId].milestones);
       const milestones = Array.isArray(u.milestones) ? [...new Set(u.milestones.filter((m) => known.includes(m)))] : [];
-      const play = Array.isArray(u.play) && u.play.every((row) => typeof row === 'string') ? [...u.play] : null;
-      const value = num(u.value);
-      f.universes.push({ x, y, r, value, stored: Math.min(num(u.stored), value * UNIVERSE.shelter), game: game as GameId, milestones, play });
+      const play = game === 'burn-in' && s.v === FIELD_VERSION ? loadBurnIn(u.play) : null;
+      const universe = { x, y, r, value: num(u.value), stored: 0, game: game as GameId, milestones, play };
+      f.universes.push(universe);
+      // A milestone the game earned that the field never heard of (the page closed first) pays now.
+      for (const id of play?.earned ?? []) reachMilestone(f, universe, id);
+      universe.stored = Math.min(num(u.stored), capacity(universe));
     }
   }
   for (const id of Object.keys(UPGRADES) as (keyof typeof UPGRADES)[]) f.up[id] = int(s.up?.[id], UPGRADES[id].max);
-  for (const k of ['seed', 'weaver'] as const) f.bought[k] = int(s.bought?.[k], 1e6);
+  for (const k of ['seed', 'weaver', 'loom'] as const) f.bought[k] = int(s.bought?.[k], 1e6);
   for (const k of Object.keys(f.stats) as (keyof Field['stats'])[]) f.stats[k] = num(s.stats?.[k]);
   return { field: f, at: num(s.at) };
 }

@@ -441,3 +441,24 @@ The brief's reason: "Without this, a decaying currency stops growing minutes aft
 - **The computer** (the screen D-031 to D-044 built) moves to `computer.html`, unchanged and no longer linked from the game. Links into it still land there: `index.html` sends a computer sample, a tab, a dialog, the boot prompt or the dev tools on to `computer.html` with the same query. A save from the computer is not carried over; the field starts fresh.
 - **Why the code stays for now.** The paused games' own checks still open their gallery frames through the computer (`tests/e2e/cooldown.spec.ts` loads `index.html?sample=…`), and the paused games' tests aren't to be changed. Removing the computer's code needs Riley's word on those checks first.
 - **The gallery** shows the computer's frames from `computer.html` and the field's from `index.html`.
+
+## D-050 Burn-In, universe one in full, and what its milestones do to the field (2026-12-01, the plan Riley agreed with "go with recs"; the rules are Duet's)
+
+The brief's Burn-In ("Universe one: the circuit roguelike") on top of the toy's rules (D-040), as built. Every number is Duet's and PROVISIONAL (`src/burnin/run.ts`, `GAMES`, `LOOM` and `LARGE` in `src/field/numbers.ts`); nothing is tuned. Full rules: `docs/universes/burn-in.md`.
+
+- **A run** is eight rounds from a seed: the same rounds and drafts every time for that seed. Round one is the toy's board with a surge of 8; the surges climb to 24 by round eight. IN and OUT move each round after the first. Rounds two to seven carry one stress each (never the same twice running), round eight two: noise, brownout, heat, twin surge, rush.
+- **Rush** (OUT must light by tick 24) is there to break one strategy the simple player found: a chip of a chip of a chip, each half again as tough, wins every surge but adds delay each time.
+- **The draft.** Each round opens with three offers of two parts; wire is free. A run starts with a resistor, a capacitor and a clamp in hand. Parts on the board come from hand and go back when taken off; turning one is free.
+- **Held boards are sealed into chips.** A chip is one cell, one-way (in at its dot), and turns four ways. It is measured once, the same way for every board: its delay (a lone pulse's trip), gain (the share of the steady signal it passes), cap (the most it lets out) and the largest surge it takes with nothing blown, hardened by half again (`HARDEN`). Heat lowers a chip's tolerance like any part's.
+- **Fuses.** A board that fails costs one of three fuses and every part that blew; the rest stay for another try. With no fuses left the run is over; chips and parts go with it, the record and milestones stay, and a new run starts from a new seed in the same universe.
+- **RUN settles the round at once**; what plays on the board is a replay. Leaving mid-replay changes nothing, and the milestones it earned are told when the replay ends or the player leaves.
+- **Milestones**, each paid once per universe:
+  - Hold a round: the universe grows by half again (as D-047's).
+  - Hold a round with a chip on the board: its reservoir shelters twice as much.
+  - Hold the fifth round: it grows by half again.
+  - Seal a chip with two chips in it: looms open on the field, automata that grow weavers (0.02 a second per loom to each weaver within 6 cells; 2000, ×1.3 each).
+  - Hold all eight without losing a fuse: entropy slows everywhere, loose structure lasts a quarter longer.
+  - Hold the eighth round: a larger region (radius 4, at least 120 inside) can be held as a universe. Its game isn't written yet; its card says so, and it still holds, radiates and shelters.
+- **The save** goes to version 3: each Burn-In universe keeps its run. A version 2 save keeps its universes and milestones and starts each one's run fresh, since the toy's board doesn't carry over.
+- **The simple player** (`src/burnin/auto.ts`, used by the samples and tests) lays parts in a row from IN and wires round to OUT. Over 40 seeds it finishes some runs and loses others, so the game has room either side of a player who doesn't think.
+- **Not built yet:** universes playing on their own while the player is away, Burn-In's own idle layer, and the larger universe's game.

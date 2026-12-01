@@ -16,6 +16,7 @@
     outcome,
     type Outcome,
     type Part,
+    partName,
     PARTS,
     ROWS,
     type Run,
@@ -80,7 +81,7 @@
     const name = cellName(i % COLS, Math.floor(i / COLS));
     if (!p) return `${name}: empty`;
     const state = run?.parts[i];
-    return `${name}: ${PARTS[p.kind].name.toLowerCase()}, ${turnName(p)}${state?.blown ? ', blown' : ''}`;
+    return `${name}: ${partName(p).toLowerCase()}, ${turnName(p)}${state?.blown ? ', blown' : ''}`;
   }
 
   const setAt = <T,>(a: readonly T[], i: number, v: T): T[] => a.map((x, k) => (k === i ? v : x));

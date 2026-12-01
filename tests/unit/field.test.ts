@@ -195,8 +195,9 @@ describe('saves', () => {
       v: 2,
       universes: [good, { ...good, x: 21 }, { ...good, x: 1 }, { ...good, x: 40, game: 'tetris' }, { ...good, x: 40, play: [3] }],
     }).field;
+    // A version 2 save's play was the old toy's board: it starts fresh.
     expect(back.universes).toEqual([
-      { ...good, stored: 0, milestones: ['held'] },
+      { ...good, stored: 0, play: null, milestones: ['held'] },
       { ...good, x: 40, stored: 0, play: null, milestones: ['held'] },
     ]);
   });
@@ -235,7 +236,8 @@ describe('universes', () => {
     expect(quoteFound(g, 1, C).reason).toBe('Too near the edge of the field.');
     expect(quoteFound(g, C + 6, C).reason).toBe('Automata stand where it would go.');
     expect(quoteFound(g, 10, 50).reason).toBe('Not enough structure here for a pocket to form.');
-    expect(quoteFound(g, C, C, 4).reason).toBe('Nothing can live in a pocket this size yet.');
+    expect(quoteFound(g, C, C, 4).reason).toBe('A pocket this size opens with Burn-In\'s final forecast.');
+    expect(quoteFound(g, C, C, 5).reason).toBe('Nothing can live in a pocket this size yet.');
   });
 
   it('need as much structure around the region as inside it', () => {
@@ -283,7 +285,7 @@ describe('universes', () => {
     const u = f.universes[0]!;
     const v = u.value;
     expect(reachMilestone(f, u, 'held')).toBe(true);
-    expect(u.value).toBeCloseTo(v * (1 + GAMES['burn-in'].milestones.held.growth), 9);
+    expect(u.value).toBeCloseTo(v * (1 + GAMES['burn-in'].milestones.held!.growth!), 9);
     expect(reachMilestone(f, u, 'held')).toBe(false);
     expect(reachMilestone(f, u, 'nonsense')).toBe(false);
     expect(u.milestones).toEqual(['held']);

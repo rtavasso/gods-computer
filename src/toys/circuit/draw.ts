@@ -4,16 +4,17 @@
 // (screenshots) is the same every time: effects are drawn from each event's
 // age, with their scatter seeded from the event itself.
 import {
+  type Chip,
   COLS,
   DX,
   DY,
   E,
-  IN_ROW,
   type Kind,
   N,
-  OUT_ROW,
   type Part,
   PARTS,
+  type Pins,
+  pinCell,
   type Pulse,
   ROWS,
   type Run,
@@ -21,6 +22,7 @@ import {
   S,
   type Side,
   sides,
+  TOY_PINS,
   W,
 } from './sim.ts';
 
@@ -84,6 +86,15 @@ const FONT: Record<string, string> = {
   '5': '111100110001110',
   '6': '011100110101010',
   '0': '010101101101010',
+  H: '101101111101101',
+  K: '101101110101101',
+  L: '100100100100111',
+  M: '101111111101101',
+  P: '110101110100100',
+  V: '101101101101010',
+  W: '101101111111101',
+  X: '101101010101101',
+  Y: '101101010010010',
   '7': '111001010010010',
   '8': '010101010101010',
   '9': '010101011001110',
@@ -157,6 +168,9 @@ export function drawPart(c: Ctx, part: Part, x0: number, y0: number, look: PartL
   switch (part.kind) {
     case 'wire':
       break;
+    case 'chip':
+      drawChipBody(c, part.chip, sides(part)[0]!, x0, y0, blown);
+      break;
     case 'splitter':
       rect(c, x0 + 4, y0 + 4, 4, 4, blown ? COLOR.char : COLOR.gold);
       rect(c, x0 + 4, y0 + 4, 4, 1, blown ? COLOR.char : COLOR.goldLt);
@@ -217,6 +231,31 @@ export function drawPart(c: Ctx, part: Part, x0: number, y0: number, look: PartL
   }
 }
 
+/** A sealed chip: a black package with its number, and a dot by its IN side. */
+function drawChipBody(c: Ctx, chip: Chip, inSide: Side, x0: number, y0: number, blown: boolean): void {
+  rect(c, x0 + 1, y0 + 1, 10, 10, blown ? '#120d0a' : '#05070a');
+  rect(c, x0 + 2, y0 + 2, 8, 8, blown ? COLOR.char : chip.depth > 1 ? '#2b2140' : '#1d2230');
+  if (blown) return;
+  rect(c, x0 + 2, y0 + 2, 8, 1, chip.depth > 1 ? '#5a4a86' : '#3d4660');
+  // Pin 1: a gold dot on the IN side.
+  const dot = [
+    [5, 3],
+    [8, 5],
+    [5, 8],
+    [3, 5],
+  ][inSide]!;
+  rect(c, x0 + dot[0]!, y0 + dot[1]!, 1, 1, COLOR.goldLt);
+  const label = String(chip.id % 100);
+  silk(c, label, x0 + 6 - Math.ceil(silkWidth(label) / 2), y0 + 4, chip.depth > 1 ? '#d8c8ff' : COLOR.silk);
+}
+
+/** A chip on its own, for the chips tray. */
+export function drawChipIcon(c: Ctx, chip: Chip): void {
+  c.clearRect(0, 0, CELL, CELL);
+  rect(c, 0, 0, CELL, CELL, COLOR.mask);
+  drawPart(c, { kind: 'chip', turn: 0, chip }, 0, 0);
+}
+
 /** A part on its own, for the parts tray: one cell, no board. */
 export function drawPartIcon(c: Ctx, kind: Kind): void {
   c.clearRect(0, 0, CELL, CELL);
@@ -237,7 +276,7 @@ export function drawRemoveIcon(c: Ctx): void {
 
 // ---- the board ----
 
-function drawBoardBase(c: Ctx): void {
+function drawBoardBase(c: Ctx, pins: Pins): void {
   // The board, with a hard dark edge and cut corners.
   rect(c, 0, 0, BW, BH, COLOR.edge);
   rect(c, 1, 1, BW - 2, BH - 2, COLOR.mask);
@@ -262,15 +301,15 @@ function drawBoardBase(c: Ctx): void {
   // Silkscreen: columns A-F, rows 1-6.
   for (let x = 0; x < COLS; x++) silk(c, String.fromCharCode(65 + x), centreX(x) - 1, 2, COLOR.silkDim);
   for (let y = 0; y < ROWS; y++) silk(c, String(y + 1), 3, centreY(y) - 2, COLOR.silkDim);
-  // IN: a gold finger and a trace onto the board.
-  const iy = centreY(IN_ROW);
+  // IN: a gold finger and a trace onto the board (pins sit on the left and right edges).
+  const iy = centreY(pins.in.at);
   silk(c, 'IN', 8, iy - 7);
   rect(c, 8, iy - 1, ML - 8, 2, COLOR.copper);
   rect(c, 8, iy - 1, ML - 8, 1, COLOR.copperLt);
   rect(c, 7, iy - 2, 3, 4, COLOR.gold);
   rect(c, 7, iy - 2, 3, 1, COLOR.goldLt);
   // OUT: a trace to the lamp.
-  const oy = centreY(OUT_ROW);
+  const oy = centreY(pins.out.at);
   const ox = ML + COLS * CELL;
   silk(c, 'OUT', ox + 4, oy - 8);
   rect(c, ox, oy - 1, 6, 2, COLOR.copper);
@@ -284,6 +323,8 @@ export interface Frame {
   hover?: number | null;
   /** Draw pulses in flight (off once a run is over). */
   pulses: boolean;
+  /** Where IN and OUT sit, before a run starts (a run carries its own). */
+  pins?: Pins;
 }
 
 /** Ticks since an event, as of the current frame. An event at tick t shows from t + 1. */
@@ -297,12 +338,14 @@ function seeded(e: RunEvent, k: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function pulseTarget(run: Run | null, p: Pulse): boolean {
-  if (p.x === COLS && p.y === OUT_ROW && p.from === W) return true;
-  if (!run || p.x < 0 || p.x >= COLS || p.y < 0 || p.y >= ROWS) return false;
+function pulseTarget(run: Run, p: Pulse): boolean {
+  const out = pinCell(run.pins.out);
+  if (p.x === out.x && p.y === out.y) return true;
+  if (p.x < 0 || p.x >= COLS || p.y < 0 || p.y >= ROWS) return false;
   const i = p.y * COLS + p.x;
   const part = run.board[i];
-  return !!part && !run.parts[i]!.blown && sides(part).includes(p.from);
+  if (!part || run.parts[i]!.blown) return false;
+  return part.kind === 'chip' ? sides(part)[0] === p.from : sides(part).includes(p.from);
 }
 
 function drawPulse(c: Ctx, run: Run, p: Pulse, frac: number, scale: number): void {
@@ -413,7 +456,7 @@ function drawSmoke(c: Ctx, run: Run, frac: number): void {
     const fade = Math.max(0, 1 - a / 60);
     if (fade <= 0) continue;
     const cx = e.kind === 'burn' ? ML + COLS * CELL + 8 : centreX(e.x);
-    const cy = e.kind === 'burn' ? centreY(OUT_ROW) : centreY(e.y);
+    const cy = e.kind === 'burn' ? centreY(run.pins.out.at) : centreY(e.y);
     for (let k = 0; k < 3; k++) {
       const phase = (a + k * 7) % 21;
       const x = cx - 1 + Math.sin(phase * 0.45 + k * 2) * 1.6;
@@ -424,9 +467,9 @@ function drawSmoke(c: Ctx, run: Run, frac: number): void {
   }
 }
 
-function drawLamp(c: Ctx, run: Run | null, frac: number): void {
+function drawLamp(c: Ctx, run: Run | null, frac: number, pins: Pins): void {
   const x = ML + COLS * CELL + 6;
-  const y = centreY(OUT_ROW) - 3;
+  const y = centreY(pins.out.at) - 3;
   rect(c, x - 1, y - 1, 8, 8, COLOR.edge);
   if (run?.burnt) {
     rect(c, x, y, 6, 6, '#1c1c1c');
@@ -458,7 +501,8 @@ function drawLamp(c: Ctx, run: Run | null, frac: number): void {
 export function drawBoard(c: Ctx, board: readonly (Part | null)[], run: Run | null, frame: Frame, scale: number): void {
   c.setTransform(scale, 0, 0, scale, 0, 0);
   c.imageSmoothingEnabled = false;
-  drawBoardBase(c);
+  const pins = run?.pins ?? frame.pins ?? TOY_PINS;
+  drawBoardBase(c, pins);
   const shown = run ? run.board : board;
   for (let i = 0; i < shown.length; i++) {
     const part = shown[i];
@@ -485,7 +529,7 @@ export function drawBoard(c: Ctx, board: readonly (Part | null)[], run: Run | nu
       glow,
     });
   }
-  drawLamp(c, run, frame.frac);
+  drawLamp(c, run, frame.frac, pins);
   if (run) {
     drawSmoke(c, run, frame.frac);
     if (frame.pulses) for (const p of run.pulses) drawPulse(c, run, p, frame.frac, scale);
@@ -495,7 +539,7 @@ export function drawBoard(c: Ctx, board: readonly (Part | null)[], run: Run | nu
 
 // ---- the forecast ----
 
-/** The run's timeline: a mark for each steady pulse, the surge as a spike, and where the run is now. */
+/** The run's timeline: a mark for each steady pulse, surges as spikes, noise as small ones, heat as a red band, and where the run is now. */
 export function drawForecast(c: Ctx, run: Run | null, forecast: Run['forecast'], frac: number, scale: number): void {
   c.setTransform(scale, 0, 0, scale, 0, 0);
   c.imageSmoothingEnabled = false;
@@ -506,18 +550,42 @@ export function drawForecast(c: Ctx, run: Run | null, forecast: Run['forecast'],
   const base = FH - 4;
   const tx = (t: number) => x0 + ((x1 - x0) * t) / forecast.length;
   const now = run ? Math.min(forecast.length, run.t + frac) : 0;
-  rect(c, x0, base, x1 - x0, 1, COLOR.silkDim);
-  for (let t = 0; t < forecast.length; t += forecast.period) {
-    if (t === forecast.surgeAt) continue;
-    rect(c, Math.round(tx(t)), base - 2, 1, 2, t < now ? COLOR.gold : COLOR.silkDim);
+  if (forecast.heat) {
+    // Heat: a red wash over the stretch where every part takes less.
+    const hx = Math.round(tx(forecast.heat.from));
+    rect(c, hx, 2, x1 - hx, FH - 4, '#3a1a12');
+    rect(c, hx, 2, 1, FH - 4, '#ff6a48');
   }
-  const sx = Math.round(tx(forecast.surgeAt));
-  const hit = now > forecast.surgeAt;
-  rect(c, sx - 1, base - 7, 3, 7, hit ? '#7a2a1a' : '#ff5a3c');
-  rect(c, sx, base - 8, 1, 1, hit ? '#7a2a1a' : '#ffb39f');
-  const label = `SURGE ${forecast.surgeAmp}`;
-  const lw = silkWidth(label);
-  silk(c, label, Math.min(x1 - lw, sx + 4), base - 8, hit ? COLOR.silkDim : COLOR.silk);
+  rect(c, x0, base, x1 - x0, 1, COLOR.silkDim);
+  const shots = forecast.extra ?? [];
+  for (let t = 0; t < forecast.length; t += forecast.period) {
+    if (t === forecast.surgeAt || shots.some((x) => x.t === t)) continue;
+    const dim = forecast.brownout && t >= forecast.brownout.from;
+    rect(c, Math.round(tx(t)), base - (dim ? 1 : 2), 1, dim ? 1 : 2, t < now ? COLOR.gold : dim ? '#5f7a6c' : COLOR.silkDim);
+  }
+  if (forecast.brownout) {
+    // Brownout: the steady pulses drop; a dim bar under them shows where.
+    const bx = Math.round(tx(forecast.brownout.from));
+    rect(c, bx, base + 2, x1 - bx, 1, '#7d8f86');
+  }
+  const spikes = forecast.surgeAt >= 0 ? [{ t: forecast.surgeAt, amp: forecast.surgeAmp, surge: true }, ...shots] : [...shots];
+  for (const sh of spikes) {
+    const sx = Math.round(tx(sh.t));
+    const hit = now > sh.t;
+    if (sh.surge) {
+      rect(c, sx - 1, base - 7, 3, 7, hit ? '#7a2a1a' : '#ff5a3c');
+      rect(c, sx, base - 8, 1, 1, hit ? '#7a2a1a' : '#ffb39f');
+    } else {
+      const h = Math.min(6, 1 + Math.round(sh.amp));
+      rect(c, sx, base - h, 1, h, hit ? '#6e5a24' : '#ffc04a');
+    }
+  }
+  if (forecast.surgeAt >= 0) {
+    const sx = Math.round(tx(forecast.surgeAt));
+    const label = `SURGE ${forecast.surgeAmp}`;
+    const lw = silkWidth(label);
+    silk(c, label, Math.min(x1 - lw, sx + 4), base - 8, now > forecast.surgeAt ? COLOR.silkDim : COLOR.silk);
+  }
   // Playhead.
   const px = Math.round(tx(now) * scale) / scale;
   c.fillStyle = COLOR.goldLt;

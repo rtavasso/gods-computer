@@ -61,6 +61,8 @@ test('no serious accessibility problems on the field', async ({ page }) => {
     './?sample=field-seeds&freeze=1&upgrades=1',
     './?sample=field-weavers&freeze=1&tool=weaver&at=36,30',
     './?sample=field-universe-grown&freeze=1&card=0',
+    './?sample=field-universe-grown&freeze=1&enter=0&tick=96',
+    './?sample=field-burn-in-deep&freeze=1&card=0',
   ]) {
     await page.goto(url);
     await page.waitForTimeout(300);
@@ -70,7 +72,7 @@ test('no serious accessibility problems on the field', async ({ page }) => {
   }
 });
 
-test('a universe opens from the field, Burn-In runs inside it, and holding the surge grows it', async ({ page }) => {
+test('a universe opens from the field, a round of Burn-In holds inside it, and the universe grows', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('./?sample=field-universe');
   // The cursor starts at the centre of the field, inside the universe.
@@ -81,11 +83,21 @@ test('a universe opens from the field, Burn-In runs inside it, and holding the s
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('inside')).toBeVisible();
   await expect(page.getByTestId('leave')).toBeFocused();
-  await page.getByTestId('example-clamped').click();
-  await page.getByTestId('speed').click();
+  // Round one: draft, then a capacitor after IN (left of row 2) and wire round to OUT (right of row 5).
+  await page.getByTestId('offer-0').click();
+  await page.getByTestId('tool-capacitor').click();
+  await page.getByTestId('cell-A2').click();
+  await page.getByTestId('tool-wire').click();
+  const turns: [string, number][] = [['B2', 1], ['C2', 1], ['D2', 1], ['E2', 1], ['F2', 5], ['F3', 2], ['F4', 2], ['F5', 3]];
+  for (const [cell, clicks] of turns) for (let k = 0; k < clicks; k++) await page.getByTestId(`cell-${cell}`).click();
+  await expect(page.getByTestId('cell-F2')).toHaveAttribute('aria-label', 'F2: wire, corner SW');
   await page.getByTestId('run').click();
-  await expect(page.getByTestId('result')).toHaveText('HELD', { timeout: 15_000 });
+  await page.getByTestId('skip').click();
+  await expect(page.getByTestId('result')).toHaveText('HELD');
+  await expect(page.getByTestId('sealed')).toContainText('Chip 1');
   await expect(page.getByTestId('news')).toContainText('Held the surge: the universe grows by half again.');
+  await page.getByTestId('next-round').click();
+  await expect(page.getByTestId('run-meta')).toContainText('Round 2 of 8');
   await page.getByTestId('leave').click();
   await expect(page.getByTestId('milestone-held')).toHaveText('Held the surge: done.');
   await expect(page.getByTestId('line')).toContainText('Held the surge');

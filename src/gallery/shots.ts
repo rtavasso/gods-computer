@@ -72,7 +72,15 @@ export const FIELD_EXTRA: Record<string, { id: string; query: string; label: str
   ],
   'field-universe-grown': [
     { id: 'card', query: 'card=0', label: 'its card open, milestone done' },
-    { id: 'inside', query: 'enter=0', label: 'inside: Burn-In' },
+    { id: 'inside', query: 'enter=0', label: 'inside: Burn-In, round 2, a chip on the board' },
+    { id: 'inside-running', query: 'enter=0&tick=50', label: 'inside: the board mid-run, after the surge' },
+    { id: 'inside-held', query: 'enter=0&tick=96', label: 'inside: the round held, its chip sealed' },
+  ],
+  'field-burn-in-deep': [
+    { id: 'card', query: 'card=0', label: 'Burn-In\'s card, every milestone done' },
+    { id: 'card-large', query: 'card=1', label: 'the larger universe\'s card: its game is still to be written' },
+    { id: 'inside', query: 'enter=0', label: 'inside: a finished run' },
+    { id: 'loom-ring', query: 'tool=loom&at=40,20', label: 'loom ring' },
   ],
 };
 

@@ -2,7 +2,7 @@
 
 Riley's pick for the first universe held to the standalone bar (docs/brief.md, "Universe one: the circuit roguelike"; D-039). Hook: every circuit you survive with becomes a chip in your next one.
 
-**Parked (2026-12-01, D-041).** Riley put this universe on hold to build base reality first; it stays a candidate. The toy below is kept as it is on its own page.
+**Parked (2026-12-01, D-041), then built as Burn-In (D-050).** The full game is played inside a universe on the field: see `docs/universes/burn-in.md`. The toy below is kept as it is on its own page.
 
 ## Stage 1: the toy (built 2026-12-01)
 

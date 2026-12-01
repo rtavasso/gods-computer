@@ -46,6 +46,17 @@ export const WEAVER = {
   opensAt: 5,
 } as const;
 
+/** Opened by Burn-In's chip of chips: an automaton that makes weavers. */
+export const LOOM = {
+  name: 'Loom',
+  about: 'An automaton that makes weavers: it grows every weaver within reach.',
+  price: 2000,
+  growth: 1.3,
+  /** Weavers a second it adds to each weaver within reach. */
+  rate: 0.02,
+  reach: 6,
+} as const;
+
 /** Upgrades, paid from the whole field's loose structure. */
 export const UPGRADES = {
   power: { name: 'Stronger hand', about: 'Each click raises twice as much.', price: 30, growth: 4, max: 12 },
@@ -84,15 +95,49 @@ export const UNIVERSE = {
   shelter: 2,
 } as const;
 
+/** A larger universe, opened by Burn-In's final forecast (D-050). */
+export const LARGE = {
+  radius: 4,
+  /** Loose structure the larger region needs inside it. */
+  least: 120,
+} as const;
+
+/**
+ * What a milestone does on the field: grow its universe (`growth`, a share of
+ * what it holds), widen its reservoir (`shelter`, a factor), slow entropy
+ * everywhere (`halfLife`, a factor), or open something (`opens`).
+ */
+export interface MilestoneEffect {
+  name: string;
+  goal: string;
+  reward: string;
+  growth?: number;
+  shelter?: number;
+  halfLife?: number;
+  opens?: 'loom' | 'large';
+}
+
 /** The games a universe can host, by size. */
-export const GAMES = {
+export const GAMES: Readonly<Record<'burn-in' | 'unwritten', { name: string; about: string; enter: boolean; milestones: Readonly<Record<string, MilestoneEffect>> }>> = {
   'burn-in': {
     name: 'Burn-In',
-    about: 'A circuit board that has to carry its signal through the surge.',
+    about: 'Wire boards through eight forecasts. Every board that holds is sealed into a chip for the next.',
+    enter: true,
     /** Milestones: each pays once, in the universe that reaches it. */
     milestones: {
-      held: { name: 'Held the surge', goal: 'Carry the signal through the surge', reward: 'the universe grows by half again', growth: 0.5 },
+      held: { name: 'Held the surge', goal: 'Hold a round', reward: 'the universe grows by half again', growth: 0.5 },
+      chip: { name: 'Built on a chip', goal: 'Hold a round with a chip on the board', reward: 'its reservoir shelters twice as much', shelter: 2 },
+      round5: { name: 'Round five', goal: 'Hold the fifth round of a run', reward: 'the universe grows by half again', growth: 0.5 },
+      nested: { name: 'Chip of chips', goal: 'Seal a chip with a chip inside it', reward: 'looms open on the field: automata that make weavers', opens: 'loom' },
+      clean: { name: 'A clean run', goal: 'Hold all eight rounds without losing a fuse', reward: 'entropy slows everywhere: loose structure lasts a quarter longer', halfLife: 1.25 },
+      final: { name: 'The final forecast', goal: 'Hold the eighth round', reward: 'a larger region can be held as a universe', opens: 'large' },
     },
   },
-} as const;
+  unwritten: {
+    name: 'Unwritten',
+    about: 'A larger pocket. Its game is still to be written; it holds, shelters and radiates all the same.',
+    enter: false,
+    milestones: {},
+  },
+};
 export type GameId = keyof typeof GAMES;

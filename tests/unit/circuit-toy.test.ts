@@ -21,6 +21,7 @@ import {
   sides,
   startRun,
   step,
+  toleranceAt,
   turned,
   unsettled,
   W,
@@ -190,7 +191,7 @@ describe('the circuit toy: invariants on any board', () => {
         const run = runToEnd(b);
         for (const e of run.events.filter((x) => x.kind === 'blow')) {
           const part = b[e.y * COLS + e.x]!;
-          expect(e.amp).toBeGreaterThan(PARTS[part.kind].tolerance);
+          expect(e.amp).toBeGreaterThan(toleranceAt(part, FORECAST, e.t));
           expect(run.parts[e.y * COLS + e.x]!.blown).toBe(true);
         }
       }),

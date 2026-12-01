@@ -16,15 +16,16 @@
 //   capacity set by what it holds (D-048): what it radiates fills it first,
 //   and loose structure that drifts into its region is taken in. Sheltered
 //   structure is spendable, nearby and from the whole field.
-import { GAMES, type GameId, HALF_LIFE, PAY_RADIUS, RAISE, REACH, SEED, SIZE, SPREAD, UNIVERSE, UPGRADES, WEAVER, type UpgradeId } from './numbers.ts';
+import type { BurnIn } from '../burnin/run.ts';
+import { GAMES, type GameId, HALF_LIFE, LARGE, LOOM, type MilestoneEffect, PAY_RADIUS, RAISE, REACH, SEED, SIZE, SPREAD, UNIVERSE, UPGRADES, WEAVER, type UpgradeId } from './numbers.ts';
 
-export type GenKind = 'seed' | 'weaver';
+export type GenKind = 'seed' | 'weaver' | 'loom';
 
 export interface Gen {
   kind: GenKind;
   x: number;
   y: number;
-  /** How many automata stand here: a seed's strength, grown by weavers. A weaver's is 1. */
+  /** How many automata stand here: a seed's strength, grown by weavers; a weaver's, grown by looms. */
   n: number;
 }
 
@@ -40,8 +41,8 @@ export interface Universe {
   game: GameId;
   /** Milestones its game has reached here (each pays once). */
   milestones: string[];
-  /** The game's own save, opaque to the field. */
-  play: string[] | null;
+  /** The game's own save (Burn-In's run), opaque to the field. */
+  play: BurnIn | null;
 }
 
 export interface Field {
@@ -65,7 +66,7 @@ export function createField(): Field {
     gens: [],
     universes: [],
     up: { power: 0, reach: 0, halfLife: 0 },
-    bought: { seed: 0, weaver: 0 },
+    bought: { seed: 0, weaver: 0, loom: 0 },
     stats: { clicks: 0, raised: 0, made: 0, faded: 0, spent: 0, founded: 0 },
   };
 }
@@ -121,7 +122,23 @@ function deposit(f: Field, x: number, y: number, amount: number, taps: Tap[]): n
 
 export const raiseAmount = (f: Field) => RAISE * 2 ** f.up.power;
 export const reach = (f: Field) => REACH + f.up.reach;
-export const halfLife = (f: Field) => HALF_LIFE * 1.5 ** f.up.halfLife;
+/** What a universe's milestones do, one effect at a time. */
+function effects(u: Universe): MilestoneEffect[] {
+  const all = GAMES[u.game].milestones;
+  return u.milestones.map((id) => all[id]).filter((m): m is MilestoneEffect => !!m);
+}
+
+/** Whether a milestone somewhere on the field has opened this. */
+export const opened = (f: Field, what: 'loom' | 'large') => f.universes.some((u) => effects(u).some((m) => m.opens === what));
+
+/** How much milestones slow entropy: each universe's that reached one counts. */
+export function slowedBy(f: Field): number {
+  let k = 1;
+  for (const u of f.universes) for (const m of effects(u)) if (m.halfLife) k *= m.halfLife;
+  return k;
+}
+
+export const halfLife = (f: Field) => HALF_LIFE * 1.5 ** f.up.halfLife * slowedBy(f);
 
 // ---- Reading the field ----
 
@@ -133,7 +150,11 @@ export function total(f: Field): number {
 }
 
 /** What a universe's reservoir can shelter. */
-export const capacity = (u: Universe) => u.value * UNIVERSE.shelter;
+export function capacity(u: Universe): number {
+  let k = UNIVERSE.shelter;
+  for (const m of effects(u)) if (m.shelter) k *= m.shelter;
+  return u.value * k;
+}
 
 /** Structure sheltered in all the reservoirs. */
 export function storedTotal(f: Field): number {
@@ -231,7 +252,7 @@ export function raise(f: Field, x: number, y: number): Result {
   return { ok: true };
 }
 
-export const GENS = { seed: SEED, weaver: WEAVER } as const;
+export const GENS = { seed: SEED, weaver: WEAVER, loom: LOOM } as const;
 
 export function genPrice(f: Field, kind: GenKind): number {
   const g = GENS[kind];
@@ -244,6 +265,7 @@ export function seedCount(f: Field): number {
 
 /** Whether this kind of generator can be placed at all yet. */
 export function genOpen(f: Field, kind: GenKind): boolean {
+  if (kind === 'loom') return opened(f, 'loom');
   return kind === 'seed' || seedCount(f) >= WEAVER.opensAt;
 }
 
@@ -260,7 +282,7 @@ export function quotePlace(f: Field, kind: GenKind, x: number, y: number): Quote
   const have = inField(x, y) ? nearSum(f, x, y) : 0;
   const no = (reason: string): Quote => ({ ok: false, reason, price, have });
   if (!inField(x, y)) return no('Outside the field.');
-  if (!genOpen(f, kind)) return no(`Opens once ${WEAVER.opensAt} seeds stand on the field.`);
+  if (!genOpen(f, kind)) return no(kind === 'loom' ? 'Opens once a chip of chips is sealed in Burn-In.' : `Opens once ${WEAVER.opensAt} seeds stand on the field.`);
   if (genAt(f, x, y)) return no('Something already stands here.');
   if (universeAt(f, x, y)) return no('A universe stands here.');
   if (have < price) return no('Not enough structure here.');
@@ -311,10 +333,15 @@ export function foundOpen(f: Field): boolean {
   return f.universes.length > 0 || seedCount(f) >= UNIVERSE.opensAt;
 }
 
-/** The game a region of this radius hosts. Only the smallest is known so far. */
+/** The game a region of this radius hosts: size picks the game. */
 export function gameFor(r: number): GameId | null {
-  return r === UNIVERSE.radius ? 'burn-in' : null;
+  if (r === UNIVERSE.radius) return 'burn-in';
+  if (r === LARGE.radius) return 'unwritten';
+  return null;
 }
+
+/** Loose structure a region of this radius needs inside it. */
+export const leastFor = (r: number): number => (r === LARGE.radius ? LARGE.least : UNIVERSE.least);
 
 export interface FoundQuote extends Result {
   r: number;
@@ -344,7 +371,7 @@ export function quoteFound(f: Field, x: number, y: number, r: number = UNIVERSE.
   const value = inside ? localSum(f, x, y, r) : 0;
   const premium = value * UNIVERSE.premium;
   const have = inside ? ringSum(f, x, y, r) : 0;
-  const base = { r, value, least: UNIVERSE.least, premium, have };
+  const base = { r, value, least: leastFor(r), premium, have };
   const no = (reason: string): FoundQuote => ({ ok: false, reason, ...base });
   if (!inField(x, y)) return no('Outside the field.');
   if (!foundOpen(f)) return no(`Opens once ${UNIVERSE.opensAt} seeds stand on the field.`);
@@ -352,7 +379,8 @@ export function quoteFound(f: Field, x: number, y: number, r: number = UNIVERSE.
   if (f.universes.some((u) => inDisc(x - u.x, y - u.y, r + u.r + 1))) return no('Too near another universe.');
   if (f.gens.some((g) => inDisc(g.x - x, g.y - y, r))) return no('Automata stand where it would go.');
   if (gameFor(r) === null) return no('Nothing can live in a pocket this size yet.');
-  if (value < UNIVERSE.least) return no('Not enough structure here for a pocket to form.');
+  if (r === LARGE.radius && !opened(f, 'large')) return no('A pocket this size opens with Burn-In\'s final forecast.');
+  if (value < leastFor(r)) return no('Not enough structure here for a pocket to form.');
   if (have < premium) return no('Not enough structure around it to hold it.');
   return { ok: true, ...base };
 }
@@ -383,8 +411,7 @@ export function found(f: Field, x: number, y: number, r: number = UNIVERSE.radiu
  * whether it was new.
  */
 export function reachMilestone(f: Field, u: Universe, id: string): boolean {
-  const all = GAMES[u.game].milestones as Record<string, { growth?: number }>;
-  const m = all[id];
+  const m = GAMES[u.game].milestones[id];
   if (!m || u.milestones.includes(id) || !f.universes.includes(u)) return false;
   u.milestones.push(id);
   if (m.growth) u.value *= 1 + m.growth;
@@ -400,7 +427,18 @@ export function step(f: Field, dt: number): void {
   if (!(dt > 0)) return;
   const cells = f.cells;
 
-  // Weavers grow the seeds within their reach.
+  // Looms grow the weavers within their reach...
+  for (const l of f.gens) {
+    if (l.kind !== 'loom') continue;
+    for (const w of f.gens) {
+      if (w.kind !== 'weaver') continue;
+      const dx = w.x - l.x;
+      const dy = w.y - l.y;
+      if (dx * dx + dy * dy <= LOOM.reach * LOOM.reach) w.n += l.n * LOOM.rate * dt;
+    }
+  }
+
+  // ...and weavers grow the seeds within theirs.
   for (const w of f.gens) {
     if (w.kind !== 'weaver') continue;
     for (const s of f.gens) {
@@ -487,7 +525,7 @@ export function cloneField(f: Field): Field {
     t: f.t,
     cells: new Float64Array(f.cells),
     gens: f.gens.map((g) => ({ ...g })),
-    universes: f.universes.map((u) => ({ ...u, milestones: [...u.milestones], play: u.play ? [...u.play] : null })),
+    universes: f.universes.map((u) => ({ ...u, milestones: [...u.milestones], play: u.play ? structuredClone(u.play) : null })),
     up: { ...f.up },
     bought: { ...f.bought },
     stats: { ...f.stats },

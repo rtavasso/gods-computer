@@ -12,10 +12,10 @@ import { createField, type Field as FieldState, total } from '../../src/field/si
 let app: ReturnType<typeof mount> | null = null;
 let saves = 0;
 
-function setup(field: FieldState = createField(), note: string | null = null) {
+function setup(field: FieldState = createField(), note: string | null = null, frozen = true) {
   document.body.innerHTML = '<div id="field"></div>';
   saves = 0;
-  app = mount(Field, { target: document.getElementById('field')!, props: { field, frozen: true, note, onsave: () => saves++ } });
+  app = mount(Field, { target: document.getElementById('field')!, props: { field, frozen, note, onsave: () => saves++ } });
   flushSync();
   return field;
 }
@@ -120,11 +120,11 @@ describe('the field page', () => {
     // The cursor starts at the centre, inside the universe.
     press('Enter');
     expect(text('universe-card')).toContain('Burn-In');
-    expect(text('universe-card')).toContain('Carry the signal through the surge: the universe grows by half again.');
+    expect(text('universe-card')).toContain('Hold a round: the universe grows by half again.');
     click('enter');
     expect(q('universe-card')).toBeNull();
     expect(q('inside')).not.toBeNull();
-    expect(q('circuit-toy')!.querySelector('h1')!.textContent).toBe('BURN-IN');
+    expect(q('burn-in')!.querySelector('h1')!.textContent).toBe('BURN-IN');
     // The field's own keys don't act while inside.
     press('4', window);
     expect(q('inside')).not.toBeNull();
@@ -143,6 +143,27 @@ describe('the field page', () => {
     expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
     expect(Number(bar.getAttribute('aria-valuenow'))).toBeLessThanOrEqual(Number(bar.getAttribute('aria-valuemax')));
     expect(text('universe-card')).toMatch(/Shelters \d+ of \d+/);
+  });
+
+  it('plays a round of Burn-In inside a universe and hears what it earned', () => {
+    // Not frozen: a frozen field (a screenshot) never pays a milestone.
+    const f = setup(fieldSampleById('field-universe-grown')!.build(), null, false);
+    press('Enter');
+    click('enter');
+    expect(text('news')).toMatch(/^A universe holding \d+\.$/);
+    click('run');
+    click('skip');
+    expect(text('result')).toBe('HELD');
+    expect(f.universes[0]!.milestones).toContain('chip');
+    expect(text('news')).toMatch(/^Built on a chip: its reservoir shelters twice as much\. It holds \d+ now\.$/);
+    press('Escape', window);
+    expect(text('milestone-chip')).toBe('Built on a chip: done.');
+  });
+
+  it('shows looms and larger regions once Burn-In has opened them', () => {
+    setup(fieldSampleById('field-burn-in-deep')!.build());
+    expect(q('tool-loom')).not.toBeNull();
+    expect(q('tool-large')).not.toBeNull();
   });
 
   it('shows what happened while the player was away first', () => {

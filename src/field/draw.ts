@@ -2,7 +2,7 @@
 // and the generators as small bright automata. Drawn in code, pixel by pixel,
 // at a fixed resolution and scaled up without smoothing. A placeholder look
 // until Riley picks the field's identity.
-import { PAY_RADIUS, SEED, SIZE, UNIVERSE, WEAVER } from './numbers.ts';
+import { LARGE, PAY_RADIUS, SEED, SIZE, UNIVERSE, WEAVER } from './numbers.ts';
 import { type Field, type GenKind, index, type Universe } from './sim.ts';
 
 /** Pixels per cell in the offscreen picture (the noise is finer than the cells). */
@@ -15,6 +15,7 @@ export const COLORS = {
   dim: '#8b90c8',
   gold: '#ffd27a',
   cyan: '#7fe8ff',
+  rose: '#ff9fe0',
   bad: '#ff8a7a',
 } as const;
 
@@ -147,8 +148,9 @@ function paintSky(w: number, h: number, frame: number): HTMLCanvasElement {
 const GLYPHS: Record<GenKind, string[]> = {
   seed: ['.#.', '..#', '###'],
   weaver: ['.###.', '#...#', '#.#.#', '#...#', '.###.'],
+  loom: ['#.#.#', '.###.', '##.##', '.###.', '#.#.#'],
 };
-const GLYPH_COLOR: Record<GenKind, string> = { seed: COLORS.gold, weaver: COLORS.cyan };
+const GLYPH_COLOR: Record<GenKind, string> = { seed: COLORS.gold, weaver: COLORS.cyan, loom: COLORS.rose };
 
 export interface View {
   /** Canvas size in CSS pixels. */
@@ -199,7 +201,7 @@ export function drawField(ctx: CanvasRenderingContext2D, v: View, f: Field, fram
   for (const g of f.gens) {
     const rows = GLYPHS[g.kind];
     const n = rows.length;
-    const px = Math.max(1, Math.floor((v.cell * (g.kind === 'seed' ? 1.5 : 2.5)) / n));
+    const px = Math.max(1, Math.floor((v.cell * (g.kind === 'seed' ? 1.5 : g.kind === 'loom' ? 3 : 2.5)) / n));
     const gx = v.ox + g.x * v.cell + v.cell / 2 - (px * n) / 2;
     const gy = v.oy + g.y * v.cell + v.cell / 2 - (px * n) / 2;
     ctx.fillStyle = COLORS.space;
@@ -228,8 +230,9 @@ export function drawField(ctx: CanvasRenderingContext2D, v: View, f: Field, fram
 }
 
 /** The ring a tool shows around the cursor. */
-export function toolRadius(tool: 'raise' | GenKind | 'universe', reach: number): number {
+export function toolRadius(tool: 'raise' | GenKind | 'universe' | 'large', reach: number): number {
   if (tool === 'universe') return UNIVERSE.radius + UNIVERSE.ring;
+  if (tool === 'large') return LARGE.radius + UNIVERSE.ring;
   return tool === 'raise' ? reach : PAY_RADIUS;
 }
 

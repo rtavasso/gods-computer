@@ -110,3 +110,8 @@ Games Riley has sunk 20+ hours into (2026-11-30): Speedrunners, Overwatch, CS:GO
 - Fake terminal clichés: green-on-black matrix rain, typing effects that slow the player down, scanlines over UI text.
 - Numbers that jitter in width (use tabular figures), and numbers shown as NaN, Infinity or 1e+308.
 - Long tooltips standing in for clear labels. Each panel should show what the player can decide right now.
+
+**2026-12-01**, on the live computer screen (with a screenshot):
+> "I really dislike the organization of this and what its communicating the base reality is not about the universes. The universes are a subsystem in the base reality game, just another thing to increment and augment systems. The fundamental goal of base reality is number go up (it's an idle game!) but the main screen is about universes not the base game. I hate the panel on the side and the way the different idle game units actually work or progress doesn't make sense."
+
+What it changed: the idle layer is a real idle game in its own right, with its number going up on the home screen and universes as one subsystem in it; no side panel. Two hours later Riley's new brief replaced the computer with the noise field (D-045), and its tone is cosmic and sincere, which retires the programmer humour listed under "From the brief" below.

@@ -1,8 +1,11 @@
 <script lang="ts">
   // The boot prompt (D-039, Riley 30 Nov): once a universe exists, launching
   // God's Computer asks what to run, any written universe or base reality, so
-  // a player who only wants one game goes straight to it.
+  // a player who only wants one game goes straight to it. Each universe says
+  // the FLOPS it holds while it runs; one there isn't room for waits (D-042).
   import { onMount } from 'svelte';
+  import { format } from '../core/bignum.ts';
+  import { bootCheck } from '../core/engine.ts';
   import { UNIVERSES } from '../core/registry.ts';
   import { cartridge, scenery } from './px/art.ts';
   import Sprite from './px/Sprite.svelte';
@@ -11,14 +14,20 @@
 
   let { game, width, onboot }: { game: Game; width: number; onboot: (universe: string | null) => void } = $props();
 
-  const written = $derived(
-    UNIVERSES.filter((u) => game.state.universes[u.id]?.unlocked).map((u) => ({
+  const written = $derived.by(() => {
+    void game.frame;
+    return UNIVERSES.filter((u) => game.state.universes[u.id]?.unlocked).map((u) => ({
       id: u.id,
       name: u.name,
       tagline: u.tagline,
       background: !!game.state.universes[u.id]?.background,
-    })),
-  );
+      boot: bootCheck(game.state, u.id),
+    }));
+  });
+  const canBoot = (id: string | null) => id === null || written.find((w) => w.id === id)?.boot.ok === true;
+  function choose(id: string | null) {
+    if (canBoot(id)) onboot(id);
+  }
   /** Every choice in order: the universes, then base reality (null). */
   const choices = $derived([...written.map((w) => w.id as string | null), null]);
   // The universe that was open last time comes up first; otherwise the newest.
@@ -47,8 +56,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey || game.offline) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') move(1);
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') move(-1);
-    else if (e.key === '0' || e.key.toLowerCase() === 'b') onboot(null);
-    else if (/^[1-9]$/.test(e.key) && written[Number(e.key) - 1]) onboot(written[Number(e.key) - 1]!.id);
+    else if (e.key === '0' || e.key.toLowerCase() === 'b') choose(null);
+    else if (/^[1-9]$/.test(e.key) && written[Number(e.key) - 1]) choose(written[Number(e.key) - 1]!.id);
     else return;
     e.preventDefault();
   }
@@ -75,9 +84,11 @@
             class="key choice"
             class:picked={picked === w.id}
             type="button"
+            class:short={!w.boot.ok}
             data-testid="boot-{w.id}"
+            aria-disabled={!w.boot.ok}
             onfocus={() => (picked = w.id)}
-            onclick={() => onboot(w.id)}
+            onclick={() => choose(w.id)}
           >
             <span class="art" aria-hidden="true">
               <Sprite w={30} h={34} key={`boot-${w.id}`} draw={(p) => cartridge(p, 0, 0, w.id, w.name, { w: 30, h: 34, labelH: 18, name: false })} />
@@ -85,6 +96,11 @@
             <span class="words">
               <span class="head">{w.name}</span>
               <span class="dim">{w.tagline}</span>
+              {#if w.boot.ok}
+                <span class="dim">Holds {format(w.boot.need)} FLOPS</span>
+              {:else}
+                <span class="dim">Waits for room: needs {format(w.boot.need)} FLOPS, {format(Math.max(0, w.boot.free))} free</span>
+              {/if}
             </span>
             <span class="side">
               <span class="dim" aria-hidden="true">{i + 1}</span>
@@ -101,7 +117,7 @@
           type="button"
           data-testid="boot-base"
           onfocus={() => (picked = null)}
-          onclick={() => onboot(null)}
+          onclick={() => choose(null)}
         >
           <span class="art chip" aria-hidden="true"></span>
           <span class="words">
@@ -164,6 +180,9 @@
   }
   .gc .choice.picked {
     background: var(--gold);
+  }
+  .gc .choice.short {
+    cursor: not-allowed;
   }
   .art {
     display: block;

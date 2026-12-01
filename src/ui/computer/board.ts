@@ -21,8 +21,13 @@ import {
   constantCost,
   cyclesPerOutput,
   cyclesPerSec,
-  cyclesPerSecFromCpu,
+  cpuFlops,
   effectiveLevel,
+  flops,
+  flopsRunning,
+  miningRate,
+  spareFlops,
+  threadFlops,
   exposeCheck,
   exposedConstants,
   godComplexity,
@@ -50,10 +55,7 @@ import {
   workbenchOpen,
   writeCheck,
   canReflect,
-  threadCyclesPerSec,
   tierAmount,
-  tierLocked,
-  tierRates,
   AUTOMATORS,
   allTests,
   arrivalText,
@@ -72,7 +74,8 @@ const amount = (d: Decimal | number) => format(d, { fraction: true });
 
 /** What each currency is, for its tooltip (one place, so every screen says it the same way). */
 export const CURRENCY_TIPS = {
-  cycles: 'Cycles: the computer’s money. The CPU makes some on its own, and whatever a universe outputs compiles into them. Spent on almost everything.',
+  cycles: 'Cycles: the computer’s money. Every FLOP no running universe holds mines them, and whatever a universe outputs compiles into them. Spent on almost everything.',
+  flops: 'FLOPS: the machine’s live capacity, from the CPU and its threads. A running universe holds its requirement; every FLOP nothing holds mines cycles.',
   complexity: 'Complexity: how much God has made. It rises as his universes grow, and with each part and pipe he builds. Never spent: it is what writes new universes and opens Reflection.',
   material: 'Material: a universe’s output kept in its bin instead of compiled into cycles. It builds the computer’s parts and later universes.',
   insight: 'Insight: what God takes from a Reflection. Spent in the mirror on God’s own constants, and never reset.',
@@ -341,12 +344,12 @@ export function tiles(state: GameState, build: Record<string, number>): Tile[] {
               : `Material: ${from.name}’s output kept in a bin. Install mkdir /bin on the computer first.`,
         });
       }
-      const cycles = check.cycles;
-      const have = state.computer.compute;
+      const need = check.flops;
+      const have = flops(state);
       needs.push({
-        text: have.gte(cycles) ? `${format(cycles)} cycles` : `${format(have.min(cycles))}/${format(cycles)} cycles`,
-        met: have.gte(cycles),
-        tip: `${CURRENCY_TIPS.cycles.split('. ')[0]}. Spent when you write it.`,
+        text: have >= need ? `${format(need)} FLOPS` : `${format(Math.floor(have))}/${format(need)} FLOPS`,
+        met: have >= need,
+        tip: `${CURRENCY_TIPS.flops} It needs ${format(need)} at minimum settings; nothing is spent.`,
       });
     }
     return { kind: 'locked', id: sim.id, name: sim.name, file: sim.file, near, writable: cMet, needs, ok: check.ok, tip: sim.tagline };
@@ -518,12 +521,18 @@ export interface Ledger {
 
 export function ledger(state: GameState): Ledger {
   const rows: LedgerRow[] = [];
-  const cpuLevel = upgradeLevel(state, 'cpu');
-  rows.push({ id: 'cpu', name: 'The CPU', detail: `Overclock lv ${cpuLevel}: makes cycles on its own`, rate: `+${amount(cyclesPerSecFromCpu(state))}/s`, off: false });
+  const cap = flops(state);
+  const held = flopsRunning(state);
   const threads = tierAmount(state, 'threads');
-  if (threads > 0) {
-    rows.push({ id: 'threads', name: 'Threads', detail: `${amount(Math.floor(threads))} running × ${amount(tierRates(state).r1)} cycles each`, rate: `+${amount(threadCyclesPerSec(state))}/s`, off: false });
-  }
+  const from = [`the CPU ${amount(cpuFlops(state))}`];
+  if (threads > 0) from.push(`${amount(Math.floor(threads))} threads ${amount(threadFlops(state))}`);
+  rows.push({
+    id: 'mining',
+    name: 'Mining',
+    detail: `${amount(spareFlops(state))} spare of ${amount(cap)} FLOPS (${from.join(', ')}${held > 0 ? `; ${amount(held)} held by running universes` : ''})`,
+    rate: `+${amount(miningRate(state))}/s`,
+    off: false,
+  });
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
     if (!slot?.unlocked) continue;
@@ -551,8 +560,8 @@ export function ledger(state: GameState): Ledger {
   const think = metaLevel(state, 'THINKING_SPEED');
   if (think > 0) mults.push({ name: 'THINKING_SPEED', value: `×${round2(thinkingMult(think))}`, tip: 'One of God’s own constants, bought with insight: every cycle.' });
 
-  const spend = ['Each universe’s constants and upgrades, on its screen', 'New universes, in the universes grid', 'The CPU, the compiler and memory, on the machine'];
-  if (TIERS.some((t) => tierLocked(state, t) === null)) spend.push('Threads and what spawns them, on the machine');
+  const spend = ['The CPU, threads and what spawns them, on the machine: more FLOPS', 'Each universe’s constants and upgrades, on its screen'];
+  if (Object.values(state.universes).some((u) => u.unlocked)) spend.push('The compiler and memory, on the machine');
   spend.push('Installs, on the computer');
   if (workbenchOpen(state)) spend.push('Parts, with material, on the workbench');
   if (godConfWritten(state)) spend.push('Recompiling, when the build on the faders changes');

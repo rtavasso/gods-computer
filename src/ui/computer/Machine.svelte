@@ -1,12 +1,12 @@
 <script lang="ts">
   // The machine (Riley: "The idle game should have its own susbsytems and
   // screen beyond just a game selector"): the computer's own insides, in the
-  // console beside the universes. A big CLOCK key ticks cycles by hand; the
-  // CPU, the compiler and memory are bought here; and the generator tiers
-  // stack up in a rack, each made by the one above it: cores fork processes,
-  // processes spawn threads, threads compute cycles. Each tier opens at a
-  // level of God's complexity, from every world together, so the games'
-  // progress opens the machine's (D-036).
+  // console beside the universes, and base reality's first screen (D-039).
+  // A big CLOCK key ticks cycles by hand; the CPU, the compiler and memory
+  // are bought here; and the generator tiers stack up in a rack, each made by
+  // the one above it: cores fork processes, processes spawn threads, threads
+  // add FLOPS (D-042). Until a universe exists, a line at the top says how
+  // close the FLOPS are to writing the first one.
   import { icon } from '../px/art.ts';
   import Sprite from '../px/Sprite.svelte';
   import type { Game } from '../game.svelte.ts';
@@ -34,13 +34,33 @@
     if (!r.ok && r.reason) game.flash(r.reason);
   }
 
+  function write(id: string): void {
+    const r = game.act({ type: 'write', universe: id });
+    if (!r.ok && r.reason) game.flash(r.reason);
+  }
+
   const LAMPS = 10;
 </script>
 
 <section class="machine well" aria-labelledby="machine-h" data-testid="machine">
   <div class="titlebar">
-    <h2 class="title" id="machine-h"><span class="head">THE MACHINE</span> <span class="hint">cycles by hand, and programs that spawn programs</span></h2>
+    <h2 class="title" id="machine-h"><span class="head">THE MACHINE</span> <span class="hint">FLOPS mine cycles; cycles buy more FLOPS</span></h2>
   </div>
+
+  {#if view.first}
+    <div class="first" data-testid="first-goal">
+      <p class="goal"><span class="head">NEXT</span> {view.first.file} needs {view.first.need} FLOPS to run</p>
+      <div class="meter">
+        <span class="bar" role="progressbar" aria-label={`FLOPS toward ${view.first.file}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(view.first.at * 100)}>
+          <i style:width={`${view.first.at * 100}%`}></i>
+        </span>
+        <span class="num">{view.first.have}/{view.first.need}</span>
+      </div>
+      <button class="key" class:gold={view.first.ok} type="button" data-testid="write-first" disabled={!view.first.ok} onclick={() => write(view.first!.id)} use:tip={`Write ${view.first.name}. Nothing is spent: it holds ${view.first.need} FLOPS while it runs.`}>
+        Write {view.first.file}
+      </button>
+    </div>
+  {/if}
 
   <div class="top">
     <div class="clockwell">
@@ -110,6 +130,32 @@
 </section>
 
 <style>
+  .first {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: calc(var(--u) * 3px) calc(var(--u) * 6px);
+    padding: calc(var(--u) * 4px) calc(var(--u) * 5px);
+    color: var(--vfd-on);
+    background: var(--vfd-bg);
+    box-shadow: 0 0 0 var(--px) var(--ink);
+  }
+  .first .goal {
+    grid-column: 1 / -1;
+  }
+  .first .head {
+    color: var(--gold);
+  }
+  .first .meter {
+    min-width: 0;
+    color: var(--vfd-on);
+  }
+  .first .meter .bar {
+    flex: 1 1 auto;
+  }
+  .first .meter .bar i {
+    background: var(--vfd-on);
+  }
   .machine {
     padding: calc(var(--u) * 5px);
     min-width: 0;

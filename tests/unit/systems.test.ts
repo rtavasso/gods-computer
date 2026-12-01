@@ -42,17 +42,17 @@ import {
   automatorOn,
   cycleMult,
   cyclesPerSec,
-  cyclesPerSecFromCpu,
   dispatch,
   gameTestId,
   outputRate,
   parseAction,
+  miningPerFlop,
 } from '../../src/core/engine.ts';
 import { REFLECT_AT } from '../../src/core/meta.ts';
 import { SAVE_SCHEMA, fromSaveFile, stateHash, toSaveFile } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { ledger, useContract2, type LedgerState } from '../fixtures/universes.ts';
-import { grow, hello, startedGame, testsMult } from '../helpers.ts';
+import { grow, hello, roomForAll, startedGame, testsMult, writeIn } from '../helpers.ts';
 
 useContract2();
 const HW = 'hello-world';
@@ -67,8 +67,9 @@ function twoGames(seed = 1): GameState {
   const s = startedGame(seed);
   s.computer.compute = new Decimal(1e12);
   s.computer.upgrades.memory = 1;
-  const r = dispatch(s, { type: 'write', universe: L });
+  const r = writeIn(s, L);
   if (!r.ok) throw new Error(r.reason);
+  roomForAll(s);
   dispatch(s, { type: 'focus', universe: HW });
   return s;
 }
@@ -152,9 +153,9 @@ describe('tests: achievements, +1% cycles each (D-036)', () => {
   it('each passing test multiplies every cycle the computer earns by 1% more', () => {
     const s = twoGames();
     expect(cycleMult(s)).toBeCloseTo(1 + TEST_BONUS * s.meta.tests.length, 12);
-    const before = cyclesPerSecFromCpu(s);
+    const before = miningPerFlop(s);
     s.meta.tests = [...s.meta.tests, 'test:made-up'];
-    expect(cyclesPerSecFromCpu(s)).toBeCloseTo((before / (1 + TEST_BONUS * (s.meta.tests.length - 1))) * (1 + TEST_BONUS * s.meta.tests.length), 12);
+    expect(miningPerFlop(s)).toBeCloseTo((before / (1 + TEST_BONUS * (s.meta.tests.length - 1))) * (1 + TEST_BONUS * s.meta.tests.length), 12);
   });
 });
 
@@ -221,7 +222,7 @@ describe('Reflection milestones and automators (D-036)', () => {
     expect(slot.totalOutput.toNumber()).toBe(0);
     expect(s.runStarted).toBe(s.time);
     s.computer.compute = new Decimal(1e6);
-    expect(dispatch(s, { type: 'write', universe: L }).ok).toBe(true);
+    expect(writeIn(s, L).ok).toBe(true);
     expect(book(s).entries).toBe(42);
   });
 
@@ -233,7 +234,7 @@ describe('Reflection milestones and automators (D-036)', () => {
     expect(s.log.some((e) => e.text === REFLECTION_MILESTONES[0]!.line)).toBe(true);
     s.computer.upgrades.cpu = 6;
     s.computer.compute = new Decimal(1e12);
-    dispatch(s, { type: 'write', universe: HW });
+    writeIn(s, HW);
     reflectReady(s);
     expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
     expect(s.computer.upgrades.cpu).toBe(6);

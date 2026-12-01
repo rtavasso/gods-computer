@@ -2,15 +2,22 @@
 // boot, write hello.c, type, buy, save, reload, come back after time away.
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { addCycles, backToUniverse, closeDialog, cycles, helloChars, openComputer, openConfig, openLog, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
+import { addCycles, addFlops, backToUniverse, closeDialog, cycles, helloChars, openComputer, openConfig, openLog, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
 
 test('first launch to first program, with keyboard and taps', async ({ page }) => {
   const errors = watchErrors(page);
   await startFresh(page);
   const write = writeButton(page);
   await expect(write).toBeDisabled();
-  // The computer idles at 1 cycle/s; hello.c costs 5.
-  await expect(write).toBeEnabled({ timeout: 9_000 });
+  // Base reality's opening: CLOCK ticks cycles, and cycles buy threads, which add FLOPS.
+  const clock = page.getByTestId('clock');
+  for (let i = 0; i < 30; i++) await clock.click();
+  await expect.poll(() => cycles(page)).toBeGreaterThanOrEqual(25);
+  await page.getByTestId('buy-threads').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__game.state.computer.tiers.threads?.bought ?? 0)).toBe(1);
+  // hello.c needs 200 FLOPS; the rest of the opening is skipped here.
+  await addFlops(page, 200);
+  await expect(write).toBeEnabled();
   await write.click();
   const viewport = page.getByTestId('universe-viewport');
   await expect(viewport).toBeVisible();
@@ -142,7 +149,7 @@ test('a damaged save does not break the game', async ({ page }) => {
   await page.goto('./');
   await page.evaluate(() => localStorage.setItem('gods-computer.save', 'GC1:not-a-save'));
   await page.reload();
-  await expect(page.getByText('Nothing exists yet.')).toBeVisible();
+  await expect(page.getByTestId('first-goal')).toBeVisible();
   expect(errors.filter((e) => !/Could not load save/.test(e))).toEqual([]);
 });
 

@@ -16,7 +16,6 @@ import {
   cycleMult,
   cyclesPerOutput,
   cyclesPerSec,
-  cyclesPerSecFromCpu,
   effectiveLevel,
   exposeCheck,
   godComplexity,
@@ -45,6 +44,9 @@ import {
   visibleUpgrades,
   wiringComplexity,
   writeCheck,
+  flops,
+  flopsHeldNow,
+  miningRate,
 } from '../../src/core/engine.ts';
 import { TIERS } from '../../src/core/machine.ts';
 import { META_CONSTANTS } from '../../src/core/meta.ts';
@@ -71,7 +73,7 @@ export function ledger(s: GameState): Record<string, unknown> {
   const out: Record<string, unknown> = {
     hash: stateHash(s),
     cyclesPerSec: n(cyclesPerSec(s)),
-    cpu: n(cyclesPerSecFromCpu(s)),
+    flops: `${n(flops(s))} held ${n(flopsHeldNow(s))} mining ${n(miningRate(s))}`,
     cycleMult: n(cycleMult(s)),
     memory: `${memoryUsed(s)}/${memoryTotal(s)}`,
     offlineCap: n(offlineCap(s)),
@@ -107,7 +109,7 @@ export function ledger(s: GameState): Record<string, unknown> {
     const w = writeCheck(s, sim.id);
     const e = exposeCheck(s, sim.id);
     (out.universes as Record<string, unknown>)[sim.id] = {
-      write: `${w.ok} ${n(w.cycles)} c${w.complexity} ${w.missing ?? ''}`,
+      write: `${w.ok} ${n(w.flops)} FLOPS c${w.complexity} ${w.missing ?? ''}`,
       expose: `${e.ok} ${n(e.cost)} at ${e.at} after ${e.after} ${e.missing ?? ''}`,
       ...(slot.unlocked
         ? {

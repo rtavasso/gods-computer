@@ -5,8 +5,10 @@
 import { Decimal } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
 import { faderId } from './computer.ts';
-import { advance, dispatch, newGame, sharedRead } from './engine.ts';
-import { ladderOf, rungPoints } from './economy/defs.ts';
+import { advance, dispatch, flops, flopsHeldNow, newGame, sharedRead } from './engine.ts';
+import { CPU_FLOPS, THREAD_RATE, ladderOf, rungPoints } from './economy/defs.ts';
+import { evaluate } from './economy/kernel.ts';
+import { tierFlops } from './compute.ts';
 import { UNIVERSES, universeById } from './registry.ts';
 import type { OfflineReport } from './offline.ts';
 import type { GameState } from './state.ts';
@@ -22,6 +24,25 @@ export interface Sample {
 }
 
 /**
+ * Threads enough for the machine to have at least `n` FLOPS (D-042): a
+ * few bought, the rest as if spawned by processes since, so thread prices
+ * stay those of an early run.
+ */
+export function giveFlops(s: GameState, n: number): void {
+  const cpu = evaluate(CPU_FLOPS, s, undefined);
+  const per = evaluate(THREAD_RATE, s, undefined);
+  const t = (s.computer.tiers.threads ??= { bought: 0, amount: 0 });
+  t.amount = Math.max(t.amount, (n - cpu) / per);
+  t.bought = Math.max(t.bought, Math.min(Math.floor(t.amount), 20));
+}
+
+/** Room for what runs (the open universe and the background, at their settings) and a quarter more to mine with. */
+export function fitFlops(s: GameState, spare = 0.25): void {
+  const held = flopsHeldNow(s);
+  if (held > 0 && flops(s) < held * (1 + spare)) giveFlops(s, held * (1 + spare));
+}
+
+/**
  * A game with these universes written (gating skipped), the first one open.
  * Skipping the gates also gives what earning them would have (D-033): every
  * constant of a written universe exposed and, with two or more written, the
@@ -32,7 +53,7 @@ export function withUniverses(ids: string[], seed = 7, { earned = true }: { earn
   const s = newGame(seed);
   ids.forEach((id, i) => {
     if (i === 0 && id === 'hello-world') {
-      s.computer.compute = new Decimal(5);
+      giveFlops(s, tierFlops(0));
       dispatch(s, { type: 'write', universe: id });
       return;
     }
@@ -52,6 +73,7 @@ export function withUniverses(ids: string[], seed = 7, { earned = true }: { earn
     }
   }
   s.focus = ids[0] ?? null;
+  fitFlops(s);
   return s;
 }
 

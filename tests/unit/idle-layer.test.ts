@@ -9,7 +9,6 @@ import {
   constantCost,
   constantValues,
   cyclesPerSec,
-  cyclesPerSecFromCpu,
   dispatch,
   grantValue,
   materialOf,
@@ -25,6 +24,7 @@ import {
   respecPlan,
   routeOf,
   visibleParts,
+  miningPerFlop,
 } from '../../src/core/engine.ts';
 import { COMPLEXITY_POINTS } from '../../src/core/engine.ts';
 import { PARTS, clockMult, partById } from '../../src/core/parts.ts';
@@ -32,7 +32,7 @@ import { REFLECT_AT } from '../../src/core/meta.ts';
 import { SAVE_SCHEMA, fromSaveFile, toSaveFile } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
-import { earnAll, grow, hello, startedGame, testsMult, typeKeys } from '../helpers.ts';
+import { earnAll, grow, hello, roomForAll, startedGame, testsMult, typeKeys, writeIn } from '../helpers.ts';
 
 useFixtures();
 const HW = 'hello-world';
@@ -45,7 +45,8 @@ function bay(): GameState {
   grow(s, HW, 2);
   advance(s, 0.1);
   s.computer.compute = new Decimal(1e12);
-  expect(dispatch(s, { type: 'write', universe: P }).ok).toBe(true);
+  expect(writeIn(s, P).ok).toBe(true);
+  roomForAll(s);
   s.parts.ram = 1;
   dispatch(s, { type: 'setBackground', universe: HW, on: true });
   dispatch(s, { type: 'setBackground', universe: P, on: true });
@@ -159,18 +160,20 @@ describe('parts: the computer built from what the universes make (D-032 §2)', (
     const full = constantCost(s, gain, 3);
     s.parts.toolchain = 2;
     expect(constantCost(s, gain, 3).toNumber()).toBe(Math.floor(full.toNumber() * 0.85 ** 2));
+    // Room for the level to run (D-042).
+    roomForAll(s, 1000);
     const before = s.computer.compute;
-    dispatch(s, { type: 'buyConstant', universe: P, constant: 'GAIN' });
+    expect(dispatch(s, { type: 'buyConstant', universe: P, constant: 'GAIN' }).ok).toBe(true);
     expect(before.sub(s.computer.compute).toNumber()).toBe(constantCost(s, gain, 0).toNumber());
   });
 
   it('Clock: every cycle is multiplied', () => {
     const s = bay();
-    const cpu = cyclesPerSecFromCpu(s);
+    const mined = miningPerFlop(s);
     const all = cyclesPerSec(s).toNumber();
     s.parts.clock = 5;
     expect(clockMult(5)).toBeGreaterThan(2);
-    expect(cyclesPerSecFromCpu(s)).toBeCloseTo(cpu * clockMult(5), 9);
+    expect(miningPerFlop(s)).toBeCloseTo(mined * clockMult(5), 9);
     expect(cyclesPerSec(s).toNumber()).toBeCloseTo(all * clockMult(5), 6);
   });
 

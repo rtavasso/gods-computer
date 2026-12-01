@@ -2,7 +2,7 @@
 // tests use them as fixtures. The computer's own screens are here; each
 // universe keeps its screens in src/universes/<id>/samples.ts, found
 // automatically (no list to edit when a universe is added).
-import { Decimal, advance, dispatch, newGame, reachRungs, runInBackground, withUniverses, type Sample } from './sample-kit.ts';
+import { Decimal, advance, dispatch, fitFlops, newGame, reachRungs, runInBackground, withUniverses, type Sample } from './sample-kit.ts';
 import { BLESSING, PRAYER } from './economy/defs.ts';
 import { checkTests } from './engine.ts';
 import { RECOMPILE_SECONDS } from './computer.ts';
@@ -46,7 +46,7 @@ const COMPUTER_SAMPLES: Sample[] = [
   {
     id: 'first-launch',
     title: 'First launch',
-    checks: 'Only the computer exists. One clear thing to do: wait for 5 cycles and write hello.c.',
+    checks: 'Base reality: the machine alone, with CLOCK, the CPU and threads. One clear goal: FLOPS toward hello.c’s 200, then write it.',
     build: () => {
       const s = newGame(7);
       advance(s, 3.2);
@@ -211,16 +211,21 @@ const COMPUTER_SAMPLES: Sample[] = [
   {
     id: 'machine',
     title: 'The machine: CLOCK, threads and processes running',
-    checks: 'The machine panel shows the CLOCK key with what a press ticks, the readout (CPU, threads, memory, presses), the hardware cards, and the rack: processes spawning threads, threads computing cycles, cores still locked with how far God’s complexity has to go.',
+    checks: 'The machine panel shows the CLOCK key with what a press ticks, the readout (FLOPS, what is held, what mines), the hardware cards, and the rack: processes spawning threads, threads adding FLOPS, cores still locked with how far God’s complexity has to go.',
     build: () => {
-      const s = twoUniverses();
+      const s = withUniverses(['hello-world']);
+      s.time = 900;
+      const h = hello(s);
+      h.keyboard = 6;
+      h.loop = 8;
+      s.computer.upgrades.cpu = 12;
       s.computer.upgrades.memory = 1;
       runInBackground(s, 'hello-world');
-      reachRungs(s, 'hello-world', 5);
-      reachRungs(s, SECOND, 3);
-      s.computer.tiers = { threads: { bought: 14, amount: 23.6 }, processes: { bought: 2, amount: 2 } };
+      reachRungs(s, 'hello-world', 2);
+      s.computer.tiers = { threads: { bought: 14, amount: 123.6 }, processes: { bought: 2, amount: 2 } };
       s.counters.clocks = 42;
-      s.computer.compute = new Decimal(180_000);
+      s.computer.compute = new Decimal(18_000);
+      s.computer.totalCompute = new Decimal(64_000);
       s.focus = null;
       advance(s, 0.1);
       return { state: s };
@@ -248,7 +253,23 @@ const UNIVERSE_SAMPLES: Sample[] = Object.keys(found)
   .sort()
   .flatMap((k) => [...found[k]!.samples]);
 
-export const SAMPLES: readonly Sample[] = [...COMPUTER_SAMPLES, ...UNIVERSE_SAMPLES];
+/**
+ * Every sample ends on a machine with room for what it runs (D-042): the
+ * universes' own samples set constants and background switches after
+ * building the computer, so the FLOPS are fitted last.
+ */
+function fitted(sample: Sample): Sample {
+  return {
+    ...sample,
+    build() {
+      const built = sample.build();
+      fitFlops(built.state);
+      return built;
+    },
+  };
+}
+
+export const SAMPLES: readonly Sample[] = [...COMPUTER_SAMPLES, ...UNIVERSE_SAMPLES].map(fitted);
 
 export function sampleById(id: string): Sample | undefined {
   return SAMPLES.find((s) => s.id === id);

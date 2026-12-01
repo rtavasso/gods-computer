@@ -346,3 +346,15 @@ Riley: "Let's ignore the development of the circuit game for now. We have that a
 - **Compute: both proposed rules.** FLOPS not allocated to a running universe mine cycles. A universe's FLOPS requirement is its base times what is installed on it, and every install has a turn-down setting so a universe can always boot at its minimum.
 - **Deferred, not decided:** breadth or depth for the beta, and the order of the first tests. A shared-force test with two placeholder games is still open if it serves the idle game.
 - The numbers that come with this are Duet's and PROVISIONAL; nothing is tuned yet.
+
+## D-042 FLOPS: what boots a universe and what mines cycles (2026-12-01, Duet; the rules are the brief's, approved in D-041)
+
+The two compute rules of D-041, as built. Every number here is Duet's and PROVISIONAL.
+
+- **FLOPS are the machine's live capacity.** The CPU adds 1 + its level (Overclock CPU), and every thread adds 2. Processes spawn threads and cores fork processes, as before; the tiers now grow FLOPS, not cycles. The cycle multiplier does not apply to FLOPS.
+- **A universe's requirement** is its tier's base (200, 1,500, 12,000, 150,000 FLOPS for tiers 0 to 3, then ×12 a tier) times 1 + 0.1 × the setting of each local constant (a constant set to 3 asks 30% more). Its minimum is every constant at level 0; grants piped in from other universes don't count.
+- **Holding and running.** A universe holds its requirement while it is open (even paused) or running in the background. Opening one (boot), switching the background on, and turning a constant up while it holds all need that many FLOPS free. When universes hold more than there is (an old save, a Reflection), each runs at the share there is.
+- **Spare FLOPS mine cycles:** 1 cycle a second per FLOP nothing running holds, times the cycle multiplier, worked out exactly over a step while threads grow. CLOCK ticks a second of the CPU's FLOPS, mined, and never less than 1.
+- **Writing costs no cycles.** A universe can be written once the machine has its minimum requirement in FLOPS (complexity and material gates stay). `unlock.cycles` stays in the game contract, unread, so the paused games are untouched.
+- **The opening.** A new game starts on the machine, with CLOCK, the CPU and threads; processes open after 10 threads. hello.c needs 200 FLOPS. The balance bots write it at about 4.5 minutes for a player pressing 5 keys a second and buying optimally, and 7.5 minutes for a casual one, inside the brief's 5 to 10 minutes. Until universes send up insights and yield, they still compile output to cycles.
+- **Targets changed** (balance/targets.json): `writeHelloSec` is 240..600 for greedy and 300..600 for casual (was at most 15). The first constant is timed from writing hello.c (`helloToFirstConstantSec`): at most 90 s greedy, 600 s casual. Turning a constant up now costs FLOPS that would otherwise mine, so a casual player waits until hello.c's output outweighs them.

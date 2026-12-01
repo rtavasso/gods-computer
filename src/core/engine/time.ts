@@ -7,11 +7,12 @@ import { TICK, simulateUniverse } from '../stepping.ts';
 import type { UniverseContext, UniverseSim } from '../universe.ts';
 import { tickEffects } from '../economy/kernel.ts';
 import { updatePeaks } from './complexity.ts';
-import { stepTiers, threadCyclesPerSec } from './machine.ts';
+import { flopsRunning, minedOver, miningRate, throttle } from './compute.ts';
+import { stepTiers, tierCounts, tierRates } from './machine.ts';
 import { updateGrants } from './pipes.ts';
 import { runSystems, timeToNextSystem } from './systems.ts';
 import { isRunning, log, materialOf, pipeFrom, routeOf } from './read.ts';
-import { cyclesPerOutput, cyclesPerSecFromCpu } from './stats.ts';
+import { cyclesPerOutput } from './stats.ts';
 import { CORRUPTION_SECONDS, baseContext, contextFor, outputMult, outputRate } from './universes.ts';
 export { TICK };
 
@@ -46,10 +47,15 @@ function timeToNextEvent(state: GameState): number {
 /** Advance exactly `dt` seconds as one step. */
 export function step(state: GameState, dt: number): void {
   if (!(dt > 0)) return;
-  const cpu = new Decimal(cyclesPerSecFromCpu(state) * dt);
-  state.computer.compute = state.computer.compute.add(cpu);
-  state.computer.totalCompute = state.computer.totalCompute.add(cpu);
-  // The machine's tiers run on the computer itself, so a recompile doesn't pause them.
+  // The FLOPS no running universe holds mine cycles (D-042), integrated while
+  // the threads grow; the tiers run on the computer itself, so a recompile
+  // doesn't pause them. Rates are read at the start of the step.
+  const mined = minedOver(state, dt, flopsRunning(state), tierRates(state), tierCounts(state));
+  if (mined > 0) {
+    state.computer.compute = state.computer.compute.add(mined);
+    state.computer.totalCompute = state.computer.totalCompute.add(mined);
+  }
+  const share = throttle(state);
   stepTiers(state, dt);
 
   let runDt = dt;
@@ -67,7 +73,7 @@ export function step(state: GameState, dt: number): void {
       const slot = state.universes[sim.id];
       if (!slot || !isRunning(state, slot)) return [];
       const health = sim.status(slot.state, baseContext(state, slot, null)).health;
-      return [{ sim, slot, mult: outputMult(state, slot), ctx: contextFor(state, slot), health }];
+      return [{ sim, slot, mult: outputMult(state, slot) * share, ctx: contextFor(state, slot), health }];
     });
     for (const { sim, slot, mult, ctx } of plan) {
       slot.ran += runDt;
@@ -125,14 +131,14 @@ export function advance(state: GameState, seconds: number, maxStep = TICK): void
   }
 }
 
-/** Cycles per second at current rates, not counting manual play. */
+/** Cycles per second at current rates, not counting manual play: mined, and compiled. */
 export function cyclesPerSec(state: GameState): Decimal {
-  let total = new Decimal(cyclesPerSecFromCpu(state) + threadCyclesPerSec(state));
+  let total = new Decimal(miningRate(state));
   if (state.recompile > 0) return total;
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
     if (!slot || !isRunning(state, slot) || routeOf(state, sim.id) !== 'compiler') continue;
-    total = total.add(outputRate(state, slot).mul(cyclesPerOutput(state, sim)));
+    total = total.add(outputRate(state, slot).mul(cyclesPerOutput(state, sim)).mul(throttle(state)));
   }
   return total;
 }

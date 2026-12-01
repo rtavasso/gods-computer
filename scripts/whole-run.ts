@@ -20,7 +20,6 @@ import {
   contextFor,
   cyclesPerOutput,
   cyclesPerSec,
-  cyclesPerSecFromCpu,
   dispatch,
   exposeCheck,
   exposedConstants,
@@ -43,6 +42,10 @@ import {
   sharedUnlocked,
   materialOf,
   memoryTotal,
+  miningRate,
+  tierLocked,
+  tierPrice,
+  tiers,
   metaLevel,
   routeOf,
   stepSize,
@@ -225,6 +228,11 @@ function computerOptions(s: GameState): Option[] {
     if (lvl >= u.maxLevel) continue;
     opts.push({ label: `${u.id} ${lvl + 1}`, cost: upgradeCost(s, u, lvl), action: { type: 'buyUpgrade', id: u.id } });
   }
+  // The machine's tiers: FLOPS to boot the next universe, and what the rest mines (D-042).
+  for (const def of tiers()) {
+    if (tierLocked(s, def) !== null) continue;
+    opts.push({ label: `${def.id} ${(s.computer.tiers[def.id]?.bought ?? 0) + 1}`, cost: tierPrice(s, def), action: { type: 'buyTier', id: def.id } });
+  }
   for (const sim of UNIVERSES) {
     const slot = s.universes[sim.id];
     if (!slot?.unlocked) continue;
@@ -290,9 +298,8 @@ function buyComputer(s: GameState, p: Player, ev: RunEvent[]): void {
       ev.push({ t: s.time, what: unlock.label });
       continue;
     }
-    // Save up for the next universe when it's within reach.
-    const saving = next && writeCheck(s, next.id).missing === 'not enough cycles' ? new Decimal(next.unlock.cycles) : new Decimal(0);
-    const free = bank.sub(saving.mul(0.5));
+    // Writing costs no cycles now (D-042): the FLOPS for it come from the tiers bought below.
+    const free = bank;
     const opts = computerOptions(s).filter((o) => o.cost.lte(free.mul(0.5)) && !(o.action.type === 'buyUpgrade' && isInstall(visibleUpgrades(s).find((u) => u.id === (o.action as { id: string }).id)!)));
     const pick = opts.sort((a, b) => a.cost.cmp(b.cost))[0];
     if (!pick) return;
@@ -357,7 +364,7 @@ let earnRate = 0;
 /** Roughly what one more level of a part earns, in cycles a second: a player's sense of what it's worth. */
 function partValue(s: GameState, def: PartDef): number {
   const l = partLevel(s, def.id);
-  const idle = Math.max(0, cyclesPerSec(s).toNumber() - cyclesPerSecFromCpu(s));
+  const idle = Math.max(0, cyclesPerSec(s).toNumber() - miningRate(s));
   switch (def.id) {
     case 'clock':
       return earnRate * (clockMult(l + 1) / clockMult(l) - 1);
@@ -665,7 +672,7 @@ export function runPlayer(p: Player, seed = 1): RunResult {
     tendPipes(state, events);
   }
 
-  // Wait for the first 5 cycles; then write hello.c.
+  // Build FLOPS on the machine until hello.c can be written (D-042), then play on.
   while (s.time < p.duration && reflected <= p.reflections) {
     tick(Math.min(p.duration, s.time + p.session));
     if (s.time >= p.duration || p.away === 0) continue;

@@ -10,7 +10,7 @@ import { Solo, replay, runBot } from '../../src/core/solo.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { helloWorld } from '../../src/universes/hello-world/sim.ts';
 import { pressBot, pulse, pulseRt, useFixtures, type PulseState } from '../fixtures/universes.ts';
-import { startedGame } from '../helpers.ts';
+import { roomForAll, startedGame } from '../helpers.ts';
 
 useFixtures();
 const RT = 'pulse-rt';
@@ -20,6 +20,7 @@ const H = 1 / 120;
 function rtGame(seed = 1): GameState {
   const s = startedGame(seed);
   for (const id of ['pulse', RT]) s.universes[id]!.unlocked = true;
+  roomForAll(s);
   dispatch(s, { type: 'focus', universe: RT });
   return s;
 }

@@ -3,10 +3,11 @@ import { Decimal } from '../../src/core/bignum.ts';
 import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
 import { helloWorld } from '../../src/universes/hello-world/sim.ts';
 import { advance, cyclesPerSec, dispatch, newGame, parseAction } from '../../src/core/engine.ts';
-import { hello, setConstant, startedGame, testsMult, typeKeys } from '../helpers.ts';
+import { hello, setConstant, startedGame, testsMult, typeKeys, withFlops } from '../helpers.ts';
+import { tierFlops } from '../../src/core/compute.ts';
 
 describe('the computer', () => {
-  it('boots with nothing written and idles at 1 cycle/s', () => {
+  it('boots with nothing written and its one FLOP mines 1 cycle/s', () => {
     const s = newGame(1);
     expect(s.universes['hello-world']!.unlocked).toBe(false);
     advance(s, 10);
@@ -14,18 +15,18 @@ describe('the computer', () => {
     expect(cyclesPerSec(s).toNumber()).toBe(1);
   });
 
-  it('writing hello.c costs 5 cycles and opens it', () => {
+  it('writing hello.c waits for its FLOPS, costs no cycles, and opens it (D-042)', () => {
     const s = newGame(1);
-    advance(s, 4.9);
+    advance(s, 5);
     expect(dispatch(s, { type: 'write', universe: 'hello-world' }).ok).toBe(false);
-    advance(s, 0.2);
+    withFlops(s, tierFlops(0));
     expect(dispatch(s, { type: 'write', universe: 'hello-world' }).ok).toBe(true);
     expect(s.focus).toBe('hello-world');
-    expect(s.computer.compute.toNumber()).toBeCloseTo(0.1, 6);
+    expect(s.computer.compute.toNumber()).toBeCloseTo(5, 6);
     expect(s.log.filter((e) => e.kind === 'commit').at(-1)!.text).toMatch(/\] add hello\.c/);
     // Its first test passes at once (D-036), and says so.
-    expect(s.meta.tests).toEqual(['test:writes:hello-world']);
-    expect(s.log.at(-1)!.text).toMatch(/^PASS {2}writes hello\.c {2}\(1 of \d+ tests passing/);
+    expect(s.meta.tests).toContain('test:writes:hello-world');
+    expect(s.log.some((e) => /^PASS {2}writes hello\.c {2}\(\d+ of \d+ tests passing/.test(e.text))).toBe(true);
   });
 
   it('CPU upgrades raise the idle rate and cost cycles', () => {
@@ -41,6 +42,9 @@ describe('the computer', () => {
   it('buying a constant raises its level and setting; it can be dialled back down', () => {
     const s = startedGame();
     s.computer.compute = new Decimal(1e6);
+    // Each level set asks 10% more FLOPS while it runs: no room, no sale.
+    expect(dispatch(s, { type: 'buyConstant', universe: 'hello-world', constant: 'PRINT_SPEED' }).ok).toBe(false);
+    withFlops(s, tierFlops(0) * 1.2);
     expect(dispatch(s, { type: 'buyConstant', universe: 'hello-world', constant: 'PRINT_SPEED' }).ok).toBe(true);
     expect(dispatch(s, { type: 'buyConstant', universe: 'hello-world', constant: 'PRINT_SPEED' }).ok).toBe(true);
     const c = s.universes['hello-world']!.constants.PRINT_SPEED!;
@@ -73,10 +77,11 @@ describe('the computer', () => {
 
   it('cycles per second counts running universes', () => {
     const s = startedGame();
-    hello(s).loop = 13; // 13 chars/s → 1 line/s → 2 cycles/s, and the CPU's 1, times the passing test
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(3 * testsMult(s), 9);
+    hello(s).loop = 13; // 13 chars/s → 1 line/s → 2 cycles/s, times the passing test; hello.c holds every FLOP, so none mine
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(2 * testsMult(s), 9);
     dispatch(s, { type: 'focus', universe: null });
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(1 * testsMult(s), 9);
+    // Closed, it holds nothing: all 200 FLOPS mine.
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(tierFlops(0) * testsMult(s), 9);
   });
 
   it('a scenario: type, upgrade, earn', () => {

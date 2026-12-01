@@ -136,7 +136,7 @@
       {game}
       {layout}
       {width}
-      initialTab={initialTab ?? 'computer'}
+      initialTab={initialTab ?? (UNIVERSES.some((u) => game.state.universes[u.id]?.unlocked) ? 'computer' : 'machine')}
       {initialDialog}
       onmenu={() => (menuOpen = true)}
       onback={() => (computerOver = false)}

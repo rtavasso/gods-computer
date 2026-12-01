@@ -3,7 +3,7 @@
 // with player actions; tests and balance scripts call the same functions.
 //
 // What the computer does each step:
-//  1. The CPU earns cycles.
+//  1. The FLOPS no running universe holds mine cycles (D-042).
 //  2. A recompile in progress (after the build changed) pauses universes.
 //  3. Every running universe simulates; its output is multiplied by how well
 //     it suits the build, its knowledge, any stdin piped in, and corruption.
@@ -23,6 +23,7 @@ export * from './engine/pipes.ts';
 export * from './engine/complexity.ts';
 export * from './engine/progress.ts';
 export * from './engine/machine.ts';
+export * from './engine/compute.ts';
 export * from './engine/time.ts';
 export * from './engine/actions.ts';
 export * from './engine/systems.ts';

@@ -24,7 +24,7 @@ import { universeById } from '../../src/core/registry.ts';
 import { SAVE_SCHEMA, fromSaveFile, toSaveFile } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { useFixtures } from '../fixtures/universes.ts';
-import { startedGame } from '../helpers.ts';
+import { roomForAll, roomToBoot, startedGame, writeIn } from '../helpers.ts';
 
 useFixtures();
 const HW = 'hello-world';
@@ -133,6 +133,7 @@ describe('constants surface as a universe grows', () => {
     expect(s.computer.compute.toNumber()).toBe(0);
     expect(isExposed(s, HW, second.id)).toBe(true);
     s.computer.compute = new Decimal(1e9);
+    roomForAll(s, 1000);
     expect(dispatch(s, { type: 'buyConstant', universe: HW, constant: second.id }).ok).toBe(true);
   });
 
@@ -180,12 +181,13 @@ describe('later universes are built from older ones', () => {
     const s = rich(startedGame());
     s.universes[HW]!.peak = sim.unlock.complexity + 1;
     s.universes[need.from]!.unlocked = true;
+    roomToBoot(s, id);
     const check = writeCheck(s, id);
     expect(check.ok).toBe(false);
     expect(check.missing).toMatch(/bin/);
     s.materials[need.from] = new Decimal(need.amount + 5);
     expect(writeCheck(s, id).ok).toBe(true);
-    expect(dispatch(s, { type: 'write', universe: id }).ok).toBe(true);
+    expect(writeIn(s, id).ok).toBe(true);
     expect(s.materials[need.from]!.toNumber()).toBe(5);
   });
 
@@ -218,7 +220,7 @@ describe('Reflection: God remembers what he built', () => {
     const godconf = COMPUTER_UPGRADES.find((u) => u.id === 'godconf')!;
     expect(upgradeCost(s, godconf).toNumber()).toBe(godconf.cost(0).toNumber());
     s.computer.compute = new Decimal(5);
-    dispatch(s, { type: 'write', universe: HW });
+    writeIn(s, HW);
     s.universes[HW]!.peak = 100;
     const second = universeById(HW)!.constants[1]!;
     expect(exposeCheck(s, HW).cost.toNumber()).toBe(exposeBaseCost(second).mul(REMEMBERED).ceil().toNumber());
@@ -227,7 +229,7 @@ describe('Reflection: God remembers what he built', () => {
   it('saves keep what is exposed and what God remembers', () => {
     const s = reflected();
     s.computer.compute = new Decimal(5);
-    dispatch(s, { type: 'write', universe: HW });
+    writeIn(s, HW);
     s.universes[HW]!.exposed = 2;
     const { state } = fromSaveFile(JSON.parse(JSON.stringify(toSaveFile(s, 0))));
     expect(state.universes[HW]!.exposed).toBe(2);

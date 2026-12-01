@@ -1,6 +1,8 @@
 <script lang="ts">
-  // The empty bay on first boot: a blank cartridge and the one thing to do.
-  import { Decimal, format } from '../core/bignum.ts';
+  // The empty bay on first boot: a blank cartridge and the one thing to do,
+  // build the machine's FLOPS up to the first universe's requirement (D-042).
+  import { format } from '../core/bignum.ts';
+  import { flops, writeCheck } from '../core/engine.ts';
   import { UNIVERSES } from '../core/registry.ts';
   import { cartridge } from './px/art.ts';
   import Sprite from './px/Sprite.svelte';
@@ -12,13 +14,13 @@
   const boot = $derived.by(() => {
     void game.frame;
     const first = UNIVERSES[0]!;
-    const cost = new Decimal(first.unlock.cycles);
-    const have = game.state.computer.compute;
+    const need = writeCheck(game.state, first.id).flops;
+    const have = flops(game.state);
     return {
-      cost: format(cost),
-      have: format(have.min(cost)),
-      pct: Math.min(100, cost.gt(0) ? have.div(cost).toNumber() * 100 : 100),
-      can: have.gte(cost),
+      need: format(need),
+      have: format(Math.floor(Math.min(have, need))),
+      pct: Math.min(100, need > 0 ? (have / need) * 100 : 100),
+      can: writeCheck(game.state, first.id).ok,
       id: first.id,
       file: first.file,
     };
@@ -35,13 +37,13 @@
   <div class="words">
     <p class="prompt">$ ls ~/universes<br /><span class="faint">(empty)</span></p>
     <h1 class="head">Nothing exists yet.</h1>
-    <p>God's computer is on and idling. Every second it earns a cycle. Spend five to write your first program.</p>
-    <div class="bar" role="progressbar" aria-label={`Cycles toward ${boot.file}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(boot.pct)}>
+    <p>God's computer is on, and its FLOPS mine cycles. Build it up on the machine: {boot.file} needs {boot.need} FLOPS to run.</p>
+    <div class="bar" role="progressbar" aria-label={`FLOPS toward ${boot.file}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(boot.pct)}>
       <i style:width={`${boot.pct}%`}></i>
     </div>
-    <p>{boot.have} / {boot.cost} cycles</p>
+    <p>{boot.have} / {boot.need} FLOPS</p>
     <button class="key gold write" type="button" disabled={!boot.can} onclick={() => game.act({ type: 'write', universe: boot.id })}>
-      Write {boot.file} <span class="cost">{boot.cost} cycles</span>
+      Write {boot.file} <span class="cost">{boot.need} FLOPS</span>
     </button>
   </div>
 </section>

@@ -1,4 +1,5 @@
 // fast-check generators for random play: actions interleaved with time.
+import { writeIn } from '../helpers.ts';
 import fc from 'fast-check';
 import { SHARED_CONSTANTS } from '../../src/core/build.ts';
 import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
@@ -107,7 +108,7 @@ export function play(seed: number, startCycles: number, moves: Move[], startLine
   s.computer.compute = s.computer.compute.add(startCycles);
   if (startLines > 0) {
     s.computer.compute = s.computer.compute.add(5);
-    dispatch(s, { type: 'write', universe: HW });
+    writeIn(s, HW);
     const h = s.universes[HW]!.state as { lines: GameState['computer']['compute'] };
     h.lines = h.lines.add(startLines);
     // Its output this run too, so its milestones open later games (D-036).

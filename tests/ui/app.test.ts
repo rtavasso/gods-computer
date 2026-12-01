@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Component tests: the real App mounted against sample states. Checks that
 // screens show the state and that buttons send the right actions.
+import { tierById } from '../../src/core/machine.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { Decimal } from '../../src/core/bignum.ts';
@@ -89,6 +90,23 @@ describe('the boot prompt (D-039)', () => {
     expect(screen()).toBe('universe');
   });
 
+  it('a universe there isn’t room for says what it needs and waits (D-042)', () => {
+    const game = setup('two-universes', 1366, { boot: true });
+    game.state.computer.tiers = {};
+    game.bump();
+    flushSync();
+    const hw = document.querySelector('[data-testid="boot-hello-world"]') as HTMLButtonElement;
+    expect(hw.getAttribute('aria-disabled')).toBe('true');
+    expect(hw.textContent).toMatch(/needs 200 FLOPS/);
+    hw.click();
+    flushSync();
+    expect(screen()).toBe('boot');
+    // Base reality always boots: it is where the FLOPS are made.
+    (document.querySelector('[data-testid="boot-base"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(screen()).toBe('computer');
+  });
+
   it('booting base reality closes any open universe and shows the computer', () => {
     const game = setup('two-universes', 1366, { boot: true });
     (document.querySelector('[data-testid="boot-base"]') as HTMLButtonElement).click();
@@ -167,16 +185,17 @@ describe('two screens: the game full screen, the computer on its own (D-024)', (
 });
 
 describe('App', () => {
-  it('first launch: one thing to do, enabled once 5 cycles are in', () => {
+  it('first launch: base reality’s machine, with hello.c to write once there are FLOPS for it (D-042)', () => {
     const game = setup('first-launch');
-    expect(document.body.textContent).toContain('Nothing exists yet.');
-    const write = button(/Write hello\.c/);
-    expect(write.disabled).toBe(true);
-    game.state.computer.compute = new Decimal(5);
+    expect(document.querySelector('[data-testid="machine"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="first-goal"]')?.textContent).toContain('hello.c needs 200 FLOPS');
+    const write = () => document.querySelector('[data-testid="write-first"]') as HTMLButtonElement;
+    expect(write().disabled).toBe(true);
+    game.state.computer.tiers.threads = { bought: 0, amount: 100 };
     game.bump();
     flushSync();
-    expect(button(/Write hello\.c/).disabled).toBe(false);
-    button(/Write hello\.c/).click();
+    expect(write().disabled).toBe(false);
+    write().click();
     flushSync();
     expect(game.state.focus).toBe('hello-world');
     expect(game.state.universes['hello-world']!.unlocked).toBe(true);
@@ -414,7 +433,7 @@ describe('the computer, organized (D-034)', () => {
     const locked = [...document.querySelectorAll('.tile.locked')];
     expect(locked.length).toBe(4);
     expect(locked[0]!.textContent).toMatch(/complexity/);
-    expect(locked[0]!.textContent).toMatch(/cycles/);
+    expect(locked[0]!.textContent).toMatch(/FLOPS/);
   });
 
   it('the cycles readout opens where the cycles come from', () => {
@@ -515,10 +534,10 @@ describe('the computer, organized (D-034)', () => {
 });
 
 describe('the machine: CLOCK, hardware and the generator tiers', () => {
-  it('shares the console with the universes, on a tab that appears once a universe is written', () => {
+  it('shares the console with the universes on two tabs, from the first launch', () => {
     setup('first-launch', 1366, { tab: 'computer' });
-    expect(document.querySelector('nav.panels')).toBeNull();
-    expect(document.querySelector('[data-testid="machine"]')).toBeNull();
+    expect(document.querySelector('nav.panels')).toBeTruthy();
+    expect(document.body.textContent).toContain('Nothing exists yet.');
     unmount(app!);
     setup('early', 1366, { tab: 'computer' });
     expect(document.querySelector('[data-testid="machine"]')).toBeNull();
@@ -549,11 +568,11 @@ describe('the machine: CLOCK, hardware and the generator tiers', () => {
     // Highest tier first, as a rack stacks: the locked cores tease what opens them.
     expect([...rack.querySelectorAll('li')].map((li) => li.getAttribute('data-tier'))).toEqual(['cores', 'processes', 'threads']);
     const cores = rack.querySelector('[data-tier="cores"]')!;
-    expect(cores.textContent).toContain('Opens at complexity 200');
+    expect(cores.textContent).toContain(`Opens at complexity ${(tierById('cores')!.opens as { complexity: number }).complexity}`);
     expect(cores.querySelector('[role="progressbar"]')).toBeTruthy();
     expect(cores.querySelector('button')).toBeNull();
     const threads = rack.querySelector('[data-tier="threads"]')!;
-    expect(threads.textContent).toContain('23 threads');
+    expect(threads.textContent).toContain('123 threads');
     expect(threads.textContent).toContain('2 processes make more');
     (document.querySelector('[data-testid="buy-threads"]') as HTMLButtonElement).click();
     flushSync();

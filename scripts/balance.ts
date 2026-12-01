@@ -13,16 +13,23 @@ import {
   advance,
   constantCost,
   constantValues,
+  clockCycles,
   cyclesPerOutput,
-  cyclesPerSecFromCpu,
   dispatch,
   exposeCheck,
   exposedConstants,
+  flops,
+  miningPerFlop,
   newGame,
   outputMult,
+  requirement,
+  tierLocked,
+  tierPrice,
+  tiers,
   upgradeCost,
   upgradeLevel,
   visibleUpgrades,
+  writeCheck,
   type Action,
 } from '../src/core/engine.ts';
 import { catchUp } from '../src/core/offline.ts';
@@ -71,20 +78,36 @@ function hello(s: GameState): HelloState {
   return s.universes[U]!.state as HelloState;
 }
 
-/** Cycles per second for a player tapping at `taps`/s with hello.c open. */
+/** Cycles mined each second by the FLOPS nothing holds, with hello.c running or not. */
+function mined(s: GameState, running: boolean): number {
+  const held = running ? requirement(s, U) : 0;
+  return Math.max(0, flops(s) - held) * miningPerFlop(s);
+}
+
+/**
+ * Cycles per second for a player tapping at `taps`/s: on hello.c when it is
+ * written (and open, or running in the background when away), on CLOCK
+ * before that (D-042).
+ */
 function incomeRate(s: GameState, taps: number, focused = true): number {
   const slot = s.universes[U]!;
   const sim = universeById(U)!;
-  const cpu = cyclesPerSecFromCpu(s);
-  if (!slot.unlocked || (!focused && !(slot.background && slot.resident))) return cpu;
+  const running = slot.unlocked && (focused || (slot.background && slot.resident));
+  if (!running) return mined(s, false) + (focused ? taps * clockCycles(s) : 0);
   const h = hello(s);
-  if (h.crashed) return cpu;
+  const mine = mined(s, true);
+  if (h.crashed) return mine;
+  const held = requirement(s, U);
+  const share = held > flops(s) ? flops(s) / held : 1;
   const c = constantValues(s, U);
   const speed = c.PRINT_SPEED ?? 1;
   const len = c.LINE_LENGTH ?? 13;
   const chars = (focused ? taps * (1 + h.keyboard) * speed : 0) + h.loop * speed;
-  return cpu + (chars / len) * (c.OUTPUT_RATE ?? 1) * cyclesPerOutput(s, sim) * outputMult(s, slot);
+  return mine + share * (chars / len) * (c.OUTPUT_RATE ?? 1) * cyclesPerOutput(s, sim) * outputMult(s, slot);
 }
+
+/** Seconds of growth a process or core is valued at: what it adds over that horizon, as a rate. */
+const TIER_HORIZON = 120;
 
 interface Option {
   label: string;
@@ -99,9 +122,18 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
   const slot = s.universes[U]!;
   const base = incomeRate(s, st.tapsPerSec);
   const awayShare = st.away / (st.session + st.away);
-  if (!slot.unlocked) {
-    opts.push({ label: 'write hello.c', cost: new Decimal(universeById(U)!.unlock.cycles), action: { type: 'write', universe: U }, gain: Infinity });
+  if (!slot.unlocked && writeCheck(s, U).ok) {
+    // Writing is free once the machine has the FLOPS for it (D-042).
+    opts.push({ label: 'write hello.c', cost: new Decimal(0), action: { type: 'write', universe: U }, gain: Infinity });
     return opts;
+  }
+  // The machine's tiers: threads add FLOPS now; processes and cores grow them.
+  const perFlop = miningPerFlop(s);
+  const threadRate = tiers().find((t) => t.id === 'threads')!.rate;
+  for (const def of tiers()) {
+    if (tierLocked(s, def) !== null) continue;
+    const rate = def.makes === 'flops' ? def.rate : def.makes === 'threads' ? def.rate * threadRate * TIER_HORIZON : def.rate * 0.1 * threadRate * TIER_HORIZON * TIER_HORIZON * 0.5;
+    opts.push({ label: `${def.id} ${(s.computer.tiers[def.id]?.bought ?? 0) + 1}`, cost: tierPrice(s, def), action: { type: 'buyTier', id: def.id }, gain: rate * perFlop });
   }
   for (const u of visibleUpgrades(s)) {
     const lvl = upgradeLevel(s, u.id);
@@ -143,7 +175,7 @@ function cycleOptions(s: GameState, st: Strategy): Option[] {
     // D-037: memory is installed once, then the background switch is free.
     const installed = upgradeLevel(s, 'memory') > 0;
     const cost = installed ? new Decimal(0) : upgradeCost(s, memory, 0);
-    const idleGain = incomeRate({ ...s, universes: { ...s.universes, [U]: { ...slot, background: true, resident: true } } }, 0, false) - cyclesPerSecFromCpu(s);
+    const idleGain = incomeRate({ ...s, universes: { ...s.universes, [U]: { ...slot, background: true, resident: true } } }, 0, false) - mined(s, false);
     // Always-on players value background only as insurance: buy once it costs under a minute of income.
     const gain = awayShare > 0 ? idleGain * awayShare : cost.lt(base * 60) ? Infinity : 0;
     opts.push({ label: installed ? 'background on' : 'background', cost, action: installed ? { type: 'setBackground', universe: U, on: true } : { type: 'buyUpgrade', id: 'memory' }, gain });
@@ -166,8 +198,10 @@ function buyBytes(s: GameState, t: number, log: Purchase[]): void {
 }
 
 function buyCycles(s: GameState, st: Strategy, t: number, log: Purchase[]): void {
+  // What the machine refuses (a constant with no FLOPS room for it, D-042) is passed over this time round.
+  const refused = new Set<string>();
   for (let guard = 0; guard < 50; guard++) {
-    const opts = cycleOptions(s, st);
+    const opts = cycleOptions(s, st).filter((o) => !refused.has(o.label));
     if (opts.length === 0) return;
     let pick: Option | undefined;
     if (st.buying === 'cheapest') {
@@ -183,7 +217,10 @@ function buyCycles(s: GameState, st: Strategy, t: number, log: Purchase[]): void
     }
     if (!pick || s.computer.compute.lt(pick.cost)) return;
     const r = dispatch(s, pick.action);
-    if (!r.ok) return;
+    if (!r.ok) {
+      refused.add(pick.label);
+      continue;
+    }
     log.push({ t, what: pick.label });
   }
 }
@@ -200,13 +237,16 @@ export function runStrategy(st: Strategy, seed = 1): RunResult {
     const sessionEnd = Math.min(st.duration, s.time + st.session);
     if (s.universes[U]!.unlocked) dispatch(s, { type: 'focus', universe: U });
     while (s.time < sessionEnd) {
+      tapCarry += st.tapsPerSec * DT;
+      const taps = Math.floor(tapCarry);
+      tapCarry -= taps;
       if (s.universes[U]!.unlocked && s.focus === U) {
-        tapCarry += st.tapsPerSec * DT;
-        const taps = Math.floor(tapCarry);
-        tapCarry -= taps;
         for (let i = 0; i < taps; i += 30) {
           dispatch(s, { type: 'universe', universe: U, action: { type: 'type', count: Math.min(30, taps - i) } });
         }
+      } else {
+        // On the machine: press CLOCK.
+        for (let i = 0; i < taps; i++) dispatch(s, { type: 'clock' });
       }
       buyBytes(s, s.time, purchases);
       buyCycles(s, st, s.time, purchases);
@@ -238,6 +278,7 @@ export function runStrategy(st: Strategy, seed = 1): RunResult {
   const metrics: Record<string, number | null> = {
     writeHelloSec: first((p) => p.what === 'write hello.c'),
     firstConstantSec: first((p) => /^(PRINT_SPEED|OUTPUT_RATE|LINE_LENGTH) /.test(p.what)),
+    helloToFirstConstantSec: since(first((p) => p.what === 'write hello.c'), first((p) => /^(PRINT_SPEED|OUTPUT_RATE|LINE_LENGTH) /.test(p.what))),
     backgroundSec: first((p) => p.what === 'background'),
     lineLengthMaxSec: first((p) => p.what === 'LINE_LENGTH 12'),
     cycles1e3Sec: firstCycles(1e3),
@@ -252,6 +293,10 @@ export function runStrategy(st: Strategy, seed = 1): RunResult {
     cyclesAt60MinLog10: logAt(samples, 3600),
   };
   return { strategy: st.id, label: st.label, metrics, purchases, samples };
+}
+
+function since(from: number | null, to: number | null): number | null {
+  return from === null || to === null ? null : to - from;
 }
 
 function logAt(samples: RunResult['samples'], t: number): number | null {

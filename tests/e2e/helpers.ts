@@ -37,6 +37,21 @@ export async function addCycles(page: Page, n: number): Promise<void> {
   }, n);
 }
 
+/**
+ * Give the machine at least `n` FLOPS without the opening (test setup only):
+ * threads, as if spawned (D-042).
+ */
+export async function addFlops(page: Page, n: number): Promise<void> {
+  await page.evaluate((want) => {
+    const g = (window as any).__game;
+    const s = g.state;
+    const cpu = 1 + (s.computer.upgrades.cpu ?? 0);
+    const t = (s.computer.tiers.threads ??= { bought: 0, amount: 0 });
+    t.amount = Math.max(t.amount, (want - cpu) / 2);
+    g.bump();
+  }, n);
+}
+
 export async function cycles(page: Page): Promise<number> {
   return page.evaluate(() => (window as any).__game.state.computer.compute.toNumber());
 }
@@ -95,17 +110,18 @@ export async function startFresh(page: Page): Promise<void> {
   await page.goto('./');
   await page.evaluate((key) => localStorage.removeItem(key), SAVE_KEY);
   await page.reload();
-  await expect(page.getByText('Nothing exists yet.')).toBeVisible();
+  // Base reality first (D-039): the machine, and how far it is from hello.c.
+  await expect(page.getByTestId('first-goal')).toBeVisible();
 }
 
-/** The first-boot button on the computer screen (desktop also lists it under ~/universes). */
+/** The machine's button that writes the first universe once its FLOPS are there (D-042). */
 export function writeButton(page: Page) {
-  return page.getByTestId('boot').getByRole('button', { name: /Write hello\.c/ });
+  return page.getByTestId('write-first');
 }
 
-/** Write hello.c (with 5 cycles added) and wait for its view to mount. */
+/** Write hello.c (on a machine given 400 FLOPS: its 200, and room to turn a constant up) and wait for its view to mount. */
 export async function writeHello(page: Page): Promise<void> {
-  await addCycles(page, 5);
+  await addFlops(page, 400);
   await writeButton(page).click();
   await expect(page.getByTestId('universe-viewport').locator('canvas')).toBeVisible();
 }

@@ -18,6 +18,7 @@ flowchart LR
   end
   subgraph g1["Flows"]
     gen_cpu(("CPU"))
+    gen_mining(("Mining"))
     gen_clock(("CLOCK"))
     gen_threads(("Threads"))
     gen_processes(("Processes"))
@@ -31,10 +32,14 @@ flowchart LR
   end
   subgraph g2["Stats"]
     stat_cycleMult["Cycle multiplier"]
-    stat_cpuRate["CPU cycles/s"]
-    stat_threadRate["Cycles per thread"]
+    stat_cpuFlops["CPU FLOPS"]
+    stat_threadRate["FLOPS per thread"]
+    stat_threadFlops["Thread FLOPS"]
     stat_processRate["Threads per process"]
     stat_coreRate["Processes per core"]
+    stat_flops["FLOPS"]
+    stat_mining["Cycles per spare FLOP"]
+    stat_requirement["FLOPS requirement"]
     stat_clock["Cycles per CLOCK press"]
     stat_cyclesPerOutput["Cycles per output"]
     stat_memory["Memory"]
@@ -89,6 +94,8 @@ flowchart LR
     source_focus>"Open game"]
     source_game_rate>"A game’s cycles per output"]
     source_flow>"Pipe flow"]
+    source_tierFlops>"A tier’s FLOPS"]
+    source_installed>"What is installed"]
     shared_TIME>"TIME"]
     shared_ENTROPY>"ENTROPY"]
     shared_GRAVITY>"GRAVITY"]
@@ -99,6 +106,7 @@ flowchart LR
   end
   subgraph g8["Gates"]
     gate_write{"Write a game"}
+    gate_boot{"Boot a game"}
     gate_expose{"Expose a constant"}
     gate_refactor{"Refactor a game"}
     gate_reflect{"Reflect"}
@@ -119,6 +127,7 @@ flowchart LR
     event_prayer>"Prayers"]
     record_peak[["Best this run"]]
     record_best[["Best ever"]]
+    pool_flops[("FLOPS")]
     pool_memory[("Memory")]
     auto_refactor[\"cron: refactor"\]
     auto_cron[\"cron: upgrade"\]
@@ -140,6 +149,7 @@ flowchart LR
   conv_pipe -.-> source_corrupted
   gen_games -.-> source_flow
   stat_cyclesPerOutput -.-> source_flow
+  constant -.-> source_installed
   conv_respec -.-> shared_TIME
   conv_respec -.-> shared_ENTROPY
   conv_respec -.-> shared_GRAVITY
@@ -157,10 +167,16 @@ flowchart LR
   part_clock -.-> stat_cycleMult
   score_tests -.-> stat_cycleMult
   effect_blessing -.-> stat_cycleMult
-  upgrade_cpu -.-> stat_cpuRate
-  stat_cycleMult -.-> stat_cpuRate
-  stat_cycleMult -.-> stat_threadRate
-  stat_cpuRate -.-> stat_clock
+  upgrade_cpu -.-> stat_cpuFlops
+  tier_threads -.-> stat_threadFlops
+  stat_threadRate -.-> stat_threadFlops
+  stat_cpuFlops -.-> stat_flops
+  stat_threadFlops -.-> stat_flops
+  stat_cycleMult -.-> stat_mining
+  source_tierFlops -.-> stat_requirement
+  source_installed -.-> stat_requirement
+  stat_cpuFlops -.-> stat_clock
+  stat_mining -.-> stat_clock
   source_game_rate -.-> stat_cyclesPerOutput
   upgrade_compiler -.-> stat_cyclesPerOutput
   stat_cycleMult -.-> stat_cyclesPerOutput
@@ -216,9 +232,8 @@ flowchart LR
   score_written --o upgrade_shell
   currency_cycles ==> upgrade_shell
   reset_reflection -.-> upgrade_shell
-  score_complexity --o machine_threads
   currency_cycles ==> machine_threads
-  score_complexity --o machine_processes
+  machine_threads --o machine_processes
   currency_cycles ==> machine_processes
   score_complexity --o machine_cores
   currency_cycles ==> machine_cores
@@ -260,14 +275,19 @@ flowchart LR
   currency_insight ==> meta_INTUITION
   gate_write --o constant
   gate_expose --o constant
+  pool_flops --o constant
+  stat_requirement --o constant
   currency_cycles ==> constant
   part_toolchain -.-> constant
   score_written --o gate_write
   score_complexity --o gate_write
   currency_material --o gate_write
-  currency_cycles --o gate_write
-  currency_cycles ==> gate_write
+  stat_flops --o gate_write
+  stat_requirement --o gate_write
   currency_material ==> gate_write
+  gate_write --o gate_boot
+  pool_flops --o gate_boot
+  stat_requirement --o gate_boot
   source_ran --o gate_expose
   record_peak --o gate_expose
   currency_cycles --o gate_expose
@@ -287,22 +307,27 @@ flowchart LR
   upgrade_fader_GRAVITY --o gate_build
   upgrade_memory --o gate_background
   gate_write --o gate_background
-  gen_cpu --> currency_cycles
-  stat_cpuRate -.-> gen_cpu
+  gen_cpu --> pool_flops
+  stat_cpuFlops -.-> gen_cpu
+  gen_mining --> currency_cycles
+  stat_mining -.-> gen_mining
+  pool_flops -.-> gen_mining
   gen_clock --> currency_cycles
   stat_clock -.-> gen_clock
-  gen_threads --> currency_cycles
-  stat_threadRate -.-> gen_threads
-  tier_threads -.-> gen_threads
+  gen_threads --> pool_flops
+  stat_threadFlops -.-> gen_threads
   gen_processes --> tier_threads
   stat_processRate -.-> gen_processes
   tier_processes -.-> gen_processes
   gen_cores --> tier_processes
   stat_coreRate -.-> gen_cores
   tier_cores -.-> gen_cores
+  pool_flops ==> gen_games
   gen_games --> currency_output
   stat_outputMult -.-> gen_games
   stat_memory -.-> gen_games
+  stat_requirement -.-> gen_games
+  gate_boot -.-> gen_games
   gate_background -.-> gen_games
   source_focus -.-> gen_games
   constant -.-> gen_games
@@ -343,6 +368,8 @@ flowchart LR
   milestone_output -.-> record_peak
   reset_reflection -.-> record_peak
   score_complexity -.-> record_best
+  stat_flops -.-> pool_flops
+  pool_flops -.-> gen_games
   stat_memory -.-> pool_memory
   pool_memory -.-> gen_games
   milestone_reflection_3 --o auto_refactor
@@ -355,7 +382,7 @@ flowchart LR
 
 | Kind | Id | Name | What it is |
 | --- | --- | --- | --- |
-| currency | `currency:cycles` | Cycles | What the computer runs on and spends on nearly everything. |
+| currency | `currency:cycles` | Cycles | Stored compute, mined by the FLOPS nothing holds; spent on nearly everything. |
 | currency | `currency:output` | Output | What each running game makes (lines, beats, ore…), in its own unit; it goes down its cable. |
 | currency | `currency:material` | Material | A game’s output kept in the bin instead of compiled; builds parts and writes later games. |
 | currency | `currency:insight` | Insight | Paid by a Reflection for the complexity reached; spent on God’s own constants. |
@@ -370,6 +397,8 @@ flowchart LR
 | source | `source:focus` | Open game | The game on screen, while the window has focus. |
 | source | `source:game-rate` | A game’s cycles per output | What one unit of a game’s output is worth, set by the game. |
 | source | `source:flow` | Pipe flow | Cycles per second a piped game would have compiled. |
+| source | `source:tierFlops` | A tier’s FLOPS | The FLOPS a universe of its tier asks for at minimum settings (D-042). |
+| source | `source:installed` | What is installed | A universe’s constants as set: each level asks 10% more FLOPS. |
 | source | `shared:TIME` | TIME | The build’s TIME: read by the games whose rules use it. |
 | source | `shared:ENTROPY` | ENTROPY | The build’s ENTROPY: read by the games whose rules use it. |
 | source | `shared:GRAVITY` | GRAVITY | The build’s GRAVITY: read by the games whose rules use it. |
@@ -378,11 +407,15 @@ flowchart LR
 | source | `tier:cores` | Cores running | How many cores run: those bought, and those the tier above made. |
 | milestone | `milestone:output` | Output milestones | Rungs of each game’s output this run, ×5 apart; each adds a share of its tier’s complexity. |
 | milestone | `milestone:tests` | Tests | The computer’s own tests and each game’s declared ones; once passed, kept forever. |
-| stat | `stat:cycleMult` | Cycle multiplier | Every cycle the computer earns, from the CPU and compiled. |
-| stat | `stat:cpuRate` | CPU cycles/s | What the CPU earns each second, whatever else is running. |
-| stat | `stat:threadRate` | Cycles per thread | What one thread computes each second. |
+| stat | `stat:cycleMult` | Cycle multiplier | Every cycle the computer earns, mined and compiled. |
+| stat | `stat:cpuFlops` | CPU FLOPS | What the CPU adds to the machine’s live capacity. |
+| stat | `stat:threadRate` | FLOPS per thread | What one thread adds to the machine’s live capacity. |
+| stat | `stat:threadFlops` | Thread FLOPS | What the running threads add together. |
 | stat | `stat:processRate` | Threads per process | Threads one process spawns each second. |
 | stat | `stat:coreRate` | Processes per core | Processes one core forks each second. |
+| stat | `stat:flops` | FLOPS | The machine’s live capacity. A running universe holds its requirement; the rest mines cycles. |
+| stat | `stat:mining` | Cycles per spare FLOP | What one FLOP nothing holds mines each second. |
+| stat | `stat:requirement` | FLOPS requirement | What a universe holds while it runs: its tier’s base, and more for each level of its constants in use (turn them down to need less). |
 | stat | `stat:clock` | Cycles per CLOCK press | What one press of the CLOCK key ticks by hand. |
 | stat | `stat:cyclesPerOutput` | Cycles per output | Cycles compiled from one unit of a game’s output. |
 | stat | `stat:memory` | Memory | How many games can run in the background. |
@@ -420,7 +453,8 @@ flowchart LR
 | purchasable | `meta:BLUEPRINTS` | BLUEPRINTS | Bought with insight. |
 | purchasable | `meta:INTUITION` | INTUITION | Bought with insight. |
 | purchasable | `constant` | A game’s constant | Bought with cycles. |
-| gate | `gate:write` | Write a game | not written yet; God’s complexity; the older game is written; material from its bin; cycles |
+| gate | `gate:write` | Write a game | not written yet; God’s complexity; the older game is written; material from its bin; FLOPS |
+| gate | `gate:boot` | Boot a game | written; room in FLOPS |
 | gate | `gate:expose` | Expose a constant | run long enough, or grow enough; cycles |
 | gate | `gate:refactor` | Refactor a game | written; the game’s complexity reaches its threshold |
 | gate | `gate:reflect` | Reflect | God’s complexity reaches 400 |
@@ -428,12 +462,13 @@ flowchart LR
 | gate | `gate:bin` | Route a game to the bin | mkdir /bin is installed |
 | gate | `gate:build` | Set a constant in god.conf | god.conf and its fader are installed |
 | gate | `gate:background` | Run a game in the background | memory is installed; the game is written |
-| generator | `gen:cpu` | CPU | Earns cycles every second, whatever is running. |
+| generator | `gen:cpu` | CPU | Adds FLOPS to the machine’s capacity. |
+| generator | `gen:mining` | Mining | Every FLOP no universe holds mines cycles, every second. |
 | generator | `gen:clock` | CLOCK | Ticks cycles by hand, one press at a time. |
-| generator | `gen:threads` | Threads | Each running thread computes cycles every second. |
+| generator | `gen:threads` | Threads | Each running thread adds FLOPS to the machine’s capacity. |
 | generator | `gen:processes` | Processes | Each running process spawns threads every second. |
 | generator | `gen:cores` | Cores | Each core forks processes every second. |
-| generator | `gen:games` | Running games | Each game that is open, or running in the background in memory, makes output. |
+| generator | `gen:games` | Running games | Each game that is open, or running in the background in memory, makes output, holding its FLOPS requirement while it runs. |
 | converter | `conv:compiler` | Compiler | Compiles output into cycles (the default cable). |
 | converter | `conv:bin` | Bin | Keeps a game’s output as its material instead. |
 | converter | `conv:pipe` | Pipe | Spends a game’s output tuning another game’s constant; a crash leaks corruption downstream. |
@@ -448,6 +483,7 @@ flowchart LR
 | event | `event:prayer` | Prayers | The inhabitants of a written game pray, or file a bug; answer for a reward. |
 | record | `record:peak` | Best this run | The most complexity a game has reached since the last Reflection. |
 | record | `record:best` | Best ever | The most complexity God has ever reached, across every run. Nothing clears it. |
+| pool | `pool:flops` | FLOPS | The machine’s live capacity, held by the universes open or in the background, each its requirement. What nothing holds mines cycles. |
 | pool | `pool:memory` | Memory | Shared among the games running in the background; each takes its own size. |
 | automator | `auto:refactor` | cron: refactor | Refactors any game that’s ready, unless it’s the one on screen. |
 | automator | `auto:cron` | cron: upgrade | Buys a CPU or compiler level whenever one is affordable. |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame } from '../../src/core/engine.ts';
+import { flops, newGame } from '../../src/core/engine.ts';
 import { catchUp } from '../../src/core/offline.ts';
 import { hello, setConstant, startedGame, testsMult } from '../helpers.ts';
 import type { GameState } from '../../src/core/state.ts';
@@ -11,12 +11,12 @@ function expectCycles(got: number, base: number, before: number, s: GameState): 
 }
 
 describe('offline progress', () => {
-  it('only the computer idles at the start', () => {
+  it('only the computer idles at the start: away, hello.c holds nothing and every FLOP mines', () => {
     const s = startedGame();
     hello(s).loop = 5;
     const before = testsMult(s);
     const r = catchUp(s, 3600);
-    expectCycles(r.cycles.toNumber(), 3600, before, s);
+    expectCycles(r.cycles.toNumber(), flops(s) * 3600, before, s);
     expect(r.outputs).toEqual([]);
     expect(s.focus).toBe('hello-world'); // focus restored
   });
@@ -29,7 +29,8 @@ describe('offline progress', () => {
     const before = testsMult(s);
     const r = catchUp(s, 1000);
     expect(r.outputs[0]!.amount.toNumber()).toBeCloseTo(1000, 0);
-    expectCycles(r.cycles.toNumber(), 1000 + 2000 - 1, before, s);
+    // It holds the machine's every FLOP, so nothing mines beside it (D-042).
+    expectCycles(r.cycles.toNumber(), 2000 - 1, before, s);
   });
 
   it('caps time away', () => {

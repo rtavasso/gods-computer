@@ -2,7 +2,7 @@
 // Part of the engine (src/core/engine.ts re-exports every module).
 import { Decimal } from '../bignum.ts';
 import type { LocalConstantDef } from '../constants.ts';
-import { EXPOSE_COST, EXPOSE_GATE, PART_BUYS, REFACTOR_AT, REFACTOR_GATE, REFLECT_GATE, WRITE_GATE, partCapOf } from '../economy/defs.ts';
+import { EXPOSE_COST, EXPOSE_GATE, PART_BUYS, REFACTOR_AT, REFACTOR_GATE, REFLECT_GATE, REQUIREMENT, WRITE_GATE, partCapOf } from '../economy/defs.ts';
 import { evaluate, firstMissing, isShown, priceOf } from '../economy/kernel.ts';
 import { PARTS, type PartDef } from '../parts.ts';
 import { WRITE_MATERIAL, exposeAfter, exposeAt } from '../progression.ts';
@@ -13,7 +13,8 @@ import { materialOf } from './read.ts';
 
 export interface WriteCheck {
   ok: boolean;
-  cycles: Decimal;
+  /** FLOPS it needs at minimum settings: the machine must have this many to write it (D-042). */
+  flops: number;
   complexity: number;
   /** Material it takes from an older universe's bin, if any (D-033). */
   material: { from: string; amount: Decimal; have: Decimal } | null;
@@ -23,12 +24,12 @@ export interface WriteCheck {
 
 export function writeCheck(state: GameState, id: string): WriteCheck {
   const sim = universeById(id);
-  const cycles = new Decimal(sim?.unlock.cycles ?? Infinity);
+  const flops = sim ? evaluate(REQUIREMENT, state, { sim }) : Infinity;
   const complexity = sim?.unlock.complexity ?? Infinity;
   const need = WRITE_MATERIAL[id];
   const material = need ? { from: need.from, amount: new Decimal(need.amount), have: materialOf(state, need.from) } : null;
-  const missing = sim ? firstMissing(WRITE_GATE.requires, state, { sim, god: godComplexity(state), material, cycles }) : 'unknown universe';
-  return { ok: missing === null, cycles, complexity, material, missing };
+  const missing = sim ? firstMissing(WRITE_GATE.requires, state, { sim, god: godComplexity(state), material, flops }) : 'unknown universe';
+  return { ok: missing === null, flops, complexity, material, missing };
 }
 
 /** A universe's local constants God can reach now (the rest are hidden in its source). */

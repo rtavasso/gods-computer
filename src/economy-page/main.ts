@@ -4,7 +4,7 @@
 //   ?sample=<id>   work the numbers out in a gallery sample (default: a new game)
 // docs/economy.md has the same map as a Mermaid picture.
 import { format } from '../core/bignum.ts';
-import { BACKGROUND_GATE, CONSTANT, CYCLES_PER_OUTPUT, GRANT, KNOWLEDGE, META_BUYS, OUTPUT_MULT, PART_BUYS, REFACTOR_AT, STATS, UPGRADES, amountOf, notEnough } from '../core/economy/defs.ts';
+import { BACKGROUND_GATE, CONSTANT, CYCLES_PER_OUTPUT, GRANT, KNOWLEDGE, META_BUYS, OUTPUT_MULT, PART_BUYS, REFACTOR_AT, REQUIREMENT, STATS, UPGRADES, amountOf, notEnough } from '../core/economy/defs.ts';
 import { economyGraph, checkGraph, toMermaid, type GraphNode } from '../core/economy/graph.ts';
 import { explain, firstMissing, quote, type Purchasable, type Stat, type Term } from '../core/economy/kernel.ts';
 import { exposeCheck, newGame, pipeFlow, refactorProblem, writeCheck, canReflect } from '../core/engine.ts';
@@ -103,6 +103,7 @@ function statRows(): string {
     if (st === CYCLES_PER_OUTPUT) for (const sim of written) row(CYCLES_PER_OUTPUT, { sim }, sim.name);
     else if (st === OUTPUT_MULT || st === KNOWLEDGE) for (const sim of written) row(st as Stat<{ slot: (typeof state.universes)[string] }>, { slot: state.universes[sim.id]! }, sim.name);
     else if (st === REFACTOR_AT) for (const sim of written) row(REFACTOR_AT, { sim, slot: state.universes[sim.id]! }, sim.name);
+    else if (st === REQUIREMENT) for (const sim of UNIVERSES) row(REQUIREMENT, { sim, slot: state.universes[sim.id]?.unlocked ? state.universes[sim.id] : undefined }, sim.name);
     else if (st === GRANT) for (const p of state.pipes) row(GRANT, { flow: pipeFlow(state, p) }, `${p.from} | ${p.to}`);
     else row(st as Stat<undefined>, undefined);
   }

@@ -5,7 +5,7 @@
 import type { Decimal } from '../bignum.ts';
 import { COMPUTER_UPGRADES, type ComputerUpgradeDef } from '../computer.ts';
 import type { LocalConstantDef } from '../constants.ts';
-import { CONSTANT_COST, CPU_RATE, CYCLE_MULT, CYCLES_PER_OUTPUT, KNOWLEDGE, MEMORY, OFFLINE_CAP, PIPE_LIMIT, RECOMPILE, UPGRADES } from '../economy/defs.ts';
+import { CONSTANT_COST, CYCLE_MULT, CYCLES_PER_OUTPUT, KNOWLEDGE, MEMORY, OFFLINE_CAP, PIPE_LIMIT, RECOMPILE, UPGRADES } from '../economy/defs.ts';
 import { evaluate, isShown, priceOf } from '../economy/kernel.ts';
 import type { GameState, UniverseSlot } from '../state.ts';
 import type { UniverseSim } from '../universe.ts';
@@ -24,10 +24,6 @@ export function upgradeCost(state: GameState, def: ComputerUpgradeDef, level: nu
 /** Multiplier on every cycle the computer earns: THINKING_SPEED and the Clock. */
 export function cycleMult(state: GameState): number {
   return evaluate(CYCLE_MULT, state, undefined);
-}
-
-export function cyclesPerSecFromCpu(state: GameState): number {
-  return evaluate(CPU_RATE, state, undefined);
 }
 
 /** Cycles compiled from one unit of a universe's output. */

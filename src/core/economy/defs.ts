@@ -7,9 +7,10 @@
 // kernel, and the map, its checks and the golden ledgers pick it up.
 import { Decimal, format } from '../bignum.ts';
 import { SHARED_CONSTANTS } from '../build.ts';
+import { MINE_RATE, installedMult, tierFlops } from '../compute.ts';
 import { COMPUTER_UPGRADES, OFFLINE_CAP_SECONDS, RECOMPILE_SECONDS, compileMult, cpuRate, faderId, isInstall, type ComputerUpgradeDef, type Unlock } from '../computer.ts';
 import type { LocalConstantDef } from '../constants.ts';
-import { TIERS, tierCost, type TierDef } from '../machine.ts';
+import { TIERS, tierById, tierCost, type TierDef } from '../machine.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, refactorMult, thinkingMult, type MetaConstantDef } from '../meta.ts';
 import { PARTS, awayHours, backgroundMult, busMult, clockMult, coolingMult, memoryFrom, pipeSlots, toolchainMult, type PartDef } from '../parts.ts';
 import { REMEMBERED, exposeBaseCost, knownConstant, knownInstall } from '../progression.ts';
@@ -20,6 +21,7 @@ import { focusedId, materialOf, metaLevel, partLevel, pipeFrom, pipeInto, shared
 import {
   by,
   effectSource,
+  evaluate,
   type RecordDef,
   type Requirement,
   type EventDef,
@@ -109,7 +111,7 @@ export function materialCurrency(universe: string): NodeId {
 }
 
 export const CURRENCIES: readonly MapNode[] = [
-  { kind: 'currency', id: CYCLES, label: 'Cycles', about: 'What the computer runs on and spends on nearly everything.' },
+  { kind: 'currency', id: CYCLES, label: 'Cycles', about: 'Stored compute, mined by the FLOPS nothing holds; spent on nearly everything.' },
   { kind: 'currency', id: OUTPUT, label: 'Output', about: 'What each running game makes (lines, beats, ore…), in its own unit; it goes down its cable.' },
   { kind: 'currency', id: MATERIAL, label: 'Material', about: 'A game’s output kept in the bin instead of compiled; builds parts and writes later games.' },
   { kind: 'currency', id: INSIGHT, label: 'Insight', about: 'Paid by a Reflection for the complexity reached; spent on God’s own constants.' },
@@ -137,6 +139,8 @@ export const SOURCES: readonly MapNode[] = [
   { kind: 'source', id: 'source:focus', label: 'Open game', about: 'The game on screen, while the window has focus.' },
   { kind: 'source', id: 'source:game-rate', label: 'A game’s cycles per output', about: 'What one unit of a game’s output is worth, set by the game.' },
   { kind: 'source', id: 'source:flow', label: 'Pipe flow', about: 'Cycles per second a piped game would have compiled.', reads: ['gen:games', 'stat:cyclesPerOutput'] },
+  { kind: 'source', id: 'source:tierFlops', label: 'A tier’s FLOPS', about: 'The FLOPS a universe of its tier asks for at minimum settings (D-042).' },
+  { kind: 'source', id: 'source:installed', label: 'What is installed', about: 'A universe’s constants as set: each level asks 10% more FLOPS.', reads: ['constant'] },
   ...SHARED_CONSTANTS.map((def): MapNode => ({ kind: 'source', id: `shared:${def.id}`, label: def.name, about: `The build’s ${def.name}: read by the games whose rules use it.`, reads: ['conv:respec'] })),
   ...TIERS.map((def): MapNode => ({ kind: 'source', id: `tier:${def.id}`, label: `${def.name} running`, about: `How many ${def.name.toLowerCase()} run: those bought, and those the tier above made.`, reads: [`machine:${def.id}`] })),
 ];
@@ -249,25 +253,88 @@ const flow = source<{ flow: number }>('source:flow', 'Cycles/s piped in', (_s, a
 export const CYCLE_MULT = stat(
   'stat:cycleMult',
   'Cycle multiplier',
-  'Every cycle the computer earns, from the CPU and compiled.',
+  'Every cycle the computer earns, mined and compiled.',
   by('base', 'THINKING_SPEED', meta('THINKING_SPEED'), thinkingMult),
   by('mul', 'Clock', part('clock'), clockMult),
   by('mul', 'passing tests', TESTS_PASSING, (n) => 1 + TEST_BONUS * n),
   onlyWhen(fixed('mul', 'a blessing', BLESSING_MULT), effectSource(BLESSING)),
 );
 
-export const CPU_RATE = stat('stat:cpuRate', 'CPU cycles/s', 'What the CPU earns each second, whatever else is running.', by('base', 'Overclock CPU', upgrade('cpu'), cpuRate), by('mul', 'cycle multiplier', CYCLE_MULT));
-
 const tierDef = (id: string): TierDef => TIERS.find((t) => t.id === id)!;
+const threadsRunning = source('tier:threads', 'Threads running', (s) => s.computer.tiers.threads?.amount ?? 0);
 
-/** Cycles one thread computes each second: the cycle multiplier applies, as to every cycle. */
-export const THREAD_RATE = stat('stat:threadRate', 'Cycles per thread', 'What one thread computes each second.', fixed('base', 'a thread', tierDef('threads').rate), by('mul', 'cycle multiplier', CYCLE_MULT));
+/** FLOPS the CPU adds: one, and one more per overclock (D-042). */
+export const CPU_FLOPS = stat('stat:cpuFlops', 'CPU FLOPS', 'What the CPU adds to the machine’s live capacity.', by('base', 'Overclock CPU', upgrade('cpu'), cpuRate));
+
+/** FLOPS one thread adds. */
+export const THREAD_RATE = stat('stat:threadRate', 'FLOPS per thread', 'What one thread adds to the machine’s live capacity.', fixed('base', 'a thread', tierDef('threads').rate));
+/** FLOPS every running thread adds together. */
+export const THREAD_FLOPS = stat('stat:threadFlops', 'Thread FLOPS', 'What the running threads add together.', by('base', 'threads running', threadsRunning), by('mul', 'FLOPS per thread', THREAD_RATE));
 /** Threads one process spawns each second. */
 export const PROCESS_RATE = stat('stat:processRate', 'Threads per process', 'Threads one process spawns each second.', fixed('base', 'a process', tierDef('processes').rate));
 /** Processes one core forks each second. */
 export const CORE_RATE = stat('stat:coreRate', 'Processes per core', 'Processes one core forks each second.', fixed('base', 'a core', tierDef('cores').rate));
-/** Cycles one press of CLOCK ticks: a second of the CPU, and never less than one. */
-export const CLOCK_CYCLES = stat('stat:clock', 'Cycles per CLOCK press', 'What one press of the CLOCK key ticks by hand.', by('base', 'a second of the CPU', CPU_RATE), fixed('max', 'at least one', 1));
+
+/** The machine's live capacity (D-042): what running universes hold, and what nothing holds mines cycles. */
+export const FLOPS = stat('stat:flops', 'FLOPS', 'The machine’s live capacity. A running universe holds its requirement; the rest mines cycles.', by('base', 'the CPU', CPU_FLOPS), by('add', 'threads', THREAD_FLOPS));
+
+/** Cycles one spare FLOP mines each second: the cycle multiplier applies, as to every cycle. */
+export const MINING = stat('stat:mining', 'Cycles per spare FLOP', 'What one FLOP nothing holds mines each second.', fixed('base', 'a spare FLOP', MINE_RATE), by('mul', 'cycle multiplier', CYCLE_MULT));
+
+/** Cycles one press of CLOCK ticks: a second of the CPU, mined, and never less than one. */
+export const CLOCK_CYCLES = stat('stat:clock', 'Cycles per CLOCK press', 'What one press of the CLOCK key ticks by hand.', by('base', 'a second of the CPU', CPU_FLOPS), by('mul', 'mined per FLOP', MINING), fixed('max', 'at least one', 1));
+
+/** A universe's FLOPS requirement (D-042): its tier's base, times what is installed. Without a slot, at minimum settings. */
+export type ReqArgs = { sim: UniverseSim; slot?: UniverseSlot | undefined };
+const tierBase = source<ReqArgs>('source:tierFlops', 'Its tier’s base', (_s, a) => tierFlops(a.sim.tier));
+const installed = source<ReqArgs>('source:installed', 'What is installed', (_s, a) => installedMult(a.sim.constants.map((c) => a.slot?.constants[c.id]?.setting ?? 0)));
+export const REQUIREMENT = stat<ReqArgs>(
+  'stat:requirement',
+  'FLOPS requirement',
+  'What a universe holds while it runs: its tier’s base, and more for each level of its constants in use (turn them down to need less).',
+  by('base', 'its tier’s base', tierBase),
+  by('mul', 'what is installed', installed),
+);
+
+/** A universe holds FLOPS while it is open (even unwatched) or running in the background in memory. */
+export function holdsFlops(s: GameState, slot: UniverseSlot): boolean {
+  return slot.unlocked && (s.focus === slot.id || (slot.background && slot.resident));
+}
+
+/** FLOPS that universes other than `except` hold now. */
+export function flopsHeld(s: GameState, except: string | null = null): number {
+  return FLOPS_POOL.shares(s).reduce((t, x) => (x.holder === except ? t : t + x.amount), 0);
+}
+
+/** FLOPS one more level of a constant in use would add to a universe's requirement. */
+export function raiseCost(s: GameState, sim: UniverseSim, slot: UniverseSlot, constant: string): number {
+  const now = evaluate(REQUIREMENT, s, { sim, slot });
+  const cs = slot.constants[constant];
+  if (!cs) return 0;
+  const raised = { ...slot, constants: { ...slot.constants, [constant]: { ...cs, setting: cs.setting + 1 } } };
+  return evaluate(REQUIREMENT, s, { sim, slot: raised }) - now;
+}
+
+/** Can a running universe take one more level of a constant without needing more FLOPS than there are? */
+export function roomToRaise(s: GameState, sim: UniverseSim, slot: UniverseSlot, constant: string): boolean {
+  if (!holdsFlops(s, slot)) return true;
+  const free = evaluate(FLOPS, s, undefined) - flopsHeld(s);
+  return free >= raiseCost(s, sim, slot, constant) - 1e-9;
+}
+
+/** FLOPS (D-042): the machine's capacity, held by the universes that run; the rest mines cycles. */
+export const FLOPS_POOL: PoolDef = {
+  kind: 'pool',
+  id: 'pool:flops',
+  label: 'FLOPS',
+  about: 'The machine’s live capacity, held by the universes open or in the background, each its requirement. What nothing holds mines cycles.',
+  size: FLOPS,
+  shares: (s) =>
+    UNIVERSES.flatMap((sim) => {
+      const slot = s.universes[sim.id];
+      return slot && holdsFlops(s, slot) ? [{ holder: sim.id, amount: evaluate(REQUIREMENT, s, { sim, slot }) }] : [];
+    }),
+};
 
 export const CYCLES_PER_OUTPUT = stat<{ sim: UniverseSim }>(
   'stat:cyclesPerOutput',
@@ -321,7 +388,7 @@ export const REFACTOR_AT = stat<Refactor>(
   round('ceil'),
 );
 
-export const STATS = [CYCLE_MULT, CPU_RATE, THREAD_RATE, PROCESS_RATE, CORE_RATE, CLOCK_CYCLES, CYCLES_PER_OUTPUT, MEMORY, OFFLINE_CAP, RECOMPILE, PIPE_LIMIT, KNOWLEDGE, OUTPUT_MULT, GRANT, REFACTOR_AT] as const;
+export const STATS = [CYCLE_MULT, CPU_FLOPS, THREAD_RATE, THREAD_FLOPS, PROCESS_RATE, CORE_RATE, FLOPS, MINING, REQUIREMENT, CLOCK_CYCLES, CYCLES_PER_OUTPUT, MEMORY, OFFLINE_CAP, RECOMPILE, PIPE_LIMIT, KNOWLEDGE, OUTPUT_MULT, GRANT, REFACTOR_AT] as const;
 
 // ---------------------------------------------------------------- purchasables
 
@@ -441,7 +508,9 @@ export const CONSTANT: Purchasable<ConstantOf> = {
     requirement<ConstantOf>('the game is written', ['gate:write'], (_s, a) => a.slot.unlocked, 'not written yet'),
     requirement<ConstantOf>('the constant is exposed', ['gate:expose'], (_s, a) => a.sim.constants.slice(0, Math.max(1, a.slot.exposed)).some((c) => c.id === a.def.id), 'still hidden in its source'),
   ],
-  gates: [],
+  gates: [
+    requirement<ConstantOf>('room in FLOPS while it runs', [FLOPS_POOL.id, 'stat:requirement'], (s, a) => roomToRaise(s, a.sim, a.slot, a.def.id), (s, a) => `needs ${format(raiseCost(s, a.sim, a.slot, a.def.id))} more FLOPS free while it runs`),
+  ],
   caps: [],
   costs: [CONSTANT_COST],
   level: (_s, a) => a.slot.constants[a.def.id]?.level ?? 0,
@@ -466,7 +535,16 @@ export const BACKGROUND_GATE = gate<{ sim: UniverseSim; slot: UniverseSlot }>(
   requirement('the game is written', ['gate:write'], (_s, a) => a.slot.unlocked, 'not written yet'),
 );
 
-/** One more of a generator tier, for cycles, once God's complexity opens it. */
+/** What opens a generator tier: nothing, some of the tier below bought, or God's complexity. */
+function tierOpens(def: TierDef): Requirement[] {
+  const o = def.opens;
+  if (!o) return [];
+  if ('complexity' in o) return [complexityAtLeast(o.complexity)];
+  const below = tierById(o.after)!;
+  return [requirement(`${o.bought} ${below.name.toLowerCase()} bought`, [`machine:${o.after}`], (s) => (s.computer.tiers[o.after]?.bought ?? 0) >= o.bought, `needs ${o.bought} ${below.name.toLowerCase()} first`)];
+}
+
+/** One more of a generator tier, for cycles, once it is open. */
 function tierPurchasable(def: TierDef): Purchasable {
   const price: Cost<Level> = cost(CYCLES, def.name, [], (_s, a) => new Decimal(tierCost(def, a.level)));
   return {
@@ -475,7 +553,7 @@ function tierPurchasable(def: TierDef): Purchasable {
     label: def.name,
     store: 'machine',
     shows: [],
-    gates: [complexityAtLeast(def.opensAt)],
+    gates: tierOpens(def),
     caps: [],
     costs: [price],
     level: (s) => s.computer.tiers[def.id]?.bought ?? 0,
@@ -534,7 +612,7 @@ export function partCapOf(s: GameState, def: PartDef): number {
 // complexity, a check's price) and the gate decides.
 
 /** Writing a game: what the engine knows when it asks. */
-export type WriteArgs = { sim: UniverseSim; god: number; material: { from: string; amount: Decimal; have: Decimal } | null; cycles: Decimal };
+export type WriteArgs = { sim: UniverseSim; god: number; material: { from: string; amount: Decimal; have: Decimal } | null; flops: number };
 
 function nameOf(id: string): string {
   return universeById(id)?.name ?? id;
@@ -550,7 +628,17 @@ export const WRITE_GATE = gate<WriteArgs>(
     const from = universeById(a.material!.from);
     return `needs ${format(a.material!.amount)} ${from?.outputUnit ?? ''} from ${from?.name ?? a.material!.from}'s bin`.replace('  ', ' ');
   }),
-  requirement('cycles', [CYCLES], (s, a) => s.computer.compute.gte(a.cycles), 'not enough cycles'),
+  requirement('FLOPS', [FLOPS.id, REQUIREMENT.id], (s, a) => evaluate(FLOPS, s, undefined) >= a.flops - 1e-9, (_s, a) => `needs ${format(a.flops)} FLOPS`),
+);
+
+/** Booting a written game: room for its requirement in FLOPS, besides what else runs (D-042). */
+export type BootArgs = { sim: UniverseSim; need: number; free: number };
+
+export const BOOT_GATE = gate<BootArgs>(
+  'gate:boot',
+  'Boot a game',
+  requirement('written', ['gate:write'], (s, a) => !!s.universes[a.sim.id]?.unlocked, 'not written yet'),
+  requirement('room in FLOPS', [FLOPS_POOL.id, REQUIREMENT.id], (_s, a) => a.free >= a.need - 1e-9, (_s, a) => `needs ${format(a.need)} FLOPS, ${format(Math.max(0, a.free))} free: turn its constants down, or add FLOPS`),
 );
 
 export type ExposeArgs = { sim: UniverseSim; surfaced: boolean; at: number; cost: Decimal };
@@ -611,11 +699,11 @@ export const BUILD_GATE = gate<{ id: string }>(
   requirement('god.conf and its fader are installed', [upgrade('godconf').id, ...SHARED_CONSTANTS.map((d) => upgrade(faderId(d.id)).id)], (s, a) => upgradeLevel(s, 'godconf') > 0 && upgradeLevel(s, faderId(a.id)) > 0, 'install its fader first'),
 );
 
-export const GATES: readonly Gate<never>[] = [WRITE_GATE, EXPOSE_GATE, REFACTOR_GATE, REFLECT_GATE, PIPE_GATE, BIN_GATE, BUILD_GATE, BACKGROUND_GATE];
+export const GATES: readonly Gate<never>[] = [WRITE_GATE, BOOT_GATE, EXPOSE_GATE, REFACTOR_GATE, REFLECT_GATE, PIPE_GATE, BIN_GATE, BUILD_GATE, BACKGROUND_GATE];
 
 /** What each gate spends when it opens, for the map. */
 export const GATE_SPENDS: Readonly<Record<NodeId, readonly NodeId[]>> = {
-  'gate:write': [CYCLES, MATERIAL],
+  'gate:write': [MATERIAL],
   'gate:expose': [CYCLES],
 };
 
@@ -700,7 +788,7 @@ export const MEMORY_POOL: PoolDef = {
     }),
 };
 
-export const POOLS: readonly PoolDef[] = [MEMORY_POOL];
+export const POOLS: readonly PoolDef[] = [FLOPS_POOL, MEMORY_POOL];
 
 // ---------------------------------------------------------------- tests
 
@@ -756,19 +844,20 @@ export const COMPUTER_TESTS: readonly TestDef[] = [
 // ---------------------------------------------------------------- flows
 
 export const FLOWS: readonly Flow[] = [
-  { kind: 'generator', id: 'gen:cpu', label: 'CPU', about: 'Earns cycles every second, whatever is running.', takes: [], makes: [CYCLES], reads: [CPU_RATE.id] },
+  { kind: 'generator', id: 'gen:cpu', label: 'CPU', about: 'Adds FLOPS to the machine’s capacity.', takes: [], makes: [FLOPS_POOL.id], reads: [CPU_FLOPS.id] },
+  { kind: 'generator', id: 'gen:mining', label: 'Mining', about: 'Every FLOP no universe holds mines cycles, every second.', takes: [], makes: [CYCLES], reads: [MINING.id, FLOPS_POOL.id] },
   { kind: 'generator', id: 'gen:clock', label: 'CLOCK', about: 'Ticks cycles by hand, one press at a time.', takes: [], makes: [CYCLES], reads: [CLOCK_CYCLES.id] },
-  { kind: 'generator', id: 'gen:threads', label: 'Threads', about: 'Each running thread computes cycles every second.', takes: [], makes: [CYCLES], reads: [THREAD_RATE.id, 'tier:threads'] },
+  { kind: 'generator', id: 'gen:threads', label: 'Threads', about: 'Each running thread adds FLOPS to the machine’s capacity.', takes: [], makes: [FLOPS_POOL.id], reads: [THREAD_FLOPS.id] },
   { kind: 'generator', id: 'gen:processes', label: 'Processes', about: 'Each running process spawns threads every second.', takes: [], makes: ['tier:threads'], reads: [PROCESS_RATE.id, 'tier:processes'] },
   { kind: 'generator', id: 'gen:cores', label: 'Cores', about: 'Each core forks processes every second.', takes: [], makes: ['tier:processes'], reads: [CORE_RATE.id, 'tier:cores'] },
   {
     kind: 'generator',
     id: 'gen:games',
     label: 'Running games',
-    about: 'Each game that is open, or running in the background in memory, makes output.',
-    takes: [],
+    about: 'Each game that is open, or running in the background in memory, makes output, holding its FLOPS requirement while it runs.',
+    takes: [FLOPS_POOL.id],
     makes: [OUTPUT],
-    reads: [OUTPUT_MULT.id, MEMORY.id, 'gate:background', 'source:focus', 'constant', ...SHARED_CONSTANTS.map((d) => `shared:${d.id}`)],
+    reads: [OUTPUT_MULT.id, MEMORY.id, REQUIREMENT.id, 'gate:boot', 'gate:background', 'source:focus', 'constant', ...SHARED_CONSTANTS.map((d) => `shared:${d.id}`)],
   },
   { kind: 'converter', id: 'conv:compiler', label: 'Compiler', about: 'Compiles output into cycles (the default cable).', takes: [OUTPUT], makes: [CYCLES], reads: [CYCLES_PER_OUTPUT.id] },
   { kind: 'converter', id: 'conv:bin', label: 'Bin', about: 'Keeps a game’s output as its material instead.', takes: [OUTPUT], makes: [MATERIAL], reads: ['gate:bin'] },

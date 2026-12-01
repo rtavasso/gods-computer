@@ -74,10 +74,10 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
   {
     id: 'cpu',
     name: 'Overclock CPU',
-    description: 'More cycles per second, whether or not anything is running.',
+    description: 'More FLOPS: the machine’s live capacity. What no universe holds mines cycles.',
     cost: geometricCost(15, 1.55),
     maxLevel: 200,
-    effect: (level) => `${format1(cpuRate(level))} cycles/s`,
+    effect: (level) => `${format1(cpuRate(level))} FLOPS`,
   },
   {
     id: 'compiler',

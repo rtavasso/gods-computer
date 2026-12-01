@@ -1,16 +1,18 @@
 // The machine's own subsystems: the CLOCK key and the generator tiers
-// (src/core/machine.ts, src/core/engine/machine.ts). Threads compute cycles,
-// processes spawn threads, cores fork processes; each tier opens at a level
-// of God's complexity from every world together.
+// (src/core/machine.ts, src/core/engine/machine.ts). Threads add FLOPS,
+// processes spawn threads, cores fork processes (D-042). Threads are open
+// from the start, processes after ten threads, cores at God's complexity.
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
 import { cpuRate } from '../../src/core/computer.ts';
 import {
   advance,
   clockCycles,
+  cpuFlops,
   cyclesPerSec,
-  cyclesPerSecFromCpu,
   dispatch,
+  flops,
+  miningPerFlop,
   newGame,
   parseAction,
   tierLocked,
@@ -27,7 +29,7 @@ const threads = tierById('threads')!;
 const processes = tierById('processes')!;
 const cores = tierById('cores')!;
 
-/** A computer with nothing written, so only the CPU and the tiers make cycles. */
+/** A computer with nothing written, so every FLOP mines. */
 function bare(tiers: Partial<Record<'threads' | 'processes' | 'cores', number>>): GameState {
   const s = newGame(7);
   for (const [id, n] of Object.entries(tiers)) s.computer.tiers[id] = { bought: n, amount: n };
@@ -49,12 +51,13 @@ describe('the generator tiers', () => {
     expect(s.computer.tiers.processes!.bought).toBe(1);
   });
 
-  it('threads compute cycles on top of the CPU, and cyclesPerSec counts them', () => {
+  it('threads add FLOPS to the CPU’s, and with nothing running every FLOP mines', () => {
     const s = bare({ threads: 5 });
-    const cpu = cyclesPerSecFromCpu(s);
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(cpu + 5 * threads.rate, 9);
+    const cpu = cpuFlops(s);
+    expect(flops(s)).toBeCloseTo(cpu + 5 * threads.rate, 9);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo((cpu + 5 * threads.rate) * miningPerFlop(s), 9);
     advance(s, 4);
-    expect(s.computer.compute.toNumber()).toBeCloseTo((cpu + 5 * threads.rate) * 4, 6);
+    expect(s.computer.compute.toNumber()).toBeCloseTo((cpu + 5 * threads.rate) * miningPerFlop(s) * 4, 6);
     expect(s.computer.totalCompute.toNumber()).toBeCloseTo(s.computer.compute.toNumber(), 9);
   });
 
@@ -68,24 +71,24 @@ describe('the generator tiers', () => {
   });
 
   it('the closed form matches the tiers stepped by hand, a millisecond at a time', () => {
-    const r = { r1: 2, r2: 0.1, r3: 0.05 };
+    const r = { r2: 0.1, r3: 0.05 };
     let t = 3;
     let p = 2;
     const c = 1;
-    let cycles = 0;
+    let threadSeconds = 0;
     const h = 0.001;
     for (let i = 0; i < 20_000; i++) {
       // Midpoint stepping, accurate to the step squared.
       const pm = p + (r.r3 * c * h) / 2;
       const tm = t + (r.r2 * (p + pm)) / 2 * (h / 2);
-      cycles += r.r1 * tm * h;
+      threadSeconds += tm * h;
       t += r.r2 * pm * h;
       p += r.r3 * c * h;
     }
     const made = integrateTiers(20, r, { t0: 3, p0: 2, c: 1 });
     expect(rel(made.processes, p - 2)).toBeLessThan(1e-9);
     expect(rel(made.threads, t - 3)).toBeLessThan(1e-6);
-    expect(rel(made.cycles, cycles)).toBeLessThan(1e-6);
+    expect(rel(made.threadSeconds, threadSeconds)).toBeLessThan(1e-6);
   });
 
   it('nothing runs until a tier is bought, and nothing breaks with none', () => {
@@ -96,28 +99,29 @@ describe('the generator tiers', () => {
 });
 
 describe('buying a tier', () => {
-  it('each tier opens at God’s complexity, from every world together', () => {
-    const s = startedGame();
+  it('threads are open from the start, processes after ten threads, cores at God’s complexity', () => {
+    const s = newGame(7);
     s.computer.compute = new Decimal(1e12);
-    expect(tierLocked(s, threads)).toBe(`needs complexity ${threads.opensAt}`);
-    expect(dispatch(s, { type: 'buyTier', id: 'threads' })).toEqual({ ok: false, reason: `needs complexity ${threads.opensAt}` });
-    s.universes[HW]!.peak = threads.opensAt;
     expect(tierLocked(s, threads)).toBeNull();
-    expect(tierLocked(s, processes)).toBe(`needs complexity ${processes.opensAt}`);
-    expect(dispatch(s, { type: 'buyTier', id: 'threads' }).ok).toBe(true);
-    expect(s.computer.tiers.threads).toEqual({ bought: 1, amount: 1 });
-    s.universes[HW]!.peak = cores.opensAt;
-    expect(tierLocked(s, cores)).toBeNull();
+    expect(tierLocked(s, processes)).toBe('needs 10 threads first');
+    expect(dispatch(s, { type: 'buyTier', id: 'processes' })).toEqual({ ok: false, reason: 'needs 10 threads first' });
+    for (let i = 0; i < 10; i++) expect(dispatch(s, { type: 'buyTier', id: 'threads' }).ok).toBe(true);
+    expect(s.computer.tiers.threads).toEqual({ bought: 10, amount: 10 });
+    expect(tierLocked(s, processes)).toBeNull();
+    const at = (cores.opens as { complexity: number }).complexity;
+    expect(tierLocked(s, cores)).toBe(`needs complexity ${at}`);
+    const g = startedGame();
+    g.universes[HW]!.peak = at;
+    expect(tierLocked(g, cores)).toBeNull();
   });
 
   it('costs cycles, dearer each time; a short purse says so and changes nothing', () => {
-    const s = startedGame();
-    s.universes[HW]!.peak = threads.opensAt;
+    const s = newGame(7);
     s.computer.compute = new Decimal(tierCost(threads, 0) + tierCost(threads, 1) - 1);
-    expect(tierPrice(s, threads).toNumber()).toBe(500);
+    expect(tierPrice(s, threads).toNumber()).toBe(tierCost(threads, 0));
     expect(dispatch(s, { type: 'buyTier', id: 'threads' }).ok).toBe(true);
-    expect(tierPrice(s, threads).toNumber()).toBe(560);
-    expect(s.computer.compute.toNumber()).toBe(559);
+    expect(tierPrice(s, threads).toNumber()).toBe(tierCost(threads, 1));
+    expect(s.computer.compute.toNumber()).toBe(tierCost(threads, 1) - 1);
     const r = dispatch(s, { type: 'buyTier', id: 'threads' });
     expect(r.ok).toBe(false);
     expect(s.computer.tiers.threads).toEqual({ bought: 1, amount: 1 });
@@ -125,8 +129,7 @@ describe('buying a tier', () => {
   });
 
   it('a bought one adds to those the tier above made', () => {
-    const s = startedGame();
-    s.universes[HW]!.peak = processes.opensAt;
+    const s = newGame(7);
     s.computer.compute = new Decimal(1e12);
     s.computer.tiers.threads = { bought: 0, amount: 2.5 };
     dispatch(s, { type: 'buyTier', id: 'threads' });
@@ -135,16 +138,19 @@ describe('buying a tier', () => {
 });
 
 describe('the CLOCK key', () => {
-  it('ticks a second of the CPU by hand, and never less than one cycle', () => {
+  it('ticks a second of the CPU’s FLOPS, mined, by hand, and never less than one cycle', () => {
     const s = newGame(7);
     s.computer.upgrades.cpu = 0;
-    expect(clockCycles(s)).toBe(Math.max(1, cyclesPerSecFromCpu(s)));
+    expect(clockCycles(s)).toBe(Math.max(1, cpuFlops(s) * miningPerFlop(s)));
     const before = s.computer.compute.toNumber();
     expect(dispatch(s, { type: 'clock' }).ok).toBe(true);
-    expect(s.computer.compute.toNumber()).toBeCloseTo(before + Math.max(1, cyclesPerSecFromCpu(s)), 9);
+    expect(s.computer.compute.toNumber()).toBeCloseTo(before + Math.max(1, cpuFlops(s) * miningPerFlop(s)), 9);
     s.computer.upgrades.cpu = 12;
-    expect(clockCycles(s)).toBeCloseTo(cyclesPerSecFromCpu(s), 9);
+    expect(clockCycles(s)).toBeCloseTo(cpuRate(12) * miningPerFlop(s), 9);
     expect(clockCycles(s)).toBeGreaterThan(cpuRate(0));
+    // Threads add FLOPS but not to CLOCK: it is the CPU's own second.
+    s.computer.tiers.threads = { bought: 50, amount: 50 };
+    expect(clockCycles(s)).toBeCloseTo(cpuRate(12) * miningPerFlop(s), 9);
   });
 
   it('counts presses over every run, and a hundred pass a test', () => {

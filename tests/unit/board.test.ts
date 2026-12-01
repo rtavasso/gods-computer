@@ -2,6 +2,7 @@
 // view functions: the universes grid with locked slots, one screen per
 // universe, where the cycles come from, the extra currencies, and the
 // subsystems that appear as they are unlocked.
+import { writeIn } from '../helpers.ts';
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
 import { cyclesPerSec, dispatch, newGame } from '../../src/core/engine.ts';
@@ -28,7 +29,7 @@ describe('the universes grid', () => {
     const far = locked.filter((x) => x.kind === 'locked' && !x.near);
     expect(near.length).toBeGreaterThanOrEqual(1);
     expect(far.length).toBeGreaterThanOrEqual(1);
-    for (const x of near) if (x.kind === 'locked') expect(x.needs.some((n) => /cycles/.test(n.text))).toBe(true);
+    for (const x of near) if (x.kind === 'locked') expect(x.needs.some((n) => /FLOPS/.test(n.text))).toBe(true);
     for (const x of far) if (x.kind === 'locked') expect(x.needs.map((n) => n.text)).toEqual([expect.stringMatching(/^complexity /)]);
     for (const x of locked) if (x.kind === 'locked') for (const n of x.needs) expect(n.tip.length).toBeGreaterThan(20);
   });
@@ -80,7 +81,7 @@ describe('the cycles ledger', () => {
       const s = sampleById(id)?.build().state;
       if (!s) continue;
       const l = ledger(s);
-      expect(l.rows[0]!.id).toBe('cpu');
+      expect(l.rows[0]!.id).toBe('mining');
       const sum = l.rows.reduce((n, r) => n + (r.off ? 0 : Number(r.rate.replace(/[+/s,]/g, '')) || 0), 0);
       const total = cyclesPerSec(s).toNumber();
       if (total < 1e6 && l.rows.every((r) => !/[a-zA-Z]/.test(r.rate.replace('/s', '')))) expect(sum).toBeCloseTo(total, 0);
@@ -132,7 +133,7 @@ describe('the computer’s subsystems', () => {
     const before = tiles(s, s.shared).find((t) => t.id === third)!;
     expect(before.kind).toBe('locked');
     if (before.kind === 'locked' && before.ok) {
-      expect(dispatch(s, { type: 'write', universe: third }).ok).toBe(true);
+      expect(writeIn(s, third).ok).toBe(true);
       expect(tiles(s, s.shared).find((t) => t.id === third)!.kind).toBe('written');
     }
   });

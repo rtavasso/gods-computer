@@ -129,7 +129,11 @@ export interface UniverseSim<S = unknown, A = unknown> {
    * grown universe adds to God's (see COMPLEXITY_POINTS in engine.ts).
    */
   tier: number;
-  /** What writing it takes: cycles, and God's complexity. */
+  /**
+   * What writing it takes: God's complexity. `cycles` is no longer charged
+   * (D-042): writing needs the FLOPS its tier asks for at minimum settings
+   * (TIER_FLOPS in compute.ts), and is otherwise free.
+   */
   unlock: { cycles: number; complexity: number };
   /**
    * @deprecated D-037: running in the background is a free switch once the

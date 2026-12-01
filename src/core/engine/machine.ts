@@ -5,7 +5,7 @@
 // closed form over it, so a long step (time away, a test's big jump) makes
 // exactly what many short steps would.
 import { Decimal } from '../bignum.ts';
-import { CLOCK_CYCLES, CORE_RATE, PROCESS_RATE, THREAD_RATE, TIER_BUYS } from '../economy/defs.ts';
+import { CLOCK_CYCLES, CORE_RATE, PROCESS_RATE, THREAD_FLOPS, THREAD_RATE, TIER_BUYS } from '../economy/defs.ts';
 import { evaluate, firstMissing } from '../economy/kernel.ts';
 import { TIERS, integrateTiers, tierCost, tierById, type TierDef } from '../machine.ts';
 import type { GameState } from '../state.ts';
@@ -30,12 +30,12 @@ export function tierLocked(state: GameState, def: TierDef): string | null {
   return firstMissing(TIER_BUYS.get(def.id)!.gates, state, undefined);
 }
 
-/** Each tier's rate per one of it, each second: cycles per thread, threads per process, processes per core. */
+/** Each tier's rate per one of it: FLOPS per thread, threads per process each second, processes per core each second. */
 export function tierRates(state: GameState): { r1: number; r2: number; r3: number } {
   return { r1: evaluate(THREAD_RATE, state, undefined), r2: evaluate(PROCESS_RATE, state, undefined), r3: evaluate(CORE_RATE, state, undefined) };
 }
 
-/** What each tier makes each second at current rates (a tier's own output, not counting the tiers above it). */
+/** What each tier makes at current rates: FLOPS for threads, more of the tier below each second for the rest. */
 export function tierOutput(state: GameState, id: string): number {
   const r = tierRates(state);
   if (id === 'threads') return r.r1 * tierAmount(state, 'threads');
@@ -44,9 +44,9 @@ export function tierOutput(state: GameState, id: string): number {
   return 0;
 }
 
-/** Cycles the threads compute each second now. */
-export function threadCyclesPerSec(state: GameState): number {
-  return tierOutput(state, 'threads');
+/** FLOPS the running threads add now. */
+export function threadFlops(state: GameState): number {
+  return evaluate(THREAD_FLOPS, state, undefined);
 }
 
 /** Cycles one press of CLOCK ticks. */
@@ -54,18 +54,16 @@ export function clockCycles(state: GameState): number {
   return evaluate(CLOCK_CYCLES, state, undefined);
 }
 
-/** Run the tiers for `dt` seconds: threads compute cycles, processes spawn threads, cores fork processes. */
+/** How many of each tier run now, as integrateTiers reads them. */
+export function tierCounts(state: GameState): { t0: number; p0: number; c: number } {
+  return { t0: tierAmount(state, 'threads'), p0: tierAmount(state, 'processes'), c: tierAmount(state, 'cores') };
+}
+
+/** Run the tiers for `dt` seconds: processes spawn threads, cores fork processes. (What the threads' FLOPS mine is engine/compute.ts.) */
 export function stepTiers(state: GameState, dt: number): void {
-  const t0 = tierAmount(state, 'threads');
-  const p0 = tierAmount(state, 'processes');
-  const c = tierAmount(state, 'cores');
-  if (t0 <= 0 && p0 <= 0 && c <= 0) return;
-  const made = integrateTiers(dt, tierRates(state), { t0, p0, c });
-  if (made.cycles > 0) {
-    const cycles = new Decimal(made.cycles);
-    state.computer.compute = state.computer.compute.add(cycles);
-    state.computer.totalCompute = state.computer.totalCompute.add(cycles);
-  }
+  const at = tierCounts(state);
+  if (at.p0 <= 0 && at.c <= 0) return;
+  const made = integrateTiers(dt, tierRates(state), at);
   if (made.threads > 0) grow(state, 'threads', made.threads);
   if (made.processes > 0) grow(state, 'processes', made.processes);
 }

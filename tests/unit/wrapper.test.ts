@@ -11,7 +11,6 @@ import {
   GRANT_K,
   constantValues,
   cyclesPerOutput,
-  cyclesPerSecFromCpu,
   complexityScale,
   rawComplexity,
   advance,
@@ -28,13 +27,15 @@ import {
   respecPlan,
   universeStatus,
   universeComplexity,
+  miningRate,
+  requirement,
 } from '../../src/core/engine.ts';
 import { insightFor, REFLECT_AT } from '../../src/core/meta.ts';
 import { fromSaveFile, SAVE_SCHEMA, stateHash } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { helloWorld, PRINTF_CHARS } from '../../src/universes/hello-world/sim.ts';
 import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
-import { earnAll, grow, hello, startedGame, typeKeys } from '../helpers.ts';
+import { earnAll, grow, hello, startedGame, typeKeys, withFlops, writeIn } from '../helpers.ts';
 import { ladderOf } from '../../src/core/economy/defs.ts';
 
 const HW = 'hello-world';
@@ -58,8 +59,10 @@ function withComplexity(c: number, seed = 1): GameState {
 function twoUniverses(seed = 1): GameState {
   const s = earnAll(withComplexity(10, seed));
   s.computer.compute = new Decimal(1e12);
-  const r = dispatch(s, { type: 'write', universe: NL });
+  const r = writeIn(s, NL);
   if (!r.ok) throw new Error(r.reason);
+  // Room for both to run at once (D-042).
+  withFlops(s, requirement(s, HW) + requirement(s, NL));
   return s;
 }
 
@@ -108,11 +111,11 @@ describe('complexity: what God wants (D-013)', () => {
   it('later universes need complexity as well as cycles', () => {
     const s = startedGame();
     s.computer.compute = new Decimal(1e9);
-    const r = dispatch(s, { type: 'write', universe: NL });
+    const r = writeIn(s, NL);
     expect(r.ok).toBe(false);
     expect(r.reason).toMatch(/complexity 10/);
     grow(s, HW, 1);
-    expect(dispatch(s, { type: 'write', universe: NL }).ok).toBe(true);
+    expect(writeIn(s, NL).ok).toBe(true);
     expect(s.focus).toBe(NL);
   });
 });
@@ -198,7 +201,7 @@ describe('the build: shared constants (brief: Shared constants)', () => {
     hello(s).loop = 50;
     dispatch(s, { type: 'setBuild', values: { TIME: 1 } });
     expect(s.recompile).toBe(RECOMPILE_SECONDS);
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(cyclesPerSecFromCpu(s), 12);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(miningRate(s), 12);
     const chars = hello(s).chars.toNumber();
     advance(s, RECOMPILE_SECONDS - 0.5);
     expect(hello(s).chars.toNumber()).toBe(chars);
@@ -294,7 +297,7 @@ describe('pipes and interference (brief: How universes connect)', () => {
     expect(s.universes[HW]!.totalOutput.gt(hwOut)).toBe(true);
     const gained = s.computer.totalCompute.sub(cycles).toNumber();
     expect(gained).toBeCloseTo(cyclesPerSec(s).toNumber() * 10, 0);
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(cyclesPerSecFromCpu(s) + outputRate(s, s.universes[NL]!).toNumber() * cyclesPerOutput(s, pulse), 6);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(miningRate(s) + outputRate(s, s.universes[NL]!).toNumber() * cyclesPerOutput(s, pulse), 6);
   });
 
   it('manual play still pays God directly when stdout is piped', () => {
@@ -426,7 +429,7 @@ describe('Reflection: God starts over, wiser', () => {
     expect(refactorThreshold(s, HW)).toBe(Math.ceil(16 * 0.85));
     expect(dispatch(s, { type: 'buyMeta', id: 'INTUITION' }).ok).toBe(true);
     s.computer.compute = new Decimal(5);
-    dispatch(s, { type: 'write', universe: HW });
+    writeIn(s, HW);
     expect(outputMult(s, s.universes[HW]!)).toBeCloseTo(1.25, 9);
     s.meta.insight = 0;
     expect(dispatch(s, { type: 'buyMeta', id: 'HABIT' }).reason).toBe('not enough insight');

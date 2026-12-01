@@ -9,8 +9,9 @@ import { PARTS, coolingMult, partById } from '../parts.ts';
 import { knownConstant, knownInstall } from '../progression.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { deriveSeed } from '../rng.ts';
-import { BACKGROUND_GATE, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, TIER_BUYS, UPGRADES, amountOf, notEnough } from '../economy/defs.ts';
-import { firstMissing, keepsOf, quote, type Purchasable } from '../economy/kernel.ts';
+import { BACKGROUND_GATE, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, REQUIREMENT, TIER_BUYS, UPGRADES, amountOf, holdsFlops, notEnough } from '../economy/defs.ts';
+import { evaluate, firstMissing, keepsOf, quote, type Purchasable } from '../economy/kernel.ts';
+import { bootCheck, flops, flopsHeldNow, requirement } from './compute.ts';
 import { type GameState, PRESET_SLOTS, type Pipe, type Route } from '../state.ts';
 import { sinceStepFor } from '../stepping.ts';
 import type { ActResult, UniverseSim } from '../universe.ts';
@@ -152,7 +153,6 @@ function apply(state: GameState, action: Action): ActResult {
       if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
       const check = writeCheck(state, sim.id);
       if (!check.ok) return { ok: false, reason: check.missing ?? 'cannot write' };
-      spend(state, check.cycles);
       if (check.material) state.materials[check.material.from] = clampNonNegative(materialOf(state, check.material.from).sub(check.material.amount));
       slot.unlocked = true;
       // BLUEPRINTS: the universe's part comes already built to that level.
@@ -160,7 +160,10 @@ function apply(state: GameState, action: Action): ActResult {
       for (const def of PARTS) {
         if (def.universe === sim.id && partLevel(state, def.id) < blueprints) state.parts[def.id] = Math.min(def.maxLevel, blueprints);
       }
-      setFocus(state, sim.id);
+      // Writing goes straight into it, if there is room for it among what else runs (D-042).
+      const boot = bootCheck(state, sim.id);
+      if (boot.ok) setFocus(state, sim.id);
+      else log(state, `${sim.name} is written, but ${boot.missing}.`, 'system');
       commit(state, `add ${sim.file}: ${sim.tagline.toLowerCase()}${check.material ? `  (built from ${format(check.material.amount)} of ${universeById(check.material.from)?.name ?? check.material.from}'s ${universeById(check.material.from)?.outputUnit ?? 'material'})` : ''}`);
       return { ok: true };
     }
@@ -171,6 +174,10 @@ function apply(state: GameState, action: Action): ActResult {
       }
       const slot = state.universes[action.universe];
       if (!slot || !slot.unlocked) return { ok: false, reason: 'not written yet' };
+      if (state.focus !== slot.id) {
+        const boot = bootCheck(state, slot.id);
+        if (!boot.ok) return { ok: false, reason: boot.missing ?? 'cannot boot' };
+      }
       setFocus(state, slot.id);
       return { ok: true };
     }
@@ -225,6 +232,13 @@ function apply(state: GameState, action: Action): ActResult {
       const setting = Math.floor(action.setting);
       if (!(setting >= 0 && setting <= cslot.level)) return { ok: false, reason: 'not owned' };
       if (setting === cslot.setting) return { ok: false, reason: 'unchanged' };
+      if (setting > cslot.setting && holdsFlops(state, slot)) {
+        // Turning a constant up while it runs needs the FLOPS for it (D-042).
+        const raised = { ...slot, constants: { ...slot.constants, [def.id]: { ...cslot, setting } } };
+        const more = evaluate(REQUIREMENT, state, { sim, slot: raised }) - requirement(state, sim.id);
+        const free = flops(state) - flopsHeldNow(state);
+        if (free < more - 1e-9) return { ok: false, reason: `needs ${format(more)} more FLOPS free while it runs` };
+      }
       const before = def.value(effectiveLevel(state, sim.id, def));
       cslot.setting = setting;
       const after = def.value(effectiveLevel(state, sim.id, def));
@@ -242,6 +256,12 @@ function apply(state: GameState, action: Action): ActResult {
       const on = slot.background && slot.resident;
       if (on === action.on) return { ok: false, reason: 'unchanged' };
       if (action.on && memoryUsed(state) + sim.memory > memoryTotal(state)) return { ok: false, reason: 'out of memory' };
+      // A game that isn't open starts running when it goes to the background: it needs its FLOPS free (D-042).
+      if (action.on && state.focus !== slot.id) {
+        const need = requirement(state, sim.id);
+        const free = flops(state) - flopsHeldNow(state);
+        if (free < need - 1e-9) return { ok: false, reason: `needs ${format(need)} FLOPS free to run in the background (${format(Math.max(0, free))} free)` };
+      }
       slot.background = action.on;
       slot.resident = action.on;
       log(state, action.on ? `$ nohup ./${bin(sim)} &  (${sim.name} keeps running when it isn’t open)` : `$ kill %${bin(sim)}  (${sim.name} stops when it isn’t open)`, 'system');

@@ -2,8 +2,10 @@
 import { Decimal } from '../src/core/bignum.ts';
 import { SHARED_CONSTANTS } from '../src/core/build.ts';
 import { faderId } from '../src/core/computer.ts';
-import { dispatch, newGame, updatePeaks, type Action } from '../src/core/engine.ts';
-import { TEST_BONUS, ladderOf } from '../src/core/economy/defs.ts';
+import { TIER_FLOPS } from '../src/core/compute.ts';
+import { bootCheck, dispatch, flops, flopsHeldNow, newGame, requirement, updatePeaks, type Action } from '../src/core/engine.ts';
+import { CPU_FLOPS, TEST_BONUS, THREAD_RATE, ladderOf } from '../src/core/economy/defs.ts';
+import { evaluate } from '../src/core/economy/kernel.ts';
 import { universeById } from '../src/core/registry.ts';
 import { fromSaveFile, toSaveFile } from '../src/core/save.ts';
 import type { GameState } from '../src/core/state.ts';
@@ -13,10 +15,50 @@ export function hello(state: GameState): HelloState {
   return state.universes['hello-world']!.state as HelloState;
 }
 
-/** A game with hello.c written and open. */
+/**
+ * Give the machine `n` FLOPS (D-042) as threads already running (spawned,
+ * not bought), on top of the CPU, so prices and the CPU stay as they were.
+ */
+export function withFlops(state: GameState, n: number): GameState {
+  const cpu = evaluate(CPU_FLOPS, state, undefined);
+  const per = evaluate(THREAD_RATE, state, undefined);
+  const tier = (state.computer.tiers.threads ??= { bought: 0, amount: 0 });
+  tier.amount = Math.max(tier.bought, (n - cpu) / per);
+  return state;
+}
+
+/**
+ * Give the machine room for what runs now: FLOPS enough for every universe
+ * open or in the background, at its current settings, and `spare` more.
+ */
+export function roomFor(state: GameState, spare = 0): GameState {
+  return withFlops(state, flopsHeldNow(state) + spare);
+}
+
+/** FLOPS enough for every written universe to run at once, at its settings now (D-042), and `spare` more. */
+export function roomForAll(state: GameState, spare = 0): GameState {
+  let need = 0;
+  for (const slot of Object.values(state.universes)) if (slot.unlocked) need += requirement(state, slot.id);
+  return withFlops(state, Math.max(flops(state), need + spare));
+}
+
+/** Give the machine just the FLOPS it needs to boot `id` beside what keeps running (D-042). */
+export function roomToBoot(state: GameState, id: string): GameState {
+  const c = bootCheck(state, id);
+  if (c.free < c.need) withFlops(state, flops(state) + (c.need - c.free));
+  return state;
+}
+
+/** Write a universe on a machine given the FLOPS for it: the other gates (complexity, material) still apply. */
+export function writeIn(state: GameState, id: string) {
+  roomToBoot(state, id);
+  return dispatch(state, { type: 'write', universe: id });
+}
+
+/** A game with hello.c written and open, on a machine with just the FLOPS it needs (as after the opening, D-042). */
 export function startedGame(seed = 1): GameState {
   const s = newGame(seed);
-  s.computer.compute = new Decimal(5);
+  withFlops(s, TIER_FLOPS[0]!);
   const r = dispatch(s, { type: 'write', universe: 'hello-world' });
   if (!r.ok) throw new Error('could not write hello.c: ' + r.reason);
   return s;

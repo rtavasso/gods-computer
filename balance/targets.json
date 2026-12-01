@@ -1,15 +1,16 @@
 {
-  "_doc": "Pacing targets checked by `npm run balance` (scripts/balance.ts). Seconds unless named otherwise. A failed target fails scripts/check.sh and CI. Change a target only with a decisions.md entry.",
+  "_doc": "Pacing targets checked by `npm run balance` (scripts/balance.ts). Seconds unless named otherwise. A failed target fails scripts/check.sh and CI. Change a target only with a decisions.md entry (latest: D-042).",
   "strategies": {
     "greedy": {
-      "writeHelloSec": { "max": 15 },
-      "firstConstantSec": { "max": 90 },
+      "writeHelloSec": { "min": 240, "max": 600 },
+      "helloToFirstConstantSec": { "max": 90 },
       "backgroundSec": { "min": 120, "max": 900 },
       "decisionsFirst30Min": { "min": 30 },
       "maxDecisionGapFirst30MinSec": { "max": 180 }
     },
     "casual": {
-      "firstConstantSec": { "max": 180 },
+      "writeHelloSec": { "min": 300, "max": 600 },
+      "helloToFirstConstantSec": { "max": 600 },
       "maxDecisionGapFirst30MinSec": { "max": 300 }
     },
     "idle": {

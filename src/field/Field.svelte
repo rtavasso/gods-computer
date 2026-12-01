@@ -3,13 +3,22 @@
   // sits above it, and a short tray of tools sits below. Clicking the field
   // acts with the chosen tool; the keyboard moves a cursor over it and acts
   // with Enter, so the field works without a pointer too.
-  import { onMount } from 'svelte';
-  import { cellAt, COLORS, type Cursor, drawField, fitView, toolRadius, type View } from './draw.ts';
+  import { onMount, tick } from 'svelte';
+  import Toy from '../toys/circuit/Toy.svelte';
+  import { drawBoard, parseBoard } from '../toys/circuit/layouts.ts';
+  import { emptyBoard, type Outcome, type Part } from '../toys/circuit/sim.ts';
+  import { cellAt, COLORS, type Cursor, drawChosen, drawField, fitView, toolRadius, type View } from './draw.ts';
   import { fmt, fmtRate } from './format.ts';
-  import { SIZE, STEP, UPGRADES, type UpgradeId, WEAVER } from './numbers.ts';
+  import { GAMES, SIZE, STEP, UNIVERSE, UPGRADES, type UpgradeId, WEAVER } from './numbers.ts';
   import {
     type Field,
     fadingPerSec,
+    found,
+    foundOpen,
+    heldTotal,
+    quoteFound,
+    reachMilestone,
+    universeAt,
     GENS,
     genAt,
     genOpen,
@@ -27,7 +36,7 @@
     upgrade,
   } from './sim.ts';
 
-  type Tool = 'raise' | GenKind;
+  type Tool = 'raise' | GenKind | 'universe';
 
   interface Props {
     field: Field;
@@ -37,7 +46,7 @@
     note?: string | null;
     onsave?: (f: Field) => void;
     /** Screenshot frames: start with this tool, cursor or the upgrades open. */
-    start?: { tool?: Tool; at?: { x: number; y: number } | null; upgrades?: boolean };
+    start?: { tool?: Tool; at?: { x: number; y: number } | null; upgrades?: boolean; card?: number | null; inside?: number | null };
   }
   let { field, frozen = false, note = null, onsave, start = {} }: Props = $props();
 
@@ -50,6 +59,15 @@
   let upgradesOpen = $state(start.upgrades ?? false);
   // svelte-ignore state_referenced_locally
   let cursor = $state<{ x: number; y: number } | null>(start.at ?? null);
+  /** The universe whose card is open, and the one the player is inside (by index). */
+  // svelte-ignore state_referenced_locally
+  let chosen = $state<number | null>(start.card ?? null);
+  // svelte-ignore state_referenced_locally
+  let inside = $state<number | null>(start.inside ?? null);
+  /** A line shown at the top of a universe while the player is inside it. */
+  let news = $state<string | null>(null);
+  let enterKey: HTMLButtonElement | undefined = $state();
+  let leaveKey: HTMLButtonElement | undefined = $state();
   let message = $state<string | null>(null);
   // svelte-ignore state_referenced_locally
   let away = $state<string | null>(note);
@@ -58,7 +76,7 @@
   let stage: HTMLDivElement | undefined = $state();
   let top: HTMLElement | undefined = $state();
   let tray: HTMLElement | undefined = $state();
-  let view: View = fitView(360, 760, 80, 120);
+  let view = $state.raw<View>(fitView(360, 760, 80, 120));
   /** The tray's height, so the upgrades sit just above it. */
   let trayHeight = $state(120);
   let frame = 0;
@@ -75,6 +93,25 @@
   const clicks = $derived(read(() => field.stats.clicks));
   const seeds = $derived(read(() => field.gens.filter((g) => g.kind === 'seed').length));
   const weaverOpen = $derived(read(() => genOpen(field, 'weaver')));
+  const universeOpen = $derived(read(() => foundOpen(field)));
+  const held = $derived(read(() => heldTotal(field)));
+  const universes = $derived(read(() => field.universes.length));
+  const grown = $derived(read(() => field.universes.some((u) => u.milestones.length > 0)));
+  const card = $derived(
+    read(() => {
+      const u = chosen === null ? undefined : field.universes[chosen];
+      if (!u) return null;
+      const game = GAMES[u.game];
+      const steps = Object.entries(game.milestones).map(([id, m]) => ({ id, ...m, reached: u.milestones.includes(id) }));
+      // Above the universe, kept on screen.
+      const half = 130;
+      const cx = view.ox + (u.x + 0.5) * view.cell;
+      const left = Math.max(half + 8, Math.min(view.w - half - 8, cx));
+      const above = view.oy + (u.y - u.r - 1.5) * view.cell;
+      const below = view.oy + (u.y + u.r + 1.5) * view.cell;
+      return { u, game, steps, left, top: above > 200 ? above : below, flip: above <= 200 };
+    }),
+  );
   const prices = $derived(read(() => ({ seed: genPrice(field, 'seed'), weaver: genPrice(field, 'weaver') })));
   const upgrades = $derived(
     read(() =>
@@ -87,28 +124,51 @@
     read(() => {
       if (!cursor) return null;
       const g = genAt(field, cursor.x, cursor.y);
-      if (tool === 'raise') return { gen: g, quote: null };
-      return { gen: g, quote: quotePlace(field, tool, cursor.x, cursor.y) };
+      const u = universeAt(field, cursor.x, cursor.y);
+      if (u) return { gen: g, universe: u, quote: null, site: null };
+      if (tool === 'raise') return { gen: g, universe: null, quote: null, site: null };
+      if (tool === 'universe') return { gen: g, universe: null, quote: null, site: quoteFound(field, cursor.x, cursor.y) };
+      return { gen: g, universe: null, quote: quotePlace(field, tool, cursor.x, cursor.y), site: null };
     }),
   );
 
   const hint = $derived.by(() => {
     if (clicks < 3) return 'Click the noise to raise structure. Left alone, it fades back.';
     if (seeds === 0) return `Where structure is thick, place a seed: it raises more on its own and never fades.`;
-    if (!weaverOpen) return `Seeds pay from the structure around them. ${WEAVER.opensAt - seeds} more and weavers open.`;
+    if (!universeOpen) return `Seeds pay from the structure around them. ${UNIVERSE.opensAt - seeds} more and a region can be held as a universe.`;
+    if (universes === 0) return `Raise a thick patch and hold it as a universe: it needs ${UNIVERSE.least} inside, and as much again around it.`;
+    if (!grown) return 'Open the universe and enter it. What happens inside changes the field.';
+    if (!weaverOpen) return `${WEAVER.opensAt - seeds} more seeds and weavers open.`;
     return 'Weavers grow the seeds within their reach.';
   });
 
   function ring(): Cursor | null {
     if (!cursor) return null;
-    const ok = tool === 'raise' ? true : quotePlace(field, tool, cursor.x, cursor.y).ok;
-    return { x: cursor.x, y: cursor.y, radius: toolRadius(tool, reach(field)), ok };
+    if (universeAt(field, cursor.x, cursor.y)) return null;
+    const ok = tool === 'raise' ? true : tool === 'universe' ? quoteFound(field, cursor.x, cursor.y).ok : quotePlace(field, tool, cursor.x, cursor.y).ok;
+    return { x: cursor.x, y: cursor.y, radius: toolRadius(tool, reach(field)), inner: tool === 'universe' ? UNIVERSE.radius : undefined, ok };
   }
 
-  function act(x: number, y: number) {
+  function act(x: number, y: number, byKey = false) {
+    const at = field.universes.findIndex((u) => u === universeAt(field, x, y));
+    if (at >= 0) {
+      choose(at, byKey);
+      return;
+    }
+    chosen = null;
     if (tool === 'raise') {
       raise(field, x, y);
       message = null;
+    } else if (tool === 'universe') {
+      const q = found(field, x, y);
+      if (q.ok) {
+        message = `A universe holds, with ${fmt(q.value)} inside it. Something can live there now.`;
+        choose(field.universes.length - 1, byKey);
+        tool = 'raise';
+        onsave?.(field);
+      } else {
+        message = `Universe: ${q.reason} ${fmt(q.value)} of ${fmt(q.least)} inside; holding it takes ${fmt(q.premium)}, and ${fmt(q.have)} is around it.`;
+      }
     } else {
       const q = place(field, tool, x, y);
       message = q.ok ? `${GENS[tool].name} placed.` : `${GENS[tool].name}: ${q.reason} ${fmt(q.have)} of ${fmt(q.price)} within reach.`;
@@ -125,8 +185,62 @@
     onsave?.(field);
   }
 
+  async function choose(i: number, byKey: boolean) {
+    chosen = i;
+    message = null;
+    away = null;
+    seen++;
+    draw();
+    if (byKey) {
+      await tick();
+      enterKey?.focus();
+    }
+  }
+
+  async function enter(i: number) {
+    inside = i;
+    chosen = null;
+    news = null;
+    upgradesOpen = false;
+    await tick();
+    leaveKey?.focus();
+  }
+
+  function leave() {
+    const was = inside;
+    inside = null;
+    if (news) message = news;
+    news = null;
+    onsave?.(field);
+    if (was !== null) chosen = was;
+    seen++;
+    tick().then(() => {
+      draw();
+      enterKey?.focus();
+    });
+  }
+
+  function played(i: number, result: Outcome) {
+    const u = field.universes[i];
+    if (!u || frozen) return;
+    if (result.held && reachMilestone(field, u, 'held')) {
+      const m = GAMES[u.game].milestones.held;
+      news = `${m.name}. ${m.about} It holds ${fmt(u.value)} now.`;
+      onsave?.(field);
+      seen++;
+    }
+  }
+
+  function keep(i: number, board: (Part | null)[]) {
+    const u = field.universes[i];
+    if (!u || frozen) return;
+    u.play = drawBoard(board);
+    onsave?.(field);
+  }
+
   function pick(t: Tool) {
     if (t === 'weaver' && !weaverOpen) return;
+    if (t === 'universe' && !universeOpen) return;
     tool = t;
     message = null;
   }
@@ -135,6 +249,8 @@
     const ctx = canvas?.getContext('2d');
     if (!ctx) return;
     drawField(ctx, view, field, frame, ring());
+    const u = chosen === null ? undefined : field.universes[chosen];
+    if (u) drawChosen(ctx, view, u);
   }
 
   function resize() {
@@ -186,18 +302,27 @@
       e.preventDefault();
       const c = cursor ?? { x: SIZE / 2, y: SIZE / 2 };
       cursor = c;
-      act(c.x, c.y);
+      act(c.x, c.y, true);
     }
   }
 
   function onwindowkey(e: KeyboardEvent) {
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea')) return;
     const k = e.key.toLowerCase();
+    if (inside !== null) {
+      if (k === 'escape') leave();
+      return;
+    }
     if (k === '1') pick('raise');
     else if (k === '2') pick('seed');
     else if (k === '3') pick('weaver');
+    else if (k === '4') pick('universe');
     else if (k === 'u') upgradesOpen = !upgradesOpen;
-    else if (k === 'escape') upgradesOpen = false;
+    else if (k === 'escape') {
+      upgradesOpen = false;
+      chosen = null;
+      draw();
+    }
   }
 
   onMount(() => {
@@ -233,7 +358,7 @@
         sinceSave = 0;
         onsave?.(field);
       }
-      draw();
+      if (inside === null) draw();
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -260,6 +385,7 @@
       <span>+{fmtRate(making)} made</span>
       <span>−{fmtRate(fading)} fading</span>
       <span>halves every {fmt(life)}s</span>
+      {#if universes > 0}<span class="held" data-testid="held">{fmt(held)} held in {universes === 1 ? 'a universe' : `${universes} universes`}</span>{/if}
     </p>
   </header>
 
@@ -275,7 +401,7 @@
 
   <footer class="tray" bind:this={tray}>
     <p class="line" data-testid="line" aria-live="polite">
-      {#if away}{away}{:else if message}{message}{:else if here?.gen}{GENS[here.gen.kind].name}: {here.gen.kind === 'seed' ? `${fmt(here.gen.n)} strong, raising ${fmtRate(here.gen.n)}` : 'growing the seeds within reach'}{:else if here?.quote}{GENS[tool as GenKind].name} here: {fmt(here.quote.have)} of {fmt(here.quote.price)} within reach{:else}{hint}{/if}
+      {#if away}{away}{:else if message}{message}{:else if here?.universe}{GAMES[here.universe.game].name}: a universe holding {fmt(here.universe.value)}. Tap it to open it.{:else if here?.site}Universe here: {fmt(here.site.value)} of {fmt(here.site.least)} inside, and holding it takes {fmt(here.site.premium)} from around it ({fmt(here.site.have)} there).{:else if here?.gen}{GENS[here.gen.kind].name}: {here.gen.kind === 'seed' ? `${fmt(here.gen.n)} strong, raising ${fmtRate(here.gen.n)}` : 'growing the seeds within reach'}{:else if here?.quote}{GENS[tool as GenKind].name} here: {fmt(here.quote.have)} of {fmt(here.quote.price)} within reach{:else}{hint}{/if}
     </p>
     <div class="tools" role="group" aria-label="Tools">
       <button class="f-key" class:on={tool === 'raise'} aria-pressed={tool === 'raise'} data-testid="tool-raise" onclick={() => pick('raise')}>
@@ -291,11 +417,61 @@
       {:else if seeds > 0}
         <span class="f-key locked" data-testid="tool-weaver-locked">Weaver at {WEAVER.opensAt} seeds</span>
       {/if}
+      {#if universeOpen}
+        <button class="f-key" class:on={tool === 'universe'} aria-pressed={tool === 'universe'} data-testid="tool-universe" onclick={() => pick('universe')}>
+          <span class="k">4</span> Universe
+        </button>
+      {:else if seeds > 0}
+        <span class="f-key locked" data-testid="tool-universe-locked">Universe at {UNIVERSE.opensAt} seeds</span>
+      {/if}
       <button class="f-key" class:on={upgradesOpen} aria-expanded={upgradesOpen} data-testid="open-upgrades" onclick={() => (upgradesOpen = !upgradesOpen)}>
         <span class="k">U</span> Upgrades
       </button>
     </div>
   </footer>
+
+  {#if card}
+    <div
+      class="card"
+      class:flip={card.flip}
+      role="dialog"
+      aria-label="{card.game.name}, a universe"
+      data-testid="universe-card"
+      style:left="{card.left}px"
+      style:top="{card.top}px"
+    >
+      <p class="c-name">{card.game.name}</p>
+      <p class="c-about">{card.game.about}</p>
+      <p class="c-line">Holds {fmt(card.u.value)} · radiates {fmtRate(card.u.value * UNIVERSE.radiance)}</p>
+      {#each card.steps as m (m.id)}
+        <p class="c-line" class:done={m.reached} data-testid="milestone-{m.id}">
+          {m.reached ? `${m.name}: done.` : `${m.name}: ${m.about}`}
+        </p>
+      {/each}
+      <div class="c-keys">
+        <button class="f-key" bind:this={enterKey} data-testid="enter" onclick={() => enter(chosen!)}>Enter</button>
+        <button class="f-key" onclick={() => ((chosen = null), draw())}>Close</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if inside !== null && field.universes[inside]}
+    {@const i = inside}
+    {@const u = field.universes[i]!}
+    <div class="inside" role="dialog" aria-label="Inside {GAMES[u.game].name}" data-testid="inside">
+      <div class="inside-bar">
+        <button class="f-key" bind:this={leaveKey} data-testid="leave" onclick={leave}>Back to the field</button>
+        <span class="inside-line" aria-live="polite" data-testid="news">{news ?? `A universe holding ${fmt(u.value)}.`}</span>
+      </div>
+      <Toy
+        board={u.play ? parseBoard(u.play) : emptyBoard()}
+        title={GAMES[u.game].name.toUpperCase()}
+        frozenAt={frozen ? 96 : null}
+        onchange={(b: (Part | null)[]) => keep(i, b)}
+        onresult={(r: Outcome) => played(i, r)}
+      />
+    </div>
+  {/if}
 
   {#if upgradesOpen}
     <div class="upgrades" role="dialog" aria-label="Upgrades" data-testid="upgrades" style:bottom="{trayHeight + 6}px">
@@ -483,5 +659,69 @@
   }
   .close {
     align-self: flex-end;
+  }
+  .held {
+    color: var(--gold);
+  }
+  .card {
+    position: absolute;
+    width: 260px;
+    transform: translate(-50%, -100%);
+    background: var(--space);
+    border: 2px solid var(--gold);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .card.flip {
+    transform: translate(-50%, 0);
+  }
+  .card p {
+    margin: 0;
+  }
+  .c-name {
+    font-family: 'GC Head', monospace;
+    font-size: 18px;
+    color: var(--gold);
+  }
+  .c-about,
+  .c-line {
+    font-size: 13px;
+    color: var(--dim);
+    line-height: 1.3;
+  }
+  .c-line {
+    color: var(--text);
+  }
+  .c-line.done {
+    color: var(--gold);
+  }
+  .c-keys {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+  .inside {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    background: #071d15;
+  }
+  .inside-bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 12px;
+    background: var(--space);
+    border-bottom: 2px solid var(--gold);
+  }
+  .inside-line {
+    font-size: 14px;
+    color: var(--gold);
   }
 </style>

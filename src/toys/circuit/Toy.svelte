@@ -32,8 +32,12 @@
     /** Run to this tick and hold still (screenshots). */
     frozenAt?: number | null;
     onchange?: (board: (Part | null)[]) => void;
+    /** The name on the board's header: the toy's own, or a universe's game. */
+    title?: string;
+    /** Called once each run ends, with how the board did (not in a frozen frame). */
+    onresult?: (result: Outcome) => void;
   }
-  let { board: initial, frozenAt = null, onchange }: Props = $props();
+  let { board: initial, frozenAt = null, onchange, title = 'CIRCUIT TOY', onresult }: Props = $props();
 
   /** One tick, in milliseconds, at normal speed. */
   const TICK_MS = 120;
@@ -162,6 +166,7 @@
       if (finished(run)) {
         result = outcome(run);
         acc = 0;
+        onresult?.(result);
       }
     } else {
       // Keep the smoke drifting after the run, without moving the run on.
@@ -235,7 +240,7 @@
 
 <main class="toy" data-testid="circuit-toy" style:--s={scale}>
   <header>
-    <h1>CIRCUIT TOY</h1>
+    <h1>{title}</h1>
     <p>Wire IN to OUT, press RUN, and watch the board hold or blow when the surge comes through.</p>
   </header>
 

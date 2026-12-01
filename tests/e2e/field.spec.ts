@@ -56,11 +56,38 @@ test('the field fits the screen, with the tools in reach', async ({ page }) => {
 });
 
 test('no serious accessibility problems on the field', async ({ page }) => {
-  for (const url of ['./field.html?sample=field-fresh&freeze=1', './field.html?sample=field-seeds&freeze=1&upgrades=1', './field.html?sample=field-weavers&freeze=1&tool=weaver&at=36,30']) {
+  for (const url of [
+    './field.html?sample=field-fresh&freeze=1',
+    './field.html?sample=field-seeds&freeze=1&upgrades=1',
+    './field.html?sample=field-weavers&freeze=1&tool=weaver&at=36,30',
+    './field.html?sample=field-universe-grown&freeze=1&card=0',
+  ]) {
     await page.goto(url);
     await page.waitForTimeout(300);
     const results = await new AxeBuilder({ page }).analyze();
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(serious.map((v) => `${url} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   }
+});
+
+test('a universe opens from the field, Burn-In runs inside it, and holding the surge grows it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./field.html?sample=field-universe');
+  // The cursor starts at the centre of the field, inside the universe.
+  await page.locator('.keys-layer').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('universe-card')).toContainText('Burn-In');
+  await expect(page.getByTestId('enter')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('inside')).toBeVisible();
+  await expect(page.getByTestId('leave')).toBeFocused();
+  await page.getByTestId('example-clamped').click();
+  await page.getByTestId('speed').click();
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('result')).toHaveText('HELD', { timeout: 15_000 });
+  await expect(page.getByTestId('news')).toContainText('Held the surge. The universe grows by half again.');
+  await page.getByTestId('leave').click();
+  await expect(page.getByTestId('milestone-held')).toHaveText('Held the surge: done.');
+  await expect(page.getByTestId('line')).toContainText('Held the surge');
+  expect(errors).toEqual([]);
 });

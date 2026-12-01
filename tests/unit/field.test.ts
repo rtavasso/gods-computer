@@ -1,7 +1,7 @@
-// The noise field's rules (src/field/sim.ts; D-046): clicks, entropy, local
-// paying, generators, upgrades, saves and samples.
+// The noise field's rules (src/field/sim.ts; D-046, D-047): clicks, entropy,
+// local paying, generators, upgrades, universes, saves and samples.
 import { describe, expect, it } from 'vitest';
-import { HALF_LIFE, PAY_RADIUS, SEED, SIZE, STEP, WEAVER } from '../../src/field/numbers.ts';
+import { GAMES, HALF_LIFE, PAY_RADIUS, SEED, SIZE, STEP, UNIVERSE, WEAVER } from '../../src/field/numbers.ts';
 import { fmt, fmtRate } from '../../src/field/format.ts';
 import { FIELD_SAMPLES } from '../../src/field/samples.ts';
 import { loadField, saveField } from '../../src/field/save.ts';
@@ -10,14 +10,19 @@ import {
   cloneField,
   createField,
   type Field,
+  found,
   genPrice,
+  heldTotal,
   index,
   kernel,
   localSum,
   makingPerSec,
   place,
+  quoteFound,
   quotePlace,
   raise,
+  reachMilestone,
+  universeAt,
   raiseAmount,
   step,
   total,
@@ -168,7 +173,26 @@ describe('saves', () => {
       expect(back.up).toEqual(f.up);
       expect(back.bought).toEqual(f.bought);
       expect(total(back)).toBeCloseTo(total(f), 3);
+      expect(back.universes.map((u) => ({ ...u, value: Number(u.value.toPrecision(5)) }))).toEqual(
+        f.universes.map((u) => ({ ...u, value: Number(u.value.toPrecision(5)) })),
+      );
     }
+  });
+
+  it('load a version 1 save, from before universes, with none', () => {
+    const v1 = { ...saveField(FIELD_SAMPLES[2]!.build(), 5), v: 1, universes: undefined };
+    const back = loadField(JSON.parse(JSON.stringify(v1))).field;
+    expect(back.gens).toHaveLength(4);
+    expect(back.universes).toEqual([]);
+  });
+
+  it('drop universes that are malformed, off the field or on top of another', () => {
+    const good = { x: 20, y: 20, r: 3, value: 50, game: 'burn-in', milestones: ['held', 'held', 'nope'], play: ['......'] };
+    const back = loadField({
+      v: 2,
+      universes: [good, { ...good, x: 21 }, { ...good, x: 1 }, { ...good, x: 40, game: 'tetris' }, { ...good, x: 40, play: [3] }],
+    }).field;
+    expect(back.universes).toEqual([{ ...good, milestones: ['held'] }, { ...good, x: 40, play: null, milestones: ['held'] }]);
   });
 
   it('fall back to a fresh field on anything malformed', () => {
@@ -178,6 +202,85 @@ describe('saves', () => {
     expect(bad.gens).toEqual([{ kind: 'seed', x: 3, y: 3, n: 1 }]);
     expect(bad.up.power).toBe(12);
     expect(total(bad)).toBe(0);
+  });
+});
+
+/** A field with three seeds near (x, y) and enough raised there, by spread clicks, to found a universe. */
+function readyToFound(x = C, y = C): Field {
+  const f = createField();
+  for (const [dx, dy] of [[6, 0], [-6, 0], [0, 6]] as const) {
+    for (let i = 0; i < 50 && !quotePlace(f, 'seed', x + dx, y + dy).ok; i++) raise(f, x + dx, y + dy);
+    place(f, 'seed', x + dx, y + dy);
+  }
+  const spots = [[0, 0], [4, 3], [0, 0], [-4, -3], [0, 0], [-4, 3], [0, 0], [4, -3]] as const;
+  for (let i = 0; i < 400 && !quoteFound(f, x, y).ok; i++) {
+    raise(f, x + spots[i % 8]![0], y + spots[i % 8]![1]);
+    advance(f, 0.25, STEP);
+  }
+  return f;
+}
+
+describe('universes', () => {
+  it('open with enough seeds, and say why a spot will not hold', () => {
+    const f = createField();
+    expect(quoteFound(f, C, C).reason).toBe('Opens once 3 seeds stand on the field.');
+    const g = readyToFound();
+    expect(quoteFound(g, C, C).ok).toBe(true);
+    expect(quoteFound(g, 1, C).reason).toBe('Too near the edge of the field.');
+    expect(quoteFound(g, C + 6, C).reason).toBe('Automata stand where it would go.');
+    expect(quoteFound(g, 10, 50).reason).toBe('Not enough structure here for a pocket to form.');
+    expect(quoteFound(g, C, C, 4).reason).toBe('Nothing can live in a pocket this size yet.');
+  });
+
+  it('need as much structure around the region as inside it', () => {
+    const f = readyToFound();
+    // Clicks only on the centre fill the region faster than the ring around it.
+    for (let i = 0; i < 60; i++) raise(f, C, C);
+    const q = quoteFound(f, C, C);
+    expect(q.reason).toBe('Not enough structure around it to hold it.');
+    expect(q.have).toBeLessThan(q.premium);
+    expect(q.premium).toBeCloseTo(q.value * UNIVERSE.premium, 9);
+  });
+
+  it('bind what is inside and pay the premium from the ring around it, nothing further out', () => {
+    const f = readyToFound();
+    const far = f.cells[index(C - 12, C)]!;
+    const before = total(f);
+    const q = found(f, C, C);
+    expect(q.ok).toBe(true);
+    expect(heldTotal(f)).toBeCloseTo(q.value, 9);
+    expect(total(f)).toBeCloseTo(before - q.value - q.premium, 6);
+    expect(localSum(f, C, C, UNIVERSE.radius)).toBe(0);
+    expect(f.cells[index(C - 12, C)]).toBe(far);
+    expect(universeAt(f, C + 3, C)).toBe(f.universes[0]);
+    expect(universeAt(f, C + 4, C)).toBeUndefined();
+    expect(quotePlace(f, 'seed', C + 1, C).reason).toBe('A universe stands here.');
+    expect(quoteFound(f, C + 7, C).reason).toBe('Too near another universe.');
+  });
+
+  it('never fade, and radiate structure around themselves', () => {
+    const f = readyToFound();
+    found(f, C, C);
+    const held = heldTotal(f);
+    f.gens = [];
+    advance(f, 600, STEP);
+    expect(heldTotal(f)).toBe(held);
+    expect(makingPerSec(f)).toBeCloseTo(held * UNIVERSE.radiance, 9);
+    // Alone, a universe holds the loose structure around it near 1.44 x what it radiates x the half-life.
+    expect(total(f) / (held * UNIVERSE.radiance * HALF_LIFE * 1.4427)).toBeGreaterThan(0.97);
+    expect(total(f) / (held * UNIVERSE.radiance * HALF_LIFE * 1.4427)).toBeLessThan(1.01);
+  });
+
+  it('grow once per milestone their game reaches', () => {
+    const f = readyToFound();
+    found(f, C, C);
+    const u = f.universes[0]!;
+    const v = u.value;
+    expect(reachMilestone(f, u, 'held')).toBe(true);
+    expect(u.value).toBeCloseTo(v * (1 + GAMES['burn-in'].milestones.held.growth), 9);
+    expect(reachMilestone(f, u, 'held')).toBe(false);
+    expect(reachMilestone(f, u, 'nonsense')).toBe(false);
+    expect(u.milestones).toEqual(['held']);
   });
 });
 

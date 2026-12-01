@@ -79,7 +79,7 @@ describe('the field page', () => {
   it('shows weavers locked until enough seeds stand', () => {
     setup(fieldSampleById('field-seeds')!.build());
     expect(text('tool-weaver-locked')).toBe('Weaver at 5 seeds');
-    expect(text('line')).toContain('1 more and weavers open');
+    expect(text('line')).toContain('Raise a thick patch and hold it as a universe');
     setup(fieldSampleById('field-weavers')!.build());
     expect(q('tool-weaver')).not.toBeNull();
   });
@@ -101,6 +101,42 @@ describe('the field page', () => {
     expect(saves).toBe(1);
     press('Escape', window);
     expect(q('upgrades')).toBeNull();
+  });
+
+  it('opens the universe tool at three seeds and says why a spot will not hold', () => {
+    setup(createField());
+    expect(q('tool-universe')).toBeNull();
+    setup(fieldSampleById('field-seeds')!.build());
+    press('4', window);
+    expect(q('tool-universe')!.getAttribute('aria-pressed')).toBe('true');
+    // A seed stands at the centre, where the cursor starts.
+    press('Enter');
+    expect(text('line')).toContain('Universe: Automata stand where it would go.');
+  });
+
+  it('opens a universe\'s card from the keyboard, enters it, and comes back', async () => {
+    setup(fieldSampleById('field-universe')!.build());
+    expect(text('held')).toMatch(/^\d+ held in a universe$/);
+    // The cursor starts at the centre, inside the universe.
+    press('Enter');
+    expect(text('universe-card')).toContain('Burn-In');
+    expect(text('universe-card')).toContain('Held the surge: The universe grows by half again.');
+    click('enter');
+    expect(q('universe-card')).toBeNull();
+    expect(q('inside')).not.toBeNull();
+    expect(q('circuit-toy')!.querySelector('h1')!.textContent).toBe('BURN-IN');
+    // The field's own keys don't act while inside.
+    press('4', window);
+    expect(q('inside')).not.toBeNull();
+    press('Escape', window);
+    expect(q('inside')).toBeNull();
+    expect(q('universe-card')).not.toBeNull();
+  });
+
+  it('shows a grown universe\'s milestone as done', () => {
+    setup(fieldSampleById('field-universe-grown')!.build());
+    press('Enter');
+    expect(text('milestone-held')).toBe('Held the surge: done.');
   });
 
   it('shows what happened while the player was away first', () => {

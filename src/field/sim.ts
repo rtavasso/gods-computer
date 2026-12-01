@@ -9,7 +9,10 @@
 // - Generators are structures that make structure. They are placed on the
 //   field, are bound (they never fade) and pay from the structure around them.
 // - Upgrades pay from the whole field's loose structure.
-import { HALF_LIFE, PAY_RADIUS, RAISE, REACH, SEED, SIZE, SPREAD, UPGRADES, WEAVER, type UpgradeId } from './numbers.ts';
+// - A universe is a region held against entropy (D-047): founding one binds
+//   the structure inside it (a floor, never faded, never spent) for a premium
+//   paid from around it. It radiates structure and hosts a game.
+import { GAMES, type GameId, HALF_LIFE, PAY_RADIUS, RAISE, REACH, SEED, SIZE, SPREAD, UNIVERSE, UPGRADES, WEAVER, type UpgradeId } from './numbers.ts';
 
 export type GenKind = 'seed' | 'weaver';
 
@@ -21,17 +24,32 @@ export interface Gen {
   n: number;
 }
 
+export interface Universe {
+  x: number;
+  y: number;
+  /** The region's radius in cells. */
+  r: number;
+  /** The structure it holds: bound, never faded, never spent. */
+  value: number;
+  game: GameId;
+  /** Milestones its game has reached here (each pays once). */
+  milestones: string[];
+  /** The game's own save, opaque to the field. */
+  play: string[] | null;
+}
+
 export interface Field {
   /** Seconds simulated. */
   t: number;
   /** Loose structure in each cell, row by row. */
   cells: Float64Array;
   gens: Gen[];
+  universes: Universe[];
   up: Record<UpgradeId, number>;
   /** How many of each generator have been bought (prices grow with it). */
   bought: Record<GenKind, number>;
   /** Totals kept for the screen and the tests. */
-  stats: { clicks: number; raised: number; made: number; faded: number; spent: number };
+  stats: { clicks: number; raised: number; made: number; faded: number; spent: number; founded: number };
 }
 
 export function createField(): Field {
@@ -39,9 +57,10 @@ export function createField(): Field {
     t: 0,
     cells: new Float64Array(SIZE * SIZE),
     gens: [],
+    universes: [],
     up: { power: 0, reach: 0, halfLife: 0 },
     bought: { seed: 0, weaver: 0 },
-    stats: { clicks: 0, raised: 0, made: 0, faded: 0, spent: 0 },
+    stats: { clicks: 0, raised: 0, made: 0, faded: 0, spent: 0, founded: 0 },
   };
 }
 
@@ -123,6 +142,14 @@ export function localSum(f: Field, x: number, y: number, r = PAY_RADIUS): number
 export function makingPerSec(f: Field): number {
   let s = 0;
   for (const g of f.gens) if (g.kind === 'seed') s += g.n * SEED.rate;
+  for (const u of f.universes) s += u.value * UNIVERSE.radiance;
+  return s;
+}
+
+/** Structure held in universes: the floor that can't be lost. */
+export function heldTotal(f: Field): number {
+  let s = 0;
+  for (const u of f.universes) s += u.value;
   return s;
 }
 
@@ -202,6 +229,7 @@ export function quotePlace(f: Field, kind: GenKind, x: number, y: number): Quote
   if (!inField(x, y)) return no('Outside the field.');
   if (!genOpen(f, kind)) return no(`Opens once ${WEAVER.opensAt} seeds stand on the field.`);
   if (genAt(f, x, y)) return no('Something already stands here.');
+  if (universeAt(f, x, y)) return no('A universe stands here.');
   if (have < price) return no('Not enough structure here.');
   return { ok: true, price, have };
 }
@@ -238,6 +266,98 @@ export function upgrade(f: Field, id: UpgradeId): Quote {
   return q;
 }
 
+// ---- Universes ----
+
+const inDisc = (dx: number, dy: number, r: number) => dx * dx + dy * dy <= r * r;
+
+/** The universe whose region covers (x, y), if any. */
+export const universeAt = (f: Field, x: number, y: number) => f.universes.find((u) => inDisc(x - u.x, y - u.y, u.r));
+
+/** Whether founding is open yet. */
+export function foundOpen(f: Field): boolean {
+  return f.universes.length > 0 || seedCount(f) >= UNIVERSE.opensAt;
+}
+
+/** The game a region of this radius hosts. Only the smallest is known so far. */
+export function gameFor(r: number): GameId | null {
+  return r === UNIVERSE.radius ? 'burn-in' : null;
+}
+
+export interface FoundQuote extends Result {
+  r: number;
+  /** Loose structure inside the region: what the universe would hold. */
+  value: number;
+  least: number;
+  /** What holding it costs, paid from the ring around it. */
+  premium: number;
+  /** Loose structure in that ring. */
+  have: number;
+}
+
+function ringSum(f: Field, x: number, y: number, r: number): number {
+  const out = r + UNIVERSE.ring;
+  let s = 0;
+  for (let dy = -out; dy <= out; dy++) {
+    for (let dx = -out; dx <= out; dx++) {
+      if (inDisc(dx, dy, r) || !inDisc(dx, dy, out) || !inField(x + dx, y + dy)) continue;
+      s += f.cells[index(x + dx, y + dy)]!;
+    }
+  }
+  return s;
+}
+
+export function quoteFound(f: Field, x: number, y: number, r: number = UNIVERSE.radius): FoundQuote {
+  const inside = x - r >= 0 && y - r >= 0 && x + r < SIZE && y + r < SIZE;
+  const value = inside ? localSum(f, x, y, r) : 0;
+  const premium = value * UNIVERSE.premium;
+  const have = inside ? ringSum(f, x, y, r) : 0;
+  const base = { r, value, least: UNIVERSE.least, premium, have };
+  const no = (reason: string): FoundQuote => ({ ok: false, reason, ...base });
+  if (!inField(x, y)) return no('Outside the field.');
+  if (!foundOpen(f)) return no(`Opens once ${UNIVERSE.opensAt} seeds stand on the field.`);
+  if (!inside) return no('Too near the edge of the field.');
+  if (f.universes.some((u) => inDisc(x - u.x, y - u.y, r + u.r + 1))) return no('Too near another universe.');
+  if (f.gens.some((g) => inDisc(g.x - x, g.y - y, r))) return no('Automata stand where it would go.');
+  if (gameFor(r) === null) return no('Nothing can live in a pocket this size yet.');
+  if (value < UNIVERSE.least) return no('Not enough structure here for a pocket to form.');
+  if (have < premium) return no('Not enough structure around it to hold it.');
+  return { ok: true, ...base };
+}
+
+/** Founds a universe at (x, y): binds the structure inside, pays the premium from around it. */
+export function found(f: Field, x: number, y: number, r: number = UNIVERSE.radius): FoundQuote {
+  const q = quoteFound(f, x, y, r);
+  if (!q.ok) return q;
+  // The premium, from the ring, each cell in proportion to what it holds.
+  const keep = Math.max(0, 1 - q.premium / q.have);
+  const out = r + UNIVERSE.ring;
+  for (let dy = -out; dy <= out; dy++) {
+    for (let dx = -out; dx <= out; dx++) {
+      if (inDisc(dx, dy, r) || !inDisc(dx, dy, out) || !inField(x + dx, y + dy)) continue;
+      f.cells[index(x + dx, y + dy)]! *= keep;
+    }
+  }
+  f.stats.spent += q.premium;
+  // What was loose inside is bound now.
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inDisc(dx, dy, r)) f.cells[index(x + dx, y + dy)] = 0;
+  f.universes.push({ x, y, r, value: q.value, game: gameFor(r)!, milestones: [], play: null });
+  f.stats.founded += 1;
+  return q;
+}
+
+/**
+ * A milestone reached in a universe's game. Pays once per universe; returns
+ * whether it was new.
+ */
+export function reachMilestone(f: Field, u: Universe, id: string): boolean {
+  const all = GAMES[u.game].milestones as Record<string, { growth?: number }>;
+  const m = all[id];
+  if (!m || u.milestones.includes(id) || !f.universes.includes(u)) return false;
+  u.milestones.push(id);
+  if (m.growth) u.value *= 1 + m.growth;
+  return true;
+}
+
 // ---- Time ----
 
 const scratch = { buf: new Float64Array(SIZE * SIZE) };
@@ -264,6 +384,9 @@ export function step(f: Field, dt: number): void {
     if (g.kind !== 'seed') continue;
     f.stats.made += deposit(f, g.x, g.y, g.n * SEED.rate * dt, taps);
   }
+
+  // Universes radiate structure around themselves.
+  for (const u of f.universes) f.stats.made += deposit(f, u.x, u.y, u.value * UNIVERSE.radiance * dt, kernel(u.r + UNIVERSE.glowReach));
 
   // Entropy: loose structure fades...
   const keep = Math.exp((-Math.LN2 / halfLife(f)) * dt);
@@ -311,6 +434,7 @@ export function cloneField(f: Field): Field {
     t: f.t,
     cells: new Float64Array(f.cells),
     gens: f.gens.map((g) => ({ ...g })),
+    universes: f.universes.map((u) => ({ ...u, milestones: [...u.milestones], play: u.play ? [...u.play] : null })),
     up: { ...f.up },
     bought: { ...f.bought },
     stats: { ...f.stats },

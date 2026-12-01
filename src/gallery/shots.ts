@@ -66,6 +66,14 @@ export const FIELD_EXTRA: Record<string, { id: string; query: string; label: str
     { id: 'upgrades', query: 'upgrades=1', label: 'upgrades open' },
   ],
   'field-weavers': [{ id: 'weaver-ring', query: 'tool=weaver&at=36,30', label: 'weaver ring' }],
+  'field-universe': [
+    { id: 'card', query: 'card=0', label: 'its card open' },
+    { id: 'universe-ring', query: 'tool=universe&at=48,20', label: 'universe ring where it cannot hold' },
+  ],
+  'field-universe-grown': [
+    { id: 'card', query: 'card=0', label: 'its card open, milestone done' },
+    { id: 'inside', query: 'enter=0', label: 'inside: Burn-In' },
+  ],
 };
 
 const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror', ledger: 'cycles ledger', game: 'a universe’s screen', tests: 'the test suite' };

@@ -6,6 +6,7 @@
 //   field.html?sample=<id>&freeze=1      hold still (screenshots)
 //     &tool=seed|weaver&at=<x>,<y>        …with that tool's ring at a cell
 //     &upgrades=1                         …with the upgrades open
+//     &card=<i> / &enter=<i>              …with universe i's card open, or inside it
 import { mount } from 'svelte';
 import './field.css';
 import Field from './Field.svelte';
@@ -19,11 +20,17 @@ const params = new URLSearchParams(location.search);
 const sample = fieldSampleById(params.get('sample') ?? '');
 const frozen = params.get('freeze') === '1';
 const tool = params.get('tool');
+const index = (name: string) => {
+  const v = params.get(name);
+  return v !== null && /^\d+$/.test(v) ? Number(v) : null;
+};
 const at = (params.get('at') ?? '').split(',').map(Number);
 const start = {
-  tool: tool === 'seed' || tool === 'weaver' ? (tool as 'seed' | 'weaver') : undefined,
+  tool: tool === 'seed' || tool === 'weaver' || tool === 'universe' ? (tool as 'seed' | 'weaver' | 'universe') : undefined,
   at: at.length === 2 && at.every((n) => Number.isInteger(n) && n >= 0 && n < SIZE) ? { x: at[0]!, y: at[1]! } : null,
   upgrades: params.get('upgrades') === '1',
+  card: index('card'),
+  inside: index('enter'),
 };
 
 function saved(): { field: FieldState; at: number } | null {

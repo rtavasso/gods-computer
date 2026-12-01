@@ -2,8 +2,8 @@
 // and the generators as small bright automata. Drawn in code, pixel by pixel,
 // at a fixed resolution and scaled up without smoothing. A placeholder look
 // until Riley picks the field's identity.
-import { PAY_RADIUS, SEED, SIZE, WEAVER } from './numbers.ts';
-import { type Field, type GenKind, index } from './sim.ts';
+import { PAY_RADIUS, SEED, SIZE, UNIVERSE, WEAVER } from './numbers.ts';
+import { type Field, type GenKind, index, type Universe } from './sim.ts';
 
 /** Pixels per cell in the offscreen picture (the noise is finer than the cells). */
 const SUB = 2;
@@ -60,8 +60,62 @@ function paintField(f: Field, frame: number): HTMLCanvasElement {
       d[o + 3] = 255;
     }
   }
+  for (const u of f.universes) paintUniverse(d, u, frame);
   ctx.putImageData(image, 0, 0);
   return offscreen;
+}
+
+const patterns = new Map<string, Uint8Array>();
+
+/**
+ * A universe's face: an ordered pattern (an elementary cellular automaton,
+ * rule 30 from one lit cell) in place of the noise, so a held region reads as
+ * structure that is no longer random. Fixed per universe.
+ */
+function pattern(u: Universe): Uint8Array {
+  const w = (2 * u.r + 1) * SUB;
+  const key = `${u.x},${u.y},${u.r}`;
+  const hit = patterns.get(key);
+  if (hit) return hit;
+  const p = new Uint8Array(w * w);
+  let row = new Uint8Array(w);
+  row[(w / 2) | 0] = 1;
+  for (let y = 0; y < w; y++) {
+    p.set(row, y * w);
+    const next = new Uint8Array(w);
+    for (let x = 0; x < w; x++) {
+      const l = row[(x + w - 1) % w]!;
+      const c = row[x]!;
+      const r = row[(x + 1) % w]!;
+      next[x] = (30 >> ((l << 2) | (c << 1) | r)) & 1;
+    }
+    row = next;
+  }
+  patterns.set(key, p);
+  return p;
+}
+
+function paintUniverse(d: Uint8ClampedArray, u: Universe, frame: number): void {
+  const w = (2 * u.r + 1) * SUB;
+  const p = pattern(u);
+  const x0 = (u.x - u.r) * SUB;
+  const y0 = (u.y - u.r) * SUB;
+  const rad = (u.r + 0.5) * SUB;
+  const breathe = 0.85 + 0.15 * Math.sin(frame / 8);
+  for (let y = 0; y < w; y++) {
+    for (let x = 0; x < w; x++) {
+      const dist = Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2);
+      if (dist > rad) continue;
+      const o = ((y0 + y) * PX + x0 + x) * 4;
+      const rim = dist > rad - 1;
+      const lit = p[y * w + x] === 1;
+      // Warm gold: lit cells bright, the rest a deep amber; the rim a steady white-gold.
+      const k = rim ? 1 : lit ? breathe : 0.22;
+      d[o] = 255 * k;
+      d[o + 1] = (rim ? 236 : 200) * k;
+      d[o + 2] = (rim ? 190 : 110) * k;
+    }
+  }
 }
 
 let sky: { canvas: HTMLCanvasElement; key: string } | null = null;
@@ -125,6 +179,8 @@ export interface Cursor {
   y: number;
   /** The ring to draw around it, in cells: the hand's reach or what pays for a placement. */
   radius: number;
+  /** A second, solid ring inside it: the region a universe would hold. */
+  inner?: number;
   ok: boolean;
 }
 
@@ -162,13 +218,29 @@ export function drawField(ctx: CanvasRenderingContext2D, v: View, f: Field, fram
     ctx.arc(cx, cy, (cursor.radius + 0.5) * v.cell, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+    if (cursor.inner !== undefined) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, (cursor.inner + 0.5) * v.cell, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.strokeRect(v.ox + cursor.x * v.cell + 0.5, v.oy + cursor.y * v.cell + 0.5, v.cell - 1, v.cell - 1);
   }
 }
 
 /** The ring a tool shows around the cursor. */
-export function toolRadius(tool: 'raise' | GenKind, reach: number): number {
+export function toolRadius(tool: 'raise' | GenKind | 'universe', reach: number): number {
+  if (tool === 'universe') return UNIVERSE.radius + UNIVERSE.ring;
   return tool === 'raise' ? reach : PAY_RADIUS;
+}
+
+/** Marks the universe whose card is open. */
+export function drawChosen(ctx: CanvasRenderingContext2D, v: View, u: Universe): void {
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(v.ox + (u.x + 0.5) * v.cell, v.oy + (u.y + 0.5) * v.cell, (u.r + 1.2) * v.cell, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1;
 }
 
 export { SEED, WEAVER };

@@ -53,3 +53,40 @@ export const UPGRADES = {
   halfLife: { name: 'Slower entropy', about: 'Loose structure lasts half again as long before it halves.', price: 120, growth: 5, max: 8 },
 } as const;
 export type UpgradeId = keyof typeof UPGRADES;
+
+/**
+ * A universe: a region of the field held against entropy (D-047). Its
+ * structure becomes a floor that never fades and is never spent, it radiates
+ * structure around it, and it hosts a game picked by its size.
+ */
+export const UNIVERSE = {
+  name: 'Universe',
+  about: 'A region held against entropy. What it holds never fades and is never spent, and a game lives inside it.',
+  /** The region's radius in cells. The smallest universe hosts Burn-In. */
+  radius: 3,
+  /** Loose structure the region needs inside it for a pocket to form. */
+  least: 60,
+  /** Holding a region costs this much again as it holds (the brief's "have 200, pay 100"). */
+  premium: 1,
+  /** The premium is paid from the ring this many cells beyond the region's edge. */
+  ring: 4,
+  /** Structure a universe radiates around itself each second, per unit it holds. */
+  radiance: 0.02,
+  /** How far beyond its edge a universe radiates, in cells. */
+  glowReach: 2,
+  /** Founding opens once this many seeds stand on the field. */
+  opensAt: 3,
+} as const;
+
+/** The games a universe can host, by size. */
+export const GAMES = {
+  'burn-in': {
+    name: 'Burn-In',
+    about: 'A circuit board that has to carry its signal through the surge.',
+    /** Milestones: each pays once, in the universe that reaches it. */
+    milestones: {
+      held: { name: 'Held the surge', about: 'The universe grows by half again.', growth: 0.5 },
+    },
+  },
+} as const;
+export type GameId = keyof typeof GAMES;

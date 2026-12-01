@@ -71,6 +71,8 @@
   /** A line shown at the top of a universe while the player is inside it. */
   let news = $state<string | null>(null);
   let enterKey: HTMLButtonElement | undefined = $state();
+  /** The open card's height, so it can be kept on screen. */
+  let cardHeight = $state(0);
   let leaveKey: HTMLButtonElement | undefined = $state();
   let message = $state<string | null>(null);
   // svelte-ignore state_referenced_locally
@@ -111,13 +113,21 @@
       if (!u) return null;
       const game = GAMES[u.game];
       const steps = Object.entries(game.milestones).map(([id, m]) => ({ id, ...m, reached: u.milestones.includes(id) }));
-      // Above the universe, kept on screen.
+      // Above the universe if it fits, else below, else wherever it stays on screen.
       const half = 130;
+      const room = 8;
+      const tall = cardHeight || 200;
       const cx = view.ox + (u.x + 0.5) * view.cell;
-      const left = Math.max(half + 8, Math.min(view.w - half - 8, cx));
+      const left = Math.max(half + room, Math.min(view.w - half - room, cx));
       const above = view.oy + (u.y - u.r - 1.5) * view.cell;
       const below = view.oy + (u.y + u.r + 1.5) * view.cell;
-      return { u, game, steps, left, top: above > 200 ? above : below, flip: above <= 200 };
+      const place =
+        above - tall >= room
+          ? { top: above, flip: false }
+          : below + tall <= view.h - room
+            ? { top: below, flip: true }
+            : { top: Math.max(room, Math.min(view.h - room - tall, above - tall)), flip: true };
+      return { u, game, steps, left, ...place };
     }),
   );
   const prices = $derived(read(() => ({ seed: genPrice(field, 'seed'), weaver: genPrice(field, 'weaver'), loom: genPrice(field, 'loom') })));
@@ -483,6 +493,7 @@
       role="dialog"
       aria-label="{card.game.name}, a universe"
       data-testid="universe-card"
+      bind:offsetHeight={cardHeight}
       style:left="{card.left}px"
       style:top="{card.top}px"
     >
@@ -732,6 +743,8 @@
   .card {
     position: absolute;
     width: 260px;
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
     transform: translate(-50%, -100%);
     background: var(--space);
     border: 2px solid var(--gold);

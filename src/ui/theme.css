@@ -192,6 +192,8 @@ button {
   padding: 0 4px;
   border-left: 1px solid var(--line);
   border-right: 1px solid var(--line);
+  /* Its own colour, like the keys beside it: on a light card it inherited dark ink on the dark panel. */
+  color: var(--text);
   font-size: 13px;
 }
 .gc-toggle {

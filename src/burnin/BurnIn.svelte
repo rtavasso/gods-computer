@@ -65,6 +65,10 @@
   /** The run being shown: a replay of a settled round. */
   let replay = $state.raw<Run | null>(null);
   let settled = $state.raw<Settled | null>(null);
+  /** The run as it stood before RUN settled it: shown until the player moves on. */
+  let before = $state.raw<BurnIn | null>(null);
+  /** The replay's tick, for the status line (the replay itself is mutated in place). */
+  let at = $state(0);
   /** The replay is over and its result is on show. */
   let shown = $state(false);
   let fast = $state(false);
@@ -79,7 +83,13 @@
   let stage: HTMLDivElement | undefined = $state();
   const icons: Record<string, HTMLCanvasElement | undefined> = $state({});
 
-  const round = $derived(roundOf(b));
+  /** The round on show: the one being replayed, until the player moves on. */
+  const view = $derived(before ?? b);
+  const round = $derived(roundOf(view));
+  /** Fuses and the record change when the replay ends, not when RUN is pressed. */
+  const fuses = $derived(before && !shown ? before.fuses : b.fuses);
+  const best = $derived(before && !shown ? before.best : b.best);
+  const ended = $derived((shown || !before) && (b.phase === 'done' || b.phase === 'over'));
   const rounds = $derived(roundsOf(b.seed));
   const playing = $derived(replay !== null && !shown);
   const building = $derived(b.phase === 'build' && replay === null);
@@ -175,6 +185,7 @@
   function go() {
     if (!building || placed === 0) return;
     const full = runRound(b);
+    before = b;
     const n = structuredClone($state.snapshot(b) as BurnIn);
     const s = settle(n, full);
     b = n;
@@ -182,6 +193,7 @@
     settled = s;
     pending = s.earned;
     replay = startRun(full.board, full.forecast, full.pins);
+    at = 0;
     shown = false;
     frac = 0;
     last = null;
@@ -192,6 +204,7 @@
   function skip() {
     if (!replay) return;
     while (!finished(replay)) step(replay);
+    at = replay.t;
     end();
   }
 
@@ -206,6 +219,7 @@
   function next() {
     replay = null;
     settled = null;
+    before = null;
     shown = false;
     note = null;
     redraw();
@@ -243,6 +257,7 @@
         step(replay);
         acc -= tick;
       }
+      at = replay.t;
       frac = finished(replay) ? 0 : acc / tick;
       if (finished(replay)) {
         acc = 0;
@@ -301,6 +316,7 @@
       const copy = structuredClone($state.snapshot(b) as BurnIn);
       replay = startRun(full.board, full.forecast, full.pins);
       while (replay.t < frozenAt && !finished(replay)) step(replay);
+      at = replay.t;
       if (finished(replay)) {
         settled = settle(copy, full);
         shown = true;
@@ -344,24 +360,25 @@
   <header>
     <h1>BURN-IN</h1>
     <p class="meta" data-testid="run-meta">
-      {#if b.phase === 'done'}
+      {#if ended && b.phase === 'done'}
         All {ROUNDS} forecasts held.
-      {:else if b.phase === 'over'}
+      {:else if ended && b.phase === 'over'}
         The run is over: {b.round} of {ROUNDS} rounds held.
       {:else}
-        Round {b.round + 1} of {ROUNDS}
+        Round {view.round + 1} of {ROUNDS}
       {/if}
-      <span class="fuses" role="img" aria-label="{b.fuses} of {FUSES} fuses left">
-        {#each Array.from({ length: FUSES }, (_, k) => k) as k (k)}<span class="fuse" class:gone={k >= b.fuses} aria-hidden="true"></span>{/each}
+      <span class="fuses" role="img" aria-label="{fuses} of {FUSES} fuses left">
+        {#each Array.from({ length: FUSES }, (_, k) => k) as k (k)}<span class="fuse" class:gone={k >= fuses} aria-hidden="true"></span>{/each}
         <span class="dim">fuses</span>
       </span>
-      <span class="dim">· best run {b.best} of {ROUNDS}</span>
+      <span class="dim">· best run {best} of {ROUNDS}</span>
     </p>
   </header>
 
   <ol class="rounds" aria-label="This run's forecasts">
     {#each rounds as r, k (k)}
-      <li class:held={k < b.round} class:now={k === b.round && b.phase !== 'done' && b.phase !== 'over'} aria-current={k === b.round ? 'step' : undefined}>
+      {@const held = k < (shown ? b.round : view.round)}
+      <li class:held class:now={k === view.round && !held && !ended} aria-current={k === view.round && !ended ? 'step' : undefined}>
         <span class="rn">R{k + 1}</span>
         <span class="surge"><span class="sr">surge </span>{r.forecast.surgeAmp}</span>
         {#if r.stresses.length > 0}<span class="st">{r.stresses.map((s) => STRESSES[s].name).join(' + ')}</span>{/if}
@@ -421,7 +438,7 @@
           <span>{resultText(settled.outcome)}</span>
         {:else if playing && replay}
           <strong>RUNNING</strong>
-          <span>tick {replay.t} of {f.length}</span>
+          <span>tick {at} of {f.length}</span>
         {:else if b.phase === 'draft'}
           <strong>DRAFT</strong>
           <span>Pick one offer. Wire is free and never runs out.</span>

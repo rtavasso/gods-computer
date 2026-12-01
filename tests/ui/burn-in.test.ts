@@ -78,7 +78,11 @@ describe('burn-in screen', () => {
     // Settled the moment RUN is pressed: the save already has the chip.
     expect(latest!.chips).toHaveLength(1);
     expect(told).toEqual([]);
+    // The screen still shows the round being played until the player moves on.
+    expect(text('run-meta')).toContain('Round 1 of 8');
+    expect(text('status')).toBe('RUNNING tick 0 of 96');
     click('skip');
+    expect(text('run-meta')).toContain('Round 1 of 8');
     expect(text('result')).toBe('HELD');
     expect(text('sealed')).toMatch(/^Chip 1 takes \d+/);
     expect(told).toEqual([['held']]);
@@ -93,6 +97,7 @@ describe('burn-in screen', () => {
     layPath(b, [{ kind: 'clamp', turn: 0 }]);
     setup(b);
     click('run');
+    expect(q('run-meta')!.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('3 of 3 fuses left');
     click('skip');
     expect(text('result')).toBe('BLEW');
     expect(text('after')).toContain('A fuse went');

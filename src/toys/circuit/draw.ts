@@ -580,8 +580,15 @@ export function drawForecast(c: Ctx, run: Run | null, forecast: Run['forecast'],
       rect(c, sx, base - h, 1, h, hit ? '#6e5a24' : '#ffc04a');
     }
   }
+  if (forecast.deadline !== undefined) {
+    // Rush: a dotted line at the tick OUT must light by.
+    const dx = Math.round(tx(forecast.deadline));
+    for (let y = 2; y < base; y += 2) rect(c, dx, y, 1, 1, now > forecast.deadline ? '#7a2a1a' : '#ff8a6a');
+  }
   if (forecast.surgeAt >= 0) {
-    const sx = Math.round(tx(forecast.surgeAt));
+    // The label sits after the last surge, so a twin surge isn't written over.
+    const last = Math.max(forecast.surgeAt, ...shots.filter((x) => x.surge).map((x) => x.t));
+    const sx = Math.round(tx(last));
     const label = `SURGE ${forecast.surgeAmp}`;
     const lw = silkWidth(label);
     silk(c, label, Math.min(x1 - lw, sx + 4), base - 8, now > forecast.surgeAt ? COLOR.silkDim : COLOR.silk);

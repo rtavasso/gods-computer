@@ -135,7 +135,7 @@ export const GAMES: Readonly<Record<'burn-in' | 'unwritten', { name: string; abo
   },
   unwritten: {
     name: 'Unwritten',
-    about: 'A larger pocket. Its game is still to be written; it holds, shelters and radiates all the same.',
+    about: 'A larger pocket. It holds, shelters and radiates like any universe.',
     enter: false,
     milestones: {},
   },

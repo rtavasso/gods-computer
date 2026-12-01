@@ -85,7 +85,7 @@ test('a universe opens from the field, Burn-In runs inside it, and holding the s
   await page.getByTestId('speed').click();
   await page.getByTestId('run').click();
   await expect(page.getByTestId('result')).toHaveText('HELD', { timeout: 15_000 });
-  await expect(page.getByTestId('news')).toContainText('Held the surge. The universe grows by half again.');
+  await expect(page.getByTestId('news')).toContainText('Held the surge: the universe grows by half again.');
   await page.getByTestId('leave').click();
   await expect(page.getByTestId('milestone-held')).toHaveText('Held the surge: done.');
   await expect(page.getByTestId('line')).toContainText('Held the surge');

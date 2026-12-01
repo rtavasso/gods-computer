@@ -13,7 +13,7 @@ import Field from './Field.svelte';
 import { BIG_STEP, OFFLINE_CAP, SIZE } from './numbers.ts';
 import { fieldSampleById } from './samples.ts';
 import { FIELD_KEY, loadField, saveField } from './save.ts';
-import { advance, createField, type Field as FieldState, total } from './sim.ts';
+import { advance, createField, type Field as FieldState, spendable, storedTotal } from './sim.ts';
 import { fmt } from './format.ts';
 
 const params = new URLSearchParams(location.search);
@@ -58,12 +58,13 @@ if (sample) {
   if (s) {
     const gone = Math.max(0, (Date.now() - s.at) / 1000);
     const seconds = Math.min(gone, OFFLINE_CAP);
-    const before = total(field);
+    const before = spendable(field);
     advance(field, seconds, BIG_STEP);
     if (seconds >= 10) {
-      const after = total(field);
+      const after = spendable(field);
       const change = after >= before ? `grew from ${fmt(before)} to ${fmt(after)}` : `faded from ${fmt(before)} to ${fmt(after)}`;
-      note = `You were away ${away(gone)}. The field ${change}.`;
+      const sheltered = storedTotal(field);
+      note = `You were away ${away(gone)}. The field ${change}${sheltered > 0 ? `, ${fmt(sheltered)} of it sheltered in universes` : ''}.`;
     }
   }
 }

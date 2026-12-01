@@ -13,6 +13,10 @@ import {
   found,
   genPrice,
   heldTotal,
+  nearSum,
+  spendable,
+  storedTotal,
+  capacity,
   index,
   kernel,
   localSum,
@@ -173,9 +177,8 @@ describe('saves', () => {
       expect(back.up).toEqual(f.up);
       expect(back.bought).toEqual(f.bought);
       expect(total(back)).toBeCloseTo(total(f), 3);
-      expect(back.universes.map((u) => ({ ...u, value: Number(u.value.toPrecision(5)) }))).toEqual(
-        f.universes.map((u) => ({ ...u, value: Number(u.value.toPrecision(5)) })),
-      );
+      const rounded = (u: (typeof f.universes)[number]) => ({ ...u, value: Number(u.value.toPrecision(5)), stored: Number(u.stored.toPrecision(5)) });
+      expect(back.universes.map(rounded)).toEqual(f.universes.map(rounded));
     }
   }, 30_000);
 
@@ -192,7 +195,10 @@ describe('saves', () => {
       v: 2,
       universes: [good, { ...good, x: 21 }, { ...good, x: 1 }, { ...good, x: 40, game: 'tetris' }, { ...good, x: 40, play: [3] }],
     }).field;
-    expect(back.universes).toEqual([{ ...good, milestones: ['held'] }, { ...good, x: 40, play: null, milestones: ['held'] }]);
+    expect(back.universes).toEqual([
+      { ...good, stored: 0, milestones: ['held'] },
+      { ...good, x: 40, stored: 0, play: null, milestones: ['held'] },
+    ]);
   });
 
   it('fall back to a fresh field on anything malformed', () => {
@@ -285,6 +291,52 @@ describe('universes', () => {
 });
 
 // Building every sample runs minutes of field time, slower on CI's machines.
+describe('reservoirs', () => {
+  it('fill from what their universe radiates, never fade, and spill onto the field once full', () => {
+    const f = readyToFound();
+    found(f, C, C);
+    f.gens = [];
+    const u = f.universes[0]!;
+    const rate = u.value * UNIVERSE.radiance;
+    advance(f, 10, STEP);
+    expect(u.stored).toBeGreaterThanOrEqual(10 * rate - 1e-6);
+    advance(f, 12 * 3600, 5);
+    expect(u.stored).toBeCloseTo(capacity(u), 6);
+    expect(capacity(u)).toBeCloseTo(u.value * UNIVERSE.shelter, 9);
+    // Full, it spills: the loose field around it settles as a seed's would.
+    expect(total(f) / (rate * HALF_LIFE * 1.4427)).toBeGreaterThan(0.97);
+  });
+
+  it('take in loose structure that drifts into their region, while there is room', () => {
+    const f = readyToFound();
+    found(f, C, C);
+    const u = f.universes[0]!;
+    u.value = 1e-9; // Radiates nothing worth counting; shelters almost nothing.
+    u.stored = 0;
+    // Raise right beside the region: spreading carries some of it in.
+    for (let i = 0; i < 10; i++) raise(f, C + 5, C);
+    u.value = 50;
+    advance(f, 2, STEP);
+    expect(u.stored).toBeGreaterThan(1);
+  });
+
+  it('pay for things placed near them, and for upgrades', () => {
+    const f = readyToFound();
+    found(f, C, C);
+    const u = f.universes[0]!;
+    advance(f, 200, STEP);
+    f.cells.fill(0);
+    expect(spendable(f)).toBeCloseTo(storedTotal(f), 9);
+    expect(nearSum(f, C + 5, C + 1)).toBeCloseTo(u.stored, 9);
+    expect(nearSum(f, C + 12, C)).toBe(0);
+    const before = u.stored;
+    expect(place(f, 'seed', C + 5, C + 2).ok).toBe(before >= genPrice(f, 'seed'));
+    expect(u.stored).toBeLessThan(before);
+    const left = u.stored;
+    expect(upgrade(f, 'power').ok).toBe(left >= 30);
+  });
+});
+
 describe('samples', () => {
   it('build legitimately and deterministically', () => {
     for (const s of FIELD_SAMPLES) {

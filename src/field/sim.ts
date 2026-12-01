@@ -12,6 +12,10 @@
 // - A universe is a region held against entropy (D-047): founding one binds
 //   the structure inside it (a floor, never faded, never spent) for a premium
 //   paid from around it. It radiates structure and hosts a game.
+// - A universe's reservoir shelters loose structure from entropy, up to a
+//   capacity set by what it holds (D-048): what it radiates fills it first,
+//   and loose structure that drifts into its region is taken in. Sheltered
+//   structure is spendable, nearby and from the whole field.
 import { GAMES, type GameId, HALF_LIFE, PAY_RADIUS, RAISE, REACH, SEED, SIZE, SPREAD, UNIVERSE, UPGRADES, WEAVER, type UpgradeId } from './numbers.ts';
 
 export type GenKind = 'seed' | 'weaver';
@@ -31,6 +35,8 @@ export interface Universe {
   r: number;
   /** The structure it holds: bound, never faded, never spent. */
   value: number;
+  /** Loose structure sheltered in its reservoir: spendable, never faded. */
+  stored: number;
   game: GameId;
   /** Milestones its game has reached here (each pays once). */
   milestones: string[];
@@ -119,10 +125,35 @@ export const halfLife = (f: Field) => HALF_LIFE * 1.5 ** f.up.halfLife;
 
 // ---- Reading the field ----
 
-/** All the loose structure on the field: what can be spent. */
+/** All the loose structure on the field, out in the open, where entropy reaches it. */
 export function total(f: Field): number {
   let s = 0;
   for (let i = 0; i < f.cells.length; i++) s += f.cells[i]!;
+  return s;
+}
+
+/** What a universe's reservoir can shelter. */
+export const capacity = (u: Universe) => u.value * UNIVERSE.shelter;
+
+/** Structure sheltered in all the reservoirs. */
+export function storedTotal(f: Field): number {
+  let s = 0;
+  for (const u of f.universes) s += u.stored;
+  return s;
+}
+
+/** Everything that can be spent: loose on the field and sheltered in reservoirs. */
+export function spendable(f: Field): number {
+  return total(f) + storedTotal(f);
+}
+
+/** Universes whose centre is within r of (x, y): their reservoirs pay for things there. */
+const near = (f: Field, x: number, y: number, r: number) => f.universes.filter((u) => (u.x - x) ** 2 + (u.y - y) ** 2 <= r * r);
+
+/** What can pay for something at (x, y): loose structure within reach, and the reservoirs of universes within reach. */
+export function nearSum(f: Field, x: number, y: number, r = PAY_RADIUS): number {
+  let s = localSum(f, x, y, r);
+  for (const u of near(f, x, y, r)) s += u.stored;
   return s;
 }
 
@@ -160,10 +191,11 @@ export function fadingPerSec(f: Field): number {
 
 // ---- Paying ----
 
-/** Takes amount from the cells within r of (x, y), each in proportion to what it holds. */
+/** Takes amount from the cells and reservoirs within r of (x, y), each in proportion to what it holds. */
 function payLocal(f: Field, x: number, y: number, r: number, amount: number): void {
-  const have = localSum(f, x, y, r);
+  const have = nearSum(f, x, y, r);
   const keep = have > 0 ? Math.max(0, 1 - amount / have) : 0;
+  for (const u of near(f, x, y, r)) u.stored *= keep;
   for (let dy = -r; dy <= r; dy++) {
     for (let dx = -r; dx <= r; dx++) {
       if (dx * dx + dy * dy > r * r || !inField(x + dx, y + dy)) continue;
@@ -173,11 +205,12 @@ function payLocal(f: Field, x: number, y: number, r: number, amount: number): vo
   f.stats.spent += amount;
 }
 
-/** Takes amount from the whole field, each cell in proportion to what it holds. */
+/** Takes amount from the whole field, reservoirs included, each in proportion to what it holds. */
 function payAll(f: Field, amount: number): void {
-  const have = total(f);
+  const have = spendable(f);
   const keep = have > 0 ? Math.max(0, 1 - amount / have) : 0;
   for (let i = 0; i < f.cells.length; i++) f.cells[i]! *= keep;
+  for (const u of f.universes) u.stored *= keep;
   f.stats.spent += amount;
 }
 
@@ -224,7 +257,7 @@ export interface Quote extends Result {
 
 export function quotePlace(f: Field, kind: GenKind, x: number, y: number): Quote {
   const price = genPrice(f, kind);
-  const have = inField(x, y) ? localSum(f, x, y) : 0;
+  const have = inField(x, y) ? nearSum(f, x, y) : 0;
   const no = (reason: string): Quote => ({ ok: false, reason, price, have });
   if (!inField(x, y)) return no('Outside the field.');
   if (!genOpen(f, kind)) return no(`Opens once ${WEAVER.opensAt} seeds stand on the field.`);
@@ -251,7 +284,7 @@ export function upgradePrice(f: Field, id: UpgradeId): number {
 
 export function quoteUpgrade(f: Field, id: UpgradeId): Quote {
   const price = upgradePrice(f, id);
-  const have = total(f);
+  const have = spendable(f);
   if (f.up[id] >= UPGRADES[id].max) return { ok: false, reason: 'As far as it goes.', price, have };
   if (have < price) return { ok: false, reason: 'Not enough structure on the field.', price, have };
   return { ok: true, price, have };
@@ -340,7 +373,7 @@ export function found(f: Field, x: number, y: number, r: number = UNIVERSE.radiu
   f.stats.spent += q.premium;
   // What was loose inside is bound now.
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inDisc(dx, dy, r)) f.cells[index(x + dx, y + dy)] = 0;
-  f.universes.push({ x, y, r, value: q.value, game: gameFor(r)!, milestones: [], play: null });
+  f.universes.push({ x, y, r, value: q.value, stored: 0, game: gameFor(r)!, milestones: [], play: null });
   f.stats.founded += 1;
   return q;
 }
@@ -378,18 +411,9 @@ export function step(f: Field, dt: number): void {
     }
   }
 
-  // Seeds raise structure around themselves.
-  const taps = kernel(SEED.radius);
-  for (const g of f.gens) {
-    if (g.kind !== 'seed') continue;
-    f.stats.made += deposit(f, g.x, g.y, g.n * SEED.rate * dt, taps);
-  }
-
-  // Universes radiate structure around themselves.
-  for (const u of f.universes) f.stats.made += deposit(f, u.x, u.y, u.value * UNIVERSE.radiance * dt, kernel(u.r + UNIVERSE.glowReach));
-
   // Entropy: loose structure fades...
-  const keep = Math.exp((-Math.LN2 / halfLife(f)) * dt);
+  const lambda = Math.LN2 / halfLife(f);
+  const keep = Math.exp(-lambda * dt);
   let faded = 0;
   for (let i = 0; i < cells.length; i++) {
     const was = cells[i]!;
@@ -398,6 +422,35 @@ export function step(f: Field, dt: number): void {
     faded += was - now;
   }
   f.stats.faded += faded;
+
+  // What sources raise during the step, less what fades of it before the
+  // step ends: (1 - keep) / (lambda dt) of it. Exact for any dt, so a long
+  // step (catching up time away) settles where many short ones do.
+  const net = (1 - keep) / (lambda * dt);
+
+  // Seeds raise structure around themselves.
+  const taps = kernel(SEED.radius);
+  for (const g of f.gens) {
+    if (g.kind !== 'seed') continue;
+    f.stats.made += deposit(f, g.x, g.y, g.n * SEED.rate * dt * net, taps);
+  }
+
+  // Universes radiate: into their reservoirs first, then, once full, onto the field around them...
+  for (const u of f.universes) {
+    const make = u.value * UNIVERSE.radiance * dt;
+    const into = Math.min(make, Math.max(0, capacity(u) - u.stored));
+    u.stored += into;
+    f.stats.made += into + (make > into ? deposit(f, u.x, u.y, (make - into) * net, kernel(u.r + UNIVERSE.glowReach)) : 0);
+    // ...and take in loose structure that drifts into their region, while there is room.
+    const room = capacity(u) - u.stored;
+    if (room <= 0) continue;
+    let inside = 0;
+    for (let dy = -u.r; dy <= u.r; dy++) for (let dx = -u.r; dx <= u.r; dx++) if (inDisc(dx, dy, u.r)) inside += cells[index(u.x + dx, u.y + dy)]!;
+    if (inside <= 0) continue;
+    const take = Math.min(1, room / inside);
+    for (let dy = -u.r; dy <= u.r; dy++) for (let dx = -u.r; dx <= u.r; dx++) if (inDisc(dx, dy, u.r)) cells[index(u.x + dx, u.y + dy)]! *= 1 - take;
+    u.stored += inside * take;
+  }
 
   // ...and spreads: each cell moves toward the mean of its four neighbours
   // (a convex mix, so it never goes negative; edges reflect, so nothing leaks).

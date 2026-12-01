@@ -425,3 +425,12 @@ What founding a universe is, as built. The premium's size is the brief's ("have 
 - **Inside.** Entering shows Burn-In (for now the circuit toy, D-040) over the whole screen with a way back (D-024); the field keeps running underneath. Each universe keeps its own board.
 - **The first milestone.** Carrying the signal through the surge (a run that ends HELD) the first time in a universe grows it by half again: it holds and radiates half as much more. It pays once per universe; repeating it pays nothing (the brief: depth, not repetition). This is the brief's "growth" reward and the first way playing a universe moves the field.
 - **Not built yet:** larger sizes and their games, reservoirs, form (new things to place, learned inside), tunnelling, and universes running on their own while the player is away. The field's own time already runs while away (D-046), and a universe radiates then too.
+
+## D-048 Reservoirs: a universe shelters loose structure from entropy (2026-12-01, the brief's proposal, built by Duet under Riley's "go with recs")
+
+The brief's reason: "Without this, a decaying currency stops growing minutes after the player leaves, which breaks the idle promise." As built; the numbers are Duet's and PROVISIONAL.
+
+- **Capacity.** A universe's reservoir shelters up to twice what it holds (`UNIVERSE.shelter`), so a universe grown by its game shelters more, as the brief's glow proposes.
+- **Filling.** What a universe radiates goes into its reservoir first and spills onto the field around it only once the reservoir is full. Loose structure that spreads into a universe's region is taken in too, while there is room, so seeds placed beside a universe feed it.
+- **Sheltered structure never fades and is spendable.** It pays for things placed within reach of its universe (a universe counts when its centre is within reach of the spot), and for upgrades, in proportion like any other structure. It does not pay a new universe's premium, which comes from the open ring around the site (D-047). The count at the top is everything spendable: loose and sheltered. The universe's card shows how full its reservoir is.
+- **Time away now settles where play does.** What a source raises during a step is counted net of what fades of it before the step ends, which is exact for any step length. Before this, catching up hours in 5-second steps left the field about 8% short of where it would have settled.

@@ -1,6 +1,6 @@
 // The field's save: one JSON blob under its own key, with a version number.
 // Anything missing or malformed falls back to a fresh value for that part.
-import { GAMES, type GameId, SIZE, UPGRADES } from './numbers.ts';
+import { GAMES, type GameId, SIZE, UNIVERSE, UPGRADES } from './numbers.ts';
 import { createField, type Field, type GenKind, inField } from './sim.ts';
 
 export const FIELD_KEY = 'gods-computer.field';
@@ -14,7 +14,7 @@ export interface FieldSave {
   t: number;
   cells: number[];
   gens: [GenKind, number, number, number][];
-  universes?: { x: number; y: number; r: number; value: number; game: string; milestones: string[]; play: string[] | null }[];
+  universes?: { x: number; y: number; r: number; value: number; stored?: number; game: string; milestones: string[]; play: string[] | null }[];
   up: Record<string, number>;
   bought: Record<string, number>;
   stats: Field['stats'];
@@ -29,7 +29,7 @@ export function saveField(f: Field, at: number): FieldSave {
     t: round(f.t),
     cells: Array.from(f.cells, round),
     gens: f.gens.map((g) => [g.kind, g.x, g.y, round(g.n)]),
-    universes: f.universes.map((u) => ({ ...u, value: round(u.value), milestones: [...u.milestones], play: u.play ? [...u.play] : null })),
+    universes: f.universes.map((u) => ({ ...u, value: round(u.value), stored: round(u.stored), milestones: [...u.milestones], play: u.play ? [...u.play] : null })),
     up: { ...f.up },
     bought: { ...f.bought },
     stats: { ...f.stats },
@@ -66,7 +66,8 @@ export function loadField(raw: unknown): { field: Field; at: number } {
       const known = Object.keys(GAMES[game as GameId].milestones);
       const milestones = Array.isArray(u.milestones) ? [...new Set(u.milestones.filter((m) => known.includes(m)))] : [];
       const play = Array.isArray(u.play) && u.play.every((row) => typeof row === 'string') ? [...u.play] : null;
-      f.universes.push({ x, y, r, value: num(u.value), game: game as GameId, milestones, play });
+      const value = num(u.value);
+      f.universes.push({ x, y, r, value, stored: Math.min(num(u.stored), value * UNIVERSE.shelter), game: game as GameId, milestones, play });
     }
   }
   for (const id of Object.keys(UPGRADES) as (keyof typeof UPGRADES)[]) f.up[id] = int(s.up?.[id], UPGRADES[id].max);

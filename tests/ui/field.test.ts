@@ -120,7 +120,7 @@ describe('the field page', () => {
     // The cursor starts at the centre, inside the universe.
     press('Enter');
     expect(text('universe-card')).toContain('Burn-In');
-    expect(text('universe-card')).toContain('Held the surge: The universe grows by half again.');
+    expect(text('universe-card')).toContain('Carry the signal through the surge: the universe grows by half again.');
     click('enter');
     expect(q('universe-card')).toBeNull();
     expect(q('inside')).not.toBeNull();
@@ -137,6 +137,12 @@ describe('the field page', () => {
     setup(fieldSampleById('field-universe-grown')!.build());
     press('Enter');
     expect(text('milestone-held')).toBe('Held the surge: done.');
+    // Its reservoir has filled from what it radiated.
+    const bar = q('reservoir')!;
+    expect(bar.getAttribute('role')).toBe('progressbar');
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeLessThanOrEqual(Number(bar.getAttribute('aria-valuemax')));
+    expect(text('universe-card')).toMatch(/Shelters \d+ of \d+/);
   });
 
   it('shows what happened while the player was away first', () => {

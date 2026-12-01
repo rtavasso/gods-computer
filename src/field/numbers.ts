@@ -76,6 +76,12 @@ export const UNIVERSE = {
   glowReach: 2,
   /** Founding opens once this many seeds stand on the field. */
   opensAt: 3,
+  /**
+   * Its reservoir shelters loose structure from entropy, up to this many times
+   * what it holds (D-048). What it radiates fills the reservoir first and
+   * spills onto the field once it is full.
+   */
+  shelter: 2,
 } as const;
 
 /** The games a universe can host, by size. */
@@ -85,7 +91,7 @@ export const GAMES = {
     about: 'A circuit board that has to carry its signal through the surge.',
     /** Milestones: each pays once, in the universe that reaches it. */
     milestones: {
-      held: { name: 'Held the surge', about: 'The universe grows by half again.', growth: 0.5 },
+      held: { name: 'Held the surge', goal: 'Carry the signal through the surge', reward: 'the universe grows by half again', growth: 0.5 },
     },
   },
 } as const;

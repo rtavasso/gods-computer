@@ -18,6 +18,8 @@
     heldTotal,
     quoteFound,
     reachMilestone,
+    spendable,
+    capacity,
     universeAt,
     GENS,
     genAt,
@@ -32,7 +34,6 @@
     raise,
     reach,
     step,
-    total,
     upgrade,
   } from './sim.ts';
 
@@ -86,7 +87,7 @@
     return fn();
   };
 
-  const structure = $derived(read(() => total(field)));
+  const structure = $derived(read(() => spendable(field)));
   const making = $derived(read(() => makingPerSec(field)));
   const fading = $derived(read(() => fadingPerSec(field)));
   const life = $derived(read(() => halfLife(field)));
@@ -225,7 +226,7 @@
     if (!u || frozen) return;
     if (result.held && reachMilestone(field, u, 'held')) {
       const m = GAMES[u.game].milestones.held;
-      news = `${m.name}. ${m.about} It holds ${fmt(u.value)} now.`;
+      news = `${m.name}: ${m.reward}. It holds ${fmt(u.value)} now.`;
       onsave?.(field);
       seen++;
     }
@@ -443,9 +444,23 @@
       <p class="c-name">{card.game.name}</p>
       <p class="c-about">{card.game.about}</p>
       <p class="c-line">Holds {fmt(card.u.value)} · radiates {fmtRate(card.u.value * UNIVERSE.radiance)}</p>
+      <div class="c-res">
+        <span class="c-res-label">Shelters {fmt(card.u.stored)} of {fmt(capacity(card.u))}</span>
+        <div
+          class="c-bar"
+          role="progressbar"
+          aria-label="Reservoir"
+          aria-valuemin="0"
+          aria-valuemax={Math.round(capacity(card.u))}
+          aria-valuenow={Math.round(card.u.stored)}
+          data-testid="reservoir"
+        >
+          <div class="c-fill" style:width="{Math.min(100, (100 * card.u.stored) / Math.max(1e-9, capacity(card.u)))}%"></div>
+        </div>
+      </div>
       {#each card.steps as m (m.id)}
         <p class="c-line" class:done={m.reached} data-testid="milestone-{m.id}">
-          {m.reached ? `${m.name}: done.` : `${m.name}: ${m.about}`}
+          {m.reached ? `${m.name}: done.` : `${m.goal}: ${m.reward}.`}
         </p>
       {/each}
       <div class="c-keys">
@@ -696,6 +711,23 @@
   }
   .c-line.done {
     color: var(--gold);
+  }
+  .c-res {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .c-res-label {
+    font-size: 13px;
+  }
+  .c-bar {
+    height: 8px;
+    border: 1px solid #3b3f78;
+    background: var(--space);
+  }
+  .c-fill {
+    height: 100%;
+    background: var(--gold);
   }
   .c-keys {
     display: flex;

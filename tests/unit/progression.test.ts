@@ -174,7 +174,7 @@ describe('constants surface as a universe grows', () => {
 });
 
 describe('later universes are built from older ones', () => {
-  it('needs material from an older universe’s bin, and uses it up', () => {
+  it('needs yield from an older universe, and uses it up', () => {
     const [id, need] = Object.entries(WRITE_MATERIAL)[0]!;
     const sim = universeById(id)!;
     const s = rich(startedGame());
@@ -183,7 +183,7 @@ describe('later universes are built from older ones', () => {
     roomToBoot(s, id);
     const check = writeCheck(s, id);
     expect(check.ok).toBe(false);
-    expect(check.missing).toMatch(/bin/);
+    expect(check.missing).toMatch(/yield/);
     s.materials[need.from] = new Decimal(need.amount + 5);
     expect(writeCheck(s, id).ok).toBe(true);
     expect(writeIn(s, id).ok).toBe(true);

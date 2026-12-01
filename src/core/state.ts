@@ -102,6 +102,8 @@ export interface MetaState {
   rungs: Record<string, number>;
   /** Meta-constant levels by id. */
   levels: Record<string, number>;
+  /** How many times each universe's range has been widened (D-044), by universe id. */
+  widened: Record<string, number>;
   /** Highest complexity God has ever reached. */
   bestComplexity: number;
   /** Installs and constants bought in an earlier run (progression.ts keys): they come back cheaper. */

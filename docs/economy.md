@@ -81,6 +81,7 @@ flowchart LR
     meta_HABIT[/"HABIT"/]
     meta_BLUEPRINTS[/"BLUEPRINTS"/]
     meta_INTUITION[/"INTUITION"/]
+    meta_widen[/"A universe’s range"/]
   end
   subgraph g7["Each game"]
     source_runTime>"Time this run"]
@@ -262,8 +263,12 @@ flowchart LR
   gate_expose --o constant
   pool_flops --o constant
   stat_requirement --o constant
+  meta_widen --o constant
   currency_cycles ==> constant
   part_toolchain -.-> constant
+  currency_yield ==> constant
+  gate_write --o meta_widen
+  currency_insight ==> meta_widen
   score_written --o gate_write
   score_complexity --o gate_write
   currency_yield --o gate_write
@@ -367,8 +372,8 @@ flowchart LR
 | --- | --- | --- | --- |
 | currency | `currency:cycles` | Cycles | Stored compute, mined by the FLOPS nothing holds; spent on nearly everything. |
 | currency | `currency:output` | Output | What each running game makes (lines, beats, ore…), in its own unit; it goes down its cable. |
-| currency | `currency:yield` | Yield | Each game’s output, kept by the computer in that game’s own unit unless it is piped; builds parts and writes later games. |
-| currency | `currency:insight` | Insight | Paid once by each milestone of each game version, and by a Reflection for the complexity reached; kept forever and spent on God’s own constants. |
+| currency | `currency:yield` | Yield | Each game’s output, kept by the computer in that game’s own unit unless it is piped; builds parts, writes later games, and pays for the top levels of its paired game’s constants. |
+| currency | `currency:insight` | Insight | Paid once by each milestone of each game version, and by a Reflection for the complexity reached; kept forever and spent on wider ranges and God’s own constants. |
 | score | `score:complexity` | God’s complexity | Every game’s output milestones this run, plus parts and pipes. |
 | score | `score:written` | Games written | How many games are written this run. |
 | score | `score:tests` | Passing tests | Achievements: each test that has ever passed adds 1% to cycles, for good. |
@@ -431,8 +436,9 @@ flowchart LR
 | purchasable | `meta:HABIT` | HABIT | Bought with insight. |
 | purchasable | `meta:BLUEPRINTS` | BLUEPRINTS | Bought with insight. |
 | purchasable | `meta:INTUITION` | INTUITION | Bought with insight. |
-| purchasable | `constant` | A game’s constant | Bought with cycles. |
-| gate | `gate:write` | Write a game | not written yet; God’s complexity; the older game is written; material from its bin; FLOPS |
+| purchasable | `constant` | A game’s constant | Bought with cycles and yield. |
+| purchasable | `meta:widen` | A universe’s range | Bought with insight. |
+| gate | `gate:write` | Write a game | not written yet; God’s complexity; the older game is written; yield from the older game; FLOPS |
 | gate | `gate:boot` | Boot a game | written; room in FLOPS |
 | gate | `gate:expose` | Expose a constant | run long enough, or grow enough; cycles |
 | gate | `gate:refactor` | Refactor a game | written; the game’s complexity reaches its threshold |

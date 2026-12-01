@@ -16,7 +16,7 @@ export interface WriteCheck {
   /** FLOPS it needs at minimum settings: the machine must have this many to write it (D-042). */
   flops: number;
   complexity: number;
-  /** Material it takes from an older universe's bin, if any (D-033). */
+  /** Yield it takes from an older universe, if any (D-033, D-043). */
   material: { from: string; amount: Decimal; have: Decimal } | null;
   /** What's missing, in words, if anything. */
   missing: string | null;

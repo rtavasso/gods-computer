@@ -8,7 +8,7 @@ import { SHARED_CONSTANTS } from '../../core/build.ts';
 import { clampShared, pastEdge } from '../../core/constants.ts';
 import {
   buildFit,
-  constantCost,
+  constantAffordable,
   exposedConstants,
   godConfWritten,
   sharedRead,
@@ -141,10 +141,7 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
           ? `Feels the new ${changed.map((r) => r.id).join(', ')}`
           : `Reads ${live.map((r) => r.id).join(', ')}`;
     }
-    const ready = exposedConstants(state, sim.id).some((c) => {
-      const cs = slot.constants[c.id]!;
-      return cs.level < c.maxLevel && state.computer.compute.gte(constantCost(state, c, cs.level));
-    });
+    const ready = exposedConstants(state, sim.id).some((c) => constantAffordable(state, sim, slot, c));
     out.push({
       id: sim.id,
       name: sim.name,

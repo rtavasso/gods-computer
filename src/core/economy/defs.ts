@@ -14,6 +14,7 @@ import { TIERS, tierById, tierCost, type TierDef } from '../machine.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, refactorMult, thinkingMult, type MetaConstantDef } from '../meta.ts';
 import { PARTS, awayHours, backgroundMult, busMult, clockMult, coolingMult, memoryFrom, pipeSlots, toolchainMult, type PartDef } from '../parts.ts';
 import { REMEMBERED, exposeBaseCost, knownConstant, knownInstall } from '../progression.ts';
+import { PAIRED_WORTH, RULE_PAIRS, WIDEN_MAX, openLevels, pairedFrom, widenCost } from '../rules.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import type { GameState, UniverseSlot } from '../state.ts';
 import type { UniverseSim } from '../universe.ts';
@@ -33,6 +34,7 @@ import {
   costBy,
   costRound,
   costTimes,
+  priceOf,
   fixed,
   gate,
   onlyWhen,
@@ -131,8 +133,8 @@ export function yieldCurrency(universe: string): NodeId {
 export const CURRENCIES: readonly MapNode[] = [
   { kind: 'currency', id: CYCLES, label: 'Cycles', about: 'Stored compute, mined by the FLOPS nothing holds; spent on nearly everything.' },
   { kind: 'currency', id: OUTPUT, label: 'Output', about: 'What each running game makes (lines, beats, ore…), in its own unit; it goes down its cable.' },
-  { kind: 'currency', id: YIELD, label: 'Yield', about: 'Each game’s output, kept by the computer in that game’s own unit unless it is piped; builds parts and writes later games.' },
-  { kind: 'currency', id: INSIGHT, label: 'Insight', about: 'Paid once by each milestone of each game version, and by a Reflection for the complexity reached; kept forever and spent on God’s own constants.' },
+  { kind: 'currency', id: YIELD, label: 'Yield', about: 'Each game’s output, kept by the computer in that game’s own unit unless it is piped; builds parts, writes later games, and pays for the top levels of its paired game’s constants.' },
+  { kind: 'currency', id: INSIGHT, label: 'Insight', about: 'Paid once by each milestone of each game version, and by a Reflection for the complexity reached; kept forever and spent on wider ranges and God’s own constants.' },
 ];
 
 export const SCORES: readonly MapNode[] = [
@@ -506,6 +508,40 @@ export type ConstantOf = { sim: UniverseSim; slot: UniverseSlot; def: LocalConst
 /** What a game's constant's next level costs, after the Toolchain. */
 export const CONSTANT_COST = cost<{ def: LocalConstantDef } & Level>(CYCLES, 'a constant’s next level', [], (_s, a) => a.def.cost(a.level), costBy('Toolchain', part('toolchain'), toolchainMult), costRound('floor'));
 
+/** How many times a universe's range has been widened (D-044). */
+export function widened(s: GameState, id: string): number {
+  return s.meta.widened[id] ?? 0;
+}
+
+/** Levels of a constant the computer can buy now: its universe's range (D-044). */
+export function rangeOf(s: GameState, sim: UniverseSim, def: LocalConstantDef): number {
+  return openLevels(def.maxLevel, widened(s, sim.id));
+}
+
+/** Whose yield a universe's best constant levels also cost, if anyone's (D-044). */
+export function pairOf(id: string): UniverseSim | undefined {
+  const to = RULE_PAIRS[id];
+  return to ? universeById(to) : undefined;
+}
+
+/**
+ * A constant's top levels also cost its universe's pair's yield, as much as
+ * the cycle price is worth to a player (the contract's `cyclesPerOutput`):
+ * the pull from one universe into another (D-044).
+ */
+export const PAIRED_COST: Cost<ConstantOf & Level> = {
+  currency: YIELD,
+  label: 'its pair’s yield, for its top levels',
+  reads: [part('toolchain').id],
+  base: (s, a) => {
+    const pair = pairOf(a.sim.id);
+    return priceOf(CONSTANT_COST, s, a).mul(PAIRED_WORTH).div(pair?.cyclesPerOutput ?? 1);
+  },
+  steps: [costRound('ceil')],
+  currencyOf: (_s, a) => yieldCurrency(RULE_PAIRS[a.sim.id] ?? a.sim.id),
+  when: (_s, a) => pairOf(a.sim.id) !== undefined && a.level >= pairedFrom(a.def.maxLevel),
+};
+
 export const CONSTANT: Purchasable<ConstantOf> = {
   kind: 'purchasable',
   id: 'constant',
@@ -518,10 +554,27 @@ export const CONSTANT: Purchasable<ConstantOf> = {
   gates: [
     requirement<ConstantOf>('room in FLOPS while it runs', [FLOPS_POOL.id, 'stat:requirement'], (s, a) => roomToRaise(s, a.sim, a.slot, a.def.id), (s, a) => `needs ${format(raiseCost(s, a.sim, a.slot, a.def.id))} more FLOPS free while it runs`),
   ],
-  caps: [],
-  costs: [CONSTANT_COST],
+  caps: [
+    requirement<ConstantOf>('inside its universe’s range', ['meta:widen'], (s, a) => (a.slot.constants[a.def.id]?.level ?? 0) < rangeOf(s, a.sim, a.def), (_s, a) => `widen ${a.sim.name}’s range first`),
+  ],
+  costs: [CONSTANT_COST, PAIRED_COST],
   level: (_s, a) => a.slot.constants[a.def.id]?.level ?? 0,
   maxLevel: (a) => a.def.maxLevel,
+};
+
+/** Widening a universe's range: research, paid with insight and kept through Reflection (D-044). */
+export const WIDEN: Purchasable<{ sim: UniverseSim; slot: UniverseSlot }> = {
+  kind: 'purchasable',
+  id: 'meta:widen',
+  label: 'A universe’s range',
+  store: 'meta',
+  shows: [requirement('the game is written', ['gate:write'], (_s, a) => a.slot.unlocked, 'not written yet')],
+  gates: [],
+  caps: [],
+  costs: [cost(INSIGHT, 'widening a range', [], (_s, a) => new Decimal(widenCost(a.sim.tier, a.level)))],
+  level: (s, a) => widened(s, a.sim.id),
+  maxLevel: () => WIDEN_MAX,
+  maxed: 'its whole range is open',
 };
 
 /** What exposing a hidden constant costs: one God exposed in an earlier run comes back cheaper. */
@@ -573,7 +626,7 @@ export const TIER_BUYS: ReadonlyMap<string, Purchasable> = new Map(TIERS.map((d)
 export const PART_BUYS: ReadonlyMap<string, Purchasable> = new Map(PARTS.map((d) => [d.id, partPurchasable(d)]));
 export const META_BUYS: ReadonlyMap<string, Purchasable> = new Map(META_CONSTANTS.map((d) => [d.id, metaPurchasable(d)]));
 
-export const PURCHASABLES: readonly Purchasable<never>[] = [...UPGRADES.values(), ...TIER_BUYS.values(), ...PART_BUYS.values(), ...META_BUYS.values(), CONSTANT];
+export const PURCHASABLES: readonly Purchasable<never>[] = [...UPGRADES.values(), ...TIER_BUYS.values(), ...PART_BUYS.values(), ...META_BUYS.values(), CONSTANT, WIDEN];
 
 // ---------------------------------------------------------------- paying
 
@@ -631,9 +684,9 @@ export const WRITE_GATE = gate<WriteArgs>(
   requirement('not written yet', ['score:written'], (s, a) => !s.universes[a.sim.id]?.unlocked, 'already written'),
   requirement('God’s complexity', ['score:complexity'], (_s, a) => a.god >= a.sim.unlock.complexity, (_s, a) => `needs complexity ${a.sim.unlock.complexity}`),
   requirement('the older game is written', ['score:written'], (s, a) => !a.material || !!s.universes[a.material.from]?.unlocked, (_s, a) => `needs ${nameOf(a.material!.from)} written first`),
-  requirement('material from its bin', [YIELD], (_s, a) => !a.material || a.material.have.gte(a.material.amount), (_s, a) => {
+  requirement('yield from the older game', [YIELD], (_s, a) => !a.material || a.material.have.gte(a.material.amount), (_s, a) => {
     const from = universeById(a.material!.from);
-    return `needs ${format(a.material!.amount)} ${from?.outputUnit ?? ''} from ${from?.name ?? a.material!.from}'s bin`.replace('  ', ' ');
+    return `needs ${format(a.material!.amount)} ${from?.outputUnit ?? ''} of ${from?.name ?? a.material!.from}'s yield`.replace('  ', ' ');
   }),
   requirement('FLOPS', [FLOPS.id, REQUIREMENT.id], (s, a) => evaluate(FLOPS, s, undefined) >= a.flops - 1e-9, (_s, a) => `needs ${format(a.flops)} FLOPS`),
 );

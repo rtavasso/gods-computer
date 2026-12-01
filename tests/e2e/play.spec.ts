@@ -2,7 +2,7 @@
 // boot, write hello.c, type, buy, save, reload, come back after time away.
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { addCycles, addFlops, backToUniverse, closeDialog, cycles, helloChars, openComputer, openConfig, openLog, openTab, readSave, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
+import { addCycles, addFlops, backToUniverse, closeDialog, cycles, helloChars, openComputer, openConfig, openLog, openTab, readSave, spentCycles, startFresh, watchErrors, writeButton, writeHello, writeSave } from './helpers.ts';
 
 test('first launch to first program, with keyboard and taps', async ({ page }) => {
   const errors = watchErrors(page);
@@ -42,9 +42,9 @@ test('buying hardware and a constant spends cycles and shows up in git log', asy
 
   await openTab(page, 'Machine');
   const cpu = page.locator('article', { hasText: 'Overclock CPU' });
-  const start = await cycles(page);
+  const start = await spentCycles(page);
   await cpu.getByRole('button', { name: /upgrade/i }).click();
-  await expect.poll(() => cycles(page)).toBeLessThan(start);
+  await expect.poll(() => spentCycles(page)).toBeGreaterThan(start);
 
   await openConfig(page, 'Hello, World');
   const row = page.getByTestId('const-PRINT_SPEED');

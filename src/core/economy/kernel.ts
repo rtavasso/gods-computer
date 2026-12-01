@@ -196,11 +196,16 @@ export interface CostStep<A> {
 
 /** What the next level of something costs, in one currency, from a curve and ordered steps. */
 export interface Cost<A> {
+  /** The currency, or the map's template for it when `currencyOf` picks one (a universe's yield). */
   readonly currency: NodeId;
   readonly label: string;
   readonly reads: readonly NodeId[];
   base(s: GameState, a: A): Decimal;
   readonly steps: readonly CostStep<A>[];
+  /** Which currency exactly, when it depends on what is bought (D-044). */
+  currencyOf?(s: GameState, a: A): NodeId;
+  /** Charged only when this holds (D-044); always, if left out. */
+  when?(s: GameState, a: A): boolean;
 }
 
 export function cost<A>(currency: NodeId, label: string, reads: readonly NodeId[], base: (s: GameState, a: A) => Decimal, ...steps: CostStep<A>[]): Cost<A> {
@@ -220,6 +225,12 @@ export function costTimes<A>(label: string, value: number, reads: readonly NodeI
 /** Round a cost, optionally only when something holds. */
 export function costRound<A>(op: 'ceil' | 'floor', when?: (s: GameState, a: A) => boolean): CostStep<A> {
   return { label: op === 'ceil' ? 'rounded up' : 'rounded down', op, reads: [], value: () => 0, ...(when ? { when } : {}) };
+}
+
+/** Is this cost charged here, and in which currency? null when it isn't charged. */
+export function chargedIn<A>(c: Cost<A>, s: GameState, a: A): NodeId | null {
+  if (c.when && !c.when(s, a)) return null;
+  return c.currencyOf ? c.currencyOf(s, a) : c.currency;
 }
 
 export function priceOf<A>(c: Cost<A>, s: GameState, a: A): Decimal {
@@ -343,9 +354,11 @@ export function quote<A>(p: Purchasable<A>, s: GameState, a: A, have: (currency:
   const paid: { currency: NodeId; amount: Decimal }[] = [];
   const at = { ...a, level } as A & { level: number };
   for (const c of p.costs) {
+    const currency = chargedIn(c, s, at);
+    if (currency === null) continue;
     const amount = priceOf(c, s, at);
-    if (have(c.currency).lt(amount)) return { ok: false, reason: notEnough(c.currency) };
-    paid.push({ currency: c.currency, amount });
+    if (have(currency).lt(amount)) return { ok: false, reason: notEnough(currency) };
+    paid.push({ currency, amount });
   }
   return { ok: true, level, paid };
 }

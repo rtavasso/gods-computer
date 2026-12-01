@@ -14,11 +14,13 @@ import { Decimal, format } from '../../core/bignum.ts';
 import { SHARED_CONSTANTS } from '../../core/build.ts';
 import { isInstall, type ComputerUpgradeDef } from '../../core/computer.ts';
 import { isStable } from '../../core/constants.ts';
-import { BACKGROUND_GATE, BLESSING, BLESSING_MULT, PRAYER, REFLECTION_MILESTONES, TEST_BONUS, ladderOf, rungInsight, rungKey, rungPoints } from '../../core/economy/defs.ts';
+import { BACKGROUND_GATE, BLESSING, BLESSING_MULT, PRAYER, REFLECTION_MILESTONES, TEST_BONUS, ladderOf, pairOf, rungInsight, rungKey, rungPoints, widened } from '../../core/economy/defs.ts';
 import { firstMissing } from '../../core/economy/kernel.ts';
 import {
   canRefactor,
+  constantAffordable,
   constantCost,
+  constantTerms,
   cyclesPerSec,
   cpuFlops,
   effectiveLevel,
@@ -67,6 +69,7 @@ import { TIERS } from '../../core/machine.ts';
 import { REFLECT_AT, insightFor, thinkingMult } from '../../core/meta.ts';
 import { PARTS, clockMult } from '../../core/parts.ts';
 import { WRITE_MATERIAL } from '../../core/progression.ts';
+import { RANGE_OPEN, RANGE_STEP, WIDEN_MAX, widenCost } from '../../core/rules.ts';
 import { UNIVERSES, universeById } from '../../core/registry.ts';
 import type { GameState, UniverseSlot } from '../../core/state.ts';
 import type { UniverseSim } from '../../core/universe.ts';
@@ -80,13 +83,13 @@ export const CURRENCY_TIPS = {
   cycles: 'Cycles: the computer’s money. Every FLOP no running universe holds mines them; universes pay none. Spent on the machine, installs and constants.',
   flops: 'FLOPS: the machine’s live capacity, from the CPU and its threads. A running universe holds its requirement; every FLOP nothing holds mines cycles.',
   complexity: 'Complexity: how much God has made. It rises as his universes grow, and with each part and pipe he builds. Never spent: it is what writes new universes and opens Reflection.',
-  material: 'Yield: each universe’s output, sent up to the computer in its own unit (lines, beats, ore…). It builds the computer’s parts and later universes.',
-  insight: 'Insight: paid once by each milestone a universe’s version reaches, and by a Reflection. Spent in the mirror on God’s own constants, and never reset.',
+  material: 'Yield: each universe’s output, sent up to the computer in its own unit (lines, beats, ore…). It builds the computer’s parts, later universes, and the top levels of its paired universe’s constants.',
+  insight: 'Insight: paid once by each milestone a universe’s version reaches, and by a Reflection. Spent in RULES on wider ranges and in the mirror on God’s own constants, and never reset.',
 } as const;
 
 // ---------------------------------------------------------------- cards
 
-export type CardKind = 'constant' | 'expose' | 'refactor' | 'hardware' | 'part' | 'reflect' | 'automator' | 'prayer';
+export type CardKind = 'constant' | 'expose' | 'refactor' | 'hardware' | 'part' | 'reflect' | 'automator' | 'prayer' | 'widen';
 
 export interface Card {
   key: string;
@@ -153,12 +156,18 @@ export function gameCards(state: GameState, id: string, color: string): Card[] {
     const show = (v: number) => (def.display ? def.display(v) : fmtConst(v));
     const maxed = cs.level >= def.maxLevel;
     const cost = constantCost(state, def, cs.level);
-    const can = !maxed && c.gte(cost);
+    const terms = constantTerms(state, sim, slot, def, cs.level);
+    const closed = !maxed && cs.level >= terms.range;
+    const pair = terms.paired ? universeById(terms.paired.from) : undefined;
+    const pairText = terms.paired ? `${format(terms.paired.amount)} ${pair?.outputUnit ?? ''} of ${pair?.name ?? terms.paired.from}’s yield` : '';
+    const can = constantAffordable(state, sim, slot, def);
     const next = maxed ? null : def.value(cs.level + 1);
     const notes: string[] = [];
     if (!isStable(def, value)) notes.push('past the stable range');
     else if (def.stable) notes.push(`stable ${def.stable.min}–${def.stable.max}`);
     if (level > cs.setting && from) notes.push(`+${level - cs.setting} from ${from.file.replace(/\.\w+$/, '')}’s stdin`);
+    if (closed) notes.push(`open to lv ${terms.range} of ${def.maxLevel}: widen ${sim.file} in RULES`);
+    else if (terms.paired) notes.push(`its top levels also take ${pairText}`);
     out.push({
       key: `c-${id}-${def.id}`,
       kind: 'constant',
@@ -170,14 +179,16 @@ export function gameCards(state: GameState, id: string, color: string): Card[] {
       sub: def.description,
       define: { name: def.name, value: show(value), unstable: !isStable(def, value) },
       dial: cs.level > 0 ? { setting: cs.setting, level: cs.level } : undefined,
-      progress: maxed ? undefined : { at: cost.gt(0) ? Math.min(1, c.div(cost).toNumber()) : 1, text: `${format(c.min(cost))}/${format(cost)} cycles` },
+      progress: maxed || closed ? undefined : { at: cost.gt(0) ? Math.min(1, c.div(cost).toNumber()) : 1, text: `${format(c.min(cost))}/${format(cost)} cycles` },
       action: maxed
         ? { label: 'MAX', enabled: false }
-        : {
-            label: `EDIT TO ${show(next!)}`,
-            enabled: can,
-            tip: `${format(cost)} cycles${next !== null && !isStable(def, next) ? ', past the stable range' : ''}`,
-          },
+        : closed
+          ? { label: 'WIDEN FIRST', enabled: false, tip: `${sim.name}’s range is open to level ${terms.range}. Widen it with insight in RULES.` }
+          : {
+              label: `EDIT TO ${show(next!)}`,
+              enabled: can,
+              tip: `${format(cost)} cycles${terms.paired ? ` and ${pairText}` : ''}${next !== null && !isStable(def, next) ? ', past the stable range' : ''}`,
+            },
       badge: can ? 'READY' : undefined,
       note: notes.length ? notes.join(' · ') : undefined,
     });
@@ -607,7 +618,7 @@ export function extraCurrencies(state: GameState): Currency[] {
 
 // ---------------------------------------------------------------- the computer, by subsystem
 
-export type GroupId = 'patch' | 'parts' | 'build' | 'prayers' | 'tests' | 'reflect';
+export type GroupId = 'patch' | 'parts' | 'rules' | 'build' | 'prayers' | 'tests' | 'reflect';
 
 export interface Group {
   id: GroupId;
@@ -663,7 +674,7 @@ export function upgradeCard(state: GameState, u: ComputerUpgradeDef): Card | nul
 }
 
 export function computerBoard(state: GameState, colors: (id: string) => string): Board {
-  const byGroup: Record<GroupId, Card[]> = { patch: [], parts: [], build: [], prayers: [], tests: [], reflect: [] };
+  const byGroup: Record<GroupId, Card[]> = { patch: [], parts: [], rules: [], build: [], prayers: [], tests: [], reflect: [] };
   const visible = new Set(visibleUpgrades(state).map((u) => u.id));
   for (const u of visibleUpgrades(state)) {
     const group = groupOf(u.id);
@@ -691,6 +702,35 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
       });
     }
   }
+  // The rule shop (D-044): each written universe's range, widened with insight.
+  const rulesOpen = state.meta.insightTotal > 0 || Object.keys(state.meta.widened).length > 0;
+  if (rulesOpen) {
+    for (const sim of UNIVERSES) {
+      const slot = state.universes[sim.id];
+      if (!slot?.unlocked) continue;
+      const n = widened(state, sim.id);
+      const maxed = n >= WIDEN_MAX;
+      const price = widenCost(sim.tier, n);
+      const can = !maxed && state.meta.insight >= price;
+      const share = (w: number) => `${Math.round(Math.min(1, RANGE_OPEN + RANGE_STEP * w) * 100)}%`;
+      const pair = pairOf(sim.id);
+      byGroup.rules.push({
+        key: `w-${sim.id}`,
+        kind: 'widen',
+        universe: sim.id,
+        color: colors(sim.id),
+        icon: 'sheet',
+        title: `${sim.file} range  lv ${n}/${WIDEN_MAX}`,
+        sub: maxed ? `Every constant open to its full range` : `Constants open to ${share(n)} → ${share(n + 1)} of their levels`,
+        progress: maxed ? undefined : { at: Math.min(1, state.meta.insight / price), text: `${format(Math.min(state.meta.insight, price))}/${price} insight` },
+        action: maxed ? { label: 'MAX', enabled: false } : { label: `WIDEN ${price}`, enabled: can, tip: `${price} insight, kept through Reflection` },
+        badge: can ? 'READY' : undefined,
+        note: pair ? `Top levels also take ${pair.name}’s yield` : undefined,
+        tip: `How far the computer can push ${sim.name}’s constants. Research, paid with insight and never reset.`,
+      });
+    }
+  }
+
   const god = godComplexity(state);
   const reflectOpen = god >= REFLECT_AT / 2 || state.counters.reflections > 0;
   if (reflectOpen) {
@@ -769,6 +809,17 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
       next: null,
       isOpen: workbenchOpen(state) || visible.has('workbench'),
       opens: 'Opens once you’ve written a second universe.',
+    },
+    {
+      id: 'rules',
+      name: 'RULES',
+      what: 'How far the computer can push each universe’s constants. Widened with insight; a constant’s top levels also take another universe’s yield.',
+      cards: byGroup.rules,
+      summary: null,
+      open: null,
+      next: null,
+      isOpen: rulesOpen,
+      opens: 'Opens with your first insight, from a universe’s milestone.',
     },
     {
       id: 'build',

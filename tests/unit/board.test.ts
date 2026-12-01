@@ -8,7 +8,7 @@ import { Decimal } from '../../src/core/bignum.ts';
 import { cyclesPerSec, dispatch, newGame } from '../../src/core/engine.ts';
 import { UNIVERSES } from '../../src/core/registry.ts';
 import { sampleById } from '../../src/core/samples.ts';
-import { computerBoard, extraCurrencies, gameScreen, ledger, tiles, universesReady } from '../../src/ui/computer/board.ts';
+import { computerBoard, extraCurrencies, gameCards, gameScreen, ledger, tiles, universesReady } from '../../src/ui/computer/board.ts';
 
 const color = () => '#000';
 const build = (s: ReturnType<typeof newGame>) => s.shared;
@@ -127,6 +127,40 @@ describe('the computer’s subsystems', () => {
     expect(patch.summary).toMatch(/up as yield · \d+\/\d+ piped/);
     expect(patch.open?.to).toBe('patch');
     for (const g of b.groups) for (const c of g.cards) if (c.upgrade?.startsWith('fader:')) expect(g.id).toBe('build');
+  });
+
+  it('opens RULES with the first insight: one range card per written universe, widened with insight (D-044)', () => {
+    const s = sample('two-universes');
+    s.meta.insight = 0;
+    s.meta.insightTotal = 0;
+    expect(computerBoard(s, color).groups.map((g) => g.id)).not.toContain('rules');
+    s.meta.insight = 100;
+    s.meta.insightTotal = 100;
+    const rules = computerBoard(s, color).groups.find((g) => g.id === 'rules')!;
+    const written = UNIVERSES.filter((u) => s.universes[u.id]?.unlocked).map((u) => u.id);
+    expect(rules.cards.map((c) => c.universe)).toEqual(written);
+    const card = rules.cards[0]!;
+    expect(card.kind).toBe('widen');
+    expect(card.action).toMatchObject({ label: 'WIDEN 3', enabled: true });
+    expect(card.sub).toBe('Constants open to 75% → 88% of their levels');
+    expect(dispatch(s, { type: 'widen', universe: card.universe! }).ok).toBe(true);
+    expect(computerBoard(s, color).groups.find((g) => g.id === 'rules')!.cards[0]!.title).toMatch(/lv 1\/2/);
+  });
+
+  it('a constant at its range says to widen it; one in its top half says whose yield it takes (D-044)', () => {
+    const s = sample('two-universes');
+    s.computer.compute = new Decimal(1e30);
+    const hw = s.universes['hello-world']!;
+    hw.exposed = Object.keys(hw.constants).length;
+    hw.constants.PRINT_SPEED = { level: 11, setting: 11 };
+    let card = gameCards(s, 'hello-world', '#fff').find((c) => c.constant === 'PRINT_SPEED')!;
+    expect(card.action).toMatchObject({ label: 'WIDEN FIRST', enabled: false });
+    expect(card.note).toMatch(/open to lv 11 of 14: widen hello\.c in RULES/);
+    hw.constants.PRINT_SPEED = { level: 8, setting: 8 };
+    card = gameCards(s, 'hello-world', '#fff').find((c) => c.constant === 'PRINT_SPEED')!;
+    expect(card.note).toMatch(/its top levels also take [\d,.]+\w* beats of Number Line’s yield/);
+    expect(card.action?.tip).toMatch(/cycles and .* beats of Number Line’s yield/);
+    expect(card.badge).toBeUndefined();
   });
 
   it('a written universe moves its write out of the computer and into the grid', () => {

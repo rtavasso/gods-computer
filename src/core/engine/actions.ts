@@ -9,7 +9,7 @@ import { PARTS, coolingMult, partById } from '../parts.ts';
 import { knownConstant, knownInstall } from '../progression.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { deriveSeed } from '../rng.ts';
-import { BACKGROUND_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, YIELD, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, REQUIREMENT, TIER_BUYS, UPGRADES, amountOf, holdsFlops, notEnough } from '../economy/defs.ts';
+import { BACKGROUND_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, WIDEN, YIELD, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, REQUIREMENT, TIER_BUYS, UPGRADES, amountOf, holdsFlops, notEnough, rangeOf } from '../economy/defs.ts';
 import { evaluate, firstMissing, keepsOf, quote, type Purchasable } from '../economy/kernel.ts';
 import { bootCheck, flops, flopsHeldNow, requirement } from './compute.ts';
 import { type GameState, PRESET_SLOTS, type Pipe } from '../state.ts';
@@ -69,6 +69,8 @@ export type Action =
   | { type: 'refactor'; universe: string }
   | { type: 'reflect' }
   | { type: 'buyMeta'; id: string }
+  /** Widen a universe's range with insight (D-044): more of its constants' levels open to the computer. */
+  | { type: 'widen'; universe: string }
   | { type: 'pause'; on: boolean }
   /** Answer a prayer or bug report waiting on the computer, by its number. */
   | { type: 'answer'; n: number }
@@ -365,6 +367,17 @@ function apply(state: GameState, action: Action): ActResult {
       log(state, `~/.god/self: ${def.name} → ${level + 1}`, 'system');
       return { ok: true };
     }
+    case 'widen': {
+      const sim = universeById(action.universe);
+      const slot = state.universes[action.universe];
+      if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
+      const q = buy(state, WIDEN, { sim, slot });
+      if (!q.ok) return q;
+      state.meta.widened[sim.id] = q.level + 1;
+      const open = sim.constants.map((d) => `${d.name} ${rangeOf(state, sim, d)}/${d.maxLevel}`).join(', ');
+      log(state, `~/.god/rules: ${sim.file} widened (${open})`, 'system');
+      return { ok: true };
+    }
     case 'answer':
       return answer(state, action.n);
     case 'setAutomator':
@@ -534,6 +547,8 @@ export function parseAction(raw: unknown): Action | null {
       return { type: 'reflect' };
     case 'buyMeta':
       return str(a.id) ? { type: 'buyMeta', id: a.id } : null;
+    case 'widen':
+      return str(a.universe) ? { type: 'widen', universe: a.universe } : null;
     case 'pause':
       return typeof a.on === 'boolean' ? { type: 'pause', on: a.on } : null;
     case 'answer':

@@ -41,6 +41,9 @@
       case 'part':
         game.act({ type: 'buyPart', id: card.part! });
         return;
+      case 'widen':
+        game.act({ type: 'widen', universe: card.universe! });
+        return;
       case 'reflect':
         onmirror();
         return;

@@ -56,6 +56,14 @@ export async function cycles(page: Page): Promise<number> {
   return page.evaluate(() => (window as any).__game.state.computer.compute.toNumber());
 }
 
+/** Cycles spent this run: earned less held. Spare FLOPS mine all the time (D-042), so what is held alone can't show a purchase. */
+export async function spentCycles(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const c = (window as any).__game.state.computer;
+    return c.totalCompute.sub(c.compute).toNumber();
+  });
+}
+
 export async function helloChars(page: Page): Promise<number> {
   return page.evaluate(() => (window as any).__game.state.universes['hello-world'].state.chars.toNumber());
 }

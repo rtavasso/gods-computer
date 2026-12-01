@@ -9,9 +9,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "614fc603",
+    "hash": "0d946c0d",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "1 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -43,14 +43,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -114,9 +114,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "b1ad5072",
+    "hash": "27697f6a",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -206,9 +206,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "0c913a4e",
+    "hash": "52de3b06",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -240,14 +240,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -311,9 +311,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "3615376f",
+    "hash": "0e0819d1",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -345,14 +345,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -416,9 +416,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "339d7364",
+    "hash": "3e730ab6",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -455,9 +455,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -521,9 +521,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "04f6bb88",
+    "hash": "f9c36b3c",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -555,14 +555,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -626,9 +626,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "b40d718f",
+    "hash": "d7fb9f43",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -665,9 +665,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -731,9 +731,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "ccde6d6d",
+    "hash": "156a36cb",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -765,14 +765,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -836,9 +836,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "7b167c68",
+    "hash": "6e690bd2",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -875,9 +875,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -941,9 +941,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "0ae56dc5",
+    "hash": "3fe482d5",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -980,9 +980,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -1046,9 +1046,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "377a498f",
+    "hash": "cf46aa71",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "1 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -1080,14 +1080,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -1151,9 +1151,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "372e5070",
+    "hash": "2a70844c",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -1243,9 +1243,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "5f85ea50",
+    "hash": "5f5a09aa",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -1282,9 +1282,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -1348,9 +1348,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "0ca0f96d",
+    "hash": "bce42293",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "1 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -1382,14 +1382,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -1453,9 +1453,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "58043ca2",
+    "hash": "fdfd52f6",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -1487,14 +1487,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -1558,9 +1558,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "3",
     "effects": [],
     "flops": "3.0000000000000000 held 0.0000000000000000 mining 3.0000000000000000",
-    "hash": "10117874",
+    "hash": "98b98cd8",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -1650,9 +1650,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "8cc89c90",
+    "hash": "3ddb026c",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -1742,9 +1742,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "78c35d03",
+    "hash": "f1fd110d",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -1776,14 +1776,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -1847,9 +1847,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "12a5b17a",
+    "hash": "ff9aec02",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -1939,9 +1939,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "0870438d",
+    "hash": "ffb057b3",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -1973,14 +1973,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -2044,9 +2044,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "71918117",
+    "hash": "42542b9b",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -2083,9 +2083,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -2149,9 +2149,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "ced974f3",
+    "hash": "935b6a5d",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -2183,14 +2183,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -2254,9 +2254,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "2391424b",
+    "hash": "5f857c09",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -2346,9 +2346,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "094e5cae",
+    "hash": "30053cfe",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -2438,9 +2438,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "8b5dc5f5",
+    "hash": "a6db568b",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -2472,14 +2472,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -2543,9 +2543,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "5304787d",
+    "hash": "c1dec67b",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -2577,14 +2577,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -2648,9 +2648,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "84bff073",
+    "hash": "3694408f",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -2687,9 +2687,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -2753,9 +2753,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "66422b90",
+    "hash": "b22c8f6c",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -2845,9 +2845,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "62e0b1d8",
+    "hash": "565e362c",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -2879,14 +2879,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -2950,9 +2950,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "176a630b",
+    "hash": "d5aa63c9",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -3042,9 +3042,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "49eeb267",
+    "hash": "68f46fed",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -3134,9 +3134,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "7452a3dd",
+    "hash": "2519fa63",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -3168,14 +3168,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -3239,9 +3239,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "c9f9070d",
+    "hash": "914cedcd",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -3278,9 +3278,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -3344,9 +3344,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "0d8d88e2",
+    "hash": "23047a36",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -3378,14 +3378,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -3449,9 +3449,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "242f24f5",
+    "hash": "f52d8863",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -3483,14 +3483,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -3554,9 +3554,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "15f6f44a",
+    "hash": "e16010f2",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -3646,9 +3646,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "907293db",
+    "hash": "e3000d75",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -3680,14 +3680,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 not enough cycles",
         "knowledge": 0,
@@ -3751,9 +3751,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "204",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 204.00000000000000",
-    "hash": "30bf2f87",
+    "hash": "b029636b",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -3790,9 +3790,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -3856,9 +3856,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "fd659e28",
+    "hash": "8b265992",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -3895,9 +3895,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -3961,9 +3961,9 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "200.00000000000000 held 200.00000000000000 mining 0.0000000000000000",
-    "hash": "4002cb22",
+    "hash": "752f4e76",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -3995,14 +3995,14 @@ exports[`golden ledgers > a fixed sample of random play 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "true 5000 at 15 after 240 ",
         "knowledge": 0,
@@ -4071,9 +4071,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "2.48",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 2.4800000000000000",
-    "hash": "6dd10b33",
+    "hash": "731ac78d",
     "inbox": [],
-    "insight": "5 of 5; rungs hello-world@v1:1",
+    "insight": "5 of 5; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 2.4800000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -4163,9 +4163,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "290.00000000000000 held 14762.000000000002 mining 0.0000000000000000",
-    "hash": "03541ee0",
+    "hash": "4d3f60a0",
     "inbox": [],
-    "insight": "1 of 1; rungs hello-world@v1:1",
+    "insight": "1 of 1; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 125.05000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -4201,9 +4201,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 1 501",
-          "MANA_COST 1 344",
-          "GOLD_RATE 0 313",
+          "COOLDOWN 1 501 open 6/8",
+          "MANA_COST 1 344 open 8/10",
+          "GOLD_RATE 0 313 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4218,9 +4218,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 1 104",
-          "OUTPUT_RATE 1 6264",
-          "LINE_LENGTH 0 208",
+          "PRINT_SPEED 1 104 open 11/14",
+          "OUTPUT_RATE 1 6264 open 30/40",
+          "LINE_LENGTH 0 208 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4239,9 +4239,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 1 751",
-          "AIR_CONTROL 1 438",
-          "GRAPPLE_LENGTH 0 261",
+          "FRICTION 1 751 open 8/10",
+          "AIR_CONTROL 1 438 open 9/12",
+          "GRAPPLE_LENGTH 0 261 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 2,
@@ -4256,10 +4256,10 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 3 626",
-          "TEMPO 1 1002",
-          "APPROACH 0 156",
-          "COMBO_CAP 0 783",
+          "TIMING_WINDOW 3 626 open 6/8",
+          "TEMPO 1 1002 open 6/8",
+          "APPROACH 0 156 open 3/4",
+          "COMBO_CAP 0 783 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 3,
@@ -4282,9 +4282,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 1 6786",
-          "REACH 1 10022",
-          "DAY_LENGTH 0 1566",
+          "MINING_SPEED 1 6786 open 8/10",
+          "REACH 1 10022 open 9/12",
+          "DAY_LENGTH 0 1566 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4299,9 +4299,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 1 783009",
-          "RESPAWN 1 250562",
-          "INVENTORY 0 104401",
+          "XP_RATE 1 783009 open 8/10",
+          "RESPAWN 1 250562 open 7/9",
+          "INVENTORY 0 104401 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4337,9 +4337,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "290.00000000000000 held 14762.000000000002 mining 0.0000000000000000",
-    "hash": "9728c38e",
+    "hash": "32e41312",
     "inbox": [],
-    "insight": "1 of 1; rungs hello-world@v1:1",
+    "insight": "1 of 1; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 125.05000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -4375,9 +4375,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 1 501",
-          "MANA_COST 1 344",
-          "GOLD_RATE 0 313",
+          "COOLDOWN 1 501 open 6/8",
+          "MANA_COST 1 344 open 8/10",
+          "GOLD_RATE 0 313 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4392,9 +4392,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 1 104",
-          "OUTPUT_RATE 1 6264",
-          "LINE_LENGTH 0 208",
+          "PRINT_SPEED 1 104 open 11/14",
+          "OUTPUT_RATE 1 6264 open 30/40",
+          "LINE_LENGTH 0 208 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4413,9 +4413,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 1 751",
-          "AIR_CONTROL 1 438",
-          "GRAPPLE_LENGTH 0 261",
+          "FRICTION 1 751 open 8/10",
+          "AIR_CONTROL 1 438 open 9/12",
+          "GRAPPLE_LENGTH 0 261 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 2,
@@ -4430,10 +4430,10 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 3 626",
-          "TEMPO 1 1002",
-          "APPROACH 0 156",
-          "COMBO_CAP 0 783",
+          "TIMING_WINDOW 3 626 open 6/8",
+          "TEMPO 1 1002 open 6/8",
+          "APPROACH 0 156 open 3/4",
+          "COMBO_CAP 0 783 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 3,
@@ -4456,9 +4456,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 1 6786",
-          "REACH 1 10022",
-          "DAY_LENGTH 0 1566",
+          "MINING_SPEED 1 6786 open 8/10",
+          "REACH 1 10022 open 9/12",
+          "DAY_LENGTH 0 1566 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4473,9 +4473,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 1 783009",
-          "RESPAWN 1 250562",
-          "INVENTORY 0 104401",
+          "XP_RATE 1 783009 open 8/10",
+          "RESPAWN 1 250562 open 7/9",
+          "INVENTORY 0 104401 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4511,9 +4511,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "290.00000000000000 held 14762.000000000002 mining 0.0000000000000000",
-    "hash": "03541ee0",
+    "hash": "4d3f60a0",
     "inbox": [],
-    "insight": "1 of 1; rungs hello-world@v1:1",
+    "insight": "1 of 1; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 125.05000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -4549,9 +4549,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 1 501",
-          "MANA_COST 1 344",
-          "GOLD_RATE 0 313",
+          "COOLDOWN 1 501 open 6/8",
+          "MANA_COST 1 344 open 8/10",
+          "GOLD_RATE 0 313 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4566,9 +4566,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 1 104",
-          "OUTPUT_RATE 1 6264",
-          "LINE_LENGTH 0 208",
+          "PRINT_SPEED 1 104 open 11/14",
+          "OUTPUT_RATE 1 6264 open 30/40",
+          "LINE_LENGTH 0 208 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4587,9 +4587,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 1 751",
-          "AIR_CONTROL 1 438",
-          "GRAPPLE_LENGTH 0 261",
+          "FRICTION 1 751 open 8/10",
+          "AIR_CONTROL 1 438 open 9/12",
+          "GRAPPLE_LENGTH 0 261 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 2,
@@ -4604,10 +4604,10 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 3 626",
-          "TEMPO 1 1002",
-          "APPROACH 0 156",
-          "COMBO_CAP 0 783",
+          "TIMING_WINDOW 3 626 open 6/8",
+          "TEMPO 1 1002 open 6/8",
+          "APPROACH 0 156 open 3/4",
+          "COMBO_CAP 0 783 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 3,
@@ -4630,9 +4630,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 1 6786",
-          "REACH 1 10022",
-          "DAY_LENGTH 0 1566",
+          "MINING_SPEED 1 6786 open 8/10",
+          "REACH 1 10022 open 9/12",
+          "DAY_LENGTH 0 1566 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4647,9 +4647,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 1 783009",
-          "RESPAWN 1 250562",
-          "INVENTORY 0 104401",
+          "XP_RATE 1 783009 open 8/10",
+          "RESPAWN 1 250562 open 7/9",
+          "INVENTORY 0 104401 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4685,9 +4685,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "2.48",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 2.4800000000000000",
-    "hash": "65d09f79",
+    "hash": "0b5de087",
     "inbox": [],
-    "insight": "5 of 5; rungs hello-world@v1:1",
+    "insight": "5 of 5; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 2.4800000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -4777,9 +4777,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "290.00000000000000 held 14762.000000000002 mining 0.0000000000000000",
-    "hash": "15f20486",
+    "hash": "8c649b1a",
     "inbox": [],
-    "insight": "1 of 1; rungs hello-world@v1:1",
+    "insight": "1 of 1; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 125.05000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -4815,9 +4815,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 1 501",
-          "MANA_COST 1 344",
-          "GOLD_RATE 0 313",
+          "COOLDOWN 1 501 open 6/8",
+          "MANA_COST 1 344 open 8/10",
+          "GOLD_RATE 0 313 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4832,9 +4832,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 1 104",
-          "OUTPUT_RATE 1 6264",
-          "LINE_LENGTH 0 208",
+          "PRINT_SPEED 1 104 open 11/14",
+          "OUTPUT_RATE 1 6264 open 30/40",
+          "LINE_LENGTH 0 208 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4853,9 +4853,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 1 751",
-          "AIR_CONTROL 1 438",
-          "GRAPPLE_LENGTH 0 261",
+          "FRICTION 1 751 open 8/10",
+          "AIR_CONTROL 1 438 open 9/12",
+          "GRAPPLE_LENGTH 0 261 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 2,
@@ -4870,10 +4870,10 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 3 626",
-          "TEMPO 1 1002",
-          "APPROACH 0 156",
-          "COMBO_CAP 0 783",
+          "TIMING_WINDOW 3 626 open 6/8",
+          "TEMPO 1 1002 open 6/8",
+          "APPROACH 0 156 open 3/4",
+          "COMBO_CAP 0 783 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 3,
@@ -4896,9 +4896,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 1 6786",
-          "REACH 1 10022",
-          "DAY_LENGTH 0 1566",
+          "MINING_SPEED 1 6786 open 8/10",
+          "REACH 1 10022 open 9/12",
+          "DAY_LENGTH 0 1566 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4913,9 +4913,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 1 783009",
-          "RESPAWN 1 250562",
-          "INVENTORY 0 104401",
+          "XP_RATE 1 783009 open 8/10",
+          "RESPAWN 1 250562 open 7/9",
+          "INVENTORY 0 104401 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -4951,9 +4951,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "290.00000000000000 held 14762.000000000002 mining 0.0000000000000000",
-    "hash": "f430cabe",
+    "hash": "d7e51ba2",
     "inbox": [],
-    "insight": "1 of 1; rungs hello-world@v1:1",
+    "insight": "1 of 1; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 125.05000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -4989,9 +4989,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 1 501",
-          "MANA_COST 1 344",
-          "GOLD_RATE 0 313",
+          "COOLDOWN 1 501 open 6/8",
+          "MANA_COST 1 344 open 8/10",
+          "GOLD_RATE 0 313 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5006,9 +5006,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 1 104",
-          "OUTPUT_RATE 1 6264",
-          "LINE_LENGTH 0 208",
+          "PRINT_SPEED 1 104 open 11/14",
+          "OUTPUT_RATE 1 6264 open 30/40",
+          "LINE_LENGTH 0 208 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5027,9 +5027,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 1 751",
-          "AIR_CONTROL 1 438",
-          "GRAPPLE_LENGTH 0 261",
+          "FRICTION 1 751 open 8/10",
+          "AIR_CONTROL 1 438 open 9/12",
+          "GRAPPLE_LENGTH 0 261 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 2,
@@ -5044,10 +5044,10 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 3 626",
-          "TEMPO 1 1002",
-          "APPROACH 0 156",
-          "COMBO_CAP 0 783",
+          "TIMING_WINDOW 3 626 open 6/8",
+          "TEMPO 1 1002 open 6/8",
+          "APPROACH 0 156 open 3/4",
+          "COMBO_CAP 0 783 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 3,
@@ -5070,9 +5070,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 1 6786",
-          "REACH 1 10022",
-          "DAY_LENGTH 0 1566",
+          "MINING_SPEED 1 6786 open 8/10",
+          "REACH 1 10022 open 9/12",
+          "DAY_LENGTH 0 1566 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5087,9 +5087,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 1 783009",
-          "RESPAWN 1 250562",
-          "INVENTORY 0 104401",
+          "XP_RATE 1 783009 open 8/10",
+          "RESPAWN 1 250562 open 7/9",
+          "INVENTORY 0 104401 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5125,9 +5125,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
     "cyclesPerSec": "0",
     "effects": [],
     "flops": "290.00000000000000 held 14762.000000000002 mining 0.0000000000000000",
-    "hash": "15f20486",
+    "hash": "8c649b1a",
     "inbox": [],
-    "insight": "1 of 1; rungs hello-world@v1:1",
+    "insight": "1 of 1; rungs hello-world@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 125.05000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -5163,9 +5163,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 1 501",
-          "MANA_COST 1 344",
-          "GOLD_RATE 0 313",
+          "COOLDOWN 1 501 open 6/8",
+          "MANA_COST 1 344 open 8/10",
+          "GOLD_RATE 0 313 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5180,9 +5180,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "hello-world": {
         "complexity": "12.500000000000000",
         "constants": [
-          "PRINT_SPEED 1 104",
-          "OUTPUT_RATE 1 6264",
-          "LINE_LENGTH 0 208",
+          "PRINT_SPEED 1 104 open 11/14",
+          "OUTPUT_RATE 1 6264 open 30/40",
+          "LINE_LENGTH 0 208 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5201,9 +5201,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 1 751",
-          "AIR_CONTROL 1 438",
-          "GRAPPLE_LENGTH 0 261",
+          "FRICTION 1 751 open 8/10",
+          "AIR_CONTROL 1 438 open 9/12",
+          "GRAPPLE_LENGTH 0 261 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 2,
@@ -5218,10 +5218,10 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 3 626",
-          "TEMPO 1 1002",
-          "APPROACH 0 156",
-          "COMBO_CAP 0 783",
+          "TIMING_WINDOW 3 626 open 6/8",
+          "TEMPO 1 1002 open 6/8",
+          "APPROACH 0 156 open 3/4",
+          "COMBO_CAP 0 783 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 3,
@@ -5244,9 +5244,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 1 6786",
-          "REACH 1 10022",
-          "DAY_LENGTH 0 1566",
+          "MINING_SPEED 1 6786 open 8/10",
+          "REACH 1 10022 open 9/12",
+          "DAY_LENGTH 0 1566 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5261,9 +5261,9 @@ exports[`golden ledgers > deep states: parts, God’s constants, pipes, yield, b
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 1 783009",
-          "RESPAWN 1 250562",
-          "INVENTORY 0 104401",
+          "XP_RATE 1 783009 open 8/10",
+          "RESPAWN 1 250562 open 7/9",
+          "INVENTORY 0 104401 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 1,
@@ -5304,9 +5304,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "1.5",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.5000000000000000",
-    "hash": "8653fe07",
+    "hash": "2c70c1b3",
     "inbox": [],
-    "insight": "4 of 5; rungs ",
+    "insight": "4 of 5; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.5000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -5396,9 +5396,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "51",
     "effects": [],
     "flops": "250.00000000000000 held 200.00000000000000 mining 51.000000000000000",
-    "hash": "19ebda49",
+    "hash": "8c07fc25",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -5435,9 +5435,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5501,11 +5501,11 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3240",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3240.0000000000000",
-    "hash": "87be362e",
+    "hash": "6f8bd84e",
     "inbox": [
       "1 event:prayer from cooldown reward 1",
     ],
-    "insight": "1 of 1; rungs cooldown@v1:1",
+    "insight": "1 of 1; rungs cooldown@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -5538,9 +5538,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "cooldown": {
         "complexity": "31.250000000000000",
         "constants": [
-          "COOLDOWN 0 400",
-          "MANA_COST 0 300",
-          "GOLD_RATE 0 600",
+          "COOLDOWN 0 400 open 6/8",
+          "MANA_COST 0 300 open 8/10",
+          "GOLD_RATE 0 600 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5555,9 +5555,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5621,9 +5621,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3240",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3240.0000000000000",
-    "hash": "cb06e3be",
+    "hash": "d86e03c0",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -5656,9 +5656,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 0 400",
-          "MANA_COST 0 300",
-          "GOLD_RATE 0 600",
+          "COOLDOWN 0 400 open 6/8",
+          "MANA_COST 0 300 open 8/10",
+          "GOLD_RATE 0 600 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5673,9 +5673,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5739,9 +5739,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3060",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3060.0000000000000",
-    "hash": "a9c1f598",
+    "hash": "40d667de",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -5774,9 +5774,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 0 400",
-          "MANA_COST 0 300",
-          "GOLD_RATE 0 600",
+          "COOLDOWN 0 400 open 6/8",
+          "MANA_COST 0 300 open 8/10",
+          "GOLD_RATE 0 600 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5791,9 +5791,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5857,9 +5857,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3240",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3240.0000000000000",
-    "hash": "0cf29441",
+    "hash": "3bbd928d",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -5892,9 +5892,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 0 400",
-          "MANA_COST 0 300",
-          "GOLD_RATE 0 600",
+          "COOLDOWN 0 400 open 6/8",
+          "MANA_COST 0 300 open 8/10",
+          "GOLD_RATE 0 600 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5909,9 +5909,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -5975,9 +5975,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3240",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3240.0000000000000",
-    "hash": "3806ede7",
+    "hash": "abd3781f",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6010,9 +6010,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "cooldown": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "COOLDOWN 0 400",
-          "MANA_COST 0 300",
-          "GOLD_RATE 0 600",
+          "COOLDOWN 0 400 open 6/8",
+          "MANA_COST 0 300 open 8/10",
+          "GOLD_RATE 0 600 open 6/8",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6027,9 +6027,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6093,9 +6093,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "96.9",
     "effects": [],
     "flops": "475.00000000000000 held 380.00000000000000 mining 96.900000000000006",
-    "hash": "848af1bb",
+    "hash": "b4b5c1cb",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6132,9 +6132,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 9 13107200",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 9 13107200 + 2184534 number-line open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6198,9 +6198,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "68.64",
     "effects": [],
     "flops": "330.00000000000000 held 264.00000000000000 mining 68.640000000000001",
-    "hash": "68b7724c",
+    "hash": "b9e5ec46",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 5.2000000000000002 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6237,9 +6237,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 2 800",
-          "OUTPUT_RATE 1 12000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 2 800 open 11/14",
+          "OUTPUT_RATE 1 12000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6303,9 +6303,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "266.24",
     "effects": [],
     "flops": "256.00000000000000 held 0.0000000000000000 mining 266.24000000000001",
-    "hash": "59945395",
+    "hash": "e7812a85",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 7.2800000000000002 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6342,9 +6342,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 5000 at 15 after 240 Hello, World must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -6367,10 +6367,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 3000 at 15 after 360 Number Line must run longer, or reach complexity 15",
         "knowledge": 0,
@@ -6422,9 +6422,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "1",
     "effects": [],
     "flops": "1.0000000000000000 held 0.0000000000000000 mining 1.0000000000000000",
-    "hash": "b003fad7",
+    "hash": "59d8e0bd",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0000000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6514,9 +6514,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "51.5",
     "effects": [],
     "flops": "250.00000000000000 held 200.00000000000000 mining 51.500000000000000",
-    "hash": "3c5f9516",
+    "hash": "3f904c3c",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6553,9 +6553,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6619,9 +6619,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "182.07",
     "effects": [],
     "flops": "892.50000000000000 held 714.00000000000000 mining 182.06999999999999",
-    "hash": "eba99af6",
+    "hash": "f86eaa10",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 13.260000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6658,9 +6658,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 7 819199",
-          "OUTPUT_RATE 4 20736000",
-          "LINE_LENGTH 5 134217",
+          "PRINT_SPEED 7 819199 + 136534 number-line open 11/14",
+          "OUTPUT_RATE 4 20736000 open 30/40",
+          "LINE_LENGTH 5 134217 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6724,9 +6724,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "1189.9999999999998",
     "effects": [],
     "flops": "4000.0000000000000 held 3200.0000000000000 mining 1189.9999999999998",
-    "hash": "7a826314",
+    "hash": "436c0316",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 37.187499999999993 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -6765,9 +6765,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 36",
-          "OUTPUT_RATE 0 722",
-          "LINE_LENGTH 0 288",
+          "PRINT_SPEED 0 36 open 11/14",
+          "OUTPUT_RATE 0 722 open 30/40",
+          "LINE_LENGTH 0 288 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6786,9 +6786,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 0 433",
-          "AIR_CONTROL 0 288",
-          "GRAPPLE_LENGTH 0 361",
+          "FRICTION 0 433 open 8/10",
+          "AIR_CONTROL 0 288 open 9/12",
+          "GRAPPLE_LENGTH 0 361 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6803,10 +6803,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 1 288",
-          "TEMPO 0 433",
-          "APPROACH 0 216",
-          "COMBO_CAP 0 1083",
+          "TIMING_WINDOW 1 288 open 6/8",
+          "TEMPO 0 433 open 6/8",
+          "APPROACH 0 216 open 3/4",
+          "COMBO_CAP 0 1083 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6828,7 +6828,7 @@ exports[`golden ledgers > every sample screen 1`] = `
       },
       "strata": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c25 needs 2,500 metres from Momentum's bin",
+        "write": "false 12000.000000000000 FLOPS c25 needs 2,500 metres of Momentum's yield",
       },
       "tickworld": {
         "expose": "false 0 at 0 after 0 not written yet",
@@ -6858,9 +6858,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "861.6960000000003",
     "effects": [],
     "flops": "4224.0000000000009 held 3379.2000000000007 mining 861.69600000000025",
-    "hash": "680f0a9f",
+    "hash": "03c70257",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 184.62000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -6897,9 +6897,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 6 13421772799",
-          "OUTPUT_RATE 38 1.0206746999785408e44",
-          "LINE_LENGTH 12 461168601",
+          "PRINT_SPEED 6 13421772799 + 2236962134 number-line open 11/14",
+          "OUTPUT_RATE 38 1.0206746999785408e44 + 1.7011244999642336e43 number-line open 30/40",
+          "LINE_LENGTH 12 461168601 + 76861434 number-line open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -6963,9 +6963,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "708.5",
     "effects": [],
     "flops": "3250.0000000000000 held 2600.0000000000000 mining 708.50000000000000",
-    "hash": "5412962c",
+    "hash": "6c219350",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0900000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7002,9 +7002,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7027,10 +7027,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 6 644245",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 6 644245 + 322123 hello-world open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7082,9 +7082,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "54",
     "effects": [],
     "flops": "250.00000000000000 held 200.00000000000000 mining 54.000000000000000",
-    "hash": "14e4990a",
+    "hash": "e283caa6",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7121,9 +7121,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7146,10 +7146,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7201,9 +7201,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "54.50000000000001",
     "effects": [],
     "flops": "250.00000000000000 held 200.00000000000000 mining 54.500000000000007",
-    "hash": "035fb76c",
+    "hash": "c04c1c3c",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0900000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7240,9 +7240,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7265,10 +7265,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7320,11 +7320,11 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "54.50000000000001",
     "effects": [],
     "flops": "250.00000000000000 held 200.00000000000000 mining 54.500000000000007",
-    "hash": "8eb0e5da",
+    "hash": "404bdcee",
     "inbox": [
       "1 event:prayer from number-line reward 2",
     ],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0900000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7361,9 +7361,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7386,10 +7386,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7441,9 +7441,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "51",
     "effects": [],
     "flops": "250.00000000000000 held 200.00000000000000 mining 51.000000000000000",
-    "hash": "a0a17561",
+    "hash": "4537298d",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7480,9 +7480,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7505,10 +7505,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7560,9 +7560,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "64.45680000000002",
     "effects": [],
     "flops": "260.24000000000001 held 200.00000000000000 mining 64.456800000000015",
-    "hash": "48732e28",
+    "hash": "978ef7ca",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "42 presses, 13.910000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7599,9 +7599,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "25.000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7665,9 +7665,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "612",
     "effects": [],
     "flops": "3000.0000000000000 held 2400.0000000000000 mining 612.00000000000000",
-    "hash": "2961aeee",
+    "hash": "f863d378",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7704,9 +7704,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7725,9 +7725,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 6 114661",
-          "AIR_CONTROL 0 400",
-          "GRAPPLE_LENGTH 0 500",
+          "FRICTION 6 114661 + 22933 strata open 8/10",
+          "AIR_CONTROL 0 400 open 9/12",
+          "GRAPPLE_LENGTH 0 500 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7783,9 +7783,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "382.5",
     "effects": [],
     "flops": "1875.0000000000000 held 1500.0000000000000 mining 382.50000000000000",
-    "hash": "5246287c",
+    "hash": "b3bea32a",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7822,9 +7822,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7843,9 +7843,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 0 600",
-          "AIR_CONTROL 0 400",
-          "GRAPPLE_LENGTH 0 500",
+          "FRICTION 0 600 open 8/10",
+          "AIR_CONTROL 0 400 open 9/12",
+          "GRAPPLE_LENGTH 0 500 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7901,9 +7901,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "382.5",
     "effects": [],
     "flops": "1875.0000000000000 held 1500.0000000000000 mining 382.50000000000000",
-    "hash": "feb3da29",
+    "hash": "bb04c485",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -7940,9 +7940,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -7961,9 +7961,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 0 600",
-          "AIR_CONTROL 0 400",
-          "GRAPPLE_LENGTH 0 500",
+          "FRICTION 0 600 open 8/10",
+          "AIR_CONTROL 0 400 open 9/12",
+          "GRAPPLE_LENGTH 0 500 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8019,9 +8019,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "382.5",
     "effects": [],
     "flops": "1875.0000000000000 held 1500.0000000000000 mining 382.50000000000000",
-    "hash": "ce75c066",
+    "hash": "0d130620",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8058,9 +8058,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8079,9 +8079,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 0 600",
-          "AIR_CONTROL 0 400",
-          "GRAPPLE_LENGTH 0 500",
+          "FRICTION 0 600 open 8/10",
+          "AIR_CONTROL 0 400 open 9/12",
+          "GRAPPLE_LENGTH 0 500 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8137,9 +8137,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "382.5",
     "effects": [],
     "flops": "1875.0000000000000 held 1500.0000000000000 mining 382.50000000000000",
-    "hash": "41705648",
+    "hash": "395d3d2e",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8176,9 +8176,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8197,9 +8197,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 0 600",
-          "AIR_CONTROL 0 400",
-          "GRAPPLE_LENGTH 0 500",
+          "FRICTION 0 600 open 8/10",
+          "AIR_CONTROL 0 400 open 9/12",
+          "GRAPPLE_LENGTH 0 500 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8255,9 +8255,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "59.160000000000004",
     "effects": [],
     "flops": "258.00000000000000 held 200.00000000000000 mining 59.160000000000004",
-    "hash": "76f48d3d",
+    "hash": "f48afb41",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 9.1799999999999997 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8294,9 +8294,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8360,9 +8360,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "488.74999999999994",
     "effects": [],
     "flops": "2125.0000000000000 held 1700.0000000000000 mining 488.74999999999994",
-    "hash": "03a4a6ad",
+    "hash": "a36b7841",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 24.149999999999999 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8401,9 +8401,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8421,15 +8421,15 @@ exports[`golden ledgers > every sample screen 1`] = `
       },
       "momentum": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 1500.0000000000000 FLOPS c12 needs 400 beats from Number Line's bin",
+        "write": "false 1500.0000000000000 FLOPS c12 needs 400 beats of Number Line's yield",
       },
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8481,9 +8481,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "423.74999999999994",
     "effects": [],
     "flops": "1875.0000000000000 held 1500.0000000000000 mining 423.74999999999994",
-    "hash": "a2ffad62",
+    "hash": "0f2d82a2",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 23.729999999999997 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8520,9 +8520,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8545,10 +8545,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8600,9 +8600,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "51.5",
     "effects": [],
     "flops": "250.00000000000000 held 200.00000000000000 mining 51.500000000000000",
-    "hash": "20493f73",
+    "hash": "3765cc57",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0300000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8639,9 +8639,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8705,9 +8705,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "468.28125000000006",
     "effects": [],
     "flops": "270.00000000000000 held 0.0000000000000000 mining 468.28125000000006",
-    "hash": "4d8a1cac",
+    "hash": "81e621c8",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 36.421875000000007 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -8739,14 +8739,14 @@ exports[`golden ledgers > every sample screen 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 36",
-          "OUTPUT_RATE 0 722",
-          "LINE_LENGTH 0 288",
+          "PRINT_SPEED 0 36 open 11/14",
+          "OUTPUT_RATE 0 722 open 30/40",
+          "LINE_LENGTH 0 288 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8765,9 +8765,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "FRICTION 0 433",
-          "AIR_CONTROL 0 288",
-          "GRAPPLE_LENGTH 0 361",
+          "FRICTION 0 433 open 8/10",
+          "AIR_CONTROL 0 288 open 9/12",
+          "GRAPPLE_LENGTH 0 361 open 7/9",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8782,10 +8782,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 288",
-          "TEMPO 0 433",
-          "APPROACH 0 216",
-          "COMBO_CAP 0 1083",
+          "TIMING_WINDOW 0 288 open 6/8",
+          "TEMPO 0 433 open 6/8",
+          "APPROACH 0 216 open 3/4",
+          "COMBO_CAP 0 1083 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8807,7 +8807,7 @@ exports[`golden ledgers > every sample screen 1`] = `
       },
       "strata": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c25 needs 2,500 metres from Momentum's bin",
+        "write": "false 12000.000000000000 FLOPS c25 needs 2,500 metres of Momentum's yield",
       },
       "tickworld": {
         "expose": "false 0 at 0 after 0 not written yet",
@@ -8837,9 +8837,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3060",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3060.0000000000000",
-    "hash": "cdc17fd7",
+    "hash": "d75a5a3f",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8876,9 +8876,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8913,9 +8913,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 0 5000",
-          "REACH 0 8000",
-          "DAY_LENGTH 0 3000",
+          "MINING_SPEED 0 5000 open 8/10",
+          "REACH 0 8000 open 9/12",
+          "DAY_LENGTH 0 3000 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -8955,9 +8955,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3060",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3060.0000000000000",
-    "hash": "5fd20ad6",
+    "hash": "665e3bf0",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -8994,9 +8994,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9031,9 +9031,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 0 5000",
-          "REACH 0 8000",
-          "DAY_LENGTH 0 3000",
+          "MINING_SPEED 0 5000 open 8/10",
+          "REACH 0 8000 open 9/12",
+          "DAY_LENGTH 0 3000 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9073,9 +9073,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3060",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3060.0000000000000",
-    "hash": "e4ac3359",
+    "hash": "66f52395",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -9112,9 +9112,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9149,9 +9149,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 0 5000",
-          "REACH 0 8000",
-          "DAY_LENGTH 0 3000",
+          "MINING_SPEED 0 5000 open 8/10",
+          "REACH 0 8000 open 9/12",
+          "DAY_LENGTH 0 3000 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9191,9 +9191,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3060",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3060.0000000000000",
-    "hash": "547812a2",
+    "hash": "55b89de4",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -9230,9 +9230,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9267,9 +9267,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 0 5000",
-          "REACH 0 8000",
-          "DAY_LENGTH 0 3000",
+          "MINING_SPEED 0 5000 open 8/10",
+          "REACH 0 8000 open 9/12",
+          "DAY_LENGTH 0 3000 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9309,9 +9309,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "3060",
     "effects": [],
     "flops": "15000.000000000000 held 12000.000000000000 mining 3060.0000000000000",
-    "hash": "fa7dad4f",
+    "hash": "9f4a6267",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0200000000000000 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -9348,9 +9348,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9385,9 +9385,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "strata": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "MINING_SPEED 0 5000",
-          "REACH 0 8000",
-          "DAY_LENGTH 0 3000",
+          "MINING_SPEED 0 5000 open 8/10",
+          "REACH 0 8000 open 9/12",
+          "DAY_LENGTH 0 3000 open 8/10",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9429,12 +9429,12 @@ exports[`golden ledgers > every sample screen 1`] = `
       "effect:blessing 17.899999999999999",
     ],
     "flops": "270.00000000000000 held 200.00000000000000 mining 503.99999999999994",
-    "hash": "63dec6d6",
+    "hash": "896bb560",
     "inbox": [
       "7 event:prayer from number-line reward 0",
       "8 event:prayer from hello-world reward 2",
     ],
-    "insight": "3 of 14; rungs ",
+    "insight": "3 of 14; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 151.19999999999999 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next open",
@@ -9466,14 +9466,14 @@ exports[`golden ledgers > every sample screen 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "62.500000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9492,9 +9492,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "momentum": {
         "complexity": "18.750000000000000",
         "constants": [
-          "FRICTION 0 600",
-          "AIR_CONTROL 0 400",
-          "GRAPPLE_LENGTH 0 500",
+          "FRICTION 0 600 open 8/10",
+          "AIR_CONTROL 0 400 open 9/12",
+          "GRAPPLE_LENGTH 0 500 open 7/9",
         ],
         "expose": "false 2000 at 23 after 360 Momentum must run longer, or reach complexity 23",
         "knowledge": 0,
@@ -9509,10 +9509,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "56.250000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9534,7 +9534,7 @@ exports[`golden ledgers > every sample screen 1`] = `
       },
       "strata": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c25 needs 2,500 metres from Momentum's bin",
+        "write": "false 12000.000000000000 FLOPS c25 needs 2,500 metres of Momentum's yield",
       },
       "tickworld": {
         "expose": "false 0 at 0 after 0 not written yet",
@@ -9564,13 +9564,13 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "40875",
     "effects": [],
     "flops": "187500.00000000000 held 150000.00000000000 mining 40875.000000000000",
-    "hash": "8ea9bb7f",
+    "hash": "e942dce1",
     "inbox": [
       "1 event:prayer from tickworld reward 1",
       "2 event:prayer from hello-world reward 0",
       "3 event:prayer from hello-world reward 2",
     ],
-    "insight": "1 of 1; rungs tickworld@v1:1",
+    "insight": "1 of 1; rungs tickworld@v1:1; widened ",
     "machine": {
       "clock": "0 presses, 1.0900000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -9602,14 +9602,14 @@ exports[`golden ledgers > every sample screen 1`] = `
     "universes": {
       "cooldown": {
         "expose": "false 0 at 0 after 0 not written yet",
-        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines from Hello, World's bin",
+        "write": "false 12000.000000000000 FLOPS c30 needs 2,000 lines of Hello, World's yield",
       },
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9648,9 +9648,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "tickworld": {
         "complexity": "50.000000000000000",
         "constants": [
-          "XP_RATE 0 250000",
-          "RESPAWN 0 150000",
-          "INVENTORY 0 200000",
+          "XP_RATE 0 250000 open 8/10",
+          "RESPAWN 0 150000 open 7/9",
+          "INVENTORY 0 200000 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9686,9 +9686,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "40500",
     "effects": [],
     "flops": "187500.00000000000 held 150000.00000000000 mining 40500.000000000000",
-    "hash": "a069b505",
+    "hash": "6d630f7d",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -9725,9 +9725,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9766,9 +9766,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 0 250000",
-          "RESPAWN 0 150000",
-          "INVENTORY 0 200000",
+          "XP_RATE 0 250000 open 8/10",
+          "RESPAWN 0 150000 open 7/9",
+          "INVENTORY 0 200000 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9804,9 +9804,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "40500",
     "effects": [],
     "flops": "187500.00000000000 held 150000.00000000000 mining 40500.000000000000",
-    "hash": "265c3ade",
+    "hash": "9caf5fb0",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -9843,9 +9843,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9884,9 +9884,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 0 250000",
-          "RESPAWN 0 150000",
-          "INVENTORY 0 200000",
+          "XP_RATE 0 250000 open 8/10",
+          "RESPAWN 0 150000 open 7/9",
+          "INVENTORY 0 200000 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -9922,9 +9922,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "40500",
     "effects": [],
     "flops": "187500.00000000000 held 150000.00000000000 mining 40500.000000000000",
-    "hash": "f80c3dd0",
+    "hash": "752755ee",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -9961,9 +9961,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10002,9 +10002,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 0 250000",
-          "RESPAWN 0 150000",
-          "INVENTORY 0 200000",
+          "XP_RATE 0 250000 open 8/10",
+          "RESPAWN 0 150000 open 7/9",
+          "INVENTORY 0 200000 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10040,9 +10040,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "40500",
     "effects": [],
     "flops": "187500.00000000000 held 150000.00000000000 mining 40500.000000000000",
-    "hash": "510fcab4",
+    "hash": "8e420e3a",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -10079,9 +10079,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10120,9 +10120,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 0 250000",
-          "RESPAWN 0 150000",
-          "INVENTORY 0 200000",
+          "XP_RATE 0 250000 open 8/10",
+          "RESPAWN 0 150000 open 7/9",
+          "INVENTORY 0 200000 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10158,9 +10158,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "40500",
     "effects": [],
     "flops": "187500.00000000000 held 150000.00000000000 mining 40500.000000000000",
-    "hash": "a77e6457",
+    "hash": "c78aed8b",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -10197,9 +10197,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10238,9 +10238,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 0 250000",
-          "RESPAWN 0 150000",
-          "INVENTORY 0 200000",
+          "XP_RATE 0 250000 open 8/10",
+          "RESPAWN 0 150000 open 7/9",
+          "INVENTORY 0 200000 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10276,9 +10276,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "40500",
     "effects": [],
     "flops": "187500.00000000000 held 150000.00000000000 mining 40500.000000000000",
-    "hash": "b2174327",
+    "hash": "7d70f5bb",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 1.0800000000000001 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -10315,9 +10315,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10356,9 +10356,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "tickworld": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "XP_RATE 0 250000",
-          "RESPAWN 0 150000",
-          "INVENTORY 0 200000",
+          "XP_RATE 0 250000 open 8/10",
+          "RESPAWN 0 150000 open 7/9",
+          "INVENTORY 0 200000 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10394,9 +10394,9 @@ exports[`golden ledgers > every sample screen 1`] = `
     "cyclesPerSec": "416.25000000000006",
     "effects": [],
     "flops": "1875.0000000000000 held 1500.0000000000000 mining 416.25000000000006",
-    "hash": "61f684e7",
+    "hash": "f8139cad",
     "inbox": [],
-    "insight": "0 of 0; rungs ",
+    "insight": "0 of 0; rungs ; widened ",
     "machine": {
       "clock": "0 presses, 23.310000000000002 each",
       "cores": "0 bought 0.0000000000000000 running 1000000 next needs complexity 60",
@@ -10433,9 +10433,9 @@ exports[`golden ledgers > every sample screen 1`] = `
       "hello-world": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "PRINT_SPEED 0 50",
-          "OUTPUT_RATE 0 1000",
-          "LINE_LENGTH 0 400",
+          "PRINT_SPEED 0 50 open 11/14",
+          "OUTPUT_RATE 0 1000 open 30/40",
+          "LINE_LENGTH 0 400 open 9/12",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,
@@ -10458,10 +10458,10 @@ exports[`golden ledgers > every sample screen 1`] = `
       "number-line": {
         "complexity": "0.0000000000000000",
         "constants": [
-          "TIMING_WINDOW 0 400",
-          "TEMPO 0 600",
-          "APPROACH 0 300",
-          "COMBO_CAP 0 1500",
+          "TIMING_WINDOW 0 400 open 6/8",
+          "TEMPO 0 600 open 6/8",
+          "APPROACH 0 300 open 3/4",
+          "COMBO_CAP 0 1500 open 5/6",
         ],
         "expose": "false 0 at 0 after 0 nothing to expose",
         "knowledge": 0,

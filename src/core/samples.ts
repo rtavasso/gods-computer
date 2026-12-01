@@ -185,7 +185,7 @@ const COMPUTER_SAMPLES: Sample[] = [
       const s = twoUniverses();
       s.universes[THIRD]!.unlocked = true;
       s.counters.reflections = 5;
-      s.meta = { insight: 3, insightTotal: 14, rungs: {}, levels: { THINKING_SPEED: 2 }, bestComplexity: 410, known: [], tests: [] };
+      s.meta = { insight: 3, insightTotal: 14, rungs: {}, levels: { THINKING_SPEED: 2 }, widened: {}, bestComplexity: 410, known: [], tests: [] };
       runInBackground(s, 'hello-world');
       reachRungs(s, 'hello-world', 5);
       reachRungs(s, SECOND, 3);
@@ -234,7 +234,7 @@ const COMPUTER_SAMPLES: Sample[] = [
     build: () => {
       const s = newGame(7);
       s.counters.reflections = 1;
-      s.meta = { insight: 4, insightTotal: 5, rungs: {}, levels: { THINKING_SPEED: 1 }, bestComplexity: 290, known: [], tests: [] };
+      s.meta = { insight: 4, insightTotal: 5, rungs: {}, levels: { THINKING_SPEED: 1 }, widened: {}, bestComplexity: 290, known: [], tests: [] };
       advance(s, 3.2);
       return { state: s };
     },

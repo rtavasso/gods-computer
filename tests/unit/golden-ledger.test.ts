@@ -13,6 +13,7 @@ import {
   canReflect,
   clockCycles,
   constantCost,
+  constantTerms,
   cycleMult,
   cyclesPerSec,
   effectiveLevel,
@@ -83,7 +84,7 @@ export function ledger(s: GameState): Record<string, unknown> {
     wiring: wiringComplexity(s),
     canReflect: canReflect(s),
     tests: `${s.meta.tests.length} passing`,
-    insight: `${s.meta.insight} of ${s.meta.insightTotal}; rungs ${Object.entries(s.meta.rungs).map(([k, v]) => `${k}:${v}`).join(' ')}`,
+    insight: `${s.meta.insight} of ${s.meta.insightTotal}; rungs ${Object.entries(s.meta.rungs).map(([k, v]) => `${k}:${v}`).join(' ')}; widened ${Object.entries(s.meta.widened).map(([k, v]) => `${k}:${v}`).join(' ')}`,
     inbox: s.inbox.items.map((x) => `${x.n} ${x.event} from ${x.from} reward ${x.reward}`),
     effects: s.effects.map((x) => `${x.id} ${n(x.left)}`),
     upgrades: Object.fromEntries(
@@ -122,7 +123,12 @@ export function ledger(s: GameState): Record<string, unknown> {
             raw: n(rawComplexity(s, sim.id)),
             complexity: n(universeComplexity(s, sim.id)),
             refactorAt: n(refactorThreshold(s, sim.id)),
-            constants: sim.constants.map((c) => `${c.id} ${effectiveLevel(s, sim.id, c)} ${n(constantCost(s, c, slot.constants[c.id]?.level ?? 0))}`),
+            constants: sim.constants.map((c) => {
+              const level = slot.constants[c.id]?.level ?? 0;
+              const t = constantTerms(s, sim, slot, c, level);
+              const paired = t.paired ? ` + ${n(t.paired.amount)} ${t.paired.from}` : '';
+              return `${c.id} ${effectiveLevel(s, sim.id, c)} ${n(constantCost(s, c, level))}${paired} open ${t.range}/${c.maxLevel}`;
+            }),
           }
         : {}),
     };

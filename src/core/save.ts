@@ -12,6 +12,7 @@ import { AUTOMATORS, AUTOMATOR_TICK, newGame } from './engine.ts';
 import { TIERS } from './machine.ts';
 import { META_CONSTANTS } from './meta.ts';
 import { PARTS } from './parts.ts';
+import { WIDEN_MAX } from './rules.ts';
 import { UNIVERSES } from './registry.ts';
 import type { RngState } from './rng.ts';
 import { LOG_CAP, type GameState, type LogEntry, type Pipe } from './state.ts';
@@ -189,6 +190,7 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
         insightTotal: state.meta.insightTotal,
         rungs: { ...state.meta.rungs },
         levels: { ...state.meta.levels },
+        widened: { ...state.meta.widened },
         bestComplexity: state.meta.bestComplexity,
         known: [...state.meta.known],
         tests: [...state.meta.tests],
@@ -344,6 +346,12 @@ function loadGame(g: Record<string, unknown>): GameState {
   }
   if (Array.isArray(meta.known)) {
     state.meta.known = [...new Set(meta.known.filter((x): x is string => typeof x === 'string' && x.length < 96))].sort().slice(0, 256);
+  }
+  if (isObj(meta.widened)) {
+    for (const sim of UNIVERSES) {
+      const n = Math.min(WIDEN_MAX, level(meta.widened[sim.id]));
+      if (n > 0) state.meta.widened[sim.id] = n;
+    }
   }
   if (isObj(meta.levels)) {
     for (const def of META_CONSTANTS) {

@@ -17,6 +17,7 @@ import {
   canRefactor,
   canReflect,
   constantCost,
+  constantTerms,
   contextFor,
   cyclesPerSec,
   dispatch,
@@ -219,9 +220,19 @@ function idleWith(s: GameState, change: () => () => void): number {
   return r;
 }
 
+/**
+ * What a universe makes a second at its settings now, running or not: what a
+ * constant is worth to a player now that universes send up yield, not cycles (D-043).
+ */
+function makesPerSec(s: GameState, slot: GameState['universes'][string]): number {
+  const sim = universeById(slot.id)!;
+  const ctx = contextFor(s, slot);
+  const raw = sim.idle?.model === 'rate' ? sim.idle.perSec(slot.state, ctx) : sim.status(slot.state, ctx).outputPerSec;
+  return raw.mul(outputMult(s, slot)).toNumber();
+}
+
 function computerOptions(s: GameState): Option[] {
   const opts: Option[] = [];
-  const base = cyclesPerSec(s).toNumber();
   for (const u of visibleUpgrades(s)) {
     const lvl = upgradeLevel(s, u.id);
     if (lvl >= u.maxLevel) continue;
@@ -240,6 +251,9 @@ function computerOptions(s: GameState): Option[] {
     for (const def of exposedConstants(s, sim.id)) {
       const cs = slot.constants[def.id]!;
       if (cs.level >= def.maxLevel) continue;
+      // Inside its universe's range, and with its pair's yield for a top level (D-044).
+      const terms = constantTerms(s, sim, slot, def, cs.level);
+      if (cs.level >= terms.range || (terms.paired && terms.paired.have.lt(terms.paired.amount))) continue;
       // Stay inside the stable range, and only buy what helps it idle (or plays the same).
       if (def.stable) {
         const v = def.value(cs.level + 1);
@@ -248,13 +262,14 @@ function computerOptions(s: GameState): Option[] {
       // A player buys a constant for what it does: more idle, or a higher rating. One that costs either, or
       // changes nothing, waits (a wider TIMING_WINDOW, say, makes clears easier and every rating lower).
       const was = { ...cs };
+      const base = makesPerSec(s, slot);
       const before = universeComplexity(s, sim.id);
       cs.level += 1;
       cs.setting = cs.level;
-      const idle = cyclesPerSec(s).toNumber();
+      const makes = makesPerSec(s, slot);
       const after = universeComplexity(s, sim.id);
       Object.assign(cs, was);
-      if (idle < base - 1e-9 || after < before - 1e-9 || (idle <= base * 1.001 && after <= before + 1e-9)) continue;
+      if (makes < base - 1e-9 || after < before - 1e-9 || (makes <= base * 1.001 && after <= before + 1e-9)) continue;
       opts.push({ label: `${def.id} ${cs.level + 1}`, cost: constantCost(s, def, cs.level), action: { type: 'buyConstant', universe: sim.id, constant: def.id } });
     }
   }
@@ -300,9 +315,9 @@ function buyComputer(s: GameState, p: Player, ev: RunEvent[]): void {
     // Writing costs no cycles now (D-042): the FLOPS for it come from the tiers bought below.
     const free = bank;
     const opts = computerOptions(s).filter((o) => o.cost.lte(free.mul(0.5)) && !(o.action.type === 'buyUpgrade' && isInstall(visibleUpgrades(s).find((u) => u.id === (o.action as { id: string }).id)!)));
-    const pick = opts.sort((a, b) => a.cost.cmp(b.cost))[0];
+    // The cheapest that can be bought now (a constant may wait on FLOPS room while it runs, D-042).
+    const pick = opts.sort((a, b) => a.cost.cmp(b.cost)).find((o) => dispatch(s, o.action).ok);
     if (!pick) return;
-    if (!dispatch(s, pick.action).ok) return;
     ev.push({ t: s.time, what: pick.label });
   }
 }
@@ -462,6 +477,16 @@ function tendMemory(s: GameState, ev: RunEvent[]): void {
 }
 
 function buyMeta(s: GameState, ev: RunEvent[]): void {
+  // Widen a universe whose constants have reached its range (D-044), while the insight lasts.
+  for (const sim of UNIVERSES) {
+    const slot = s.universes[sim.id];
+    if (!slot?.unlocked) continue;
+    const capped = exposedConstants(s, sim.id).some((d) => {
+      const level = slot.constants[d.id]?.level ?? 0;
+      return level < d.maxLevel && level >= constantTerms(s, sim, slot, d, level).range;
+    });
+    if (capped && dispatch(s, { type: 'widen', universe: sim.id }).ok) ev.push({ t: s.time, what: `widen ${sim.id} ${s.meta.widened[sim.id]}` });
+  }
   for (let guard = 0; guard < 20; guard++) {
     // BLUEPRINTS first (it shortens the next run's climb), then the cheapest.
     const opts = META_CONSTANTS.filter((d) => metaLevel(s, d.id) < d.maxLevel).sort((a, b) => a.cost(metaLevel(s, a.id)) - b.cost(metaLevel(s, b.id)));
@@ -653,6 +678,8 @@ export function runPlayer(p: Player, seed = 1): RunResult {
   metrics.secondReflectionMin = reflects[1] ? mins(reflects[1].t - reflects[0]!.t) : null;
   metrics.partsBuilt = ev.filter((e) => e.what.startsWith('part ')).length;
   metrics.pipesMade = ev.filter((e) => e.what.startsWith('pipe ')).length;
+  metrics.firstWidenMin = mins(first(/^widen /));
+  metrics.widenings = ev.filter((e) => e.what.startsWith('widen ')).length;
   metrics.finalGod = Math.floor(godComplexity(s));
   metrics.insightTotal = s.meta.insightTotal;
   return { player: p.id, label: p.label, metrics, events: ev, samples };

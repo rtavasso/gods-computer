@@ -19,11 +19,11 @@ function idle() {
 }
 
 describe('the idle-layer sample', () => {
-  it('has a pipe that tunes a constant, a cable in the bin and one to the compiler', () => {
+  it('has a pipe that tunes a constant, and the rest sent up as yield', () => {
     const s = idle();
     expect(routeOf(s, 'hello-world')).toBe('pipe');
-    expect(routeOf(s, THIRD)).toBe('bin');
-    expect(routeOf(s, SECOND)).toBe('compiler');
+    expect(routeOf(s, THIRD)).toBe('yield');
+    expect(routeOf(s, SECOND)).toBe('yield');
     expect(pipeFrom(s, 'hello-world')!.grant).toBeGreaterThanOrEqual(1);
   });
 });
@@ -37,17 +37,17 @@ describe('the patch bay', () => {
     expect(Object.keys(byId)).toEqual(['hello-world', SECOND, THIRD]);
     expect(byId['hello-world']!.jack).toBe(UNIVERSES[1]!.file);
     expect(byId['hello-world']!.pipe!.grant).toBeGreaterThanOrEqual(1);
-    expect(byId[SECOND]!.jack).toBe('CC');
-    expect(byId[SECOND]!.flow).toMatch(/cycles\/s$/);
-    expect(byId[THIRD]!.jack).toBe('BIN');
-    expect(byId[THIRD]!.flow).toMatch(/to the bin$/);
+    for (const id of [SECOND, THIRD]) {
+      expect(byId[id]!.jack).toBe('UP');
+      expect(byId[id]!.flow).toMatch(/\/s of yield$|runs while open|switched off/);
+    }
     for (const c of bay.cables) expect(`${c.flow} ${c.stock}`).not.toMatch(/NaN|Infinity|undefined/);
   });
 
-  it('is closed until mkdir /bin is installed, and says so', () => {
+  it('is closed until /bin/sh is installed, and says so', () => {
     const bay = patchBay(sampleById('first-launch')!.build().state);
     expect(bay.open).toBe(false);
-    expect(bay.note).toMatch(/mkdir \/bin/);
+    expect(bay.note).toMatch(/\/bin\/sh/);
   });
 
   it('lists targets with the reason a pipe is refused', () => {
@@ -122,7 +122,7 @@ describe('the mirror', () => {
     expect(m.can).toBe(true);
     expect(m.gain).toBeGreaterThanOrEqual(3);
     expect(m.nextAt).toBeGreaterThan(m.god);
-    expect(m.resets.join(' ')).toMatch(/parts, materials, cables and pipes/);
+    expect(m.resets.join(' ')).toMatch(/parts, yield and pipes/);
   });
 
   it('lists God’s own constants with costs in insight', () => {

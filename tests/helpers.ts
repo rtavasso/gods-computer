@@ -66,11 +66,11 @@ export function startedGame(seed = 1): GameState {
 
 /**
  * Everything earned progression gates (D-033), for tests about what it opens:
- * /bin, the workbench, god.conf with every fader, and every constant of every
+ * the workbench, god.conf with every fader, and every constant of every
  * universe exposed (written now or later).
  */
 export function earnAll(state: GameState): GameState {
-  for (const id of ['memory', 'bin', 'workbench', 'godconf']) state.computer.upgrades[id] = 1;
+  for (const id of ['memory', 'workbench', 'godconf']) state.computer.upgrades[id] = 1;
   for (const def of SHARED_CONSTANTS) state.computer.upgrades[faderId(def.id)] = 1;
   for (const slot of Object.values(state.universes)) slot.exposed = Object.keys(slot.constants).length;
   return state;

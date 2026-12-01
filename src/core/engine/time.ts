@@ -11,29 +11,19 @@ import { flopsRunning, minedOver, miningRate, throttle } from './compute.ts';
 import { stepTiers, tierCounts, tierRates } from './machine.ts';
 import { updateGrants } from './pipes.ts';
 import { runSystems, timeToNextSystem } from './systems.ts';
-import { isRunning, log, materialOf, pipeFrom, routeOf } from './read.ts';
-import { cyclesPerOutput } from './stats.ts';
-import { CORRUPTION_SECONDS, baseContext, contextFor, outputMult, outputRate } from './universes.ts';
+import { isRunning, log, pipeFrom, routeOf, yieldOf } from './read.ts';
+import { CORRUPTION_SECONDS, baseContext, contextFor, outputMult } from './universes.ts';
 export { TICK };
 
-function compile(state: GameState, sim: UniverseSim, output: Decimal): void {
-  if (output.lte(0)) return;
-  const cycles = output.mul(cyclesPerOutput(state, sim));
-  state.computer.compute = state.computer.compute.add(cycles);
-  state.computer.totalCompute = state.computer.totalCompute.add(cycles);
-}
-
 /**
- * Send a universe's output down its cable (D-032 §1): into the bin as its
- * material, down a pipe (where it is spent tuning the target, so nothing
- * comes out here), or into the compiler. Output from playing a piped game
- * still compiles, so playing is never wasted.
+ * Send a universe's output up (D-043): it is kept as that universe's yield,
+ * in its own unit, unless it goes down a pipe, where it is spent tuning the
+ * target. Output from playing a piped game is still kept, so playing is
+ * never wasted. Nothing a universe makes turns into cycles.
  */
 export function deliver(state: GameState, sim: UniverseSim, output: Decimal, played: boolean): void {
   if (output.lte(0)) return;
-  const route = routeOf(state, sim.id);
-  if (route === 'bin') state.materials[sim.id] = materialOf(state, sim.id).add(output);
-  else if (route === 'compiler' || played) compile(state, sim, output);
+  if (routeOf(state, sim.id) === 'yield' || played) state.materials[sim.id] = yieldOf(state, sim.id).add(output);
 }
 
 /** Seconds until something changes rates by itself (a recompile or corruption ends). */
@@ -78,7 +68,10 @@ export function step(state: GameState, dt: number): void {
     for (const { sim, slot, mult, ctx } of plan) {
       slot.ran += runDt;
       const output = runGame(sim, slot, runDt, ctx).mul(mult);
-      if (output.gt(0)) slot.totalOutput = slot.totalOutput.add(output);
+      if (output.gt(0)) {
+        slot.totalOutput = slot.totalOutput.add(output);
+        slot.versionOutput = slot.versionOutput.add(output);
+      }
       deliver(state, sim, output, false);
     }
     // Interference: a crash leaks corruption into whatever it was piped into.
@@ -131,14 +124,7 @@ export function advance(state: GameState, seconds: number, maxStep = TICK): void
   }
 }
 
-/** Cycles per second at current rates, not counting manual play: mined, and compiled. */
+/** Cycles per second at current rates, not counting CLOCK presses: what spare FLOPS mine (D-042). Universes pay none (D-043). */
 export function cyclesPerSec(state: GameState): Decimal {
-  let total = new Decimal(miningRate(state));
-  if (state.recompile > 0) return total;
-  for (const sim of UNIVERSES) {
-    const slot = state.universes[sim.id];
-    if (!slot || !isRunning(state, slot) || routeOf(state, sim.id) !== 'compiler') continue;
-    total = total.add(outputRate(state, slot).mul(cyclesPerOutput(state, sim)).mul(throttle(state)));
-  }
-  return total;
+  return new Decimal(miningRate(state));
 }

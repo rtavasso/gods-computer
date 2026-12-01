@@ -10,7 +10,7 @@ flowchart LR
   subgraph g0["Currencies and scores"]
     currency_cycles(["Cycles"])
     currency_output(["Output"])
-    currency_material(["Material"])
+    currency_yield(["Yield"])
     currency_insight(["Insight"])
     score_complexity[["God’s complexity"]]
     score_written[["Games written"]]
@@ -24,8 +24,8 @@ flowchart LR
     gen_processes(("Processes"))
     gen_cores(("Cores"))
     gen_games(("Running games"))
-    conv_compiler[("Compiler")]
-    conv_bin[("Bin")]
+    conv_yield[("Yield")]
+    gen_insight(("Insight milestones"))
     conv_pipe[("Pipe")]
     conv_respec[("Recompile god.conf")]
     reset_reflection{{"Reflection"}}
@@ -41,7 +41,6 @@ flowchart LR
     stat_mining["Cycles per spare FLOP"]
     stat_requirement["FLOPS requirement"]
     stat_clock["Cycles per CLOCK press"]
-    stat_cyclesPerOutput["Cycles per output"]
     stat_memory["Memory"]
     stat_offlineCap["Time away that counts"]
     stat_recompile["Recompile seconds"]
@@ -53,9 +52,7 @@ flowchart LR
   end
   subgraph g3["Computer upgrades and installs"]
     upgrade_cpu[/"Overclock CPU"/]
-    upgrade_compiler[/"Compiler optimizations"/]
     upgrade_memory[/"Add memory"/]
-    upgrade_bin[/"mkdir /bin"/]
     upgrade_workbench[/"Open the case"/]
     upgrade_godconf[/"Write /etc/god.conf"/]
     upgrade_fader_TIME[/"The TIME fader"/]
@@ -92,7 +89,6 @@ flowchart LR
     source_ran>"Seconds run"]
     source_corrupted>"Corruption"]
     source_focus>"Open game"]
-    source_game_rate>"A game’s cycles per output"]
     source_flow>"Pipe flow"]
     source_tierFlops>"A tier’s FLOPS"]
     source_installed>"What is installed"]
@@ -111,7 +107,6 @@ flowchart LR
     gate_refactor{"Refactor a game"}
     gate_reflect{"Reflect"}
     gate_pipe{"Pipe one game into another"}
-    gate_bin{"Route a game to the bin"}
     gate_build{"Set a constant in god.conf"}
     gate_background{"Run a game in the background"}
   end
@@ -119,7 +114,7 @@ flowchart LR
     milestone_output>"Output milestones"]
     milestone_tests>"Tests"]
     milestone_reflection_1>"Reflection 1: the CPU remembers"]
-    milestone_reflection_2>"Reflection 2: the compiler remembers"]
+    milestone_reflection_2>"Reflection 2: the threads remember"]
     milestone_reflection_3>"Reflection 3: refactor by itself"]
     milestone_reflection_4>"Reflection 4: installs stay"]
     milestone_reflection_5>"Reflection 5: cron"]
@@ -148,7 +143,6 @@ flowchart LR
   gen_games -.-> source_ran
   conv_pipe -.-> source_corrupted
   gen_games -.-> source_flow
-  stat_cyclesPerOutput -.-> source_flow
   constant -.-> source_installed
   conv_respec -.-> shared_TIME
   conv_respec -.-> shared_ENTROPY
@@ -177,9 +171,6 @@ flowchart LR
   source_installed -.-> stat_requirement
   stat_cpuFlops -.-> stat_clock
   stat_mining -.-> stat_clock
-  source_game_rate -.-> stat_cyclesPerOutput
-  upgrade_compiler -.-> stat_cyclesPerOutput
-  stat_cycleMult -.-> stat_cyclesPerOutput
   part_ram -.-> stat_memory
   meta_PARALLELISM -.-> stat_memory
   part_scheduler -.-> stat_offlineCap
@@ -198,16 +189,10 @@ flowchart LR
   meta_HABIT -.-> stat_refactorAt
   currency_cycles ==> upgrade_cpu
   reset_reflection -.-> upgrade_cpu
-  score_written --o upgrade_compiler
-  currency_cycles ==> upgrade_compiler
-  reset_reflection -.-> upgrade_compiler
   score_written --o upgrade_memory
   currency_cycles ==> upgrade_memory
   reset_reflection -.-> upgrade_memory
-  score_written --o upgrade_bin
-  currency_cycles ==> upgrade_bin
-  reset_reflection -.-> upgrade_bin
-  upgrade_bin --o upgrade_workbench
+  score_written --o upgrade_workbench
   currency_cycles ==> upgrade_workbench
   reset_reflection -.-> upgrade_workbench
   score_written --o upgrade_godconf
@@ -228,7 +213,7 @@ flowchart LR
   upgrade_godconf --o upgrade_profiler
   currency_cycles ==> upgrade_profiler
   reset_reflection -.-> upgrade_profiler
-  upgrade_bin --o upgrade_shell
+  upgrade_workbench --o upgrade_shell
   score_written --o upgrade_shell
   currency_cycles ==> upgrade_shell
   reset_reflection -.-> upgrade_shell
@@ -241,32 +226,32 @@ flowchart LR
   score_written --o part_toolchain
   record_peak --o part_toolchain
   currency_cycles ==> part_toolchain
-  currency_material ==> part_toolchain
+  currency_yield ==> part_toolchain
   upgrade_workbench --o part_clock
   score_written --o part_clock
   record_peak --o part_clock
   currency_cycles ==> part_clock
-  currency_material ==> part_clock
+  currency_yield ==> part_clock
   upgrade_workbench --o part_bus
   score_written --o part_bus
   record_peak --o part_bus
   currency_cycles ==> part_bus
-  currency_material ==> part_bus
+  currency_yield ==> part_bus
   upgrade_workbench --o part_ram
   score_written --o part_ram
   record_peak --o part_ram
   currency_cycles ==> part_ram
-  currency_material ==> part_ram
+  currency_yield ==> part_ram
   upgrade_workbench --o part_cooling
   score_written --o part_cooling
   record_peak --o part_cooling
   currency_cycles ==> part_cooling
-  currency_material ==> part_cooling
+  currency_yield ==> part_cooling
   upgrade_workbench --o part_scheduler
   score_written --o part_scheduler
   record_peak --o part_scheduler
   currency_cycles ==> part_scheduler
-  currency_material ==> part_scheduler
+  currency_yield ==> part_scheduler
   currency_insight ==> meta_THINKING_SPEED
   currency_insight ==> meta_PARALLELISM
   currency_insight ==> meta_FORESIGHT
@@ -281,10 +266,10 @@ flowchart LR
   part_toolchain -.-> constant
   score_written --o gate_write
   score_complexity --o gate_write
-  currency_material --o gate_write
+  currency_yield --o gate_write
   stat_flops --o gate_write
   stat_requirement --o gate_write
-  currency_material ==> gate_write
+  currency_yield ==> gate_write
   gate_write --o gate_boot
   pool_flops --o gate_boot
   stat_requirement --o gate_boot
@@ -300,7 +285,6 @@ flowchart LR
   score_written --o gate_pipe
   conv_pipe --o gate_pipe
   stat_pipeLimit --o gate_pipe
-  upgrade_bin --o gate_bin
   upgrade_godconf --o gate_build
   upgrade_fader_TIME --o gate_build
   upgrade_fader_ENTROPY --o gate_build
@@ -334,12 +318,11 @@ flowchart LR
   shared_TIME -.-> gen_games
   shared_ENTROPY -.-> gen_games
   shared_GRAVITY -.-> gen_games
-  currency_output ==> conv_compiler
-  conv_compiler --> currency_cycles
-  stat_cyclesPerOutput -.-> conv_compiler
-  currency_output ==> conv_bin
-  conv_bin --> currency_material
-  gate_bin -.-> conv_bin
+  currency_output ==> conv_yield
+  conv_yield --> currency_yield
+  gen_insight --> currency_insight
+  milestone_output -.-> gen_insight
+  gate_refactor -.-> gen_insight
   currency_output ==> conv_pipe
   conv_pipe --> source_flow
   gate_pipe -.-> conv_pipe
@@ -376,7 +359,7 @@ flowchart LR
   gate_refactor -.-> auto_refactor
   milestone_reflection_5 --o auto_cron
   upgrade_cpu -.-> auto_cron
-  upgrade_compiler -.-> auto_cron
+  tier_threads -.-> auto_cron
   currency_cycles -.-> auto_cron
 ```
 
@@ -384,8 +367,8 @@ flowchart LR
 | --- | --- | --- | --- |
 | currency | `currency:cycles` | Cycles | Stored compute, mined by the FLOPS nothing holds; spent on nearly everything. |
 | currency | `currency:output` | Output | What each running game makes (lines, beats, ore…), in its own unit; it goes down its cable. |
-| currency | `currency:material` | Material | A game’s output kept in the bin instead of compiled; builds parts and writes later games. |
-| currency | `currency:insight` | Insight | Paid by a Reflection for the complexity reached; spent on God’s own constants. |
+| currency | `currency:yield` | Yield | Each game’s output, kept by the computer in that game’s own unit unless it is piped; builds parts and writes later games. |
+| currency | `currency:insight` | Insight | Paid once by each milestone of each game version, and by a Reflection for the complexity reached; kept forever and spent on God’s own constants. |
 | score | `score:complexity` | God’s complexity | Every game’s output milestones this run, plus parts and pipes. |
 | score | `score:written` | Games written | How many games are written this run. |
 | score | `score:tests` | Passing tests | Achievements: each test that has ever passed adds 1% to cycles, for good. |
@@ -395,8 +378,7 @@ flowchart LR
 | source | `source:ran` | Seconds run | How long a game has run this run. |
 | source | `source:corrupted` | Corruption | Seconds left of garbage leaked in from a crashed pipe. |
 | source | `source:focus` | Open game | The game on screen, while the window has focus. |
-| source | `source:game-rate` | A game’s cycles per output | What one unit of a game’s output is worth, set by the game. |
-| source | `source:flow` | Pipe flow | Cycles per second a piped game would have compiled. |
+| source | `source:flow` | Pipe flow | Yield a second a piped game would have sent up. |
 | source | `source:tierFlops` | A tier’s FLOPS | The FLOPS a universe of its tier asks for at minimum settings (D-042). |
 | source | `source:installed` | What is installed | A universe’s constants as set: each level asks 10% more FLOPS. |
 | source | `shared:TIME` | TIME | The build’s TIME: read by the games whose rules use it. |
@@ -407,7 +389,7 @@ flowchart LR
 | source | `tier:cores` | Cores running | How many cores run: those bought, and those the tier above made. |
 | milestone | `milestone:output` | Output milestones | Rungs of each game’s output this run, ×5 apart; each adds a share of its tier’s complexity. |
 | milestone | `milestone:tests` | Tests | The computer’s own tests and each game’s declared ones; once passed, kept forever. |
-| stat | `stat:cycleMult` | Cycle multiplier | Every cycle the computer earns, mined and compiled. |
+| stat | `stat:cycleMult` | Cycle multiplier | Every cycle the computer mines. |
 | stat | `stat:cpuFlops` | CPU FLOPS | What the CPU adds to the machine’s live capacity. |
 | stat | `stat:threadRate` | FLOPS per thread | What one thread adds to the machine’s live capacity. |
 | stat | `stat:threadFlops` | Thread FLOPS | What the running threads add together. |
@@ -417,7 +399,6 @@ flowchart LR
 | stat | `stat:mining` | Cycles per spare FLOP | What one FLOP nothing holds mines each second. |
 | stat | `stat:requirement` | FLOPS requirement | What a universe holds while it runs: its tier’s base, and more for each level of its constants in use (turn them down to need less). |
 | stat | `stat:clock` | Cycles per CLOCK press | What one press of the CLOCK key ticks by hand. |
-| stat | `stat:cyclesPerOutput` | Cycles per output | Cycles compiled from one unit of a game’s output. |
 | stat | `stat:memory` | Memory | How many games can run in the background. |
 | stat | `stat:offlineCap` | Time away that counts | Seconds of time away the computer catches up on. |
 | stat | `stat:recompile` | Recompile seconds | How long a recompile pauses the games after the build changes. |
@@ -427,9 +408,7 @@ flowchart LR
 | stat | `stat:grant` | Pipe tuning | Levels a pipe’s flow tunes its target constant by, before the constant’s maximum (rounded down). |
 | stat | `stat:refactorAt` | Refactor threshold | The complexity (in the game’s own unit) a game must reach before it can be refactored again. |
 | purchasable | `upgrade:cpu` | Overclock CPU | Bought with cycles. |
-| purchasable | `upgrade:compiler` | Compiler optimizations | Bought with cycles. |
 | purchasable | `upgrade:memory` | Add memory | Bought with cycles. |
-| purchasable | `upgrade:bin` | mkdir /bin | Bought with cycles. |
 | purchasable | `upgrade:workbench` | Open the case | Bought with cycles. |
 | purchasable | `upgrade:godconf` | Write /etc/god.conf | Bought with cycles. |
 | purchasable | `upgrade:fader:TIME` | The TIME fader | Bought with cycles. |
@@ -440,12 +419,12 @@ flowchart LR
 | purchasable | `machine:threads` | Threads | Bought with cycles. |
 | purchasable | `machine:processes` | Processes | Bought with cycles. |
 | purchasable | `machine:cores` | Cores | Bought with cycles. |
-| purchasable | `part:toolchain` | Toolchain | Bought with cycles and material. |
-| purchasable | `part:clock` | Clock | Bought with cycles and material. |
-| purchasable | `part:bus` | Bus | Bought with cycles and material. |
-| purchasable | `part:ram` | RAM | Bought with cycles and material. |
-| purchasable | `part:cooling` | Cooling | Bought with cycles and material. |
-| purchasable | `part:scheduler` | Scheduler | Bought with cycles and material. |
+| purchasable | `part:toolchain` | Toolchain | Bought with cycles and yield. |
+| purchasable | `part:clock` | Clock | Bought with cycles and yield. |
+| purchasable | `part:bus` | Bus | Bought with cycles and yield. |
+| purchasable | `part:ram` | RAM | Bought with cycles and yield. |
+| purchasable | `part:cooling` | Cooling | Bought with cycles and yield. |
+| purchasable | `part:scheduler` | Scheduler | Bought with cycles and yield. |
 | purchasable | `meta:THINKING_SPEED` | THINKING_SPEED | Bought with insight. |
 | purchasable | `meta:PARALLELISM` | PARALLELISM | Bought with insight. |
 | purchasable | `meta:FORESIGHT` | FORESIGHT | Bought with insight. |
@@ -459,7 +438,6 @@ flowchart LR
 | gate | `gate:refactor` | Refactor a game | written; the game’s complexity reaches its threshold |
 | gate | `gate:reflect` | Reflect | God’s complexity reaches 400 |
 | gate | `gate:pipe` | Pipe one game into another | /bin/sh is installed; two different games; both games are written; the target has no stdin yet; no loop; a free slot on the Bus |
-| gate | `gate:bin` | Route a game to the bin | mkdir /bin is installed |
 | gate | `gate:build` | Set a constant in god.conf | god.conf and its fader are installed |
 | gate | `gate:background` | Run a game in the background | memory is installed; the game is written |
 | generator | `gen:cpu` | CPU | Adds FLOPS to the machine’s capacity. |
@@ -469,16 +447,16 @@ flowchart LR
 | generator | `gen:processes` | Processes | Each running process spawns threads every second. |
 | generator | `gen:cores` | Cores | Each core forks processes every second. |
 | generator | `gen:games` | Running games | Each game that is open, or running in the background in memory, makes output, holding its FLOPS requirement while it runs. |
-| converter | `conv:compiler` | Compiler | Compiles output into cycles (the default cable). |
-| converter | `conv:bin` | Bin | Keeps a game’s output as its material instead. |
+| converter | `conv:yield` | Yield | Keeps each game’s output as its yield, in its own unit (the default cable); nothing a game makes turns into cycles. |
+| generator | `gen:insight` | Insight milestones | Each rung of a game’s ladder pays insight once per version, ever; a new version climbs the ladder again and pays more per rung. |
 | converter | `conv:pipe` | Pipe | Spends a game’s output tuning another game’s constant; a crash leaks corruption downstream. |
 | converter | `conv:respec` | Recompile god.conf | Changing the build costs cycles and pauses the games while it recompiles. |
 | reset | `reset:reflection` | Reflection | Resets the computer and pays insight for God’s complexity; every game keeps its own save, and installs and constants come back cheaper. |
 | milestone | `milestone:reflection:1` | Reflection 1: the CPU remembers | The CPU keeps its overclock through a Reflection. |
-| milestone | `milestone:reflection:2` | Reflection 2: the compiler remembers | Compiler optimizations survive a Reflection. |
+| milestone | `milestone:reflection:2` | Reflection 2: the threads remember | The threads bought survive a Reflection. |
 | milestone | `milestone:reflection:3` | Reflection 3: refactor by itself | A cron job refactors any game that’s ready, unless it’s open. |
 | milestone | `milestone:reflection:4` | Reflection 4: installs stay | Every install survives a Reflection. |
-| milestone | `milestone:reflection:5` | Reflection 5: cron | A cron job buys CPU and compiler upgrades whenever they’re affordable. |
+| milestone | `milestone:reflection:5` | Reflection 5: cron | A cron job overclocks the CPU and buys threads whenever they’re affordable. |
 | effect | `effect:blessing` | A blessing | An answered prayer: ×3 cycles for a while. |
 | event | `event:prayer` | Prayers | The inhabitants of a written game pray, or file a bug; answer for a reward. |
 | record | `record:peak` | Best this run | The most complexity a game has reached since the last Reflection. |
@@ -486,4 +464,4 @@ flowchart LR
 | pool | `pool:flops` | FLOPS | The machine’s live capacity, held by the universes open or in the background, each its requirement. What nothing holds mines cycles. |
 | pool | `pool:memory` | Memory | Shared among the games running in the background; each takes its own size. |
 | automator | `auto:refactor` | cron: refactor | Refactors any game that’s ready, unless it’s the one on screen. |
-| automator | `auto:cron` | cron: upgrade | Buys a CPU or compiler level whenever one is affordable. |
+| automator | `auto:cron` | cron: upgrade | Overclocks the CPU, or buys a thread, whenever one is affordable. |

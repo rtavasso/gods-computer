@@ -51,7 +51,6 @@ export const samples: readonly Sample[] = [
       setConst(s, 'PRINT_SPEED', 2);
       setConst(s, 'OUTPUT_RATE', 1);
       s.computer.upgrades.cpu = 4;
-      s.computer.upgrades.compiler = 1;
       s.computer.compute = new Decimal(137);
       s.computer.totalCompute = new Decimal(1900);
       typeLines(s, 7);
@@ -77,7 +76,6 @@ export const samples: readonly Sample[] = [
       setConst(s, 'LINE_LENGTH', 5);
       runInBackground(s, 'hello-world');
       s.computer.upgrades.cpu = 12;
-      s.computer.upgrades.compiler = 5;
       s.computer.compute = new Decimal(4321);
       h.instability = 72;
       return { state: s };
@@ -120,7 +118,6 @@ export const samples: readonly Sample[] = [
       setConst(s, 'LINE_LENGTH', 12);
       runInBackground(s, 'hello-world');
       s.computer.upgrades.cpu = 180;
-      s.computer.upgrades.compiler = 150;
       s.computer.compute = new Decimal('1.23e45');
       s.computer.totalCompute = new Decimal('4.4e47');
       return { state: s };

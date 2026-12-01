@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { advance, dispatch } from '../../src/core/engine.ts';
+import { advance, dispatch, yieldOf } from '../../src/core/engine.ts';
 import { INSTABILITY_RATE, TARGET, UPGRADES } from '../../src/universes/hello-world/sim.ts';
-import { hello, setConstant, startedGame, testsMult, typeKeys } from '../helpers.ts';
+import { hello, setConstant, startedGame, typeKeys } from '../helpers.ts';
 
 describe('Hello, World v1', () => {
   it('13 keystrokes finish one line of "Hello, World!"', () => {
@@ -16,14 +16,14 @@ describe('Hello, World v1', () => {
     expect(hello(s).bytes.toNumber()).toBe(13);
   });
 
-  it('each finished line sends OUTPUT_RATE lines to the computer, compiled into cycles', () => {
+  it('each finished line sends OUTPUT_RATE lines up to the computer, kept as yield', () => {
     const s = startedGame();
     const before = s.computer.compute.toNumber();
     setConstant(s, 'OUTPUT_RATE', 2); // ×4
     typeKeys(s, 13);
     expect(s.universes['hello-world']!.totalOutput.toNumber()).toBe(4);
-    // compiler level 0 yields 2 cycles per line, times the test writing hello.c passed
-    expect(s.computer.compute.toNumber() - before).toBeCloseTo(8 * testsMult(s), 9);
+    expect(yieldOf(s, 'hello-world').toNumber()).toBe(4);
+    expect(s.computer.compute.toNumber()).toBe(before);
   });
 
   it('LINE_LENGTH shortens the line', () => {

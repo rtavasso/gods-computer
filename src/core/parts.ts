@@ -1,7 +1,7 @@
 // Subsystems (D-032 §2): God's computer is built from what the universes
 // make. Each written universe opens one part of the machine. A part's levels
-// cost cycles and that universe's own material (its output, kept in the bin
-// instead of compiled), and how many levels can be built depends on how far
+// cost cycles and that universe's own yield (its output, sent up to the
+// computer, D-043), and how many levels can be built depends on how far
 // that universe has grown this run: getting good at Number Line is how the
 // Clock goes higher.
 //
@@ -107,7 +107,7 @@ export function toolchainMult(level: number): number {
   return 0.85 ** level;
 }
 
-/** Clock: multiplier on every cycle earned, from the CPU and compiled. */
+/** Clock: multiplier on every cycle earned, mined or clocked. */
 export function clockMult(level: number): number {
   return 1.25 ** level;
 }

@@ -34,9 +34,10 @@
     if (!r.ok && r.reason) game.flash(r.reason);
   }
 
-  function route(to: 'compiler' | 'bin'): void {
-    if (view?.route?.now === to) return;
-    const r = game.act({ type: 'route', universe: id, to });
+  /** Send its output back up as yield: pull its pipe out. */
+  function up(): void {
+    if (view?.route.now !== 'pipe') return;
+    const r = game.act({ type: 'unpipe', from: id });
     if (!r.ok && r.reason) game.flash(r.reason);
   }
 </script>
@@ -72,16 +73,13 @@
     <section class="part" aria-labelledby="gs-makes">
       <h3 class="head" id="gs-makes">OUTPUT</h3>
       <p use:tip={view.makes.tip} class="has-tip">{view.makes.line}</p>
-      {#if view.route}
-        <div class="jacks" role="group" aria-label={`Where ${view.name}'s output goes`}>
-          <button class="key" class:on={view.route.now === 'compiler'} type="button" aria-pressed={view.route.now === 'compiler'} onclick={() => route('compiler')} use:tip={'Compile its output into cycles.'}>Cycles</button>
-          <button class="key" class:on={view.route.now === 'bin'} type="button" aria-pressed={view.route.now === 'bin'} onclick={() => route('bin')} use:tip={'Keep its output in its bin, as material for parts and universes.'}>Bin</button>
-          {#if view.route.pipes}
-            <button class="key" class:on={view.route.now === 'pipe'} type="button" aria-pressed={view.route.now === 'pipe'} aria-haspopup="dialog" onclick={() => onpatch(id)} use:tip={'Send its output into another universe, to tune one of its constants. Opens the patch bay.'}>Pipe…</button>
-          {/if}
-          <span class="dim">{view.route.stock}</span>
-        </div>
-      {/if}
+      <div class="jacks" role="group" aria-label={`Where ${view.name}'s output goes`}>
+        {#if view.route.pipes}
+          <button class="key" class:on={view.route.now === 'yield'} type="button" aria-pressed={view.route.now === 'yield'} onclick={up} use:tip={'Send its output up to the computer, as its yield.'}>Yield</button>
+          <button class="key" class:on={view.route.now === 'pipe'} type="button" aria-pressed={view.route.now === 'pipe'} aria-haspopup="dialog" onclick={() => onpatch(id)} use:tip={'Send its output into another universe, to tune one of its constants. Opens the patch bay.'}>Pipe…</button>
+        {/if}
+        <span class="dim" data-testid="yield" use:tip={view.route.tip}>{view.route.stock}</span>
+      </div>
       <div class="rungs has-tip" use:tip={view.rungs.tip}>
         <span class="ladder" role="progressbar" aria-label={`Milestones: ${view.rungs.line}`} aria-valuemin="0" aria-valuemax={view.rungs.of} aria-valuenow={view.rungs.reached}>
           {#each Array.from({ length: view.rungs.of }, (_, i) => i) as i (i)}

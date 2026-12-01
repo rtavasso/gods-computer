@@ -1,6 +1,6 @@
 // What the machine screen shows (Riley: "The idle game should have its own
 // susbsytems and screen beyond just a game selector"): the CLOCK key, the
-// hardware (the CPU, the compiler, memory), and the generator tiers, each
+// hardware (the CPU, memory), and the generator tiers, each
 // made by the one above it. It is base reality's first screen (D-039): a new
 // player builds FLOPS here until the first universe can be written.
 // Worked out from the state with no DOM, like board.ts.

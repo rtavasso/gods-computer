@@ -1,8 +1,8 @@
 // The computer: the idle wrapper and an idle game of its own. It always runs.
-// It earns cycles from its CPU, compiles each running universe's output into
-// more cycles, and spends cycles on hardware, on writing universes, on letting
-// them run in the background, and on editing their constants. The parts built
-// from the universes' own materials (RAM among them) are in parts.ts.
+// Its FLOPS boot universes and mine cycles (D-042); the universes pay back in
+// yield and insight, never in cycles (D-043). Cycles go on hardware, installs
+// and editing constants. The parts built from the universes' yield (RAM among
+// them) are in parts.ts.
 //
 // All numbers here are provisional; balance/targets.json holds the pacing they
 // are tuned against (run `npm run balance`).
@@ -56,15 +56,13 @@ function install(def: Omit<ComputerUpgradeDef, 'cost' | 'maxLevel' | 'effect'> &
 }
 
 /**
- * Everything the computer can buy with cycles: two dials that climb (the CPU
- * and the compiler) and a chain of installs, each shown once the one before
- * it is bought (D-033: "You have to earn unlocks and subsystems"). The
- * order, by what each needs:
+ * Everything the computer can buy with cycles: the CPU, a dial that climbs,
+ * and a chain of installs, each shown once the one before it is bought
+ * (D-033: "You have to earn unlocks and subsystems"). The order, by what
+ * each needs:
  *
- *   CPU ─ (hello.c) ─ compiler
- *                   └ memory (background running, D-037)
- *   (a second universe) ─ /bin ─ the workbench (parts)
- *                       │      └ (a third universe) ─ /bin/sh (pipes)
+ *   CPU ─ (hello.c) ─ memory (background running, D-037)
+ *   (a second universe) ─ the workbench (parts) ─ (a third universe) ─ /bin/sh (pipes)
  *                       └ god.conf ─ a fader for each shared constant a
  *                                    written universe reads ─ the profiler
  *
@@ -79,15 +77,6 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     maxLevel: 200,
     effect: (level) => `${format1(cpuRate(level))} FLOPS`,
   },
-  {
-    id: 'compiler',
-    name: 'Compiler optimizations',
-    description: 'More cycles compiled from everything the universes output.',
-    cost: geometricCost(60, 2),
-    maxLevel: 200,
-    effect: (level) => `×${format1(compileMult(level))} cycles from output`,
-    shows: [{ written: 1 }],
-  },
   install({
     id: 'memory',
     name: 'Add memory',
@@ -98,22 +87,13 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     shows: [{ written: 1 }],
   }),
   install({
-    id: 'bin',
-    name: 'mkdir /bin',
-    description: 'A patch bay: send a universe’s stdout to a bin, where it piles up as material instead of compiling into cycles.',
-    price: 3_000,
-    on: 'bins open',
-    off: 'no bins',
-    shows: [{ written: 2 }],
-  }),
-  install({
     id: 'workbench',
     name: 'Open the case',
-    description: 'A workbench: build parts for the computer from the material in the bins.',
+    description: 'A workbench: build parts for the computer from the yield the universes send up.',
     price: 8_000,
     on: 'parts can be built',
     off: 'case closed',
-    shows: [{ installed: 'bin' }],
+    shows: [{ written: 2 }],
   }),
   install({
     id: 'godconf',
@@ -151,7 +131,7 @@ export const COMPUTER_UPGRADES: readonly ComputerUpgradeDef[] = [
     price: 120_000,
     on: 'pipes enabled',
     off: 'no pipes',
-    shows: [{ installed: 'bin' }, { written: 3 }],
+    shows: [{ installed: 'workbench' }, { written: 3 }],
   }),
 ];
 
@@ -162,11 +142,6 @@ export function isInstall(def: ComputerUpgradeDef): boolean {
 
 export function cpuRate(level: number): number {
   return CPU_BASE + level;
-}
-
-/** Multiplier on cycles compiled from universe output. */
-export function compileMult(level: number): number {
-  return 1 + 0.25 * level;
 }
 
 /**

@@ -6,6 +6,7 @@
 // Part of the engine (src/core/engine.ts re-exports every module).
 import { Decimal, format } from '../bignum.ts';
 import { COMPUTER_UPGRADES } from '../computer.ts';
+import { tierById } from '../machine.ts';
 import {
   BLESSING,
   COMPUTER_TESTS,
@@ -15,6 +16,8 @@ import {
   gameTestKey,
   gameTests,
   ladderOf,
+  rungInsight,
+  rungKey,
   rungPoints,
   rungsReached,
   type TestDef,
@@ -27,6 +30,7 @@ import type { ActResult, GameTest, UniverseSim } from '../universe.ts';
 import type { Action } from './actions.ts';
 import { dispatch } from './actions.ts';
 import { exposedConstants, refactorProblem } from './progress.ts';
+import { tierLocked, tierPrice } from './machine.ts';
 import { log } from './read.ts';
 import { upgradeCost, visibleUpgrades } from './stats.ts';
 import { cyclesPerSec } from './time.ts';
@@ -113,19 +117,38 @@ export function checkTests(state: GameState): string[] {
 
 // ---------------------------------------------------------------- output milestones
 
-/** Say each rung reached since the last tick. */
+/**
+ * Say each rung reached since the last tick, and pay insight for each rung a
+ * version climbs for the first time (D-043). Complexity counts this run's
+ * output; insight counts the output since the version began, once per
+ * version, ever, so a Reflection can't farm it and a Refactor pays again.
+ */
 function announceRungs(state: GameState): void {
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
     if (!slot?.unlocked) continue;
-    const rungs = rungsReached(sim, slot.totalOutput);
-    if (rungs <= slot.milestones) continue;
     const ladder = ladderOf(sim);
+    const rungs = rungsReached(sim, slot.totalOutput);
+    const key = rungKey(sim.id, slot.version);
+    const paid = state.meta.rungs[key] ?? 0;
+    const climbed = rungsReached(sim, slot.versionOutput);
+    if (rungs <= slot.milestones && climbed <= paid) continue;
+    const per = rungInsight(slot.version);
+    const fresh = new Set<number>();
+    for (let r = paid + 1; r <= climbed; r++) fresh.add(r);
     for (let r = slot.milestones + 1; r <= rungs; r++) {
       const gain = rungPoints(sim, r) - rungPoints(sim, r - 1);
-      log(state, `${sim.name}: ${format(ladder[r - 1]!)} ${sim.outputUnit} this run, milestone ${r} of ${ladder.length}. God’s complexity +${format(gain)}.`, 'universe');
+      const insight = fresh.delete(r) ? ` +${per} insight.` : '';
+      log(state, `${sim.name}: ${format(ladder[r - 1]!)} ${sim.outputUnit} this run, milestone ${r} of ${ladder.length}. God’s complexity +${format(gain)}.${insight}`, 'universe');
     }
-    slot.milestones = rungs;
+    for (const r of fresh) log(state, `${sim.name} v${slot.version}: ${format(ladder[r - 1]!)} ${sim.outputUnit} since v${slot.version}, milestone ${r} of ${ladder.length} again. +${per} insight.`, 'universe');
+    slot.milestones = Math.max(slot.milestones, rungs);
+    if (climbed > paid) {
+      const gained = (climbed - paid) * per;
+      state.meta.insight += gained;
+      state.meta.insightTotal += gained;
+      state.meta.rungs[key] = climbed;
+    }
   }
 }
 
@@ -233,7 +256,7 @@ export function answer(state: GameState, n: number): ActResult {
 
 // ---------------------------------------------------------------- automators
 
-const CRON_UPGRADES = ['cpu', 'compiler'];
+const CRON_UPGRADES = ['cpu'];
 
 /** Rules the Reflection milestones open. Each does at most one computer action a tick. */
 export const AUTOMATORS: readonly Automator<ComputerAction>[] = [
@@ -256,9 +279,9 @@ export const AUTOMATORS: readonly Automator<ComputerAction>[] = [
     kind: 'automator',
     id: 'auto:cron',
     label: 'cron: upgrade',
-    about: 'Buys a CPU or compiler level whenever one is affordable.',
+    about: 'Overclocks the CPU, or buys a thread, whenever one is affordable.',
     shows: [reachedIt(REFLECTION_MILESTONES[4]!)],
-    reads: ['upgrade:cpu', 'upgrade:compiler', CYCLES],
+    reads: ['upgrade:cpu', 'tier:threads', CYCLES],
     next: (s) => {
       const visible = visibleUpgrades(s);
       for (const id of CRON_UPGRADES) {
@@ -267,6 +290,8 @@ export const AUTOMATORS: readonly Automator<ComputerAction>[] = [
         const level = s.computer.upgrades[id] ?? 0;
         if (level < def.maxLevel && s.computer.compute.gte(upgradeCost(s, def))) return { type: 'buyUpgrade', id };
       }
+      const threads = tierById('threads');
+      if (threads && tierLocked(s, threads) === null && s.computer.compute.gte(tierPrice(s, threads))) return { type: 'buyTier', id: 'threads' };
       return null;
     },
   },

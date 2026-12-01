@@ -10,7 +10,6 @@ import {
   CORRUPTION_SECONDS,
   GRANT_K,
   constantValues,
-  cyclesPerOutput,
   complexityScale,
   rawComplexity,
   advance,
@@ -29,6 +28,7 @@ import {
   universeComplexity,
   miningRate,
   requirement,
+  yieldOf,
 } from '../../src/core/engine.ts';
 import { insightFor, REFLECT_AT } from '../../src/core/meta.ts';
 import { fromSaveFile, SAVE_SCHEMA, stateHash } from '../../src/core/save.ts';
@@ -278,10 +278,10 @@ describe('pipes and interference (brief: How universes connect)', () => {
     expect(dispatch(s, { type: 'pipe', from: NL, to: HW }).reason).toMatch(/loop/);
   });
 
-  it('piped stdout stops compiling into cycles and tunes a constant downstream (D-032 §3)', () => {
+  it('piped stdout stops being kept as yield and tunes a constant downstream (D-032 §3, D-043)', () => {
     const s = piped();
     const nlBefore = outputRate(s, s.universes[NL]!).toNumber();
-    const hwFlow = outputRate(s, s.universes[HW]!).toNumber() * cyclesPerOutput(s, helloWorld);
+    const hwFlow = outputRate(s, s.universes[HW]!).toNumber();
     expect(dispatch(s, { type: 'pipe', from: HW, to: NL }).ok).toBe(true);
     const pipe = s.pipes[0]!;
     expect(pipe).toMatchObject({ from: HW, to: NL, port: 'GAIN' });
@@ -290,23 +290,27 @@ describe('pipes and interference (brief: How universes connect)', () => {
     // GAIN runs past what was bought, so Pulse makes more by its own rules.
     expect(constantValues(s, NL).GAIN).toBe(1 + pipe.grant);
     expect(outputRate(s, s.universes[NL]!).toNumber()).toBeCloseTo(nlBefore * (1 + pipe.grant), 6);
-    // hello.c's own cycles are gone.
+    // hello.c's yield stops growing; Pulse's still grows. Cycles come only from mining.
+    const hwYield = yieldOf(s, HW);
+    const nlYield = yieldOf(s, NL);
     const cycles = s.computer.totalCompute;
     const hwOut = s.universes[HW]!.totalOutput;
     advance(s, 10);
     expect(s.universes[HW]!.totalOutput.gt(hwOut)).toBe(true);
+    expect(yieldOf(s, HW).eq(hwYield)).toBe(true);
+    expect(yieldOf(s, NL).gt(nlYield)).toBe(true);
     const gained = s.computer.totalCompute.sub(cycles).toNumber();
     expect(gained).toBeCloseTo(cyclesPerSec(s).toNumber() * 10, 0);
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(miningRate(s) + outputRate(s, s.universes[NL]!).toNumber() * cyclesPerOutput(s, pulse), 6);
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(miningRate(s), 9);
   });
 
-  it('manual play still pays God directly when stdout is piped', () => {
+  it('manual play is still kept as yield when stdout is piped', () => {
     const s = piped();
     dispatch(s, { type: 'pipe', from: HW, to: NL });
     dispatch(s, { type: 'focus', universe: HW });
-    const before = s.computer.compute;
+    const before = yieldOf(s, HW);
     typeKeys(s, 26);
-    expect(s.computer.compute.gt(before)).toBe(true);
+    expect(yieldOf(s, HW).gt(before)).toBe(true);
   });
 
   it('a crash leaks corruption downstream for a while, and the tuning stops', () => {

@@ -5,8 +5,8 @@
 // computer never reads inside it, and a Reflection keeps it.
 import { Decimal, fromSaved, toSaved } from './bignum.ts';
 import { SHARED_CONSTANTS } from './build.ts';
-import { RECOMPILE_SECONDS } from './computer.ts';
-import { EFFECTS, EVENTS } from './economy/defs.ts';
+import { COMPUTER_UPGRADES, RECOMPILE_SECONDS } from './computer.ts';
+import { EFFECTS, EVENTS, ladderOf, rungKey } from './economy/defs.ts';
 import { clampShared } from './constants.ts';
 import { AUTOMATORS, AUTOMATOR_TICK, newGame } from './engine.ts';
 import { TIERS } from './machine.ts';
@@ -139,6 +139,7 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       milestones: slot.milestones,
       corrupted: slot.corrupted,
       totalOutput: toSaved(slot.totalOutput),
+      versionOutput: toSaved(slot.versionOutput),
       lag: slot.lag,
     };
   }
@@ -174,7 +175,6 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       recompile: state.recompile,
       presets: state.presets.map((p) => (p ? { ...p } : null)),
       pipes: state.pipes.map((p) => ({ from: p.from, to: p.to, port: p.port, grant: p.grant })),
-      bins: [...state.bins],
       // Canonical order (the ladder's, the parts list's), so a save and its hash don't depend on what was built first.
       materials: Object.fromEntries(UNIVERSES.flatMap((u) => (state.materials[u.id]?.gt(0) ? [[u.id, toSaved(state.materials[u.id]!)]] : []))),
       parts: Object.fromEntries(PARTS.flatMap((p) => ((state.parts[p.id] ?? 0) > 0 ? [[p.id, state.parts[p.id]!]] : []))),
@@ -187,6 +187,7 @@ export function toSaveFile(state: GameState, savedAt: number): SaveFile {
       meta: {
         insight: state.meta.insight,
         insightTotal: state.meta.insightTotal,
+        rungs: { ...state.meta.rungs },
         levels: { ...state.meta.levels },
         bestComplexity: state.meta.bestComplexity,
         known: [...state.meta.known],
@@ -219,8 +220,12 @@ function loadGame(g: Record<string, unknown>): GameState {
   const computer = isObj(g.computer) ? g.computer : {};
   state.computer.compute = nonNeg(fromSaved(computer.compute));
   state.computer.totalCompute = nonNeg(fromSaved(computer.totalCompute));
+  // Only upgrades the computer still has: the compiler and /bin went with D-043.
   if (isObj(computer.upgrades)) {
-    for (const [k, v] of Object.entries(computer.upgrades)) state.computer.upgrades[k] = level(v);
+    for (const def of COMPUTER_UPGRADES) {
+      const v = computer.upgrades[def.id];
+      if (v !== undefined) state.computer.upgrades[def.id] = Math.min(def.maxLevel, level(v));
+    }
   }
   // Tiers came in after schema 4 without a migration: a save without them has none.
   if (isObj(computer.tiers)) {
@@ -263,6 +268,8 @@ function loadGame(g: Record<string, unknown>): GameState {
     slot.milestones = level(saved.milestones);
     slot.corrupted = Math.min(3600, nonNegNum(saved.corrupted));
     slot.totalOutput = nonNeg(fromSaved(saved.totalOutput));
+    // Saves from before D-043 have no version output: this run's output stands in.
+    slot.versionOutput = saved.versionOutput === undefined ? slot.totalOutput : Decimal.min(slot.totalOutput, nonNeg(fromSaved(saved.versionOutput)));
     slot.lag = Math.min(1, nonNegNum(saved.lag));
   }
   if (isObj(g.shared)) {
@@ -304,11 +311,7 @@ function loadGame(g: Record<string, unknown>): GameState {
       state.pipes.push({ from: p.from, to: p.to, port, grant: Math.min(64, level(p.grant)) });
     }
   }
-  if (Array.isArray(g.bins)) {
-    for (const id of g.bins) {
-      if (typeof id === 'string' && state.universes[id]?.unlocked && !state.bins.includes(id) && !state.pipes.some((p) => p.from === id)) state.bins.push(id);
-    }
-  }
+  // Saves from before D-043 may hold `bins`: every output is yield now, so it is dropped.
   if (isObj(g.materials)) {
     for (const sim of UNIVERSES) {
       const m = nonNeg(fromSaved(g.materials[sim.id]));
@@ -328,6 +331,14 @@ function loadGame(g: Record<string, unknown>): GameState {
   state.meta.insight = nonNegNum(meta.insight);
   state.meta.insightTotal = Math.max(state.meta.insight, nonNegNum(meta.insightTotal));
   state.meta.bestComplexity = nonNegNum(meta.bestComplexity);
+  if (isObj(meta.rungs)) {
+    for (const sim of UNIVERSES) {
+      for (let v = 1; v <= sim.versions.length; v++) {
+        const n = Math.min(ladderOf(sim).length, level(meta.rungs[rungKey(sim.id, v)]));
+        if (n > 0) state.meta.rungs[rungKey(sim.id, v)] = n;
+      }
+    }
+  }
   if (Array.isArray(meta.tests)) {
     state.meta.tests = [...new Set(meta.tests.filter((x): x is string => typeof x === 'string' && x.length < 96))].sort().slice(0, 1024);
   }

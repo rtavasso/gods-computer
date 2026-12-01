@@ -522,13 +522,14 @@ describe('the computer, organized (D-034)', () => {
   it('panels appear as they are unlocked: no faders or patch bay before their installs', () => {
     const game = setup('earning', 1366, { tab: 'computer' });
     expect(document.querySelector('[data-testid^="fader-"]')).toBeNull();
-    expect(document.querySelector('[data-group="patch"]')).toBeTruthy();
-    expect(document.querySelector('[data-group="parts"]')).toBeNull();
+    expect(document.querySelector('[data-group="parts"]')).toBeTruthy();
+    expect(document.querySelector('[data-group="patch"]')).toBeNull();
     game.state.computer.upgrades.godconf = 1;
-    game.state.computer.upgrades.bin = 1;
+    game.state.computer.upgrades.workbench = 1;
+    game.state.materials['hello-world'] = new Decimal(40);
     game.bump();
     flushSync();
-    expect(document.querySelector('[data-group="parts"]')).toBeTruthy();
+    expect(document.querySelector('[data-group="build"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="material"]')).toBeTruthy();
   });
 });
@@ -554,7 +555,7 @@ describe('the machine: CLOCK, hardware and the generator tiers', () => {
     const game = setup('machine', 1366, { tab: 'machine' });
     const before = game.state.computer.compute.toNumber();
     const clock = document.querySelector('[data-testid="clock"]') as HTMLButtonElement;
-    expect(clock.getAttribute('aria-label')).toMatch(/^CLOCK: tick [\d.,]+ cycles by hand$/);
+    expect(clock.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/^CLOCK \+[\d.,]+$/);
     clock.click();
     flushSync();
     expect(game.state.computer.compute.toNumber()).toBeGreaterThan(before);

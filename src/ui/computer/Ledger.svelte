@@ -1,7 +1,8 @@
 <script lang="ts">
   // Where the cycles come from (Riley: "we need to understand what cycles
-  // are, or how we are earning them"): the CPU, then each universe's output
-  // as it compiles, the multipliers on all of it, and what cycles buy.
+  // are, or how we are earning them"): the FLOPS that mine them, what each
+  // running universe holds instead (D-043: universes send up yield, never
+  // cycles), the multipliers on all of it, and what cycles buy.
   import { gameColor } from '../px/kit.ts';
   import type { Game } from '../game.svelte.ts';
   import Dialog from './Dialog.svelte';

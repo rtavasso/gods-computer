@@ -2,7 +2,7 @@
   // The machine (Riley: "The idle game should have its own susbsytems and
   // screen beyond just a game selector"): the computer's own insides, in the
   // console beside the universes, and base reality's first screen (D-039).
-  // A big CLOCK key ticks cycles by hand; the CPU, the compiler and memory
+  // A big CLOCK key ticks cycles by hand; the CPU and memory
   // are bought here; and the generator tiers stack up in a rack, each made by
   // the one above it: cores fork processes, processes spawn threads, threads
   // add FLOPS (D-042). Until a universe exists, a line at the top says how
@@ -64,7 +64,7 @@
 
   <div class="top">
     <div class="clockwell">
-      <button class="key gold clock" type="button" data-testid="clock" aria-label={`CLOCK: tick ${view.clock.cycles} cycles by hand`} onclick={clock} use:tip={'Each press ticks a second of the CPU by hand, and never less than one cycle.'}>
+      <button class="key gold clock" type="button" data-testid="clock" onclick={clock} use:tip={'Each press ticks a second of the CPU by hand, and never less than one cycle.'}>
         <span class="word">CLOCK</span>
         <span class="gain">+{view.clock.cycles}</span>
       </button>
@@ -260,7 +260,7 @@
     gap: calc(var(--u) * 1px);
   }
   .cell dt {
-    color: #4f7a55;
+    color: #5f8f66;
   }
   .cell dd {
     margin: 0;

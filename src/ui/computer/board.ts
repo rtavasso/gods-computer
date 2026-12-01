@@ -12,20 +12,21 @@
 //    it is unlocked (the next locked one is teased with what opens it).
 import { Decimal, format } from '../../core/bignum.ts';
 import { SHARED_CONSTANTS } from '../../core/build.ts';
-import { compileMult, isInstall, type ComputerUpgradeDef } from '../../core/computer.ts';
+import { isInstall, type ComputerUpgradeDef } from '../../core/computer.ts';
 import { isStable } from '../../core/constants.ts';
-import { BACKGROUND_GATE, BLESSING, BLESSING_MULT, PRAYER, REFLECTION_MILESTONES, TEST_BONUS, ladderOf, rungPoints } from '../../core/economy/defs.ts';
+import { BACKGROUND_GATE, BLESSING, BLESSING_MULT, PRAYER, REFLECTION_MILESTONES, TEST_BONUS, ladderOf, rungInsight, rungKey, rungPoints } from '../../core/economy/defs.ts';
 import { firstMissing } from '../../core/economy/kernel.ts';
 import {
   canRefactor,
   constantCost,
-  cyclesPerOutput,
   cyclesPerSec,
   cpuFlops,
   effectiveLevel,
   flops,
   flopsRunning,
+  miningPerFlop,
   miningRate,
+  requirement as requirementOf,
   spareFlops,
   threadFlops,
   exposeCheck,
@@ -33,7 +34,7 @@ import {
   godComplexity,
   godConfWritten,
   isRunning,
-  materialOf,
+  yieldOf,
   memoryTotal,
   memoryUsed,
   metaLevel,
@@ -54,6 +55,7 @@ import {
   visibleUpgrades,
   workbenchOpen,
   writeCheck,
+  writtenCount,
   canReflect,
   tierAmount,
   AUTOMATORS,
@@ -66,7 +68,8 @@ import { REFLECT_AT, insightFor, thinkingMult } from '../../core/meta.ts';
 import { PARTS, clockMult } from '../../core/parts.ts';
 import { WRITE_MATERIAL } from '../../core/progression.ts';
 import { UNIVERSES, universeById } from '../../core/registry.ts';
-import type { GameState } from '../../core/state.ts';
+import type { GameState, UniverseSlot } from '../../core/state.ts';
+import type { UniverseSim } from '../../core/universe.ts';
 import { partRows } from './idle-view.ts';
 import { cartridges, type Cartridge, type Lamp } from './view.ts';
 
@@ -74,11 +77,11 @@ const amount = (d: Decimal | number) => format(d, { fraction: true });
 
 /** What each currency is, for its tooltip (one place, so every screen says it the same way). */
 export const CURRENCY_TIPS = {
-  cycles: 'Cycles: the computer’s money. Every FLOP no running universe holds mines them, and whatever a universe outputs compiles into them. Spent on almost everything.',
+  cycles: 'Cycles: the computer’s money. Every FLOP no running universe holds mines them; universes pay none. Spent on the machine, installs and constants.',
   flops: 'FLOPS: the machine’s live capacity, from the CPU and its threads. A running universe holds its requirement; every FLOP nothing holds mines cycles.',
   complexity: 'Complexity: how much God has made. It rises as his universes grow, and with each part and pipe he builds. Never spent: it is what writes new universes and opens Reflection.',
-  material: 'Material: a universe’s output kept in its bin instead of compiled into cycles. It builds the computer’s parts and later universes.',
-  insight: 'Insight: what God takes from a Reflection. Spent in the mirror on God’s own constants, and never reset.',
+  material: 'Yield: each universe’s output, sent up to the computer in its own unit (lines, beats, ore…). It builds the computer’s parts and later universes.',
+  insight: 'Insight: paid once by each milestone a universe’s version reaches, and by a Reflection. Spent in the mirror on God’s own constants, and never reset.',
 } as const;
 
 // ---------------------------------------------------------------- cards
@@ -280,26 +283,32 @@ function flowOf(state: GameState, id: string): { flow: string; tip: string } {
       : { flow: 'runs while open', tip: `${sim.name} makes nothing unless you play it. Add memory, on the machine, to run games in the background.` };
   }
   const out = outputRate(state, slot);
-  const route = routeOf(state, id);
-  if (route === 'bin') return { flow: `+${amount(out)} ${sim.outputUnit}/s to its bin`, tip: `Kept as material instead of cycles. ${CURRENCY_TIPS.material.split('. ').slice(1).join('. ')}` };
-  if (route === 'pipe') {
+  if (routeOf(state, id) === 'pipe') {
     const pipe = pipeFrom(state, id)!;
     const to = universeById(pipe.to);
     const port = to?.constants.find((c) => c.id === pipe.port);
-    return { flow: `piped into ${to?.name ?? pipe.to}`, tip: `Its output runs into ${to?.name ?? pipe.to} and tunes ${port?.name ?? pipe.port} +${pipe.grant} there, instead of making cycles.` };
+    return { flow: `piped into ${to?.name ?? pipe.to}`, tip: `Its output runs into ${to?.name ?? pipe.to} and tunes ${port?.name ?? pipe.port} +${pipe.grant} there, instead of going up as yield.` };
   }
-  const per = cyclesPerOutput(state, sim);
   return {
-    flow: `+${amount(out.mul(per))} cycles/s`,
-    tip: `${sim.name} makes ${amount(out)} ${sim.outputUnit}/s, and each compiles into ${amount(per)} cycles.`,
+    flow: `+${amount(out)} ${sim.outputUnit}/s of yield`,
+    tip: `${sim.name} sends ${amount(out)} ${sim.outputUnit}/s up to the computer as its yield. ${CURRENCY_TIPS.material.split('. ').slice(1).join('. ')}`,
   };
+}
+
+/** What a universe's insight milestones pay at its version, and how many have paid (D-043). */
+export function insightLine(state: GameState, sim: UniverseSim, slot: UniverseSlot): string {
+  const of = ladderOf(sim).length;
+  const paid = state.meta.rungs[rungKey(sim.id, slot.version)] ?? 0;
+  if (paid >= of) {
+    return `Every milestone of v${slot.version} has paid its insight${slot.version < sim.versions.length ? '; a Refactor to the next version climbs them again, for more insight each' : ''}.`;
+  }
+  return `Each milestone v${slot.version} reaches for the first time pays ${rungInsight(slot.version)} insight, once ever (${paid} of ${of} paid).`;
 }
 
 export function tiles(state: GameState, build: Record<string, number>): Tile[] {
   const carts = new Map(cartridges(state, build).map((c) => [c.id, c]));
   const god = godComplexity(state);
   const firstSealed = UNIVERSES.find((u) => !state.universes[u.id]?.unlocked && god < u.unlock.complexity);
-  const bin = patchBayOpen(state);
   return UNIVERSES.map((sim): Tile => {
     const slot = state.universes[sim.id];
     const cart = carts.get(sim.id);
@@ -337,11 +346,7 @@ export function tiles(state: GameState, build: Record<string, number>): Tile[] {
         needs.push({
           text: mMet || !written ? `${format(mat.amount)} ${from.outputUnit} from ${from.name}` : `${format(mat.have.min(mat.amount))}/${format(mat.amount)} ${from.outputUnit} from ${from.name}`,
           met: mMet,
-          tip: !written
-            ? `Material from ${from.name}: write it first, then keep its output in its bin.`
-            : bin
-              ? `Material: ${from.name}’s output kept in its bin. Send it to the bin from ${from.name}’s screen or the patch bay.`
-              : `Material: ${from.name}’s output kept in a bin. Install mkdir /bin on the computer first.`,
+          tip: !written ? `Yield from ${from.name}: write it first, then run it.` : `Yield: ${from.name}’s output, sent up while it runs.`,
         });
       }
       const need = check.flops;
@@ -381,8 +386,8 @@ export interface GameScreen {
   detail: string;
   /** What it makes and where it goes. */
   makes: { line: string; tip: string };
-  /** The patch bay's jacks for it, once there is a patch bay. */
-  route: { now: 'compiler' | 'bin' | 'pipe'; pipes: boolean; stock: string } | null;
+  /** Where its output goes (D-043): up as its yield, or down a pipe once there are pipes; and the yield it has sent. */
+  route: { now: 'yield' | 'pipe'; pipes: boolean; stock: string; tip: string };
   /** How far it has grown. */
   grows: { line: string; tip: string };
   /** Its output milestones this run: rungs reached of the ladder, and how far to the next. */
@@ -390,7 +395,7 @@ export interface GameScreen {
   /** Running while it isn't open (D-037): a switch once memory is installed, a pointer to memory before. */
   background: { installed: false; line: string } | { installed: true; on: boolean; fits: boolean; used: number; total: number; size: number } | null;
   cards: Card[];
-  /** What it is connected to: the part its material builds, what it writes, god.conf, pipes. */
+  /** What it is connected to: the part its yield builds, what it writes, god.conf, pipes. */
   links: Link[];
 }
 
@@ -402,7 +407,6 @@ export function gameScreen(state: GameState, id: string, build: Record<string, n
   const version = sim.versions[Math.min(sim.versions.length, slot.version) - 1]!;
   const run: GameScreen['run'] = state.focus === id ? 'open' : isRunning(state, slot) ? 'idle' : 'off';
   const flow = flowOf(state, id);
-  const bin = patchBayOpen(state);
   const unit = sim.outputUnit;
 
   const links: Link[] = [];
@@ -411,18 +415,18 @@ export function gameScreen(state: GameState, id: string, build: Record<string, n
     const level = partLevel(state, part.id);
     links.push({
       text: `Its ${unit} build the ${part.name} (lv ${level}/${partCap(state, part)}): ${part.effect(level)}`,
-      tip: `${part.description} Built on the computer, from cycles and ${sim.name}’s ${unit} in its bin. The more ${sim.name} grows, the higher it goes.`,
+      tip: `${part.description} Built on the computer, from cycles and ${sim.name}’s ${unit}, its yield. The more ${sim.name} grows, the higher it goes.`,
     });
-  } else if (part && bin) {
+  } else if (part && writtenCount(state) >= 2) {
     links.push({ text: `Its ${unit} will build the ${part.name}`, tip: `${part.description} Parts are built once the case is open (an install on the computer).` });
   }
   for (const [target, need] of Object.entries(WRITE_MATERIAL)) {
     if (need.from !== id || state.universes[target]?.unlocked) continue;
     const t = universeById(target);
-    if (!t || !bin) continue;
+    if (!t) continue;
     links.push({
       text: `${format(need.amount)} of its ${unit} write ${t.name}`,
-      tip: `${t.name} is written from ${sim.name}’s material: keep its output in its bin until there are ${format(need.amount)} ${unit}.`,
+      tip: `${t.name} is written from ${sim.name}’s yield: run it until it has sent up ${format(need.amount)} ${unit}.`,
     });
   }
   if (godConfWritten(state)) {
@@ -460,7 +464,7 @@ export function gameScreen(state: GameState, id: string, build: Record<string, n
       nextAt === undefined
         ? `milestone ${reached} of ${ladder.length}: every one reached this run`
         : `milestone ${reached} of ${ladder.length}: next at ${format(nextAt)} ${unit} (${amount(made)} this run)`,
-    tip: `Each milestone of ${sim.name}’s output this run adds ${format(rungPoints(sim, 1))} to God’s complexity. They start over when God reflects.`,
+    tip: `Each milestone of ${sim.name}’s output this run adds ${format(rungPoints(sim, 1))} to God’s complexity; they start over when God reflects. ${insightLine(state, sim, slot)}`,
   };
 
   const memVisible = visibleUpgrades(state).some((u) => u.id === 'memory');
@@ -486,7 +490,12 @@ export function gameScreen(state: GameState, id: string, build: Record<string, n
     health: cart.health,
     detail: cart.detail,
     makes: run === 'off' ? { line: `Makes ${unit} while it runs`, tip: flow.tip } : { line: `Makes ${unit}: ${flow.flow}`, tip: flow.tip },
-    route: bin ? { now: routeOf(state, id), pipes: pipesEnabled(state), stock: `${amount(materialOf(state, id))} ${unit} in its bin` } : null,
+    route: {
+      now: routeOf(state, id),
+      pipes: pipesEnabled(state),
+      stock: `${amount(yieldOf(state, id))} ${unit} of yield`,
+      tip: CURRENCY_TIPS.material,
+    },
     grows: {
       line: `complexity ${amount(rawComplexity(state, id))}/${format(version.cap)}, adding ${format(Math.floor(slot.peak))} to God’s`,
       tip: `How far ${sim.name} has grown, in its own measure, up to this version’s cap. Refactoring waits on it.`,
@@ -536,34 +545,27 @@ export function ledger(state: GameState): Ledger {
   for (const sim of UNIVERSES) {
     const slot = state.universes[sim.id];
     if (!slot?.unlocked) continue;
-    const route = routeOf(state, sim.id);
+    // Universes pay no cycles (D-043): each row says what it sends up instead, and what its FLOPS would mine.
     if (!isRunning(state, slot) || state.recompile > 0) {
-      rows.push({ id: sim.id, name: sim.name, detail: state.recompile > 0 ? 'paused while recompiling' : 'makes nothing until you play it', rate: '0', off: true });
+      rows.push({ id: sim.id, name: sim.name, detail: state.recompile > 0 ? 'paused while recompiling' : 'holds nothing until you play it', rate: '0', off: true });
       continue;
     }
     const out = outputRate(state, slot);
-    if (route === 'bin') {
-      rows.push({ id: sim.id, name: sim.name, detail: `${amount(out)} ${sim.outputUnit}/s kept in its bin as material`, rate: '0', off: true });
-    } else if (route === 'pipe') {
-      const to = universeById(pipeFrom(state, sim.id)?.to ?? '');
-      rows.push({ id: sim.id, name: sim.name, detail: `piped into ${to?.name ?? '?'}`, rate: '0', off: true });
-    } else {
-      const per = cyclesPerOutput(state, sim);
-      rows.push({ id: sim.id, name: sim.name, detail: `${amount(out)} ${sim.outputUnit}/s × ${amount(per)} cycles each`, rate: `+${amount(out.mul(per))}/s`, off: false });
-    }
+    const held = requirementOf(state, sim.id);
+    const to = universeById(pipeFrom(state, sim.id)?.to ?? '');
+    const sends = to ? `piped into ${to.name}` : `${amount(out)} ${sim.outputUnit}/s up as yield`;
+    rows.push({ id: sim.id, name: sim.name, detail: `${sends}; holds ${amount(held)} FLOPS that would mine ${amount(held * miningPerFlop(state))}/s`, rate: '0', off: true });
   }
   const mults: Ledger['mults'] = [];
-  const cl = upgradeLevel(state, 'compiler');
-  if (cl > 0) mults.push({ name: 'Compiler', value: `×${round2(compileMult(cl))}`, tip: 'Compiler optimizations: more cycles from each unit a universe outputs.' });
   const clock = partLevel(state, 'clock');
-  if (clock > 0) mults.push({ name: 'Clock', value: `×${round2(clockMult(clock))}`, tip: 'The Clock, a part built from Number Line’s material: every cycle, from the CPU and from output.' });
+  if (clock > 0) mults.push({ name: 'Clock', value: `×${round2(clockMult(clock))}`, tip: 'The Clock, a part built from Number Line’s yield: every cycle mined or clocked.' });
   const think = metaLevel(state, 'THINKING_SPEED');
   if (think > 0) mults.push({ name: 'THINKING_SPEED', value: `×${round2(thinkingMult(think))}`, tip: 'One of God’s own constants, bought with insight: every cycle.' });
 
   const spend = ['The CPU, threads and what spawns them, on the machine: more FLOPS', 'Each universe’s constants and upgrades, on its screen'];
-  if (Object.values(state.universes).some((u) => u.unlocked)) spend.push('The compiler and memory, on the machine');
+  if (Object.values(state.universes).some((u) => u.unlocked)) spend.push('Memory, on the machine');
   spend.push('Installs, on the computer');
-  if (workbenchOpen(state)) spend.push('Parts, with material, on the workbench');
+  if (workbenchOpen(state)) spend.push('Parts, with yield, on the workbench');
   if (godConfWritten(state)) spend.push('Recompiling, when the build on the faders changes');
   return { total: `+${amount(cyclesPerSec(state))}/s`, rows, mults, spend, recompiling: state.recompile };
 }
@@ -582,19 +584,19 @@ export interface Currency {
   tip: string;
 }
 
-/** Material and insight, once there are bins or a Reflection behind God (cycles and complexity are always on the wheels). */
+/** Yield and insight, once a universe has sent some up (cycles and complexity are always on the wheels). */
 export function extraCurrencies(state: GameState): Currency[] {
   const out: Currency[] = [];
-  if (patchBayOpen(state)) {
-    const piles = UNIVERSES.filter((u) => state.universes[u.id]?.unlocked && materialOf(state, u.id).gt(0))
-      .map((u) => ({ n: materialOf(state, u.id), unit: u.outputUnit }))
+  if (UNIVERSES.some((u) => state.universes[u.id]?.unlocked && yieldOf(state, u.id).gt(0))) {
+    const piles = UNIVERSES.filter((u) => state.universes[u.id]?.unlocked && yieldOf(state, u.id).gt(0))
+      .map((u) => ({ n: yieldOf(state, u.id), unit: u.outputUnit }))
       .sort((a, b) => (b.n.gt(a.n) ? 1 : -1));
     out.push({
       id: 'material',
-      label: 'MATERIAL',
-      value: piles.length ? `${format(piles[0]!.n)} ${piles[0]!.unit}` : 'bins empty',
-      sub: piles.length > 1 ? `+${piles.length - 1} more` : 'in bins',
-      tip: `${CURRENCY_TIPS.material} Open the patch bay to route output.`,
+      label: 'YIELD',
+      value: piles.length ? `${format(piles[0]!.n)} ${piles[0]!.unit}` : 'none yet',
+      sub: piles.length > 1 ? `+${piles.length - 1} more` : 'yield',
+      tip: `${CURRENCY_TIPS.material} Open the patch bay to see each universe’s.`,
     });
   }
   if (state.counters.reflections > 0 || state.meta.insightTotal > 0) {
@@ -631,7 +633,7 @@ export interface Board {
 }
 
 /** Where each computer upgrade lives: the machine (src/ui/computer/machine-view.ts) or a corkboard group. */
-const GROUP_OF: Record<string, GroupId | 'machine'> = { cpu: 'machine', compiler: 'machine', memory: 'machine', bin: 'patch', shell: 'patch', workbench: 'parts', godconf: 'build', profiler: 'build' };
+const GROUP_OF: Record<string, GroupId | 'machine'> = { cpu: 'machine', memory: 'machine', shell: 'patch', workbench: 'parts', godconf: 'build', profiler: 'build' };
 
 export function groupOf(upgrade: string): GroupId | 'machine' {
   return GROUP_OF[upgrade] ?? (upgrade.startsWith('fader:') ? 'build' : 'machine');
@@ -650,7 +652,7 @@ export function upgradeCard(state: GameState, u: ComputerUpgradeDef): Card | nul
     kind: 'hardware',
     upgrade: u.id,
     color: '#4cc3e0',
-    icon: install ? (u.id.startsWith('fader:') ? 'sign' : u.id === 'bin' || u.id === 'shell' ? 'cable' : 'chip') : 'chip',
+    icon: install ? (u.id.startsWith('fader:') ? 'sign' : u.id === 'shell' ? 'cable' : 'chip') : 'chip',
     title: install ? u.name : `${u.name}  lv ${level}`,
     sub: install ? u.description : maxed ? u.effect(level) : `${u.effect(level)} → ${u.effect(level + 1)}`,
     action: { label: maxed ? 'MAX' : `${install ? 'INSTALL' : 'UPGRADE'} ${format(cost)}`, enabled: can, tip: maxed ? undefined : `${format(cost)} cycles` },
@@ -681,7 +683,7 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
         title: `${r.name}  lv ${r.level}/${r.cap}`,
         sub: r.next ? `${r.effect} → ${r.next}` : r.effect,
         progress: r.next && r.level < r.cap ? { at: r.progress, text: `${r.have} ${r.unit}` } : undefined,
-        action: r.next ? (r.level < r.cap ? { label: `BUILD ${r.cycles}`, enabled: r.can, tip: `${r.cycles} cycles and ${r.material} from ${r.universeName}’s bin` } : undefined) : { label: 'MAX', enabled: false },
+        action: r.next ? (r.level < r.cap ? { label: `BUILD ${r.cycles}`, enabled: r.can, tip: `${r.cycles} cycles and ${r.material} of ${r.universeName}’s yield` } : undefined) : { label: 'MAX', enabled: false },
         badge: r.can ? 'READY' : undefined,
         dim: r.next !== null && r.level >= r.cap,
         note: r.next && r.level >= r.cap ? `${r.universeName} must grow for more` : undefined,
@@ -751,34 +753,22 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
   const tests = allTests(state);
   const passing = tests.filter((x) => x.passed).length;
 
-  const bin = patchBayOpen(state);
+  const bay = patchBayOpen(state);
   const routes = UNIVERSES.filter((u) => state.universes[u.id]?.unlocked).map((u) => routeOf(state, u.id));
   const count = (r: string) => routes.filter((x) => x === r).length;
-  const shellSeen = visible.has('shell') || pipesEnabled(state);
   const faderLeft = godConfWritten(state) && SHARED_CONSTANTS.some((d) => !sharedUnlocked(state, d.id) && !visible.has(`fader:${d.id}`));
 
   const all: (Group & { isOpen: boolean; opens: string })[] = [
     {
-      id: 'patch',
-      name: 'PATCH BAY',
-      what: 'Where each universe’s output goes: the compiler (cycles), its bin (material), or a pipe into another universe.',
-      cards: byGroup.patch,
-      summary: bin ? `${count('compiler')} to cycles · ${count('bin')} to bins${pipesEnabled(state) ? ` · ${count('pipe')}/${pipeLimit(state)} piped` : ''}` : null,
-      open: bin ? { label: 'Open the patch bay', to: 'patch' } : null,
-      next: bin && !shellSeen ? 'Pipes come with /bin/sh, once a third universe is written.' : null,
-      isOpen: bin || visible.has('bin'),
-      opens: 'Opens once you’ve written a second universe.',
-    },
-    {
       id: 'parts',
       name: 'PARTS',
-      what: 'Built from cycles and a universe’s material. Each makes the whole computer better.',
+      what: 'Built from cycles and a universe’s yield. Each makes the whole computer better.',
       cards: byGroup.parts,
       summary: null,
       open: null,
       next: null,
       isOpen: workbenchOpen(state) || visible.has('workbench'),
-      opens: 'Opens after mkdir /bin, in the patch bay.',
+      opens: 'Opens once you’ve written a second universe.',
     },
     {
       id: 'build',
@@ -790,6 +780,17 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
       next: faderLeft ? 'More faders come as you write universes that read them.' : null,
       isOpen: godConfWritten(state) || visible.has('godconf'),
       opens: 'Opens once you’ve written a second universe.',
+    },
+    {
+      id: 'patch',
+      name: 'PATCH BAY',
+      what: 'Where each universe’s output goes: up to the computer as its yield, or down a pipe into another universe, tuning one of its constants.',
+      cards: byGroup.patch,
+      summary: bay ? `${count('yield')} up as yield · ${count('pipe')}/${pipeLimit(state)} piped` : null,
+      open: bay ? { label: 'Open the patch bay', to: 'patch' } : null,
+      next: null,
+      isOpen: bay || visible.has('shell'),
+      opens: 'Opens once the case is open and a third universe is written.',
     },
     {
       id: 'prayers',

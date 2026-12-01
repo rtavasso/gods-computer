@@ -1,25 +1,17 @@
-// The idle layer's screens (D-032, D-034): the patch bay, parts on the computer board,
+// The idle layer's screens (D-032, D-034, D-043): the patch bay, parts on the computer board,
 // the complexity sheet and the mirror, driven like a player would.
 import { expect, test, type Page } from '@playwright/test';
 import { closeDialog, isPhone, openTab, watchErrors } from './helpers.ts';
 
 const state = (page: Page) => page.evaluate(() => (window as any).__game.state);
 
-test('the patch bay sends a cable to the bin and retunes a pipe', async ({ page }) => {
+test('the patch bay retunes a pipe, then sends the cable back up as yield', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('./?sample=idle-layer');
   await openTab(page, 'Computer');
   await page.getByRole('button', { name: 'Open the patch bay', exact: true }).click();
   const bay = page.getByRole('dialog');
   await expect(bay).toContainText('PATCH BAY');
-  const second = (await state(page)).pipes[0].to as string;
-  const secondName = (await bay.locator(`[data-cable="${second}"] strong`).textContent())!.trim();
-
-  // The second universe's cable goes to the compiler; send it to the bin.
-  const jacks = bay.getByRole('group', { name: `Where ${secondName}'s stdout goes` });
-  await jacks.getByRole('button', { name: 'BIN' }).click();
-  await expect.poll(async () => (await state(page)).bins).toContain(second);
-  await expect(jacks.getByRole('button', { name: 'BIN' })).toHaveAttribute('aria-pressed', 'true');
 
   // hello.c's pipe tunes one constant; pick another.
   const hello = bay.getByRole('group', { name: "Where Hello, World's stdout goes" });
@@ -27,6 +19,11 @@ test('the patch bay sends a cable to the bin and retunes a pipe', async ({ page 
   const before = (await state(page)).pipes[0].port as string;
   await bay.getByRole('button', { name: /^Tune / }).first().click();
   await expect.poll(async () => (await state(page)).pipes[0].port).not.toBe(before);
+
+  // UP takes it off the pipe: its output is kept as its yield again (D-043).
+  await hello.getByRole('button', { name: 'UP' }).click();
+  await expect.poll(async () => (await state(page)).pipes.length).toBe(0);
+  await expect(hello.getByRole('button', { name: 'UP' })).toHaveAttribute('aria-pressed', 'true');
   await closeDialog(page);
   expect(errors).toEqual([]);
 });
@@ -49,7 +46,7 @@ test('the complexity sheet leads to the mirror, and reflecting takes two presses
   expect(errors).toEqual([]);
 });
 
-test('a part is built from cycles and a universe’s material', async ({ page }) => {
+test('a part is built from cycles and a universe’s yield', async ({ page }) => {
   await page.goto('./?sample=idle-layer');
   await page.evaluate(() => {
     const g = (window as any).__game;

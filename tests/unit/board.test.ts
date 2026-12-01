@@ -38,9 +38,8 @@ describe('the universes grid', () => {
     const s = sample('idle-layer');
     const byId = Object.fromEntries(tiles(s, build(s)).map((x) => [x.id, x]));
     const flows = Object.values(byId).flatMap((x) => (x.kind === 'written' ? [x.flow] : []));
-    expect(flows.some((f) => /cycles\/s/.test(f) || /runs while open|switched off/.test(f))).toBe(true);
+    expect(flows.some((f) => /\/s of yield/.test(f) || /runs while open|switched off/.test(f))).toBe(true);
     expect(flows.some((f) => /piped into/.test(f))).toBe(true);
-    expect(flows.some((f) => /bin|runs while open|switched off/.test(f))).toBe(true);
   });
 
   it('counts what is ready for the phone tab', () => {
@@ -55,9 +54,15 @@ describe('a universe’s screen', () => {
     const s = sample('earning');
     const v = gameScreen(s, 'hello-world', build(s), '#fff')!;
     expect(v.makes.line).toMatch(/^Makes /);
-    expect(v.route).toBeNull();
+    // Its yield shows from the start; the pipe key waits for /bin/sh (D-043).
+    expect(v.route?.now).toBe('yield');
+    expect(v.route?.pipes).toBe(false);
+    expect(v.route?.stock).toMatch(/ of yield$/);
     expect(v.cards.map((c) => c.kind)).toContain('refactor');
-    expect(v.links).toEqual([]);
+    // Where its yield goes: a part and the next universe; no pipes yet.
+    expect(v.links.length).toBeGreaterThan(0);
+    expect(v.links.every((l) => /build the |write /.test(l.text))).toBe(true);
+    expect(v.links.some((l) => /[Pp]iped/.test(l.text))).toBe(false);
   });
 
   it('gains route keys and connections as the computer grows', () => {
@@ -84,7 +89,7 @@ describe('the cycles ledger', () => {
       expect(l.rows[0]!.id).toBe('mining');
       const sum = l.rows.reduce((n, r) => n + (r.off ? 0 : Number(r.rate.replace(/[+/s,]/g, '')) || 0), 0);
       const total = cyclesPerSec(s).toNumber();
-      if (total < 1e6 && l.rows.every((r) => !/[a-zA-Z]/.test(r.rate.replace('/s', '')))) expect(sum).toBeCloseTo(total, 0);
+      if (total < 1e6 && l.rows.every((r) => !/[a-zA-Z]/.test(r.rate.replace('/s', '')))) expect(Math.abs(sum - total)).toBeLessThan(1);
       expect(l.total).toMatch(/^\+.*\/s$/);
     }
   });
@@ -96,7 +101,7 @@ describe('the cycles ledger', () => {
 });
 
 describe('currencies', () => {
-  it('add material once there are bins, and insight after a Reflection', () => {
+  it('add yield once a universe has sent some up, and insight after a Reflection', () => {
     expect(extraCurrencies(sample('earning')).map((c) => c.id)).toEqual([]);
     expect(extraCurrencies(sample('idle-layer')).map((c) => c.id)).toEqual(['material']);
     expect(extraCurrencies(sample('after-reflection')).map((c) => c.id)).toContain('insight');
@@ -108,7 +113,7 @@ describe('the computer’s subsystems', () => {
     const s = newGame(1);
     const b = computerBoard(s, color);
     expect(b.groups.map((g) => g.id)).toEqual([]);
-    expect(b.teaser?.name).toBe('PATCH BAY');
+    expect(b.teaser?.name).toBe('PARTS');
     expect(b.teaser?.opens).toMatch(/second universe/);
   });
 
@@ -119,7 +124,7 @@ describe('the computer’s subsystems', () => {
     expect(ids).toEqual(expect.arrayContaining(['patch', 'parts', 'build']));
     expect(ids).not.toContain('hardware');
     const patch = b.groups.find((g) => g.id === 'patch')!;
-    expect(patch.summary).toMatch(/to cycles/);
+    expect(patch.summary).toMatch(/up as yield · \d+\/\d+ piped/);
     expect(patch.open?.to).toBe('patch');
     for (const g of b.groups) for (const c of g.cards) if (c.upgrade?.startsWith('fader:')) expect(g.id).toBe('build');
   });

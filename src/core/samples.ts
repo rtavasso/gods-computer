@@ -34,7 +34,6 @@ function twoUniverses(): GameState {
   h.chars = new Decimal(390_000);
   h.bytes = new Decimal(5200);
   s.computer.upgrades.cpu = 20;
-  s.computer.upgrades.compiler = 8;
   s.computer.compute = new Decimal(3.4e6);
   s.computer.totalCompute = new Decimal(9.1e6);
   s.focus = SECOND;
@@ -62,7 +61,7 @@ const COMPUTER_SAMPLES: Sample[] = [
   {
     id: 'earning',
     title: 'Earning the computer',
-    checks: 'Nothing is handed over: the computer board offers mkdir /bin and /etc/god.conf to install, the second universe’s screen shows one constant with the next surfacing, and the next locked slot needs beats from a bin.',
+    checks: 'Nothing is handed over: the computer board offers Open the case and /etc/god.conf to install, the second universe’s screen shows one constant with the next surfacing, and the next locked slot needs yield from the universe that makes it.',
     build: () => {
       const s = withUniverses(['hello-world', SECOND], 7, { earned: false });
       s.time = 640;
@@ -73,8 +72,7 @@ const COMPUTER_SAMPLES: Sample[] = [
       h.chars = new Decimal(11_700);
       h.bytes = new Decimal(180);
       s.computer.upgrades.cpu = 6;
-      s.computer.upgrades.compiler = 2;
-      s.computer.compute = new Decimal(6200);
+      s.computer.compute = new Decimal(8200);
       s.computer.totalCompute = new Decimal(14_000);
       s.universes[SECOND]!.ran = 150;
       s.focus = null;
@@ -114,7 +112,7 @@ const COMPUTER_SAMPLES: Sample[] = [
   {
     id: 'idle-layer',
     title: 'Three universes on the patch bay',
-    checks: 'Each cable says where its output goes (compiler, bin or pipe); the pipe says which constant it tunes and by how much; parts show what they cost in cycles and material, and why a capped one is capped.',
+    checks: 'Each cable says where its output goes (its yield or a pipe); the pipe says which constant it tunes and by how much; parts show what they cost in cycles and yield, and why a capped one is capped.',
     build: () => {
       const s = withUniverses(['hello-world', SECOND, THIRD]);
       s.time = 5400;
@@ -125,7 +123,6 @@ const COMPUTER_SAMPLES: Sample[] = [
       h.chars = new Decimal(1.2e6);
       h.bytes = new Decimal(9000);
       s.computer.upgrades.cpu = 24;
-      s.computer.upgrades.compiler = 10;
       s.computer.upgrades.profiler = 1;
       s.computer.upgrades.shell = 1;
       s.computer.compute = new Decimal(4.1e6);
@@ -138,7 +135,6 @@ const COMPUTER_SAMPLES: Sample[] = [
       s.universes[THIRD]!.peak = 20;
       for (const id of ['hello-world', SECOND, THIRD]) runInBackground(s, id);
       dispatch(s, { type: 'pipe', from: 'hello-world', to: SECOND });
-      dispatch(s, { type: 'route', universe: THIRD, to: 'bin' });
       s.materials = { 'hello-world': new Decimal(2400), [SECOND]: new Decimal(310), [THIRD]: new Decimal(1800) };
       s.focus = null;
       advance(s, 30);
@@ -189,7 +185,7 @@ const COMPUTER_SAMPLES: Sample[] = [
       const s = twoUniverses();
       s.universes[THIRD]!.unlocked = true;
       s.counters.reflections = 5;
-      s.meta = { insight: 3, insightTotal: 14, levels: { THINKING_SPEED: 2 }, bestComplexity: 410, known: [], tests: [] };
+      s.meta = { insight: 3, insightTotal: 14, rungs: {}, levels: { THINKING_SPEED: 2 }, bestComplexity: 410, known: [], tests: [] };
       runInBackground(s, 'hello-world');
       reachRungs(s, 'hello-world', 5);
       reachRungs(s, SECOND, 3);
@@ -238,7 +234,7 @@ const COMPUTER_SAMPLES: Sample[] = [
     build: () => {
       const s = newGame(7);
       s.counters.reflections = 1;
-      s.meta = { insight: 4, insightTotal: 5, levels: { THINKING_SPEED: 1 }, bestComplexity: 290, known: [], tests: [] };
+      s.meta = { insight: 4, insightTotal: 5, rungs: {}, levels: { THINKING_SPEED: 1 }, bestComplexity: 290, known: [], tests: [] };
       advance(s, 3.2);
       return { state: s };
     },

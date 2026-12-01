@@ -1,5 +1,5 @@
-// The idle layer for the beta (D-032): materials on cables, parts built from
-// them, pipes that tune constants.
+// The idle layer (D-032, D-043): each universe's yield, parts built from it,
+// pipes that tune constants.
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
 import { OFFLINE_CAP_SECONDS, RECOMPILE_SECONDS } from '../../src/core/computer.ts';
@@ -11,7 +11,7 @@ import {
   cyclesPerSec,
   dispatch,
   grantValue,
-  materialOf,
+  yieldOf,
   memoryTotal,
   offlineCap,
   outputMult,
@@ -25,10 +25,14 @@ import {
   routeOf,
   visibleParts,
   miningPerFlop,
+  miningRate,
+  outputRate,
 } from '../../src/core/engine.ts';
 import { COMPLEXITY_POINTS } from '../../src/core/engine.ts';
 import { PARTS, clockMult, partById } from '../../src/core/parts.ts';
 import { REFLECT_AT } from '../../src/core/meta.ts';
+import { ladderOf } from '../../src/core/economy/defs.ts';
+import { universeById } from '../../src/core/registry.ts';
 import { SAVE_SCHEMA, fromSaveFile, toSaveFile } from '../../src/core/save.ts';
 import type { GameState } from '../../src/core/state.ts';
 import { pulse, useFixtures, type PulseState } from '../fixtures/universes.ts';
@@ -60,59 +64,45 @@ function pulseState(s: GameState): PulseState {
   return s.universes[P]!.state as PulseState;
 }
 
-describe('cables: where each universe’s output goes (D-032 §1)', () => {
-  it('opens with mkdir /bin, an install; until then hello.c just compiles', () => {
-    const s = startedGame();
-    expect(routeOf(s, HW)).toBe('compiler');
-    expect(dispatch(s, { type: 'route', universe: HW, to: 'bin' }).reason).toMatch(/mkdir \/bin/);
-    s.computer.upgrades.bin = 1;
-    expect(dispatch(s, { type: 'route', universe: HW, to: 'bin' }).ok).toBe(true);
-  });
-
-  it('the bin keeps output as material instead of cycles', () => {
+describe('yield: what each universe sends up (D-043)', () => {
+  it('every universe’s output is kept as its yield; it earns no cycles', () => {
     const s = bay();
-    const withHello = cyclesPerSec(s).toNumber();
-    expect(dispatch(s, { type: 'route', universe: HW, to: 'bin' }).ok).toBe(true);
-    expect(routeOf(s, HW)).toBe('bin');
-    expect(cyclesPerSec(s).toNumber()).toBeLessThan(withHello);
+    expect(routeOf(s, HW)).toBe('yield');
+    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(miningRate(s), 9);
     const lines = s.universes[HW]!.totalOutput;
-    const cycles = s.computer.totalCompute;
     advance(s, 10);
     const made = s.universes[HW]!.totalOutput.sub(lines);
     expect(made.gt(0)).toBe(true);
-    expect(materialOf(s, HW).toNumber()).toBeCloseTo(made.toNumber(), 6);
-    // Only the CPU and Pulse earned cycles.
-    expect(s.computer.totalCompute.sub(cycles).toNumber()).toBeCloseTo(cyclesPerSec(s).toNumber() * 10, 0);
-    expect(dispatch(s, { type: 'route', universe: HW, to: 'bin' }).reason).toBe('unchanged');
-    expect(dispatch(s, { type: 'route', universe: HW, to: 'compiler' }).ok).toBe(true);
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(withHello, 6);
+    expect(yieldOf(s, HW).toNumber()).toBeCloseTo(made.toNumber(), 6);
   });
 
-  it('output from playing follows the cable too', () => {
+  it('output from playing is kept as yield too, and counts toward this version', () => {
     const s = bay();
     dispatch(s, { type: 'focus', universe: HW });
-    dispatch(s, { type: 'route', universe: HW, to: 'bin' });
     const cycles = s.computer.compute;
+    const version = s.universes[HW]!.versionOutput;
     typeKeys(s, 26);
-    expect(materialOf(s, HW).gt(0)).toBe(true);
+    expect(yieldOf(s, HW).gt(0)).toBe(true);
+    expect(s.universes[HW]!.versionOutput.gt(version)).toBe(true);
     expect(s.computer.compute.eq(cycles)).toBe(true);
   });
 
-  it('a pipe takes the cable out of the bin, and the bin takes it off the pipe', () => {
+  it('a piped universe sends its idle output down the pipe, and unpiping keeps it as yield again', () => {
     const s = bay();
     s.computer.upgrades.shell = 1;
-    dispatch(s, { type: 'route', universe: HW, to: 'bin' });
-    dispatch(s, { type: 'pipe', from: HW, to: P });
+    expect(dispatch(s, { type: 'pipe', from: HW, to: P }).ok).toBe(true);
     expect(routeOf(s, HW)).toBe('pipe');
-    expect(s.bins).toEqual([]);
-    dispatch(s, { type: 'route', universe: HW, to: 'bin' });
-    expect(s.pipes).toEqual([]);
-    expect(routeOf(s, HW)).toBe('bin');
+    const before = yieldOf(s, HW);
+    advance(s, 10);
+    expect(yieldOf(s, HW).eq(before)).toBe(true);
+    expect(pipeFlow(s, { from: HW })).toBeCloseTo(outputRate(s, s.universes[HW]!).toNumber(), 9);
+    expect(dispatch(s, { type: 'unpipe', from: HW }).ok).toBe(true);
+    expect(routeOf(s, HW)).toBe('yield');
   });
 });
 
 describe('parts: the computer built from what the universes make (D-032 §2)', () => {
-  it('a part shows once the case is open and its universe is written', () => {
+  it('a part shows once the workbench is installed and its universe is written', () => {
     const s = startedGame();
     expect(visibleParts(s)).toEqual([]);
     expect(dispatch(s, { type: 'buyPart', id: 'toolchain' }).reason).toBe('open the case first');
@@ -133,7 +123,7 @@ describe('parts: the computer built from what the universes make (D-032 §2)', (
     const before = s.computer.compute;
     expect(dispatch(s, { type: 'buyPart', id: 'toolchain' }).ok).toBe(true);
     expect(s.parts.toolchain).toBe(1);
-    expect(materialOf(s, HW).toNumber()).toBe(0);
+    expect(yieldOf(s, HW).toNumber()).toBe(0);
     expect(before.sub(s.computer.compute).toNumber()).toBe(cycles.toNumber());
   });
 
@@ -307,31 +297,32 @@ describe('pipes tune constants (D-032 §3)', () => {
 });
 
 describe('Reflection and saves', () => {
-  it('Reflection resets materials, parts, bins and pipes', () => {
+  it('Reflection resets yield, parts and pipes', () => {
     const s = bay();
-    dispatch(s, { type: 'route', universe: HW, to: 'bin' });
     s.materials[HW] = new Decimal(500);
     s.parts.toolchain = 2;
     s.universes[HW]!.peak = REFLECT_AT;
     expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
-    expect(s.bins).toEqual([]);
     expect(s.materials).toEqual({});
     expect(s.parts).toEqual({});
     expect(s.pipes).toEqual([]);
   });
 
-  it('round-trips materials, parts, bins and tuned pipes', () => {
+  it('round-trips yield, parts, tuned pipes, version output and paid rungs', () => {
     const s = bay();
     s.computer.upgrades.shell = 1;
     dispatch(s, { type: 'pipe', from: HW, to: P });
-    dispatch(s, { type: 'route', universe: P, to: 'bin' });
     s.materials[P] = new Decimal('1.5e40');
+    s.universes[P]!.totalOutput = new Decimal(5000);
+    s.universes[P]!.versionOutput = new Decimal(1234);
+    s.meta.rungs[`${P}@v1`] = 2;
     s.parts.toolchain = 3;
     s.parts.ram = 2;
     const { state } = fromSaveFile(JSON.parse(JSON.stringify(toSaveFile(s, 0))));
     expect(state.pipes).toEqual(s.pipes);
-    expect(state.bins).toEqual([P]);
-    expect(materialOf(state, P).eq(new Decimal('1.5e40'))).toBe(true);
+    expect(yieldOf(state, P).eq(new Decimal('1.5e40'))).toBe(true);
+    expect(state.universes[P]!.versionOutput.toNumber()).toBe(1234);
+    expect(state.meta.rungs).toEqual({ [`${P}@v1`]: 2 });
     expect(state.parts).toEqual({ toolchain: 3, ram: 2 });
   });
 
@@ -349,24 +340,26 @@ describe('Reflection and saves', () => {
     expect(state.parts.ram).toBe(2);
     expect(state.computer.upgrades.ram).toBeUndefined();
     expect(state.pipes).toEqual([{ from: HW, to: P, port: 'GAIN', grant: 0 }]);
-    expect(state.bins).toEqual([]);
+    expect('bins' in state).toBe(false);
   });
 
-  it('drops a bin or part a hostile save can’t have', () => {
+  it('drops a part, rung or old bin a hostile save can’t have', () => {
     const s = bay();
     const file = JSON.parse(JSON.stringify(toSaveFile(s, 0)));
     file.game.bins = ['strata', HW, HW, 7];
+    file.game.meta.rungs = { [`${HW}@v1`]: 999, [`${HW}@vx`]: 1, 'nope@v1': 2, [`${P}@v1`]: 1 };
     file.game.parts = { toolchain: 999, nope: 3, clock: -2 };
     file.game.materials = { [HW]: '-50', [P]: 'garbage' };
     const { state } = fromSaveFile(file);
-    expect(state.bins).toEqual([HW]);
+    expect('bins' in state).toBe(false);
+    // Clamped to the ladder; unknown games and versions dropped.
+    expect(state.meta.rungs).toEqual({ [`${HW}@v1`]: ladderOf(universeById(HW)!).length, [`${P}@v1`]: 1 });
     expect(state.parts).toEqual({ toolchain: partById('toolchain')!.maxLevel });
     expect(state.materials).toEqual({});
   });
 
   it('parses the new actions and refuses bad ones', () => {
-    expect(parseAction({ type: 'route', universe: HW, to: 'bin' })).toEqual({ type: 'route', universe: HW, to: 'bin' });
-    expect(parseAction({ type: 'route', universe: HW, to: 'moon' })).toBeNull();
+    expect(parseAction({ type: 'route', universe: HW, to: 'bin' })).toBeNull();
     expect(parseAction({ type: 'buyPart', id: 'clock' })).toEqual({ type: 'buyPart', id: 'clock' });
     expect(parseAction({ type: 'pipe', from: HW, to: P, port: 'GAIN' })).toEqual({ type: 'pipe', from: HW, to: P, port: 'GAIN' });
     expect(parseAction({ type: 'pipe', from: HW, to: P, port: 3 })).toBeNull();

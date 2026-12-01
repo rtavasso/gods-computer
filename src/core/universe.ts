@@ -145,7 +145,11 @@ export interface UniverseSim<S = unknown, A = unknown> {
   memory: number;
   /** What this universe outputs to the computer, e.g. "lines". */
   outputUnit: string;
-  /** Cycles compiled from one unit of output, before compiler upgrades. */
+  /**
+   * What one unit of its output is worth in cycles, to the bots and balance
+   * scripts that weigh yield against cycles (D-043). The computer itself
+   * never turns output into cycles: output is kept as yield.
+   */
   cyclesPerOutput: number;
   /** Refactor versions implemented, v1 first. */
   versions: readonly VersionDef[];

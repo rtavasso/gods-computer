@@ -1,7 +1,7 @@
 // A whole run of God's Computer, played by a simulated player through the
 // real engine: hello.c typed by hand, every other universe played by its own
 // bot, and the computer's choices (writing, hardware, constants, parts,
-// bins, pipes, Refactor, Reflection) made by a simple greedy policy. It
+// yield, parts, pipes, Refactor, Reflection) made by a simple greedy policy. It
 // measures the idle layer's pacing (D-032 §7) against balance/run-targets.json.
 //
 //   npm run whole-run                 every player, a table and the targets
@@ -18,7 +18,6 @@ import {
   canReflect,
   constantCost,
   contextFor,
-  cyclesPerOutput,
   cyclesPerSec,
   dispatch,
   exposeCheck,
@@ -40,7 +39,7 @@ import {
   patchBayOpen,
   respecPlan,
   sharedUnlocked,
-  materialOf,
+  yieldOf,
   memoryTotal,
   miningRate,
   tierLocked,
@@ -86,18 +85,18 @@ export interface Player {
   taps: number;
   /** How well the player plays the games: which of each game's bots plays it (BOT_BY_SKILL). */
   skill: 'casual' | 'good';
-  /** Uses the idle layer: bins for parts (the workbench), pipes (/bin/sh). Every player bins what a write needs. */
-  bins: boolean;
+  /** Uses the idle layer: parts (the workbench) and pipes (/bin/sh). Every player keeps the yield a write needs. */
+  parts: boolean;
   pipes: boolean;
   /** Reflections before the run stops (0: never reflect). */
   reflections: number;
 }
 
 export const PLAYERS: Player[] = [
-  { id: 'engaged', label: 'Engaged: always playing, uses everything', session: 1e9, away: 0, duration: 8 * 3600, taps: 4, skill: 'good', bins: true, pipes: true, reflections: 2 },
-  { id: 'no-idle-layer', label: 'Engaged, bins only to write games; no parts or pipes', session: 1e9, away: 0, duration: 8 * 3600, taps: 4, skill: 'good', bins: false, pipes: false, reflections: 1 },
-  { id: 'evenings', label: 'Evenings: 45 min, then 3 h away', session: 2700, away: 3 * 3600, duration: 3 * 86400, taps: 3, skill: 'good', bins: true, pipes: true, reflections: 2 },
-  { id: 'idle', label: 'Idle: 5 min every 2 h', session: 300, away: 7200, duration: 4 * 86400, taps: 3, skill: 'casual', bins: true, pipes: true, reflections: 1 },
+  { id: 'engaged', label: 'Engaged: always playing, uses everything', session: 1e9, away: 0, duration: 8 * 3600, taps: 4, skill: 'good', parts: true, pipes: true, reflections: 2 },
+  { id: 'no-idle-layer', label: 'Engaged, yield only to write games; no parts or pipes', session: 1e9, away: 0, duration: 8 * 3600, taps: 4, skill: 'good', parts: false, pipes: false, reflections: 1 },
+  { id: 'evenings', label: 'Evenings: 45 min, then 3 h away', session: 2700, away: 3 * 3600, duration: 3 * 86400, taps: 3, skill: 'good', parts: true, pipes: true, reflections: 2 },
+  { id: 'idle', label: 'Idle: 5 min every 2 h', session: 300, away: 7200, duration: 4 * 86400, taps: 3, skill: 'casual', parts: true, pipes: true, reflections: 1 },
 ];
 
 export interface RunEvent {
@@ -269,7 +268,7 @@ function nextToWrite(s: GameState) {
 
 /** The installs a player buys: what they use. */
 function wantsInstall(id: string, p: Player): boolean {
-  if (id === 'workbench') return p.bins;
+  if (id === 'workbench') return p.parts;
   if (id === 'shell' || id === 'profiler') return p.pipes;
   if (id.startsWith('fader:')) return id === faderId('TIME');
   return true;
@@ -308,28 +307,18 @@ function buyComputer(s: GameState, p: Player, ev: RunEvent[]): void {
   }
 }
 
-/** The universe whose output goes to the bin for the next write (D-033), if any. */
+/** The universe whose yield the next write needs (D-033), while it is short: the one to play. */
 let gathering: string | null = null;
 
-/** Bin what the next universe is built from, once it's in sight; back to the compiler once it's in. */
+/** Keep the next write's source sending its output up as yield (D-043: there is no routing, only pipes to pull). */
 function tendWrite(s: GameState, ev: RunEvent[]): void {
   const next = nextToWrite(s);
   const need = next ? WRITE_MATERIAL[next.id] : undefined;
-  if (gathering && (!need || need.from !== gathering || materialOf(s, need.from).gte(need.amount))) {
-    if (routeOf(s, gathering) === 'bin' && binning?.universe !== gathering) dispatch(s, { type: 'route', universe: gathering, to: 'compiler' });
-    gathering = null;
-  }
-  if (!next || !need || !patchBayOpen(s) || !s.universes[need.from]?.unlocked) return;
-  if (godComplexity(s) < 0.6 * next.unlock.complexity || materialOf(s, need.from).gte(need.amount)) return;
-  if (routeOf(s, need.from) === 'pipe') dispatch(s, { type: 'unpipe', from: need.from });
-  if (routeOf(s, need.from) === 'bin') {
-    gathering = need.from;
-    return;
-  }
-  if (dispatch(s, { type: 'route', universe: need.from, to: 'bin' }).ok) {
-    gathering = need.from;
-    ev.push({ t: s.time, what: `bin ${need.from} to write ${next.id}` });
-  }
+  gathering = null;
+  if (!next || !need || !s.universes[need.from]?.unlocked) return;
+  if (godComplexity(s) < 0.6 * next.unlock.complexity || yieldOf(s, need.from).gte(need.amount)) return;
+  gathering = need.from;
+  if (routeOf(s, need.from) === 'pipe' && dispatch(s, { type: 'unpipe', from: need.from }).ok) ev.push({ t: s.time, what: `unpipe ${need.from} to write ${next.id}` });
 }
 
 /** The build: TIME as high as every written universe stays stable and idle rises, every ten minutes. */
@@ -384,89 +373,27 @@ function partValue(s: GameState, def: PartDef): number {
   }
 }
 
-/** Longest a part may take to pay for itself (its cycles plus the cycles its material gave up) before a player builds it. */
-const PAYBACK = 1200;
-
-let binning: { part: string; universe: string; until: number } | null = null;
-
-/** Parts: build what the bin can pay for; send one universe to the bin for the cheapest part in reach. */
-function tendParts(s: GameState, p: Player, ev: RunEvent[]): void {
-  const parts = visibleParts(s);
-  for (const def of parts) {
+/** Parts: build what the yield can pay for, keeping what the next write needs. */
+function tendParts(s: GameState, ev: RunEvent[]): void {
+  for (const def of visibleParts(s)) {
     const level = partLevel(s, def.id);
     if (level >= partCap(s, def)) continue;
     const { cycles, material } = partCost(s, def, level);
     const kept = def.universe === gathering ? new Decimal(WRITE_MATERIAL[nextToWrite(s)?.id ?? '']?.amount ?? 0) : new Decimal(0);
-    if (s.computer.compute.gte(cycles) && materialOf(s, def.universe).sub(kept).gte(material)) {
+    if (s.computer.compute.gte(cycles) && yieldOf(s, def.universe).sub(kept).gte(material)) {
       if (dispatch(s, { type: 'buyPart', id: def.id }).ok) ev.push({ t: s.time, what: `part ${def.id} ${level + 1}` });
     }
   }
-  if (!p.bins) return;
-  // A cable left in the bin (from time away) goes back to the compiler once its part's material is in.
-  if (!binning) {
-    for (const def of parts) {
-      if (routeOf(s, def.universe) !== 'bin' || def.universe === gathering) continue;
-      const level = partLevel(s, def.id);
-      if (level >= partCap(s, def) || materialOf(s, def.universe).gte(partCost(s, def, level).material)) dispatch(s, { type: 'route', universe: def.universe, to: 'compiler' });
-    }
-  }
-  // Keep binning for the part chosen until its material is in (or 20 minutes pass), so cables don't flap.
-  if (binning) {
-    const def = parts.find((d) => d.id === binning!.part)!;
-    const need = partCost(s, def, partLevel(s, def.id)).material;
-    if (materialOf(s, def.universe).gte(need) || s.time > binning.until || routeOf(s, def.universe) === 'pipe') {
-      if (routeOf(s, def.universe) === 'bin' && def.universe !== gathering) dispatch(s, { type: 'route', universe: def.universe, to: 'compiler' });
-      binning = null;
-    } else return;
-  }
-  // The next part: what pays most among those under their cap whose cycles are near and whose
-  // material comes soon (from playing it now, or from 20 minutes of it idling).
-  const income = Math.max(1, cyclesPerSec(s).toNumber());
-  const want = parts
-    .filter((d) => partLevel(s, d.id) < partCap(s, d) && routeOf(s, d.universe) !== 'pipe' && d.universe !== gathering)
-    .map((d) => {
-      const cost = partCost(s, d, partLevel(s, d.id));
-      const sim = universeById(d.universe)!;
-      const total = cost.cycles.toNumber() + cost.material.toNumber() * cyclesPerOutput(s, sim);
-      return { d, cost, payback: total / Math.max(1e-9, partValue(s, d)) };
-    })
-    .filter(({ d, cost, payback }) => {
-      const slot = s.universes[d.universe]!;
-      const short = cost.material.sub(materialOf(s, d.universe));
-      const rate = outputRate(s, slot).toNumber();
-      const soon = s.focus === d.universe || (rate > 0 && short.toNumber() / rate < 1200);
-      // Near Reflection, a part is also worth its complexity: then anything that pays back in an hour will do.
-      const limit = godComplexity(s) >= 0.5 * REFLECT_AT ? 3 * PAYBACK : PAYBACK;
-      return payback < limit && cost.cycles.lte(s.computer.compute.add(income * 600)) && short.gt(0) && soon;
-    })
-    .sort((a, b) => a.payback - b.payback)[0];
-  if (want && dispatch(s, { type: 'route', universe: want.d.universe, to: 'bin' }).ok) {
-    binning = { part: want.d.id, universe: want.d.universe, until: s.time + 1200 };
-    ev.push({ t: s.time, what: `bin ${want.d.universe} for ${want.d.id}` });
-  }
 }
 
-/** Before leaving: send to the bin each idling universe whose next part's material would come in while away. */
-function binForAway(s: GameState, away: number, ev: RunEvent[]): void {
-  binning = null;
-  for (const def of visibleParts(s)) {
-    if (partLevel(s, def.id) >= partCap(s, def) || routeOf(s, def.universe) !== 'compiler') continue;
-    const short = partCost(s, def, partLevel(s, def.id)).material.sub(materialOf(s, def.universe)).toNumber();
-    const rate = outputRate(s, s.universes[def.universe]!).toNumber();
-    if (short > 0 && rate > 0 && short / rate < away && dispatch(s, { type: 'route', universe: def.universe, to: 'bin' }).ok) {
-      ev.push({ t: s.time, what: `bin ${def.universe} while away` });
-    }
-  }
-}
-
-/** Pipes: if a cable's flow, tuning another universe's constant, earns more than it compiles, pipe it. */
+/** Pipes: if a cable's flow, tuning another universe's constant, is worth more than its yield, pipe it. */
 function tendPipes(s: GameState, ev: RunEvent[]): void {
   if (!pipesEnabled(s)) return;
   // Re-plan from scratch: drop pipes that no longer pay.
   for (const pipe of [...s.pipes]) {
     const fit = tuneFit(s, pipe.to, pipe.port, pipe.grant) ?? 1;
     const gain = gainOf(s, pipe.to, fit);
-    if (gain < pipeFlow(s, { from: pipe.from })) {
+    if (gain < pipeFlow(s, { from: pipe.from }) * worth(pipe.from)) {
       dispatch(s, { type: 'unpipe', from: pipe.from });
       ev.push({ t: s.time, what: `unpipe ${pipe.from}` });
     }
@@ -483,7 +410,7 @@ function tendPipes(s: GameState, ev: RunEvent[]): void {
       for (const c of exposedConstants(s, to.id)) {
         const fit = tuneFit(s, to.id, c.id, grant);
         if (fit === null || fit <= 1.05) continue;
-        const net = gainOf(s, to.id, fit) - flow;
+        const net = gainOf(s, to.id, fit) - flow * from.cyclesPerOutput;
         if (net > 0 && (!best || net > best.net)) best = { from: from.id, to: to.id, port: c.id, net };
       }
     }
@@ -493,14 +420,19 @@ function tendPipes(s: GameState, ev: RunEvent[]): void {
   }
 }
 
-/** Extra cycles/s a universe compiles when its idle output is multiplied by `fit`. */
+/** What a universe's output is worth to this player, in cycles a unit (D-043: the bots' exchange rate for yield). */
+function worth(id: string): number {
+  return universeById(id)?.cyclesPerOutput ?? 0;
+}
+
+/** Extra yield a universe sends up, at its worth in cycles a second, when its idle output is multiplied by `fit`. */
 function gainOf(s: GameState, id: string, fit: number): number {
   const slot = s.universes[id]!;
   const sim = universeById(id)!;
   if (!Number.isFinite(fit)) return 0;
   const status = sim.status(slot.state, { ...contextFor(s, slot), focused: false, log: () => {} });
   const out = status.outputPerSec.toNumber() * outputMult(s, slot);
-  return out * (fit - 1) * cyclesPerOutput(s, sim);
+  return out * (fit - 1) * sim.cyclesPerOutput;
 }
 
 /** Memory: switch on the universes that idle best, as many as fit (D-037: free once memory is installed). */
@@ -510,7 +442,7 @@ function tendMemory(s: GameState, ev: RunEvent[]): void {
     .map((u) => {
       const slot = s.universes[u.id]!;
       const out = u.status(slot.state, { ...contextFor(s, slot), focused: false, log: () => {} }).outputPerSec.toNumber();
-      return { u, v: Number.isFinite(out) ? out * cyclesPerOutput(s, u) : 0 };
+      return { u, v: Number.isFinite(out) ? out * u.cyclesPerOutput : 0 };
     })
     .sort((a, b) => b.v - a.v);
   const total = memoryTotal(s);
@@ -551,7 +483,6 @@ export function setProbe(f: ((s: GameState) => void) | null): void {
 
 export function runPlayer(p: Player, seed = 1): RunResult {
   const s = newGame(seed);
-  binning = null;
   gathering = null;
   nextBuild = 0;
   const ev: RunEvent[] = [];
@@ -626,7 +557,7 @@ export function runPlayer(p: Player, seed = 1): RunResult {
         buyComputer(s, p, ev);
         tendWrite(s, ev);
         tendBuild(s, ev);
-        tendParts(s, p, ev);
+        if (p.parts) tendParts(s, ev);
         if (s.time >= nextMemory) {
           tendMemory(s, ev);
           nextMemory = s.time + 60;
@@ -654,7 +585,6 @@ export function runPlayer(p: Player, seed = 1): RunResult {
           runStart = s.time;
           stalledSince = null;
           seats = new Map();
-          binning = null;
           gathering = null;
           nextBuild = 0;
           playing = null;
@@ -679,7 +609,6 @@ export function runPlayer(p: Player, seed = 1): RunResult {
     dispatch(s, { type: 'focus', universe: null });
     playing = null;
     const away = Math.min(p.away, p.duration - s.time);
-    if (p.bins) binForAway(s, away, ev);
     catchUp(s, away);
     sample();
     nextPlan = 0;
@@ -692,7 +621,7 @@ export function runPlayer(p: Player, seed = 1): RunResult {
   const mins = (t: number | null) => (t === null ? null : Math.round(t / 60));
   const metrics: Record<string, number | null> = {};
   for (const u of UNIVERSES) metrics[`write:${u.id}`] = mins(first(new RegExp(`^write ${u.id}$`)));
-  for (const id of ['compiler', 'bin', 'workbench', 'godconf', 'profiler', 'shell']) metrics[`install:${id}`] = mins(first(new RegExp(`^${id} 1$`)));
+  for (const id of ['workbench', 'godconf', 'profiler', 'shell']) metrics[`install:${id}`] = mins(first(new RegExp(`^${id} 1$`)));
   metrics.firstExposeMin = mins(first(/^expose /));
   metrics.exposes = ev.filter((e) => e.what.startsWith('expose ')).length;
   // The longest stretch before the first Reflection with nothing new: no write, install, exposed constant, first part of a kind, refactor or background.
@@ -717,7 +646,6 @@ export function runPlayer(p: Player, seed = 1): RunResult {
   }
   metrics.longestDryMin = mins(dry);
   metrics.newThings = news.length;
-  metrics.firstBinMin = mins(first(/^bin /));
   metrics.firstPartMin = mins(first(/^part /));
   metrics.firstPipeMin = mins(first(/^pipe /));
   metrics.firstRefactorMin = mins(first(/^refactor /));

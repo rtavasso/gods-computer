@@ -67,7 +67,7 @@ export function withUniverses(ids: string[], seed = 7, { earned = true }: { earn
       if (slot.unlocked) slot.exposed = sim.constants.length;
     }
     if (ids.length >= 2) {
-      for (const id of ['bin', 'workbench', 'godconf']) s.computer.upgrades[id] = 1;
+      for (const id of ['workbench', 'godconf']) s.computer.upgrades[id] = 1;
       // The faders as they used to open: TIME and ENTROPY with two universes, GRAVITY with three.
       for (const def of SHARED_CONSTANTS) if (sharedRead(s, def.id) && ids.length >= (def.id === 'GRAVITY' ? 3 : 2)) s.computer.upgrades[faderId(def.id)] = 1;
     }

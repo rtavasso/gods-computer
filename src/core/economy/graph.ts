@@ -3,7 +3,7 @@
 // copy for docs/economy.md (regenerate with `npm run economy`; a unit test
 // fails when the file is out of date).
 import { AUTOMATORS } from '../engine/systems.ts';
-import { CONSTANT, CURRENCIES, CYCLES, EFFECTS, EVENTS, FLOWS, GATE_SPENDS, GATES, MATERIAL, MILESTONE_NODES, POOLS, PURCHASABLES, RECORDS, REFLECTION_MILESTONES, SCORES, SOURCES, STATS } from './defs.ts';
+import { CONSTANT, CURRENCIES, CYCLES, EFFECTS, EVENTS, FLOWS, GATE_SPENDS, GATES, YIELD, MILESTONE_NODES, POOLS, PURCHASABLES, RECORDS, REFLECTION_MILESTONES, SCORES, SOURCES, STATS } from './defs.ts';
 import { costReads, gateReads, statReads, type NodeId, type NodeKind } from './kernel.ts';
 
 export interface GraphNode {
@@ -37,7 +37,7 @@ export interface EconomyGraph {
 
 /** A per-game currency (one game's material) is drawn as the currency itself. */
 function canonical(id: NodeId): NodeId {
-  return id.startsWith(`${MATERIAL}:`) ? MATERIAL : id;
+  return id.startsWith(`${YIELD}:`) ? YIELD : id;
 }
 
 export function economyGraph(): EconomyGraph {

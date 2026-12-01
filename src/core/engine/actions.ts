@@ -9,17 +9,17 @@ import { PARTS, coolingMult, partById } from '../parts.ts';
 import { knownConstant, knownInstall } from '../progression.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { deriveSeed } from '../rng.ts';
-import { BACKGROUND_GATE, BIN_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, MATERIAL, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, REQUIREMENT, TIER_BUYS, UPGRADES, amountOf, holdsFlops, notEnough } from '../economy/defs.ts';
+import { BACKGROUND_GATE, BUILD_GATE, CONSTANT, CYCLES, INSIGHT, YIELD, META_BUYS, PART_BUYS, REFLECTION_MILESTONES, REFLECTION_RESET, REFLECT_GATE, REQUIREMENT, TIER_BUYS, UPGRADES, amountOf, holdsFlops, notEnough } from '../economy/defs.ts';
 import { evaluate, firstMissing, keepsOf, quote, type Purchasable } from '../economy/kernel.ts';
 import { bootCheck, flops, flopsHeldNow, requirement } from './compute.ts';
-import { type GameState, PRESET_SLOTS, type Pipe, type Route } from '../state.ts';
+import { type GameState, PRESET_SLOTS, type Pipe } from '../state.ts';
 import { sinceStepFor } from '../stepping.ts';
 import type { ActResult, UniverseSim } from '../universe.ts';
 import { godComplexity, updatePeaks } from './complexity.ts';
 import { clockCycles, tierById } from './machine.ts';
 import { grantValue, pipeFlow, pipeProblem, setGrant, unpipe } from './pipes.ts';
 import { exposeCheck, exposedConstants, isExposed, refactorProblem, writeCheck } from './progress.ts';
-import { commit, focusedId, log, materialOf, memoryUsed, metaLevel, partLevel, pipeFrom, pipeInto, routeOf, upgradeLevel } from './read.ts';
+import { commit, focusedId, log, memoryUsed, metaLevel, partLevel, pipeFrom, pipeInto, upgradeLevel, yieldOf } from './read.ts';
 import { defaultShared, freshSlot, freshUpgrades } from './setup.ts';
 import { memoryTotal, recompileSeconds } from './stats.ts';
 import { answer, checkTests, setAutomator } from './systems.ts';
@@ -65,7 +65,6 @@ export type Action =
   /** `port`: the target's constant to tune; kept from the old pipe into `to`, else its first. */
   | { type: 'pipe'; from: string; to: string; port?: string }
   | { type: 'unpipe'; from: string }
-  | { type: 'route'; universe: string; to: Route }
   | { type: 'buyPart'; id: string }
   | { type: 'refactor'; universe: string }
   | { type: 'reflect' }
@@ -100,9 +99,9 @@ function buy<A>(state: GameState, p: Purchasable<A>, a: A): { ok: true; level: n
 function pay(state: GameState, currency: string, amount: Decimal): void {
   if (currency === CYCLES) spend(state, amount);
   else if (currency === INSIGHT) state.meta.insight -= amount.toNumber();
-  else if (currency.startsWith(`${MATERIAL}:`)) {
-    const id = currency.slice(MATERIAL.length + 1);
-    state.materials[id] = clampNonNegative(materialOf(state, id).sub(amount));
+  else if (currency.startsWith(`${YIELD}:`)) {
+    const id = currency.slice(YIELD.length + 1);
+    state.materials[id] = clampNonNegative(yieldOf(state, id).sub(amount));
   }
 }
 
@@ -153,7 +152,7 @@ function apply(state: GameState, action: Action): ActResult {
       if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
       const check = writeCheck(state, sim.id);
       if (!check.ok) return { ok: false, reason: check.missing ?? 'cannot write' };
-      if (check.material) state.materials[check.material.from] = clampNonNegative(materialOf(state, check.material.from).sub(check.material.amount));
+      if (check.material) state.materials[check.material.from] = clampNonNegative(yieldOf(state, check.material.from).sub(check.material.amount));
       slot.unlocked = true;
       // BLUEPRINTS: the universe's part comes already built to that level.
       const blueprints = metaLevel(state, 'BLUEPRINTS');
@@ -302,7 +301,6 @@ function apply(state: GameState, action: Action): ActResult {
       unpipe(state, action.from);
       const pipe: Pipe = { from: action.from, to: action.to, port: def.id, grant: 0 };
       state.pipes.push(pipe);
-      state.bins = state.bins.filter((id) => id !== action.from);
       const a = universeById(action.from)!;
       setGrant(state, pipe, Math.floor(grantValue(state, pipeFlow(state, pipe))));
       commit(state, `./${bin(a)} | ./${bin(b)} --tune ${def.name}  (${a.name}'s stdout tunes ${b.name}: ${def.name} +${pipe.grant})`);
@@ -311,27 +309,7 @@ function apply(state: GameState, action: Action): ActResult {
     case 'unpipe': {
       if (!pipeFrom(state, action.from)) return { ok: false, reason: 'not piped' };
       unpipe(state, action.from);
-      log(state, `Unpiped ${universeById(action.from)?.file ?? action.from}; its stdout compiles into cycles again.`, 'system');
-      return { ok: true };
-    }
-    case 'route': {
-      const sim = universeById(action.universe);
-      const slot = state.universes[action.universe];
-      if (!sim || !slot) return { ok: false, reason: 'unknown universe' };
-      if (!slot.unlocked) return { ok: false, reason: 'not written yet' };
-      const closed = firstMissing(BIN_GATE.requires, state, undefined);
-      if (closed) return { ok: false, reason: closed };
-      if (routeOf(state, sim.id) === action.to) return { ok: false, reason: 'unchanged' };
-      unpipe(state, sim.id);
-      state.bins = state.bins.filter((id) => id !== sim.id);
-      if (action.to === 'bin') state.bins.push(sim.id);
-      log(
-        state,
-        action.to === 'bin'
-          ? `$ ./${bin(sim)} > /bin/${sim.outputUnit}  (${sim.name}'s ${sim.outputUnit} are kept, not compiled)`
-          : `$ ./${bin(sim)} | cc  (${sim.name}'s stdout compiles into cycles again)`,
-        'system',
-      );
+      log(state, `Unpiped ${universeById(action.from)?.file ?? action.from}; its stdout is kept as its yield again.`, 'system');
       return { ok: true };
     }
     case 'buyPart': {
@@ -360,6 +338,8 @@ function apply(state: GameState, action: Action): ActResult {
       for (const c of sim.constants) slot.constants[c.id] = { level: 0, setting: 0 };
       state.counters.refactors[sim.id] = (state.counters.refactors[sim.id] ?? 0) + 1;
       if (to > from) {
+        // A new version climbs its insight milestones again, deeper (D-043).
+        slot.versionOutput = new Decimal(0);
         const v = sim.versions[to - 1]!;
         commit(state, `refactor ${sim.file}: v${from} → v${to} "${v.name}"`);
         log(state, `${sim.name} v${to}: ${v.summary}`, 'universe');
@@ -419,9 +399,10 @@ function apply(state: GameState, action: Action): ActResult {
       const mult = outputMult(state, slot);
       const result = sim.act(slot.state, parsed, ctx);
       if (result.output && result.output.gt(0)) {
-        // Played output follows the cable, except down a pipe: then it pays God directly.
+        // Played output is kept as yield, even from a piped game (D-043).
         const output = result.output.mul(mult);
         slot.totalOutput = slot.totalOutput.add(output);
+        slot.versionOutput = slot.versionOutput.add(output);
         deliver(state, sim, output, true);
         return { ...result, output };
       }
@@ -471,12 +452,14 @@ function reflect(state: GameState): void {
   for (const def of COMPUTER_UPGRADES) {
     if (keeps.has(`upgrade:${def.id}`) || (keeps.has('installs') && isInstall(def))) upgrades[def.id] = upgradeLevel(state, def.id);
   }
-  state.computer = { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades, tiers: {} };
+  // Reflection 2 on: the threads God bought come back with him (D-043), the ones the processes made don't.
+  const threads = state.computer.tiers.threads?.bought ?? 0;
+  const tiers: GameState['computer']['tiers'] = keeps.has('tier:threads') && threads > 0 ? { threads: { bought: threads, amount: threads } } : {};
+  state.computer = { compute: new Decimal(0), totalCompute: new Decimal(0), upgrades, tiers };
   if (metaLevel(state, 'FORESIGHT') > 0) state.computer.upgrades.profiler = Math.max(1, upgradeLevel(state, 'profiler'));
   state.shared = defaultShared();
   state.recompile = 0;
   state.pipes = [];
-  state.bins = [];
   state.materials = {};
   state.parts = {};
   state.effects = [];
@@ -543,8 +526,6 @@ export function parseAction(raw: unknown): Action | null {
       return str(a.port) ? { type: 'pipe', from: a.from, to: a.to, port: a.port } : null;
     case 'unpipe':
       return str(a.from) ? { type: 'unpipe', from: a.from } : null;
-    case 'route':
-      return str(a.universe) && (a.to === 'compiler' || a.to === 'bin') ? { type: 'route', universe: a.universe, to: a.to } : null;
     case 'buyPart':
       return str(a.id) ? { type: 'buyPart', id: a.id } : null;
     case 'refactor':

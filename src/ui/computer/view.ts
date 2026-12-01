@@ -72,7 +72,7 @@ export interface Cartridge {
   reads: { id: string; effect: string; stable: string | null; past: boolean }[];
   /** Something to buy in its config.h. */
   ready: boolean;
-  /** Where its cable goes, short (CC, BIN, |tick) and in words. */
+  /** Where its output goes, short (UP, or the file it is piped into) and in words. */
   jack: string;
   jackLabel: string;
 }
@@ -167,8 +167,7 @@ export function cartridges(state: GameState, build: Record<string, number>): Car
 
 function jackOf(state: GameState, id: string): { jack: string; jackLabel: string } {
   const route = routeOf(state, id);
-  if (route === 'compiler') return { jack: 'CC', jackLabel: 'the compiler, as cycles' };
-  if (route === 'bin') return { jack: 'BIN', jackLabel: 'the bin, kept as material' };
+  if (route === 'yield') return { jack: 'UP', jackLabel: 'the computer, kept as its yield' };
   const to = universeById(pipeFrom(state, id)?.to ?? '');
   return { jack: `|${to ? to.file.replace(/\.\w+$/, '') : '?'}`, jackLabel: `a pipe into ${to?.name ?? '?'}` };
 }

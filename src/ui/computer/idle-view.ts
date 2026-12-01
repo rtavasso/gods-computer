@@ -5,13 +5,12 @@ import { Decimal, format } from '../../core/bignum.ts';
 import {
   COMPLEXITY_POINTS,
   canReflect,
-  cyclesPerOutput,
   godComplexity,
   PART_COMPLEXITY,
   wiringComplexity,
   grantValue,
   isRunning,
-  materialOf,
+  yieldOf,
   metaLevel,
   outputRate,
   partCap,
@@ -57,12 +56,12 @@ export interface Cable {
   file: string;
   /** The universe's own output unit: lines, beats, metres… */
   unit: string;
-  route: 'compiler' | 'bin' | 'pipe';
-  /** Where it goes, in the bay's words: CC, BIN, or the target's file. */
+  route: 'yield' | 'pipe';
+  /** Where it goes, in the bay's words: UP (its yield, D-043), or the target's file. */
   jack: string;
-  /** What it sends now, e.g. "+12 cycles/s" or "+3 lines/s to the bin". */
+  /** What it sends now, e.g. "+3 lines/s of yield" or "12 lines/s of stdin". */
   flow: string;
-  /** Material kept in the bin. */
+  /** Its yield, kept by the computer. */
   stock: string;
   /** Down a pipe: the target and what it tunes. */
   pipe: { to: string; toName: string; port: string; grant: number; past: boolean } | null;
@@ -90,9 +89,8 @@ export function patchBay(state: GameState): PatchBay {
     const def = to?.constants.find((c) => c.id === pipe?.port);
     let flow: string;
     if (!running) flow = 'not running';
-    else if (route === 'compiler') flow = `+${amount(out.mul(cyclesPerOutput(state, sim)))} cycles/s`;
-    else if (route === 'bin') flow = `+${amount(out)} ${sim.outputUnit}/s to the bin`;
-    else flow = `${amount(pipeFlow(state, { from: sim.id }))} cycles/s of stdin`;
+    else if (route === 'yield') flow = `+${amount(out)} ${sim.outputUnit}/s of yield`;
+    else flow = `${amount(pipeFlow(state, { from: sim.id }))} ${sim.outputUnit}/s of stdin`;
     let past = false;
     if (pipe && to && def) {
       const level = Math.min(def.maxLevel, (state.universes[to.id]?.constants[def.id]?.setting ?? 0) + pipe.grant);
@@ -105,20 +103,18 @@ export function patchBay(state: GameState): PatchBay {
       file: sim.file,
       unit: sim.outputUnit,
       route,
-      jack: route === 'compiler' ? 'CC' : route === 'bin' ? 'BIN' : (to?.file ?? '?'),
+      jack: route === 'yield' ? 'UP' : (to?.file ?? '?'),
       flow,
-      stock: `${amount(materialOf(state, sim.id))} ${sim.outputUnit}`,
+      stock: `${amount(yieldOf(state, sim.id))} ${sim.outputUnit}`,
       pipe: pipe && to && def ? { to: to.id, toName: to.name, port: def.name, grant: pipe.grant, past } : null,
       running,
     });
   }
   const open = patchBayOpen(state);
   const enabled = pipesEnabled(state);
-  const note = !open
-    ? 'The patch bay opens with mkdir /bin, an install on the corkboard.'
-    : !enabled
-      ? 'Every cable goes to the compiler (cycles) or the bin (material for parts). Install /bin/sh to pipe one universe into another.'
-      : 'A pipe sends a universe’s stdout into another and tunes one of its constants past what you’ve bought.';
+  const note = !enabled
+    ? 'Every universe’s output goes up to the computer as its yield, for parts and later universes. Install /bin/sh to pipe one universe into another.'
+    : 'A pipe sends a universe’s stdout into another instead of up as yield, and tunes one of its constants past what you’ve bought.';
   return { open, note, pipes: { used: state.pipes.length, limit: pipeLimit(state), enabled }, cables };
 }
 
@@ -207,7 +203,7 @@ export interface PartRow {
   next: string | null;
   cycles: string;
   material: string;
-  /** Material in the bin, against what the next level needs. */
+  /** Its universe's yield, against what the next level needs. */
   have: string;
   progress: number;
   can: boolean;
@@ -223,7 +219,7 @@ export function partRows(state: GameState): PartRow[] {
     const maxed = level >= def.maxLevel;
     const capped = !maxed && level >= cap;
     const { cycles, material } = partCost(state, def, level);
-    const stock = materialOf(state, def.universe);
+    const stock = yieldOf(state, def.universe);
     const enoughCycles = state.computer.compute.gte(cycles);
     const enoughMaterial = stock.gte(material);
     const why = maxed
@@ -231,7 +227,7 @@ export function partRows(state: GameState): PartRow[] {
       : capped
         ? `${sim.name} must grow to build more`
         : !enoughMaterial
-          ? `Bin ${sim.name}'s ${sim.outputUnit} to build it`
+          ? `Run ${sim.name} for more ${sim.outputUnit} to build it`
           : !enoughCycles
             ? 'Not enough cycles'
             : null;
@@ -374,9 +370,9 @@ export function mirror(state: GameState): Mirror {
     nextAt: Number.isFinite(nextAt) ? Math.max(nextAt, REFLECT_AT) : null,
     insight: state.meta.insight,
     reflections: state.counters.reflections,
-    resets: ['cycles, hardware and installs', 'every universe and its constants', 'parts, materials, cables and pipes', 'the build'],
+    resets: ['cycles, hardware and installs', 'every universe and its constants', 'parts, yield and pipes', 'the build'],
     keeps: [
-      'God’s own constants (below)',
+      'God’s own constants (below), and his insight',
       'what he installed and exposed, at half price next time',
       ...REFLECTION_MILESTONES.filter((m) => m.reached(state, undefined)).map((m) => m.about),
       `his best complexity (${format(Math.floor(Math.max(state.meta.bestComplexity, god)))})`,

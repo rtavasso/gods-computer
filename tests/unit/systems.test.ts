@@ -125,7 +125,7 @@ describe('kernel primitives (D-036)', () => {
     const s = startedGame();
     expect([...keepsOf(REFLECTION_RESET, s, REFLECTION_MILESTONES)].sort()).toEqual(['games', 'insight', 'tests']);
     s.counters.reflections = 4;
-    expect(keepsOf(REFLECTION_RESET, s, REFLECTION_MILESTONES)).toEqual(new Set(['games', 'insight', 'tests', 'upgrade:cpu', 'upgrade:compiler', 'installs']));
+    expect(keepsOf(REFLECTION_RESET, s, REFLECTION_MILESTONES)).toEqual(new Set(['games', 'insight', 'tests', 'upgrade:cpu', 'tier:threads', 'installs']));
   });
 });
 
@@ -238,6 +238,21 @@ describe('Reflection milestones and automators (D-036)', () => {
     reflectReady(s);
     expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
     expect(s.computer.upgrades.cpu).toBe(6);
+  });
+
+  it('the second Reflection’s milestone keeps the threads you spawned (D-043)', () => {
+    const s = reflectReady(twoGames());
+    s.counters.reflections = 1;
+    s.computer.tiers = { threads: { bought: 7, amount: 9 } };
+    expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
+    // Reached by this Reflection, so it keeps them from the next one on.
+    expect(s.computer.tiers).toEqual({});
+    s.computer.tiers = { threads: { bought: 7, amount: 9 } };
+    s.computer.compute = new Decimal(1e12);
+    writeIn(s, HW);
+    reflectReady(s);
+    expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
+    expect(s.computer.tiers).toEqual({ threads: { bought: 7, amount: 7 } });
   });
 
   it('automators open with their milestone, act on the tick, and can be switched off', () => {

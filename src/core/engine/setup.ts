@@ -28,6 +28,7 @@ export function freshSlot(sim: UniverseSim, seed: number, label: string): Univer
     rng: createRng(uSeed),
     state: sim.create(uSeed, 1),
     totalOutput: new Decimal(0),
+    versionOutput: new Decimal(0),
     lag: 0,
   };
 }
@@ -60,7 +61,6 @@ export function newGame(seed = 1): GameState {
     recompile: 0,
     presets: Array.from({ length: PRESET_SLOTS }, () => null),
     pipes: [],
-    bins: [],
     materials: {},
     parts: {},
     proficiencies: [],
@@ -70,6 +70,6 @@ export function newGame(seed = 1): GameState {
     log: [{ t: 0, kind: 'system', text: 'God’s Computer booted. Nothing is running yet.' }],
     commits: 0,
     counters: { refactors: {}, reflections: 0, answered: 0, clocks: 0 },
-    meta: { insight: 0, insightTotal: 0, levels: {}, bestComplexity: 0, known: [], tests: [] },
+    meta: { insight: 0, insightTotal: 0, rungs: {}, levels: {}, bestComplexity: 0, known: [], tests: [] },
   };
 }

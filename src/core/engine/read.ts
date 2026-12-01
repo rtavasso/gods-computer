@@ -5,7 +5,7 @@ import { faderId } from '../computer.ts';
 import { type SharedEffect, pastEdge } from '../constants.ts';
 import { UNIVERSES, universeById } from '../registry.ts';
 import { nextU32 } from '../rng.ts';
-import { type GameState, LOG_CAP, type Route, type UniverseSlot } from '../state.ts';
+import { type GameState, LOG_CAP, type UniverseSlot } from '../state.ts';
 import { TICK, stepSizeFor } from '../stepping.ts';
 import type { LogKind, UniverseSim } from '../universe.ts';
 
@@ -58,9 +58,9 @@ export function pipesEnabled(state: GameState): boolean {
   return upgradeLevel(state, 'shell') > 0;
 }
 
-/** The patch bay opens with /bin, an install (D-032 §1, D-033). */
+/** The patch bay opens with /bin/sh, the install that makes pipes (D-043: with no compiler to route to, pipes are all it patches). */
 export function patchBayOpen(state: GameState): boolean {
-  return upgradeLevel(state, 'bin') > 0;
+  return pipesEnabled(state);
 }
 
 /** Parts can be built once the case is open, an install (D-033). */
@@ -68,14 +68,13 @@ export function workbenchOpen(state: GameState): boolean {
   return upgradeLevel(state, 'workbench') > 0;
 }
 
-/** Where a universe's stdout goes: a pipe, the bin, or the compiler. */
-export function routeOf(state: GameState, id: string): Route | 'pipe' {
-  if (pipeFrom(state, id)) return 'pipe';
-  return state.bins.includes(id) ? 'bin' : 'compiler';
+/** Where a universe's stdout goes (D-043): down its pipe, or up to the computer as its yield. */
+export function routeOf(state: GameState, id: string): 'yield' | 'pipe' {
+  return pipeFrom(state, id) ? 'pipe' : 'yield';
 }
 
-/** Material kept in the bin for a universe. */
-export function materialOf(state: GameState, id: string): Decimal {
+/** A universe's yield, kept by the computer in its own unit (D-043). */
+export function yieldOf(state: GameState, id: string): Decimal {
   return state.materials[id] ?? new Decimal(0);
 }
 

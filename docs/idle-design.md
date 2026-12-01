@@ -2,6 +2,8 @@
 
 Riley, 2026-11-30: "Now that we have rough versions of games, let's stop developing them for now and focus on the idle game itself, how things flow into and out of subgames, cross-connections and influences, subsystems, and actually interesting idle game complexity. I want to get the idle game in a completed beta state next."
 
+> **Since then (D-042, D-043):** universes no longer pay cycles. Cycles are mined by the FLOPS no running universe holds, and pressed out with CLOCK. Every universe's output is kept as its **yield** (what this page calls material), from the first universe on, so the compiler, `mkdir /bin`, the COMPILER and BIN cables and the bins are gone. The workbench shows with the second universe, /bin/sh with the workbench and a third, and the patch bay opens with /bin/sh. Milestones pay **insight**, once per rung per version. Where this page says otherwise, the decisions win.
+
 This is the design Duet is building toward that (D-032). The connection mechanics are Riley's to approve (brief, "Bring to Riley"), so every part of it can change; nothing here needs a game's own code to change, because the games are paused.
 
 ## What stays

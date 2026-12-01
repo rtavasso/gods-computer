@@ -44,6 +44,13 @@ export interface UniverseSlot {
    */
   state: unknown;
   totalOutput: Decimal;
+  /**
+   * Output since this version began, this run (D-043): what its insight
+   * milestones climb. A Refactor to a new version starts it again, so the
+   * same ladder pays again, deeper; a Reflection starts it again too, but
+   * pays nothing a version already paid.
+   */
+  versionOutput: Decimal;
   /** Realtime universes: seconds not yet simulated, less than one fine step. */
   lag: number;
 }
@@ -56,7 +63,7 @@ export interface LogEntry {
 }
 
 export interface ComputerState {
-  /** Cycles: the base idle currency, spent to edit constants. */
+  /** Cycles: the base idle currency, mined by spare FLOPS (D-042), spent on hardware and constants. */
   compute: Decimal;
   totalCompute: Decimal;
   /** Computer upgrade levels by id. */
@@ -82,15 +89,17 @@ export interface Pipe {
   grant: number;
 }
 
-/** Where a universe's stdout goes when it isn't piped (D-032 §1). */
-export type Route = 'compiler' | 'bin';
-
 /** What survives a Reflection. */
 export interface MetaState {
-  /** Unspent insight. */
+  /** Unspent insight: paid by each universe's milestones and by Reflections (D-043). */
   insight: number;
-  /** Insight earned over all Reflections. */
+  /** Insight earned over all time. */
   insightTotal: number;
+  /**
+   * Insight milestones paid (D-043), by universe and version (`id@v2`): the
+   * most rungs of that version's ladder that have paid. Each pays once, ever.
+   */
+  rungs: Record<string, number>;
   /** Meta-constant levels by id. */
   levels: Record<string, number>;
   /** Highest complexity God has ever reached. */
@@ -133,9 +142,12 @@ export interface GameState {
   /** Saved builds. */
   presets: (Record<string, number> | null)[];
   pipes: Pipe[];
-  /** Universes whose stdout goes to the bin as their material, not into cycles. */
-  bins: string[];
-  /** Material kept in the bin, by universe, in that universe's own unit. */
+  /**
+   * Yield (D-043): each universe's output, kept by the computer in that
+   * universe's own unit, unless it is piped. It builds parts and writes later
+   * universes. The field keeps its older name, materials, so saves load as
+   * they were.
+   */
   materials: Record<string, Decimal>;
   /** Levels of the computer's parts, built from materials (parts.ts). */
   parts: Record<string, number>;

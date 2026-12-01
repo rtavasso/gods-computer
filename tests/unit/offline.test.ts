@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flops, newGame } from '../../src/core/engine.ts';
+import { flops, newGame, yieldOf } from '../../src/core/engine.ts';
 import { catchUp } from '../../src/core/offline.ts';
 import { hello, setConstant, startedGame, testsMult } from '../helpers.ts';
 import type { GameState } from '../../src/core/state.ts';
@@ -26,11 +26,11 @@ describe('offline progress', () => {
     hello(s).loop = 13; // 1 line/s
     s.universes['hello-world']!.background = true;
     s.universes['hello-world']!.resident = true;
-    const before = testsMult(s);
     const r = catchUp(s, 1000);
     expect(r.outputs[0]!.amount.toNumber()).toBeCloseTo(1000, 0);
-    // It holds the machine's every FLOP, so nothing mines beside it (D-042).
-    expectCycles(r.cycles.toNumber(), 2000 - 1, before, s);
+    // Its output is kept as yield (D-043); it holds the machine's every FLOP, so nothing mines beside it (D-042).
+    expect(yieldOf(s, 'hello-world').toNumber()).toBeCloseTo(1000, 0);
+    expect(Math.abs(r.cycles.toNumber())).toBe(0);
   });
 
   it('caps time away', () => {

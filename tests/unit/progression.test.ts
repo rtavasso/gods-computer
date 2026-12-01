@@ -43,22 +43,22 @@ describe('installs: the computer grows a piece at a time', () => {
   it('a run starts with the CPU and nothing else', () => {
     const s = newGame(1);
     expect(ids(s)).toEqual(['cpu']);
-    expect(dispatch(rich(s), { type: 'buyUpgrade', id: 'compiler' }).reason).toBe('not available yet');
+    expect(dispatch(rich(s), { type: 'buyUpgrade', id: 'workbench' }).reason).toBe('not available yet');
+    expect(dispatch(rich(s), { type: 'buyUpgrade', id: 'compiler' }).reason).toBe('unknown upgrade');
   });
 
-  it('hello.c brings the compiler and memory; a second universe brings /bin and god.conf', () => {
+  it('hello.c brings memory; a second universe brings the workbench and god.conf', () => {
     const s = rich(startedGame());
-    expect(ids(s)).toEqual(['cpu', 'compiler', 'memory']);
+    expect(ids(s)).toEqual(['cpu', 'memory']);
     s.universes[P]!.unlocked = true;
-    expect(ids(s)).toEqual(['cpu', 'compiler', 'memory', 'bin', 'godconf']);
-    expect(dispatch(s, { type: 'buyUpgrade', id: 'workbench' }).reason).toBe('not available yet');
+    expect(ids(s)).toEqual(['cpu', 'memory', 'workbench', 'godconf']);
+    expect(dispatch(s, { type: 'buyUpgrade', id: 'shell' }).reason).toBe('not available yet');
   });
 
-  it('each install opens the next: /bin the workbench, god.conf its faders and the profiler', () => {
+  it('each install opens the next: god.conf its faders and the profiler', () => {
     const s = rich(startedGame());
     s.universes[P]!.unlocked = true;
-    expect(dispatch(s, { type: 'buyUpgrade', id: 'bin' }).ok).toBe(true);
-    expect(ids(s)).toContain('workbench');
+    expect(dispatch(s, { type: 'buyUpgrade', id: 'workbench' }).ok).toBe(true);
     expect(dispatch(s, { type: 'buyUpgrade', id: 'godconf' }).ok).toBe(true);
     // Hello and Pulse read TIME and ENTROPY between them; nothing written reads GRAVITY.
     expect(ids(s)).toEqual(expect.arrayContaining([faderId('TIME'), faderId('ENTROPY'), 'profiler']));
@@ -66,21 +66,21 @@ describe('installs: the computer grows a piece at a time', () => {
     expect(ids(s)).not.toContain('shell');
   });
 
-  it('/bin/sh waits for a third universe', () => {
+  it('/bin/sh waits for the workbench and a third universe', () => {
     const s = rich(startedGame());
     s.universes[P]!.unlocked = true;
-    s.computer.upgrades.bin = 1;
-    expect(ids(s)).not.toContain('shell');
     s.universes['pulse-rt']!.unlocked = true;
+    expect(ids(s)).not.toContain('shell');
+    s.computer.upgrades.workbench = 1;
     expect(ids(s)).toContain('shell');
   });
 
   it('an install is bought once, and leaves the board', () => {
     const s = rich(startedGame());
     s.universes[P]!.unlocked = true;
-    expect(dispatch(s, { type: 'buyUpgrade', id: 'bin' }).ok).toBe(true);
-    expect(dispatch(s, { type: 'buyUpgrade', id: 'bin' }).reason).toBe('max level');
-    expect(s.log.filter((e) => e.kind === 'commit').at(-1)!.text).toMatch(/mkdir \/bin/);
+    expect(dispatch(s, { type: 'buyUpgrade', id: 'workbench' }).ok).toBe(true);
+    expect(dispatch(s, { type: 'buyUpgrade', id: 'workbench' }).reason).toBe('max level');
+    expect(s.log.filter((e) => e.kind === 'commit').at(-1)!.text).toMatch(/Open the case/);
   });
 
   it('the build waits for god.conf and each fader', () => {
@@ -99,7 +99,6 @@ describe('installs: the computer grows a piece at a time', () => {
     const s = rich(startedGame());
     expect(visibleParts(s)).toEqual([]);
     s.universes[P]!.unlocked = true;
-    dispatch(s, { type: 'buyUpgrade', id: 'bin' });
     dispatch(s, { type: 'buyUpgrade', id: 'workbench' });
     expect(visibleParts(s).map((p) => p.id)).toEqual(['toolchain']);
   });
@@ -204,7 +203,7 @@ describe('Reflection: God remembers what he built', () => {
   function reflected(): GameState {
     const s = rich(startedGame());
     s.universes[P]!.unlocked = true;
-    dispatch(s, { type: 'buyUpgrade', id: 'bin' });
+    dispatch(s, { type: 'buyUpgrade', id: 'workbench' });
     s.universes[HW]!.exposed = 2;
     s.universes[HW]!.peak = REFLECT_AT;
     expect(dispatch(s, { type: 'reflect' }).ok).toBe(true);
@@ -213,10 +212,10 @@ describe('Reflection: God remembers what he built', () => {
 
   it('installs and exposed constants come back at a discount', () => {
     const s = reflected();
-    expect(s.computer.upgrades.bin).toBe(0);
+    expect(s.computer.upgrades.workbench).toBe(0);
     expect(s.universes[HW]!.exposed).toBe(1);
-    const bin = COMPUTER_UPGRADES.find((u) => u.id === 'bin')!;
-    expect(upgradeCost(s, bin).toNumber()).toBe(Math.ceil(bin.cost(0).toNumber() * REMEMBERED));
+    const bench = COMPUTER_UPGRADES.find((u) => u.id === 'workbench')!;
+    expect(upgradeCost(s, bench).toNumber()).toBe(Math.ceil(bench.cost(0).toNumber() * REMEMBERED));
     const godconf = COMPUTER_UPGRADES.find((u) => u.id === 'godconf')!;
     expect(upgradeCost(s, godconf).toNumber()).toBe(godconf.cost(0).toNumber());
     s.computer.compute = new Decimal(5);
@@ -234,7 +233,7 @@ describe('Reflection: God remembers what he built', () => {
     const { state } = fromSaveFile(JSON.parse(JSON.stringify(toSaveFile(s, 0))));
     expect(state.universes[HW]!.exposed).toBe(2);
     expect(state.meta.known).toEqual(s.meta.known);
-    expect(state.meta.known).toContain('install:bin');
+    expect(state.meta.known).toContain('install:workbench');
   });
 
   it('a schema 3 save keeps what used to come free', () => {
@@ -247,7 +246,9 @@ describe('Reflection: God remembers what he built', () => {
     delete file.game.meta.known;
     expect(SAVE_SCHEMA).toBe(5);
     const { state } = fromSaveFile(file);
-    expect(state.computer.upgrades.bin).toBe(1);
+    // /bin went with D-043; the workbench and god.conf stay.
+    expect(state.computer.upgrades.bin).toBeUndefined();
+    expect(state.computer.upgrades.workbench).toBe(1);
     expect(state.computer.upgrades.godconf).toBe(1);
     expect(sharedUnlocked(state, 'TIME')).toBe(true);
     expect(sharedUnlocked(state, 'GRAVITY')).toBe(false);
@@ -257,33 +258,30 @@ describe('Reflection: God remembers what he built', () => {
 });
 
 describe('the earning sample (gallery)', () => {
-  it('hands nothing over: installs to buy, a constant surfacing, and a bin to fill for the next universe', async () => {
+  it('hands nothing over: installs to buy, a constant surfacing, and yield to send up for the next universe', async () => {
     const { sampleById } = await import('../../src/core/samples.ts');
     const { computerBoard, gameCards, tiles } = await import('../../src/ui/computer/board.ts');
     const s = sampleById('earning')!.build().state;
-    expect(s.computer.upgrades.bin ?? 0).toBe(0);
+    expect(s.computer.upgrades.workbench ?? 0).toBe(0);
     expect(s.computer.upgrades.godconf ?? 0).toBe(0);
     const board = computerBoard(s, () => '#fff');
     const all = board.groups.flatMap((g) => g.cards);
-    const installs = all.filter((c) => c.upgrade === 'bin' || c.upgrade === 'godconf');
-    expect(installs.map((c) => c.upgrade).sort()).toEqual(['bin', 'godconf']);
+    const installs = all.filter((c) => c.upgrade === 'workbench' || c.upgrade === 'godconf');
+    expect(installs.map((c) => c.upgrade).sort()).toEqual(['godconf', 'workbench']);
     expect(installs.every((c) => c.action?.enabled)).toBe(true);
     // Each install sits in the group for what it does.
-    expect(board.groups.find((g) => g.id === 'patch')!.cards.some((c) => c.upgrade === 'bin')).toBe(true);
+    expect(board.groups.find((g) => g.id === 'parts')!.cards.some((c) => c.upgrade === 'workbench')).toBe(true);
     expect(board.groups.find((g) => g.id === 'build')!.cards.some((c) => c.upgrade === 'godconf')).toBe(true);
     const second = Object.keys(s.universes).find((id) => id !== 'hello-world' && s.universes[id]!.unlocked)!;
     const expose = gameCards(s, second, '#fff').find((c) => c.kind === 'expose');
     expect(expose?.title).toMatch(/hides/);
-    // The next universe is a locked slot in the grid that names the bin it needs.
+    // The next universe is a locked slot in the grid that names the yield it needs.
     const next = tiles(s, s.shared).find((t) => t.kind === 'locked' && t.near && t.needs.length > 1);
     expect(next?.kind).toBe('locked');
     if (next?.kind !== 'locked') return;
     const material = next.needs.find((n) => /from/.test(n.text))!;
     expect(material.text).toMatch(/400 .* from /);
     expect(material.met).toBe(false);
-    expect(material.tip).toMatch(/mkdir \/bin/);
-    s.computer.upgrades.bin = 1;
-    const after = tiles(s, s.shared).find((t) => t.id === next.id);
-    expect(after?.kind === 'locked' && after.needs.find((n) => /from/.test(n.text))!.tip).toMatch(/patch bay/);
+    expect(material.tip).toMatch(/^Yield: .*sent up while it runs/);
   });
 });

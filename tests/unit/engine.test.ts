@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
 import { COMPUTER_UPGRADES } from '../../src/core/computer.ts';
 import { helloWorld } from '../../src/universes/hello-world/sim.ts';
-import { advance, cyclesPerSec, dispatch, newGame, parseAction } from '../../src/core/engine.ts';
+import { advance, cyclesPerSec, dispatch, newGame, outputRate, parseAction, yieldOf } from '../../src/core/engine.ts';
 import { hello, setConstant, startedGame, testsMult, typeKeys, withFlops } from '../helpers.ts';
 import { tierFlops } from '../../src/core/compute.ts';
 
@@ -75,10 +75,11 @@ describe('the computer', () => {
     expect(dispatch(s, { type: 'universe', universe: 'hello-world', action: { type: 'type', count: 1 } }).ok).toBe(false);
   });
 
-  it('cycles per second counts running universes', () => {
+  it('cycles per second is what spare FLOPS mine; a running universe sends up yield instead (D-043)', () => {
     const s = startedGame();
-    hello(s).loop = 13; // 13 chars/s → 1 line/s → 2 cycles/s, times the passing test; hello.c holds every FLOP, so none mine
-    expect(cyclesPerSec(s).toNumber()).toBeCloseTo(2 * testsMult(s), 9);
+    hello(s).loop = 13; // 13 chars/s → 1 line/s of yield; hello.c holds every FLOP, so none mine
+    expect(cyclesPerSec(s).toNumber()).toBe(0);
+    expect(outputRate(s, s.universes['hello-world']!).toNumber()).toBeCloseTo(1, 9);
     dispatch(s, { type: 'focus', universe: null });
     // Closed, it holds nothing: all 200 FLOPS mine.
     expect(cyclesPerSec(s).toNumber()).toBeCloseTo(tierFlops(0) * testsMult(s), 9);
@@ -86,11 +87,11 @@ describe('the computer', () => {
 
   it('a scenario: type, upgrade, earn', () => {
     const s = startedGame();
-    typeKeys(s, 26); // 2 lines → 4 cycles, times the test writing hello.c passed
-    expect(s.computer.compute.toNumber()).toBeCloseTo(4 * testsMult(s), 9);
+    typeKeys(s, 26); // 2 lines → 2 yield
+    expect(yieldOf(s, 'hello-world').toNumber()).toBeCloseTo(2, 9);
     setConstant(s, 'OUTPUT_RATE', 1);
     typeKeys(s, 13);
-    expect(s.computer.compute.toNumber()).toBeCloseTo(8 * testsMult(s), 9);
+    expect(yieldOf(s, 'hello-world').toNumber()).toBeCloseTo(4, 9);
   });
 
   it('parseAction accepts valid actions and rejects junk', () => {

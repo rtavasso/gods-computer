@@ -14,7 +14,6 @@ import {
   clockCycles,
   constantCost,
   cycleMult,
-  cyclesPerOutput,
   cyclesPerSec,
   effectiveLevel,
   exposeCheck,
@@ -47,6 +46,7 @@ import {
   flops,
   flopsHeldNow,
   miningRate,
+  yieldOf,
 } from '../../src/core/engine.ts';
 import { TIERS } from '../../src/core/machine.ts';
 import { META_CONSTANTS } from '../../src/core/meta.ts';
@@ -83,6 +83,7 @@ export function ledger(s: GameState): Record<string, unknown> {
     wiring: wiringComplexity(s),
     canReflect: canReflect(s),
     tests: `${s.meta.tests.length} passing`,
+    insight: `${s.meta.insight} of ${s.meta.insightTotal}; rungs ${Object.entries(s.meta.rungs).map(([k, v]) => `${k}:${v}`).join(' ')}`,
     inbox: s.inbox.items.map((x) => `${x.n} ${x.event} from ${x.from} reward ${x.reward}`),
     effects: s.effects.map((x) => `${x.id} ${n(x.left)}`),
     upgrades: Object.fromEntries(
@@ -115,7 +116,8 @@ export function ledger(s: GameState): Record<string, unknown> {
         ? {
             outputMult: n(outputMult(s, slot)),
             outputRate: n(outputRate(s, slot)),
-            cyclesPerOutput: n(cyclesPerOutput(s, sim)),
+            yield: n(yieldOf(s, sim.id)),
+            versionOutput: n(slot.versionOutput),
             knowledge: knowledge(s, slot),
             raw: n(rawComplexity(s, sim.id)),
             complexity: n(universeComplexity(s, sim.id)),
@@ -135,7 +137,7 @@ describe('golden ledgers', () => {
     expect(all).toMatchSnapshot();
   });
 
-  it('deep states: parts, God’s constants, pipes, bins, background, corruption, Reflection', { timeout: 60_000 }, () => {
+  it('deep states: parts, God’s constants, pipes, yield, background, corruption, Reflection', { timeout: 60_000 }, () => {
     const all: Record<string, unknown> = {};
     for (const seed of [3, 11]) {
       const s = withUniverses(REAL, seed);
@@ -162,7 +164,6 @@ describe('golden ledgers', () => {
       }
       dispatch(s, { type: 'pipe', from: 'hello-world', to: 'number-line' });
       dispatch(s, { type: 'pipe', from: 'strata', to: 'momentum' });
-      dispatch(s, { type: 'route', universe: 'cooldown', to: 'bin' });
       for (const id of ['number-line', 'momentum', 'strata']) dispatch(s, { type: 'setBackground', universe: id, on: true });
       runInBackground(s, 'hello-world');
       runInBackground(s, 'cooldown');

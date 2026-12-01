@@ -9,7 +9,7 @@ import { WRITE_MATERIAL, exposeAfter, exposeAt } from '../progression.ts';
 import { universeById } from '../registry.ts';
 import type { GameState } from '../state.ts';
 import { godComplexity, rawComplexity, tierPoints } from './complexity.ts';
-import { materialOf } from './read.ts';
+import { yieldOf } from './read.ts';
 
 export interface WriteCheck {
   ok: boolean;
@@ -27,7 +27,7 @@ export function writeCheck(state: GameState, id: string): WriteCheck {
   const flops = sim ? evaluate(REQUIREMENT, state, { sim }) : Infinity;
   const complexity = sim?.unlock.complexity ?? Infinity;
   const need = WRITE_MATERIAL[id];
-  const material = need ? { from: need.from, amount: new Decimal(need.amount), have: materialOf(state, need.from) } : null;
+  const material = need ? { from: need.from, amount: new Decimal(need.amount), have: yieldOf(state, need.from) } : null;
   const missing = sim ? firstMissing(WRITE_GATE.requires, state, { sim, god: godComplexity(state), material, flops }) : 'unknown universe';
   return { ok: missing === null, flops, complexity, material, missing };
 }

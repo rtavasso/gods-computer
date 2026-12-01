@@ -16,13 +16,13 @@
 import { Decimal } from './bignum.ts';
 import type { LocalConstantDef } from './constants.ts';
 
-/** Material a universe takes to write, from an older universe's bin. */
+/** Yield a universe takes to write, from an older universe (D-043). */
 export interface WriteMaterial {
   from: string;
   amount: number;
 }
 
-/** What each universe needs from the bins to be written (none for the first two). */
+/** What each universe needs from an older one's yield to be written (none for the first two). */
 export const WRITE_MATERIAL: Readonly<Record<string, WriteMaterial>> = {
   momentum: { from: 'number-line', amount: 400 },
   strata: { from: 'momentum', amount: 2_500 },

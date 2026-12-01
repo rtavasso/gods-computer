@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../../src/core/bignum.ts';
-import { CYCLES, CYCLES_PER_OUTPUT, GRANT, KNOWLEDGE, OUTPUT_MULT, PURCHASABLES, REFACTOR_AT, REQUIREMENT, STATS } from '../../src/core/economy/defs.ts';
+import { CYCLES, GRANT, KNOWLEDGE, OUTPUT_MULT, PURCHASABLES, REFACTOR_AT, REQUIREMENT, STATS } from '../../src/core/economy/defs.ts';
 import { checkGraph, economyDoc, economyGraph, type EconomyGraph } from '../../src/core/economy/graph.ts';
 import { by, cost, costRound, costTimes, evaluate, explain, fixed, onlyWhen, priceOf, quote, source, stat, type Purchasable, type Stat } from '../../src/core/economy/kernel.ts';
 import { UNIVERSES } from '../../src/core/registry.ts';
@@ -138,8 +138,7 @@ describe('every stat explains itself', () => {
 
   it.each(states)('%s', (_id, s) => {
     for (const st of STATS) {
-      if (st === CYCLES_PER_OUTPUT) for (const sim of UNIVERSES) check(CYCLES_PER_OUTPUT, s, { sim });
-      else if (st === OUTPUT_MULT || st === KNOWLEDGE) for (const slot of Object.values(s.universes)) check(st as Stat<{ slot: typeof slot }>, s, { slot });
+      if (st === OUTPUT_MULT || st === KNOWLEDGE) for (const slot of Object.values(s.universes)) check(st as Stat<{ slot: typeof slot }>, s, { slot });
       else if (st === REFACTOR_AT) for (const sim of UNIVERSES) check(REFACTOR_AT, s, { sim, slot: s.universes[sim.id]! });
       else if (st === REQUIREMENT) for (const sim of UNIVERSES) check(REQUIREMENT, s, { sim, slot: s.universes[sim.id] });
       else if (st === GRANT) for (const flow of [0, 9, 1e6]) check(GRANT, s, { flow });

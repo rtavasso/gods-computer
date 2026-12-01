@@ -8,7 +8,7 @@
 import { Decimal, format } from '../bignum.ts';
 import { SHARED_CONSTANTS } from '../build.ts';
 import { MINE_RATE, installedMult, tierFlops } from '../compute.ts';
-import { COMPUTER_UPGRADES, OFFLINE_CAP_SECONDS, RECOMPILE_SECONDS, compileMult, cpuRate, faderId, isInstall, type ComputerUpgradeDef, type Unlock } from '../computer.ts';
+import { COMPUTER_UPGRADES, OFFLINE_CAP_SECONDS, RECOMPILE_SECONDS, cpuRate, faderId, isInstall, type ComputerUpgradeDef, type Unlock } from '../computer.ts';
 import type { LocalConstantDef } from '../constants.ts';
 import { TIERS, tierById, tierCost, type TierDef } from '../machine.ts';
 import { KNOWLEDGE_MULT, META_CONSTANTS, REFLECT_AT, refactorMult, thinkingMult, type MetaConstantDef } from '../meta.ts';
@@ -17,7 +17,7 @@ import { REMEMBERED, exposeBaseCost, knownConstant, knownInstall } from '../prog
 import { UNIVERSES, universeById } from '../registry.ts';
 import type { GameState, UniverseSlot } from '../state.ts';
 import type { UniverseSim } from '../universe.ts';
-import { focusedId, materialOf, metaLevel, partLevel, pipeFrom, pipeInto, sharedRead, upgradeLevel, writtenCount } from '../engine/read.ts';
+import { focusedId, yieldOf, metaLevel, partLevel, pipeFrom, pipeInto, sharedRead, upgradeLevel, writtenCount } from '../engine/read.ts';
 import {
   by,
   effectSource,
@@ -93,6 +93,24 @@ export function rungPoints(sim: UniverseSim, rungs: number): number {
   return ladder.length > 0 ? (tierPointsOf(sim) * Math.min(rungs, ladder.length)) / ladder.length : 0;
 }
 
+/**
+ * Insight milestones (D-043): each rung of a game's ladder, climbed by its
+ * output since its version began, pays insight once, ever. A Refactor to a
+ * new version climbs the same ladder again, and each of its rungs pays more.
+ * PROVISIONAL.
+ */
+export const INSIGHT_PER_RUNG = 1;
+
+/** Insight one rung pays at a version: INSIGHT_PER_RUNG at v1, twice that at v2, and so on. */
+export function rungInsight(version: number): number {
+  return INSIGHT_PER_RUNG * Math.max(1, Math.floor(version));
+}
+
+/** Where meta.rungs keeps how far a version's insight milestones have paid. */
+export function rungKey(universe: string, version: number): string {
+  return `${universe}@v${version}`;
+}
+
 /** Each passing test multiplies cycles by this much more (D-036). PROVISIONAL. */
 export const TEST_BONUS = 0.01;
 /** An answered prayer's blessing multiplies cycles by this. PROVISIONAL. */
@@ -102,19 +120,19 @@ export const BLESSING_MULT = 3;
 
 export const CYCLES = 'currency:cycles';
 export const OUTPUT = 'currency:output';
-export const MATERIAL = 'currency:material';
+export const YIELD = 'currency:yield';
 export const INSIGHT = 'currency:insight';
 
 /** A universe's material, as a currency id the kernel can pay with. */
-export function materialCurrency(universe: string): NodeId {
-  return `${MATERIAL}:${universe}`;
+export function yieldCurrency(universe: string): NodeId {
+  return `${YIELD}:${universe}`;
 }
 
 export const CURRENCIES: readonly MapNode[] = [
   { kind: 'currency', id: CYCLES, label: 'Cycles', about: 'Stored compute, mined by the FLOPS nothing holds; spent on nearly everything.' },
   { kind: 'currency', id: OUTPUT, label: 'Output', about: 'What each running game makes (lines, beats, ore…), in its own unit; it goes down its cable.' },
-  { kind: 'currency', id: MATERIAL, label: 'Material', about: 'A game’s output kept in the bin instead of compiled; builds parts and writes later games.' },
-  { kind: 'currency', id: INSIGHT, label: 'Insight', about: 'Paid by a Reflection for the complexity reached; spent on God’s own constants.' },
+  { kind: 'currency', id: YIELD, label: 'Yield', about: 'Each game’s output, kept by the computer in that game’s own unit unless it is piped; builds parts and writes later games.' },
+  { kind: 'currency', id: INSIGHT, label: 'Insight', about: 'Paid once by each milestone of each game version, and by a Reflection for the complexity reached; kept forever and spent on God’s own constants.' },
 ];
 
 export const SCORES: readonly MapNode[] = [
@@ -137,8 +155,7 @@ export const SOURCES: readonly MapNode[] = [
   { kind: 'source', id: 'source:ran', label: 'Seconds run', about: 'How long a game has run this run.', reads: ['gen:games'] },
   { kind: 'source', id: 'source:corrupted', label: 'Corruption', about: 'Seconds left of garbage leaked in from a crashed pipe.', reads: ['conv:pipe'] },
   { kind: 'source', id: 'source:focus', label: 'Open game', about: 'The game on screen, while the window has focus.' },
-  { kind: 'source', id: 'source:game-rate', label: 'A game’s cycles per output', about: 'What one unit of a game’s output is worth, set by the game.' },
-  { kind: 'source', id: 'source:flow', label: 'Pipe flow', about: 'Cycles per second a piped game would have compiled.', reads: ['gen:games', 'stat:cyclesPerOutput'] },
+  { kind: 'source', id: 'source:flow', label: 'Pipe flow', about: 'Yield a second a piped game would have sent up.', reads: ['gen:games'] },
   { kind: 'source', id: 'source:tierFlops', label: 'A tier’s FLOPS', about: 'The FLOPS a universe of its tier asks for at minimum settings (D-042).' },
   { kind: 'source', id: 'source:installed', label: 'What is installed', about: 'A universe’s constants as set: each level asks 10% more FLOPS.', reads: ['constant'] },
   ...SHARED_CONSTANTS.map((def): MapNode => ({ kind: 'source', id: `shared:${def.id}`, label: def.name, about: `The build’s ${def.name}: read by the games whose rules use it.`, reads: ['conv:respec'] })),
@@ -244,8 +261,7 @@ type Slot = { slot: UniverseSlot };
 const refactors = source<Slot>('source:refactors', 'Refactors', (_s, a) => a.slot.refactors);
 const corrupted = source<Slot>('source:corrupted', 'Corrupted', (_s, a) => a.slot.corrupted);
 const unopened = source<Slot>('source:focus', 'Not open', (s, a) => (focusedId(s) !== a.slot.id ? 1 : 0));
-const gameRate = source<{ sim: UniverseSim }>('source:game-rate', 'The game’s own rate', (_s, a) => a.sim.cyclesPerOutput);
-const flow = source<{ flow: number }>('source:flow', 'Cycles/s piped in', (_s, a) => a.flow);
+const flow = source<{ flow: number }>('source:flow', 'Yield/s piped in', (_s, a) => a.flow);
 
 // ---------------------------------------------------------------- stats
 
@@ -253,7 +269,7 @@ const flow = source<{ flow: number }>('source:flow', 'Cycles/s piped in', (_s, a
 export const CYCLE_MULT = stat(
   'stat:cycleMult',
   'Cycle multiplier',
-  'Every cycle the computer earns, mined and compiled.',
+  'Every cycle the computer mines.',
   by('base', 'THINKING_SPEED', meta('THINKING_SPEED'), thinkingMult),
   by('mul', 'Clock', part('clock'), clockMult),
   by('mul', 'passing tests', TESTS_PASSING, (n) => 1 + TEST_BONUS * n),
@@ -336,15 +352,6 @@ export const FLOPS_POOL: PoolDef = {
     }),
 };
 
-export const CYCLES_PER_OUTPUT = stat<{ sim: UniverseSim }>(
-  'stat:cyclesPerOutput',
-  'Cycles per output',
-  'Cycles compiled from one unit of a game’s output.',
-  by('base', 'the game’s own rate', gameRate),
-  by('mul', 'Compiler optimizations', upgrade('compiler'), compileMult),
-  by('mul', 'cycle multiplier', CYCLE_MULT),
-);
-
 export const MEMORY = stat('stat:memory', 'Memory', 'How many games can run in the background.', by('base', 'RAM', part('ram'), memoryFrom), by('add', 'PARALLELISM', meta('PARALLELISM')));
 
 export const OFFLINE_CAP = stat('stat:offlineCap', 'Time away that counts', 'Seconds of time away the computer catches up on.', by('base', 'Scheduler hours', part('scheduler'), awayHours), fixed('mul', 'seconds per hour', 3600), fixed('max', 'at least', OFFLINE_CAP_SECONDS));
@@ -388,7 +395,7 @@ export const REFACTOR_AT = stat<Refactor>(
   round('ceil'),
 );
 
-export const STATS = [CYCLE_MULT, CPU_FLOPS, THREAD_RATE, THREAD_FLOPS, PROCESS_RATE, CORE_RATE, FLOPS, MINING, REQUIREMENT, CLOCK_CYCLES, CYCLES_PER_OUTPUT, MEMORY, OFFLINE_CAP, RECOMPILE, PIPE_LIMIT, KNOWLEDGE, OUTPUT_MULT, GRANT, REFACTOR_AT] as const;
+export const STATS = [CYCLE_MULT, CPU_FLOPS, THREAD_RATE, THREAD_FLOPS, PROCESS_RATE, CORE_RATE, FLOPS, MINING, REQUIREMENT, CLOCK_CYCLES, MEMORY, OFFLINE_CAP, RECOMPILE, PIPE_LIMIT, KNOWLEDGE, OUTPUT_MULT, GRANT, REFACTOR_AT] as const;
 
 // ---------------------------------------------------------------- purchasables
 
@@ -472,7 +479,7 @@ function partPurchasable(def: PartDef): Purchasable {
     ],
     gates: [],
     caps: [requirement(`${def.universe} has grown enough`, ['record:peak'], (s) => partLevel(s, def.id) < partCapOf(s, def), () => `${sim()?.name ?? def.universe} must grow more first`)],
-    costs: [cost(CYCLES, def.name, [], (_s, a: Level) => def.cost(a.level)), cost(materialCurrency(def.universe), `${def.name} material`, [], (_s, a: Level) => def.material(a.level))],
+    costs: [cost(CYCLES, def.name, [], (_s, a: Level) => def.cost(a.level)), cost(yieldCurrency(def.universe), `${def.name} material`, [], (_s, a: Level) => def.material(a.level))],
     level: (s) => partLevel(s, def.id),
     maxLevel: () => def.maxLevel,
   };
@@ -574,7 +581,7 @@ export const PURCHASABLES: readonly Purchasable<never>[] = [...UPGRADES.values()
 export function amountOf(s: GameState, currency: NodeId): Decimal {
   if (currency === CYCLES) return s.computer.compute;
   if (currency === INSIGHT) return new Decimal(s.meta.insight);
-  if (currency.startsWith(`${MATERIAL}:`)) return materialOf(s, currency.slice(MATERIAL.length + 1));
+  if (currency.startsWith(`${YIELD}:`)) return yieldOf(s, currency.slice(YIELD.length + 1));
   return new Decimal(0);
 }
 
@@ -582,8 +589,8 @@ export function amountOf(s: GameState, currency: NodeId): Decimal {
 export function notEnough(currency: NodeId): string {
   if (currency === CYCLES) return 'not enough cycles';
   if (currency === INSIGHT) return 'not enough insight';
-  if (currency.startsWith(`${MATERIAL}:`)) {
-    const sim = universeById(currency.slice(MATERIAL.length + 1));
+  if (currency.startsWith(`${YIELD}:`)) {
+    const sim = universeById(currency.slice(YIELD.length + 1));
     return `not enough ${sim?.outputUnit ?? 'material'}`;
   }
   return 'not enough';
@@ -624,7 +631,7 @@ export const WRITE_GATE = gate<WriteArgs>(
   requirement('not written yet', ['score:written'], (s, a) => !s.universes[a.sim.id]?.unlocked, 'already written'),
   requirement('God’s complexity', ['score:complexity'], (_s, a) => a.god >= a.sim.unlock.complexity, (_s, a) => `needs complexity ${a.sim.unlock.complexity}`),
   requirement('the older game is written', ['score:written'], (s, a) => !a.material || !!s.universes[a.material.from]?.unlocked, (_s, a) => `needs ${nameOf(a.material!.from)} written first`),
-  requirement('material from its bin', [MATERIAL], (_s, a) => !a.material || a.material.have.gte(a.material.amount), (_s, a) => {
+  requirement('material from its bin', [YIELD], (_s, a) => !a.material || a.material.have.gte(a.material.amount), (_s, a) => {
     const from = universeById(a.material!.from);
     return `needs ${format(a.material!.amount)} ${from?.outputUnit ?? ''} from ${from?.name ?? a.material!.from}'s bin`.replace('  ', ' ');
   }),
@@ -691,19 +698,17 @@ export const PIPE_GATE = gate<{ from: string; to: string }>(
   ),
 );
 
-export const BIN_GATE = gate('gate:bin', 'Route a game to the bin', requirement('mkdir /bin is installed', [upgrade('bin').id], (s) => upgradeLevel(s, 'bin') > 0, 'install mkdir /bin first'));
-
 export const BUILD_GATE = gate<{ id: string }>(
   'gate:build',
   'Set a constant in god.conf',
   requirement('god.conf and its fader are installed', [upgrade('godconf').id, ...SHARED_CONSTANTS.map((d) => upgrade(faderId(d.id)).id)], (s, a) => upgradeLevel(s, 'godconf') > 0 && upgradeLevel(s, faderId(a.id)) > 0, 'install its fader first'),
 );
 
-export const GATES: readonly Gate<never>[] = [WRITE_GATE, BOOT_GATE, EXPOSE_GATE, REFACTOR_GATE, REFLECT_GATE, PIPE_GATE, BIN_GATE, BUILD_GATE, BACKGROUND_GATE];
+export const GATES: readonly Gate<never>[] = [WRITE_GATE, BOOT_GATE, EXPOSE_GATE, REFACTOR_GATE, REFLECT_GATE, PIPE_GATE, BUILD_GATE, BACKGROUND_GATE];
 
 /** What each gate spends when it opens, for the map. */
 export const GATE_SPENDS: Readonly<Record<NodeId, readonly NodeId[]>> = {
-  'gate:write': [MATERIAL],
+  'gate:write': [YIELD],
   'gate:expose': [CYCLES],
 };
 
@@ -722,7 +727,7 @@ export const REFLECTION_RESET: Reset = {
   takes: ['score:complexity'],
   makes: [INSIGHT],
   reads: ['gate:reflect'],
-  clears: ['cycles', 'upgrades and installs', 'parts', 'pipes and bins', 'the build', 'which games are written', 'each game’s constants and output'],
+  clears: ['cycles', 'upgrades and installs', 'parts', 'pipes and yield', 'the build', 'which games are written', 'each game’s constants and output'],
   keeps: ['games', 'insight', 'tests'],
 };
 
@@ -742,10 +747,10 @@ function reflections(n: number, label: string, about: string, line: string, keep
 /** Each Reflection makes the next lighter (D-036): keep more, automate the computer. Computer actions only, never play. */
 export const REFLECTION_MILESTONES: readonly Milestone[] = [
   reflections(1, 'Reflection 1: the CPU remembers', 'The CPU keeps its overclock through a Reflection.', 'God remembers how fast he likes to think: the CPU keeps its overclock from now on.', ['upgrade:cpu']),
-  reflections(2, 'Reflection 2: the compiler remembers', 'Compiler optimizations survive a Reflection.', 'The compiler keeps its optimizations from now on.', ['upgrade:compiler']),
+  reflections(2, 'Reflection 2: the threads remember', 'The threads bought survive a Reflection.', 'God keeps his threads from now on: each run starts with the threads he bought.', ['tier:threads']),
   reflections(3, 'Reflection 3: refactor by itself', 'A cron job refactors any game that’s ready, unless it’s open.', 'God writes his first cron job: games refactor by themselves when they’re ready.'),
   reflections(4, 'Reflection 4: installs stay', 'Every install survives a Reflection.', 'The computer keeps its installs from now on.', ['installs']),
-  reflections(5, 'Reflection 5: cron', 'A cron job buys CPU and compiler upgrades whenever they’re affordable.', 'cron is installed: the CPU and compiler upgrade themselves.'),
+  reflections(5, 'Reflection 5: cron', 'A cron job overclocks the CPU and buys threads whenever they’re affordable.', 'cron is installed: the CPU and the threads upgrade themselves.'),
 ];
 
 // ---------------------------------------------------------------- events
@@ -859,8 +864,8 @@ export const FLOWS: readonly Flow[] = [
     makes: [OUTPUT],
     reads: [OUTPUT_MULT.id, MEMORY.id, REQUIREMENT.id, 'gate:boot', 'gate:background', 'source:focus', 'constant', ...SHARED_CONSTANTS.map((d) => `shared:${d.id}`)],
   },
-  { kind: 'converter', id: 'conv:compiler', label: 'Compiler', about: 'Compiles output into cycles (the default cable).', takes: [OUTPUT], makes: [CYCLES], reads: [CYCLES_PER_OUTPUT.id] },
-  { kind: 'converter', id: 'conv:bin', label: 'Bin', about: 'Keeps a game’s output as its material instead.', takes: [OUTPUT], makes: [MATERIAL], reads: ['gate:bin'] },
+  { kind: 'converter', id: 'conv:yield', label: 'Yield', about: 'Keeps each game’s output as its yield, in its own unit (the default cable); nothing a game makes turns into cycles.', takes: [OUTPUT], makes: [YIELD], reads: [] },
+  { kind: 'generator', id: 'gen:insight', label: 'Insight milestones', about: 'Each rung of a game’s ladder pays insight once per version, ever; a new version climbs the ladder again and pays more per rung.', takes: [], makes: [INSIGHT], reads: ['milestone:output', 'gate:refactor'] },
   { kind: 'converter', id: 'conv:pipe', label: 'Pipe', about: 'Spends a game’s output tuning another game’s constant; a crash leaks corruption downstream.', takes: [OUTPUT], makes: ['source:flow'], reads: ['gate:pipe', GRANT.id] },
   { kind: 'converter', id: 'conv:respec', label: 'Recompile god.conf', about: 'Changing the build costs cycles and pauses the games while it recompiles.', takes: [CYCLES], makes: SHARED_CONSTANTS.map((d) => `shared:${d.id}`), reads: ['gate:build', RECOMPILE.id] },
   REFLECTION_RESET,

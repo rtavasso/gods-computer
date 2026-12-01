@@ -2,7 +2,7 @@
   // The top of the console: the maker's plate, the display that shows the
   // latest line of the log (press it for the whole printout), the currencies
   // and the menu key. Complexity and cycles are always on their wheels;
-  // material and insight join them once there are bins or a Reflection
+  // yield and insight join them once a universe has sent some up, or after a Reflection
   // behind God (D-034). Each says what it is on hover, and opens where it
   // comes from: the complexity sheet, the cycles ledger, the patch bay, the
   // mirror.

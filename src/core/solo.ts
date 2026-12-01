@@ -56,7 +56,7 @@ export class Solo<S = unknown, A = unknown> {
   focused: boolean;
   /** Real seconds simulated. */
   time = 0;
-  /** Output delivered (the computer would compile this into cycles). */
+  /** Output delivered (the computer would keep this as the universe's yield). */
   output = new Decimal(0);
   readonly log: SoloLogEntry[] = [];
 
@@ -86,6 +86,7 @@ export class Solo<S = unknown, A = unknown> {
       rng: createRng(uSeed),
       state: sim.create(uSeed, version),
       totalOutput: new Decimal(0),
+      versionOutput: new Decimal(0),
       lag: 0,
     };
     this.shared = { ...defaultShared(), ...(setup.shared ?? {}) };

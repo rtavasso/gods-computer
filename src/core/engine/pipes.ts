@@ -7,17 +7,16 @@ import type { GameState, Pipe } from '../state.ts';
 import type { UniverseContext } from '../universe.ts';
 import { pipeFrom } from './read.ts';
 import { defaultShared } from './setup.ts';
-import { cyclesPerOutput } from './stats.ts';
 import { baseContext, contextFor, effectiveLevel, outputRate } from './universes.ts';
 
 export { GRANT_K } from '../economy/defs.ts';
 
-/** A pipe's flow: the cycles its source would have compiled each second. */
+/** A pipe's flow: the yield its source would have sent up each second, in its own unit (D-043). */
 export function pipeFlow(state: GameState, pipe: Pick<Pipe, 'from'>): number {
   const src = state.universes[pipe.from];
   const sim = universeById(pipe.from);
   if (!src || !sim) return 0;
-  const f = outputRate(state, src).toNumber() * cyclesPerOutput(state, sim);
+  const f = outputRate(state, src).toNumber();
   return Number.isFinite(f) && f > 0 ? f : 0;
 }
 

@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The patch bay (D-032 §1, §3): one cable for each written universe, and
-  // where it goes. CC compiles its output into cycles; BIN keeps it as the
-  // universe's material, to build the computer's parts; a pipe sends it into
-  // another universe and tunes one of that universe's constants.
+  // The patch bay (D-032 §3, D-043): one cable for each written universe, and
+  // where it goes. UP sends its output up to the computer as its yield, which
+  // builds parts and later universes; a pipe sends it into another universe
+  // and tunes one of that universe's constants.
   import { tip } from './tip.ts';
   import { gameColor } from '../px/kit.ts';
   import type { Game } from '../game.svelte.ts';
@@ -31,9 +31,10 @@
 
   const ordered = $derived(focus ? [...bay.cables.filter((c) => c.id === focus), ...bay.cables.filter((c) => c.id !== focus)] : bay.cables);
 
-  function route(id: string, to: 'compiler' | 'bin'): void {
+  /** Back up as yield: pull its pipe out. */
+  function up(id: string): void {
     editing = null;
-    game.act({ type: 'route', universe: id, to });
+    if (bay.cables.find((c) => c.id === id)?.route === 'pipe') game.act({ type: 'unpipe', from: id });
   }
 
   function connect(from: string, to: string, port: string): void {
@@ -55,14 +56,19 @@
           <span class="plug" aria-hidden="true"></span>
           <strong>{c.name}</strong>
           <span class="dim">{c.file}</span>
-          <span class="stock" use:tip={'Material kept in its bin'}>{c.stock}</span>
+          <span class="stock" use:tip={'Its yield, kept by the computer'}>{c.stock}</span>
         </div>
         <div class="jacks" role="group" aria-label={`Where ${c.name}'s stdout goes`}>
-          <button class="key jack" class:on={c.route === 'compiler'} type="button" aria-pressed={c.route === 'compiler'} disabled={!bay.open} onclick={() => route(c.id, 'compiler')}>
-            CC
-          </button>
-          <button class="key jack" class:on={c.route === 'bin'} type="button" aria-pressed={c.route === 'bin'} disabled={!bay.open} onclick={() => route(c.id, 'bin')}>
-            BIN
+          <button
+            class="key jack"
+            class:on={c.route === 'yield'}
+            type="button"
+            aria-pressed={c.route === 'yield'}
+            disabled={!bay.open}
+            use:tip={'Up to the computer, as its yield'}
+            onclick={() => up(c.id)}
+          >
+            UP
           </button>
           <button
             class="key jack"

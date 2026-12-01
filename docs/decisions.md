@@ -434,3 +434,10 @@ The brief's reason: "Without this, a decaying currency stops growing minutes aft
 - **Filling.** What a universe radiates goes into its reservoir first and spills onto the field around it only once the reservoir is full. Loose structure that spreads into a universe's region is taken in too, while there is room, so seeds placed beside a universe feed it.
 - **Sheltered structure never fades and is spendable.** It pays for things placed within reach of its universe (a universe counts when its centre is within reach of the spot), and for upgrades, in proportion like any other structure. It does not pay a new universe's premium, which comes from the open ring around the site (D-047). The count at the top is everything spendable: loose and sheltered. The universe's card shows how full its reservoir is.
 - **Time away now settles where play does.** What a source raises during a step is counted net of what fades of it before the step ends, which is exact for any step length. Before this, catching up hours in 5-second steps left the field about 8% short of where it would have settled.
+
+## D-049 The field is the home page; the computer is retired to its own page (2026-12-01, the plan Riley agreed with "go with recs")
+
+- **Home.** `index.html` opens on the field. `field.html` stays as the same page, since it was linked first.
+- **The computer** (the screen D-031 to D-044 built) moves to `computer.html`, unchanged and no longer linked from the game. Links into it still land there: `index.html` sends a computer sample, a tab, a dialog, the boot prompt or the dev tools on to `computer.html` with the same query. A save from the computer is not carried over; the field starts fresh.
+- **Why the code stays for now.** The paused games' own checks still open their gallery frames through the computer (`tests/e2e/cooldown.spec.ts` loads `index.html?sample=…`), and the paused games' tests aren't to be changed. Removing the computer's code needs Riley's word on those checks first.
+- **The gallery** shows the computer's frames from `computer.html` and the field's from `index.html`.

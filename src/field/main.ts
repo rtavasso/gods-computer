@@ -1,9 +1,9 @@
-// The field on its own page (field.html): structure against entropy
-// (docs/brief.md, "Current design: structure against entropy"), before it
-// becomes the home screen.
-//   field.html                           your field, kept on this device
-//   field.html?sample=<id>               start from a sample (src/field/samples.ts)
-//   field.html?sample=<id>&freeze=1      hold still (screenshots)
+// The field: the game's home page (index.html, through src/home.ts; also
+// field.html), structure against entropy (docs/brief.md, "Current design:
+// structure against entropy"; D-046 to D-049).
+//   index.html                           your field, kept on this device
+//   index.html?sample=<id>               start from a sample (src/field/samples.ts)
+//   index.html?sample=<id>&freeze=1      hold still (screenshots)
 //     &tool=seed|weaver&at=<x>,<y>        …with that tool's ring at a cell
 //     &upgrades=1                         …with the upgrades open
 //     &card=<i> / &enter=<i>              …with universe i's card open, or inside it

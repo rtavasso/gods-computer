@@ -7,7 +7,7 @@ const state = (page: Page) => page.evaluate(() => (window as any).__game.state);
 
 test('the patch bay retunes a pipe, then sends the cable back up as yield', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./?sample=idle-layer');
+  await page.goto('./computer.html?sample=idle-layer');
   await openTab(page, 'Computer');
   await page.getByRole('button', { name: 'Open the patch bay', exact: true }).click();
   const bay = page.getByRole('dialog');
@@ -30,7 +30,7 @@ test('the patch bay retunes a pipe, then sends the cable back up as yield', asyn
 
 test('the complexity sheet leads to the mirror, and reflecting takes two presses', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./?sample=reflection-ready');
+  await page.goto('./computer.html?sample=reflection-ready');
   await page.getByRole('button', { name: /complexity/i }).first().click();
   const sheet = page.getByRole('dialog');
   await expect(sheet).toContainText('Reflection is open.');
@@ -47,7 +47,7 @@ test('the complexity sheet leads to the mirror, and reflecting takes two presses
 });
 
 test('a part is built from cycles and a universe’s yield', async ({ page }) => {
-  await page.goto('./?sample=idle-layer');
+  await page.goto('./computer.html?sample=idle-layer');
   await page.evaluate(() => {
     const g = (window as any).__game;
     g.state.computer.compute = g.state.computer.compute.add(1e12);
@@ -69,7 +69,7 @@ test('the dialogs’ controls are big enough to tap on a phone', async ({ page }
     ['earning', 'ledger'],
     ['idle-layer', 'game'],
   ]) {
-    await page.goto(`./?sample=${sample}&freeze=1&dialog=${dialog}`);
+    await page.goto(`./computer.html?sample=${sample}&freeze=1&dialog=${dialog}`);
     await expect(page.getByRole('dialog')).toBeVisible();
     if (!(await isPhone(page))) continue;
     const small = await page.evaluate(() =>
@@ -84,7 +84,7 @@ test('the dialogs’ controls are big enough to tap on a phone', async ({ page }
 
 test('each universe opens its own screen, cycles explain themselves, and hovering shows a tip', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./?sample=earning');
+  await page.goto('./computer.html?sample=earning');
   await openTab(page, 'Universes');
   await page.getByRole('button', { name: /^Hello, World/ }).and(page.locator('button.tile')).click();
   const screen = page.getByRole('dialog');

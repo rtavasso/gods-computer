@@ -115,7 +115,7 @@ export async function closeDialog(page: Page): Promise<void> {
 }
 
 export async function startFresh(page: Page): Promise<void> {
-  await page.goto('./');
+  await page.goto('./computer.html');
   await page.evaluate((key) => localStorage.removeItem(key), SAVE_KEY);
   await page.reload();
   // Base reality first (D-039): the machine, and how far it is from hello.c.

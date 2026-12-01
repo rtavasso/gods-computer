@@ -146,7 +146,7 @@ test('coming back after two hours shows what was earned', async ({ page }) => {
 
 test('a damaged save does not break the game', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./');
+  await page.goto('./computer.html');
   await page.evaluate(() => localStorage.setItem('gods-computer.save', 'GC1:not-a-save'));
   await page.reload();
   await expect(page.getByTestId('first-goal')).toBeVisible();
@@ -156,7 +156,7 @@ test('a damaged save does not break the game', async ({ page }) => {
 // 'two-universes&boot=1' is the boot prompt.
 for (const sample of ['first-launch', 'early', 'fragile', 'late', 'two-universes&boot=1']) {
   test(`no serious accessibility problems: ${sample}`, async ({ page }) => {
-    await page.goto(`./?sample=${sample}&freeze=1`);
+    await page.goto(`./computer.html?sample=${sample}&freeze=1`);
     await page.waitForTimeout(300);
     const results = await new AxeBuilder({ page }).analyze();
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');

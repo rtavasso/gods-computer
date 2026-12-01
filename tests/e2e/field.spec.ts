@@ -9,7 +9,7 @@ const count = async (page: import('@playwright/test').Page) =>
 
 test('clicking the noise raises structure, and it fades when left alone', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./field.html');
+  await page.goto('./');
   await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
   await page.reload();
   await expect(page.getByTestId('structure')).toHaveText(/^0 structure/);
@@ -23,7 +23,7 @@ test('clicking the noise raises structure, and it fades when left alone', async 
 });
 
 test('the field is kept on this device, and time away is caught up', async ({ page }) => {
-  await page.goto('./field.html');
+  await page.goto('./');
   await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
   await page.reload();
   const box = (await page.locator('canvas').boundingBox())!;
@@ -38,13 +38,13 @@ test('the field is kept on this device, and time away is caught up', async ({ pa
     save.at -= 3600 * 1000;
     localStorage.setItem('gods-computer.field', JSON.stringify(save));
   });
-  await page.goto('./field.html');
+  await page.goto('./');
   await expect(page.getByTestId('line')).toContainText('You were away 60 minutes. The field grew');
   await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
 });
 
 test('the field fits the screen, with the tools in reach', async ({ page }) => {
-  await page.goto('./field.html?sample=field-weavers&freeze=1');
+  await page.goto('./?sample=field-weavers&freeze=1');
   const size = page.viewportSize()!;
   for (const id of ['tool-raise', 'tool-seed', 'tool-weaver', 'open-upgrades']) {
     const b = (await page.getByTestId(id).boundingBox())!;
@@ -57,10 +57,10 @@ test('the field fits the screen, with the tools in reach', async ({ page }) => {
 
 test('no serious accessibility problems on the field', async ({ page }) => {
   for (const url of [
-    './field.html?sample=field-fresh&freeze=1',
-    './field.html?sample=field-seeds&freeze=1&upgrades=1',
-    './field.html?sample=field-weavers&freeze=1&tool=weaver&at=36,30',
-    './field.html?sample=field-universe-grown&freeze=1&card=0',
+    './?sample=field-fresh&freeze=1',
+    './?sample=field-seeds&freeze=1&upgrades=1',
+    './?sample=field-weavers&freeze=1&tool=weaver&at=36,30',
+    './?sample=field-universe-grown&freeze=1&card=0',
   ]) {
     await page.goto(url);
     await page.waitForTimeout(300);
@@ -72,7 +72,7 @@ test('no serious accessibility problems on the field', async ({ page }) => {
 
 test('a universe opens from the field, Burn-In runs inside it, and holding the surge grows it', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./field.html?sample=field-universe');
+  await page.goto('./?sample=field-universe');
   // The cursor starts at the centre of the field, inside the universe.
   await page.locator('.keys-layer').focus();
   await page.keyboard.press('Enter');
@@ -90,4 +90,12 @@ test('a universe opens from the field, Burn-In runs inside it, and holding the s
   await expect(page.getByTestId('milestone-held')).toHaveText('Held the surge: done.');
   await expect(page.getByTestId('line')).toContainText('Held the surge');
   expect(errors).toEqual([]);
+});
+
+test('the game opens on the field, and links into the retired computer still land on it', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('field')).toBeVisible();
+  await page.goto('./?sample=early&freeze=1&tab=machine');
+  await expect(page).toHaveURL(/computer\.html\?sample=early&freeze=1&tab=machine$/);
+  await expect(page.getByTestId('field')).toHaveCount(0);
 });

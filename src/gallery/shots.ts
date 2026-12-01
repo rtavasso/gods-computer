@@ -116,7 +116,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           w: size.w,
           h: size.h,
           tab,
-          url: `index.html?${q}`,
+          url: `computer.html?${q}`,
         });
       }
       if (BOOT_FRAMES.includes(sample.id)) {
@@ -129,7 +129,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           label: `${size.id} · boot prompt`,
           w: size.w,
           h: size.h,
-          url: `index.html?${q}`,
+          url: `computer.html?${q}`,
         });
       }
       for (const dialog of DIALOGS[sample.id] ?? []) {
@@ -143,7 +143,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           w: size.w,
           h: size.h,
           dialog,
-          url: `index.html?${q}`,
+          url: `computer.html?${q}`,
         });
       }
     }
@@ -177,7 +177,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           label: `${size.id} · ${f.label}`,
           w: size.w,
           h: size.h,
-          url: `field.html?sample=${sample.id}&freeze=1${f.query ? `&${f.query}` : ''}`,
+          url: `index.html?sample=${sample.id}&freeze=1${f.query ? `&${f.query}` : ''}`,
         });
       }
     }

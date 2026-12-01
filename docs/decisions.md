@@ -307,3 +307,25 @@ Riley: "The idle game should have its own susbsytems and screen beyond just a ga
 - **A Reflection clears the tiers** with the rest of the computer. Saves gain `computer.tiers` and `counters.clocks`; older saves load with none (no migration needed).
 - **On the economy map:** sources `tier:*`, stats `stat:threadRate`, `stat:processRate`, `stat:coreRate` and `stat:clock`, generators `gen:clock`, `gen:threads`, `gen:processes` and `gen:cores`, and purchasables `machine:*` in a new store.
 - **Pacing:** the balance bots don't press CLOCK or buy tiers, so every balance target reads as before. A player who uses them goes faster than the targets assume. Not tuned, as Riley asked.
+
+## D-039 Universes first; base reality makes the compute and universes spend it (2026-12-01, Riley's design session of 30 November, from his updated brief)
+
+Riley sent an updated brief (now `docs/brief.md`). Its section "Design session, 30 November" records these as decided, and wins over older text:
+
+- **Positioning.** Each universe should be good enough that someone starts God's Computer just to play it (his bar: Vampire Survivors, Balatro). The idle layer, now called **base reality**, is optional depth with its own deep systems. A player who wants one universe never needs more of base reality than a simple upgrade shop.
+- **Two upgrade layers.** Each universe's own screen sells power inside its rules, paid in that universe's own currency, as a standalone release would. Base reality sells the rules themselves (shared constants, rule changes, modules, anything across universes), paid with cycles, insights and other universes' yield.
+- **First minutes.** A new player starts in base reality and creates the first universe within 5 to 10 minutes. After that, launch shows a **boot prompt**: boot into any universe, or into base reality.
+- **Compute.** Two resources: **FLOPS** (live capacity, allocated across running universes) and **cycles** (stored, spent on upgrades). Each universe has a FLOPS requirement that unlocks it; below it, it won't boot. Base-reality upgrades such as clock speed raise a universe's requirement. **Compute comes from base reality only: universes consume it and never produce it.** Base reality is a deep idle game (generator hierarchies, tuning, builds, challenges).
+- **What universes send up** is earned by progress in them, and spent on research, other universes' upgrades, wider constant ranges and generator boosts. Running in the background is an upgrade earned later.
+- **Shared constants are abstract forces** (time speed, luck, scarcity, scale), each read in a universe's own way. The pull between universes is that A's best base-reality upgrades need B's output. Universes may run on very different timescales.
+- **Universe one is a circuit-wiring roguelike:** draft components, wire a small grid from input to output, survive a forecast stress, and the surviving board becomes a chip for later boards. It is tested first as a toy (6x6 grid, five component types, pulses along wires, one surge). Kill condition: once packaging exists, knowing the board becomes a chip must change how round one is built; if not, a proven loop goes first.
+
+What this overturns or reopens in this log:
+- **D-032 and D-029:** a universe's output going to the compiler as cycles, and universes priced in cycles, are overturned (universes never produce compute; a FLOPS requirement gates them). Material, parts and pipes stay until the output type is settled.
+- **D-015** stands (active play lives in the universes) but the computer is no longer only a quick optimizing layer: base reality is a deep idle game for the players who want one, and optional for the rest.
+- **D-013 and D-036:** complexity built from milestones fits Riley's idea that complexity grows with progress, "possibly through insights"; it stays PROVISIONAL until he settles the output type.
+- **D-037** fits (background running is earned). Whether a background universe costs FLOPS waits on the compute rules.
+- **D-038** fits: CLOCK and the generator tiers are the start of base reality's generator hierarchy and of the proposed opening.
+- **D-017:** the stand-in games stay paused; the circuit roguelike comes first. Whether the beta goes broad or deep is Riley's call.
+
+Still Riley's to settle (PROVISIONAL until then): breadth or depth for the beta; the order of the first tests; insights plus yield as the output type; which proposed compute rules to adopt (unallocated FLOPS mining cycles; requirements that scale with what is installed).

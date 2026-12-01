@@ -97,7 +97,7 @@
           {/if}
         </div>
         {#if !t.locked}
-          <div class="buy">
+          <div class="order">
             {#if t.buy.enabled}<span class="badge">READY</span>{/if}
             <button class="key" class:gold={t.buy.enabled} type="button" data-testid={`buy-${t.id}`} disabled={!t.buy.enabled} onclick={() => buy(t.id)} use:tip={`${t.buy.cost} cycles for one more`}>
               {t.buy.label} {t.buy.cost}
@@ -313,7 +313,7 @@
     height: 100%;
     background: #a89a84;
   }
-  .buy {
+  .order {
     display: grid;
     justify-items: end;
     gap: calc(var(--u) * 2px);
@@ -325,7 +325,7 @@
   :global(.gc.phone) .tier {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  :global(.gc.phone) .buy {
+  :global(.gc.phone) .order {
     grid-column: 1 / -1;
     justify-items: stretch;
     grid-template-columns: auto 1fr;

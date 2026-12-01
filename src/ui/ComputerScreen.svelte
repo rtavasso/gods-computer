@@ -405,12 +405,15 @@
     align-items: center;
     gap: calc(var(--u) * 4px);
   }
+  /* The open panel reads as a dark folder tab, so it can't be mistaken for a key to press. */
   .panels .key.active {
-    background: var(--cream-md);
+    color: var(--cream-hi);
+    background: #342c24;
     transform: translateY(var(--px));
     box-shadow:
       0 0 0 var(--px) var(--ink),
-      inset 0 calc(var(--px) * -1) 0 var(--paper-dk);
+      inset var(--px) var(--px) 0 #4a4136;
+    cursor: default;
   }
   .bottom .key {
     display: flex;

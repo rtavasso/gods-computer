@@ -16,6 +16,7 @@ export const PHONE_TABS: Record<string, string[]> = {
   early: ['unlocks'],
   'two-universes': ['unlocks'],
   earning: ['unlocks'],
+  'rule-shop': ['unlocks'],
   'idle-layer': ['unlocks'],
   systems: ['unlocks'],
   machine: ['unlocks'],
@@ -32,6 +33,7 @@ export const BOOT_FRAMES: readonly string[] = ['two-universes', 'late'];
 export const DIALOGS: Record<string, string[]> = {
   early: ['game'],
   earning: ['ledger', 'game'],
+  'rule-shop': ['game'],
   'idle-layer': ['patch', 'sheet', 'game'],
   'reflection-ready': ['sheet', 'mirror'],
   'after-reflection': ['mirror'],

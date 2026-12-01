@@ -147,6 +147,13 @@ describe('the computer’s subsystems', () => {
     expect(computerBoard(s, color).groups.find((g) => g.id === 'rules')!.cards[0]!.title).toMatch(/lv 1\/2/);
   });
 
+  it('keeps RULES shut while nothing is written, as after a Reflection (D-044)', () => {
+    const s = newGame(1);
+    s.meta.insight = 4;
+    s.meta.insightTotal = 4;
+    expect(computerBoard(s, color).groups.map((g) => g.id)).not.toContain('rules');
+  });
+
   it('a constant at its range says to widen it; one in its top half says whose yield it takes (D-044)', () => {
     const s = sample('two-universes');
     s.computer.compute = new Decimal(1e30);

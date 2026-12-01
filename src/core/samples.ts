@@ -2,7 +2,7 @@
 // tests use them as fixtures. The computer's own screens are here; each
 // universe keeps its screens in src/universes/<id>/samples.ts, found
 // automatically (no list to edit when a universe is added).
-import { Decimal, advance, dispatch, fitFlops, newGame, reachRungs, runInBackground, withUniverses, type Sample } from './sample-kit.ts';
+import { Decimal, advance, dispatch, fitFlops, newGame, reachRungs, runInBackground, setConst, withUniverses, type Sample } from './sample-kit.ts';
 import { BLESSING, PRAYER } from './economy/defs.ts';
 import { checkTests } from './engine.ts';
 import { RECOMPILE_SECONDS } from './computer.ts';
@@ -76,6 +76,26 @@ const COMPUTER_SAMPLES: Sample[] = [
       s.computer.totalCompute = new Decimal(14_000);
       s.universes[SECOND]!.ran = 150;
       s.focus = null;
+      advance(s, 0.1);
+      return { state: s };
+    },
+  },
+  {
+    id: 'rule-shop',
+    title: 'The rule shop',
+    checks: 'RULES opens with the first insight: hello.c’s range card offers WIDEN for 3 insight. On hello.c’s screen, PRINT_SPEED at the edge of its range reads WIDEN FIRST, and LINE_LENGTH, in its top half, says it also takes Number Line’s beats.',
+    build: () => {
+      const s = withUniverses(['hello-world'], 7);
+      s.time = 1500;
+      setConst(s, 'hello-world', 'PRINT_SPEED', 11, 4);
+      setConst(s, 'hello-world', 'LINE_LENGTH', 6);
+      s.computer.upgrades.cpu = 12;
+      s.computer.compute = new Decimal(3e7);
+      s.computer.totalCompute = new Decimal(5e7);
+      s.meta.insight = 3;
+      s.meta.insightTotal = 3;
+      s.meta.rungs = { 'hello-world@v1': 3 };
+      fitFlops(s);
       advance(s, 0.1);
       return { state: s };
     },

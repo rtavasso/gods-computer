@@ -818,7 +818,7 @@ export function computerBoard(state: GameState, colors: (id: string) => string):
       summary: null,
       open: null,
       next: null,
-      isOpen: rulesOpen,
+      isOpen: rulesOpen && byGroup.rules.length > 0,
       opens: 'Opens with your first insight, from a universe’s milestone.',
     },
     {

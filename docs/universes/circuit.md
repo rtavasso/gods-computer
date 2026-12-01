@@ -2,6 +2,8 @@
 
 Riley's pick for the first universe held to the standalone bar (docs/brief.md, "Universe one: the circuit roguelike"; D-039). Hook: every circuit you survive with becomes a chip in your next one.
 
+**Parked (2026-12-01, D-041).** Riley put this universe on hold to build base reality first; it stays a candidate. The toy below is kept as it is on its own page.
+
 ## Stage 1: the toy (built 2026-12-01)
 
 The brief's first test: is watching a layout survive satisfying with no goals attached? Play it at `toy.html` (on the live site once merged). It is a page of its own, outside God's Computer and outside the universe contract, so it can be thrown away or reshaped freely; it joins the contract once it earns a place.

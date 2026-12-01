@@ -25,6 +25,9 @@ export const PHONE_TABS: Record<string, string[]> = {
 /** Frames of the machine panel (?tab=machine), at every width. */
 export const MACHINE_TABS: readonly string[] = ['early', 'machine', 'late'];
 
+/** Frames of the boot prompt a returning player sees (?boot=1), at every width. */
+export const BOOT_FRAMES: readonly string[] = ['two-universes', 'late'];
+
 /** Frames with one of the computer's dialogs open (?dialog=), at every width. */
 export const DIALOGS: Record<string, string[]> = {
   early: ['game'],
@@ -88,6 +91,19 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           w: size.w,
           h: size.h,
           tab,
+          url: `index.html?${q}`,
+        });
+      }
+      if (BOOT_FRAMES.includes(sample.id)) {
+        const q = new URLSearchParams({ sample: sample.id, freeze: '1', boot: '1' });
+        shots.push({
+          sample: sample.id,
+          title: sample.title,
+          checks: sample.checks,
+          name: [sample.id, size.id, 'boot'].join('-'),
+          label: `${size.id} · boot prompt`,
+          w: size.w,
+          h: size.h,
           url: `index.html?${q}`,
         });
       }

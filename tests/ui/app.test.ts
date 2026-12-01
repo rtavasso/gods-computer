@@ -15,12 +15,12 @@ import type { HelloState } from '../../src/universes/hello-world/sim.ts';
 let app: ReturnType<typeof mount> | null = null;
 
 /** Mount the app on a sample. `tab` opens the computer screen on that tab. */
-function setup(sampleId: string, width = 1366, opts: { frozen?: boolean; tab?: Tab } = {}) {
+function setup(sampleId: string, width = 1366, opts: { frozen?: boolean; tab?: Tab; boot?: boolean } = {}) {
   window.innerWidth = width;
   document.body.innerHTML = '<div id="app"></div>';
   const built = sampleById(sampleId)!.build();
   const game = new Game({ storage: memoryStorage(), state: built.state, offline: built.offline ?? null, frozen: opts.frozen ?? true });
-  app = mount(App, { target: document.getElementById('app')!, props: { game, initialTab: opts.tab ?? null, device: new Device(null) } });
+  app = mount(App, { target: document.getElementById('app')!, props: { game, initialTab: opts.tab ?? null, device: new Device(null), boot: opts.boot ?? false } });
   flushSync();
   return game;
 }
@@ -59,6 +59,52 @@ async function waitFor(selector: string, ms = 3000): Promise<Element> {
 afterEach(() => {
   if (app) unmount(app);
   app = null;
+});
+
+describe('the boot prompt (D-039)', () => {
+  it('a first launch has nothing to boot, so it goes straight to base reality', () => {
+    setup('first-launch', 1366, { boot: true });
+    expect(document.querySelector('[data-testid="boot-menu"]')).toBeNull();
+    expect(screen()).toBe('computer');
+  });
+
+  it('lists every written universe and base reality, with the last one open picked', () => {
+    const game = setup('two-universes', 1366, { boot: true });
+    expect(screen()).toBe('boot');
+    const ids = [...document.querySelectorAll('button[data-testid^="boot-"]')].map((el) => el.getAttribute('data-testid'));
+    const written = Object.values(game.state.universes).filter((u) => u.unlocked).map((u) => `boot-${u.id}`);
+    expect(ids.at(-1)).toBe('boot-base');
+    expect([...ids.slice(0, -1)].sort()).toEqual([...written].sort());
+    const picked = document.querySelector('.choice.picked')?.getAttribute('data-testid');
+    expect(picked).toBe(game.state.focus ? `boot-${game.state.focus}` : ids.at(-2));
+    // Nothing else is on screen behind it.
+    expect(document.querySelector('button.tile')).toBeNull();
+  });
+
+  it('booting a universe opens it full screen', async () => {
+    const game = setup('two-universes', 1366, { boot: true });
+    (document.querySelector('[data-testid="boot-hello-world"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.focus).toBe('hello-world');
+    expect(screen()).toBe('universe');
+  });
+
+  it('booting base reality closes any open universe and shows the computer', () => {
+    const game = setup('two-universes', 1366, { boot: true });
+    (document.querySelector('[data-testid="boot-base"]') as HTMLButtonElement).click();
+    flushSync();
+    expect(game.state.focus).toBeNull();
+    expect(screen()).toBe('computer');
+  });
+
+  it('number keys pick from the keyboard: 1 for the first universe, 0 for base reality', () => {
+    const game = setup('two-universes', 1366, { boot: true });
+    const first = document.querySelector('button[data-testid^="boot-"]')!.getAttribute('data-testid')!.slice('boot-'.length);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+    flushSync();
+    expect(game.state.focus).toBe(first);
+    expect(screen()).toBe('universe');
+  });
 });
 
 describe('two screens: the game full screen, the computer on its own (D-024)', () => {

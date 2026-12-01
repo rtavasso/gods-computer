@@ -51,7 +51,7 @@ Runbooks for repeated procedures: `docs/runbooks/`.
 
 ## What needs Riley
 
-Duet decides architecture, tools, tests, task order and numbers within a design Riley approved. Bring to Riley: new universe concepts and which get built, the core loop and what God wants, connections between universes, story/tone and the computer's identity, sound, monetization, the name. Until he answers, use a placeholder marked PROVISIONAL in `decisions.md` and keep building what doesn't depend on it.
+Duet decides architecture, tools, tests, task order and numbers within a design Riley approved. Bring to Riley: new universe concepts and which get built, the core loop and what God wants, connections between universes, story/tone and the computer's identity, sound, monetization, the name. Until Riley answers, use a placeholder marked PROVISIONAL in `decisions.md` and keep building what doesn't depend on it.
 
 Installing packages: any session can install whatever packages it needs, whenever, on its own cloud machine, from the lockfile or new ones (Riley, 2026-11-30: "they can install whenever and whatever they need"). Don't ask again. A new dependency in `package.json` still goes through the core session, since it lands on `main` for everyone.
 

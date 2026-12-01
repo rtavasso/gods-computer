@@ -88,6 +88,29 @@ test('progress survives a reload', async ({ page }) => {
   await expect(page.getByText('Nothing exists yet.')).toHaveCount(0);
 });
 
+test('a returning player is asked what to run: a universe, or base reality (D-039)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startFresh(page);
+  await writeHello(page);
+  await page.evaluate(() => (window as any).__game.save());
+  await page.reload();
+  const menu = page.getByTestId('boot-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('button')).toHaveCount(2);
+  await menu.getByTestId('boot-hello-world').click();
+  await expect(page.locator('[data-screen="universe"]')).toBeVisible();
+  await expect(page.getByTestId('universe-viewport').locator('canvas')).toBeVisible();
+  // The keyboard works too: 0 boots base reality.
+  await page.evaluate(() => (window as any).__game.save());
+  await page.reload();
+  await expect(page.getByTestId('boot-menu')).toBeVisible();
+  await page.keyboard.press('0');
+  await expect(page.getByTestId('boot-menu')).toHaveCount(0);
+  await expect(page.getByTestId('computer')).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__game.state.focus)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test('coming back after two hours shows what was earned', async ({ page }) => {
   await startFresh(page);
   await writeHello(page);
@@ -123,7 +146,8 @@ test('a damaged save does not break the game', async ({ page }) => {
   expect(errors.filter((e) => !/Could not load save/.test(e))).toEqual([]);
 });
 
-for (const sample of ['first-launch', 'early', 'fragile', 'late']) {
+// 'two-universes&boot=1' is the boot prompt.
+for (const sample of ['first-launch', 'early', 'fragile', 'late', 'two-universes&boot=1']) {
   test(`no serious accessibility problems: ${sample}`, async ({ page }) => {
     await page.goto(`./?sample=${sample}&freeze=1`);
     await page.waitForTimeout(300);

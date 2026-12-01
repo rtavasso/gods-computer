@@ -4,6 +4,7 @@
 //   ?tab=<tab>     open the computer screen on a panel: computer (the universes) | machine | unlocks (the corkboard)
 //   ?dialog=<d>    open a dialog on the computer screen: patch | sheet | mirror | ledger | game
 //   ?dev=1         developer tools (time warp, add cycles, load samples)
+//   ?boot=1|0      show or skip the boot prompt (shown by default on a real save with a universe written)
 import { mount } from 'svelte';
 import { sampleById } from './core/samples.ts';
 import App from './ui/App.svelte';
@@ -26,13 +27,19 @@ const game = new Game({
   frozen,
 });
 
+const initialTab = parseTab(params.get('tab')) ?? (dialog ? 'computer' : null);
+// The boot prompt greets a returning player; a sample, a still or a deep link goes straight in.
+const bootParam = params.get('boot');
+const boot = bootParam === '1' || (bootParam !== '0' && !sample && !frozen && !initialTab);
+
 mount(App, {
   target: document.getElementById('app')!,
   props: {
     game,
     dev: params.get('dev') === '1',
-    initialTab: parseTab(params.get('tab')) ?? (dialog ? 'computer' : null),
+    initialTab,
     initialDialog: dialog,
+    boot,
   },
 });
 

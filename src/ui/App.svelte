@@ -5,6 +5,7 @@
   import { onMount, untrack } from 'svelte';
   import { constantCost, exposedConstants, upgradeCost, upgradeLevel, visibleUpgrades, writeCheck } from '../core/engine.ts';
   import { UNIVERSES } from '../core/registry.ts';
+  import BootMenu from './BootMenu.svelte';
   import ComputerScreen from './ComputerScreen.svelte';
   import DevPanel from './DevPanel.svelte';
   import MenuModal from './MenuModal.svelte';
@@ -20,6 +21,7 @@
     initialTab = null,
     initialDialog = null,
     device = new Device(),
+    boot = false,
   }: {
     game: Game;
     dev?: boolean;
@@ -28,12 +30,16 @@
     /** Open this dialog on the computer screen at start. */
     initialDialog?: Dialog | null;
     device?: Device;
+    /** Ask what to run first (the boot prompt), if any universe is written yet. */
+    boot?: boolean;
   } = $props();
 
   let width = $state(typeof window === 'undefined' ? 1280 : window.innerWidth);
   let menuOpen = $state(false);
   /** The computer screen summoned over the open universe. */
   let computerOver = $state(untrack(() => initialTab !== null));
+  /** The boot prompt is up (D-039): nothing else is shown until the player picks. */
+  let booting = $state(untrack(() => boot && UNIVERSES.some((u) => game.state.universes[u.id]?.unlocked)));
   /** The open game handles Escape and its own way back (its pause menu). */
   let viewOwnsPause = false;
 
@@ -43,7 +49,7 @@
     void game.frame;
     return game.state.focus;
   });
-  const showComputer = $derived(!focus || computerOver);
+  const showComputer = $derived(!booting && (!focus || computerOver));
 
   // Writing or opening a universe goes straight into it.
   let lastFocus: string | null = untrack(() => game.state.focus);
@@ -54,7 +60,7 @@
   });
   // A fast game pauses while the computer is over it.
   $effect(() => {
-    game.setComputerOver(!!focus && computerOver);
+    game.setComputerOver(!!focus && (computerOver || booting));
   });
 
   onMount(() => {
@@ -63,7 +69,7 @@
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat) return;
       setTimeout(() => {
-        if (e.defaultPrevented || menuOpen || game.offline || !game.state.focus) return;
+        if (e.defaultPrevented || menuOpen || booting || game.offline || !game.state.focus) return;
         if (computerOver) {
           // Going back in compiles the build on the faders (D-027).
           if (game.applyDraft()) game.flash('Not enough cycles to recompile: kept the old build.');
@@ -104,10 +110,18 @@
     return { programs, config, hardware };
   });
   const nudge = $derived(badges.programs || badges.config || badges.hardware);
+
+  function onboot(universe: string | null) {
+    booting = false;
+    game.act({ type: 'focus', universe });
+    computerOver = false;
+  }
 </script>
 
-<div class="app {layout}" data-layout={layout} data-screen={showComputer ? 'computer' : 'universe'}>
-  {#if focus}
+<div class="app {layout}" data-layout={layout} data-screen={booting ? 'boot' : showComputer ? 'computer' : 'universe'}>
+  {#if booting}
+    <BootMenu {game} {width} {onboot} />
+  {:else if focus}
     <UniverseHost
       {game}
       {device}

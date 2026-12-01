@@ -98,7 +98,7 @@ Riley: "when you are actively playing the game, most of your time is going to be
 
 ## D-016 No deadline for now (2026-11-30, Riley)
 
-Riley: "let's not worry about a deadline right now. Let's just, think about the actual game concepts and worry less about everything else." The brief's December 31 beta target is set aside until he brings it back.
+Riley: "let's not worry about a deadline right now. Let's just, think about the actual game concepts and worry less about everything else." The brief's December 31 beta target is set aside until Riley brings it back.
 
 ## D-017 Stand-in universes to build the wrapper against (2026-11-30, Duet; the roster is Riley's)
 
@@ -116,7 +116,7 @@ What "drops in" means, as tests: every universe in the registry passes tests/uni
 ## D-018 Borrowing between universes: "proficiencies" (2026-11-30, Riley spitballing; undecided)
 
 Riley: "you unlock these sort of code proficiencies in one game, maybe about a mechanic within that sub game, and you can integrate that mechanic in another game [...] Maybe that's a mechanic of the idol of God's computer, but maybe it's not". And: "if one game has like rhythm to it, another game can like have a rhythm system that you unlock because of something in another".
-- Not built yet, and not to be built until the mechanic is worked out with Riley (he added later that evening: "I don't know how you would actually like get those systems into another game"). The contract leaves room only: the game state holds a list of proficiencies God has, and each universe can read it.
+- Not built yet, and not to be built until the mechanic is worked out with Riley (Riley added later that evening: "I don't know how you would actually like get those systems into another game"). The contract leaves room only: the game state holds a list of proficiencies God has, and each universe can read it.
 - This replaces the brief's "libraries" as the working name for cross-universe borrowing, and keeps it optional: no universe depends on another to be written or to be fun.
 
 ## D-019 Two loops: play inside a game, God developing it (2026-11-30, Riley's framing; matches the brief's Refactor)
@@ -130,9 +130,9 @@ Riley: "he is writing a game. And then there's progression within the game from 
 
 Riley: "We could create bots or potentially leaderboards. That could be fun." Not scheduled. The deterministic core (D-003) makes both cheaper later: a replay of seed plus actions can be verified, and bots can play through the same engine as the balance scripts.
 
-## D-021 Answers passed on for Riley (2026-11-30, the main chat answering on Riley's behalf, at his request)
+## D-021 Answers passed on for Riley (2026-11-30, the main chat answering on Riley's behalf, at Riley's request)
 
-Riley asked the main chat to answer Duet's open questions for him. From what he'd said:
+Riley asked the main chat to answer Duet's open questions on Riley's behalf. From what Riley had said:
 - **Second universe:** not picked. Game ideas are being drafted now; a separate thread is writing specs for about five universe games, to hand to builders (possibly in parallel) once Riley approves. So: don't deepen any stand-in, and keep the universe contract and module boundaries clean so a specced game drops in without touching the wrapper.
 - **Hands or head:** both. His favourites are mostly mastery and skill games plus long-progression worlds (taste.md).
 - **Deep or many:** quality per game matters more than count; no deadline.
@@ -308,11 +308,11 @@ Riley: "The idle game should have its own susbsytems and screen beyond just a ga
 - **On the economy map:** sources `tier:*`, stats `stat:threadRate`, `stat:processRate`, `stat:coreRate` and `stat:clock`, generators `gen:clock`, `gen:threads`, `gen:processes` and `gen:cores`, and purchasables `machine:*` in a new store.
 - **Pacing:** the balance bots don't press CLOCK or buy tiers, so every balance target reads as before. A player who uses them goes faster than the targets assume. Not tuned, as Riley asked.
 
-## D-039 Universes first; base reality makes the compute and universes spend it (2026-12-01, Riley's design session of 30 November, from his updated brief)
+## D-039 Universes first; base reality makes the compute and universes spend it (2026-12-01, Riley's design session of 30 November, from Riley's updated brief)
 
 Riley sent an updated brief (now `docs/brief.md`). Its section "Design session, 30 November" records these as decided, and wins over older text:
 
-- **Positioning.** Each universe should be good enough that someone starts God's Computer just to play it (his bar: Vampire Survivors, Balatro). The idle layer, now called **base reality**, is optional depth with its own deep systems. A player who wants one universe never needs more of base reality than a simple upgrade shop.
+- **Positioning.** Each universe should be good enough that someone starts God's Computer just to play it (Riley's bar: Vampire Survivors, Balatro). The idle layer, now called **base reality**, is optional depth with its own deep systems. A player who wants one universe never needs more of base reality than a simple upgrade shop.
 - **Two upgrade layers.** Each universe's own screen sells power inside its rules, paid in that universe's own currency, as a standalone release would. Base reality sells the rules themselves (shared constants, rule changes, modules, anything across universes), paid with cycles, insights and other universes' yield.
 - **First minutes.** A new player starts in base reality and creates the first universe within 5 to 10 minutes. After that, launch shows a **boot prompt**: boot into any universe, or into base reality.
 - **Compute.** Two resources: **FLOPS** (live capacity, allocated across running universes) and **cycles** (stored, spent on upgrades). Each universe has a FLOPS requirement that unlocks it; below it, it won't boot. Base-reality upgrades such as clock speed raise a universe's requirement. **Compute comes from base reality only: universes consume it and never produce it.** Base reality is a deep idle game (generator hierarchies, tuning, builds, challenges).
@@ -323,7 +323,7 @@ Riley sent an updated brief (now `docs/brief.md`). Its section "Design session, 
 What this overturns or reopens in this log:
 - **D-032 and D-029:** a universe's output going to the compiler as cycles, and universes priced in cycles, are overturned (universes never produce compute; a FLOPS requirement gates them). Material, parts and pipes stay until the output type is settled.
 - **D-015** stands (active play lives in the universes) but the computer is no longer only a quick optimizing layer: base reality is a deep idle game for the players who want one, and optional for the rest.
-- **D-013 and D-036:** complexity built from milestones fits Riley's idea that complexity grows with progress, "possibly through insights"; it stays PROVISIONAL until he settles the output type.
+- **D-013 and D-036:** complexity built from milestones fits Riley's idea that complexity grows with progress, "possibly through insights"; it stays PROVISIONAL until Riley settles the output type.
 - **D-037** fits (background running is earned). Whether a background universe costs FLOPS waits on the compute rules.
 - **D-038** fits: CLOCK and the generator tiers are the start of base reality's generator hierarchy and of the proposed opening.
 - **D-017:** the stand-in games stay paused; the circuit roguelike comes first. Whether the beta goes broad or deep is Riley's call.
@@ -335,3 +335,14 @@ Still Riley's to settle (PROVISIONAL until then): breadth or depth for the beta;
 The brief asks to test universe one as a toy before committing (6x6 grid, five component types, pulses along wires, one surge). It lives at `toy.html` with its code in `src/toys/circuit/`, outside the universe contract and the computer, so the first check (is it satisfying with no goals?) is made on the game alone and the toy can change shape freely. The five parts are wire, splitter, resistor, capacitor and clamp; the rules and numbers are in docs/universes/circuit.md, all untuned. It joins the contract as a universe once it passes the brief's tests.
 
 - Rejected: building it as a universe right away (the contract would add an economy, saves and a bot before we know the toy is fun); a canvas-only page (the board is 36 real buttons over the art, so it works by keyboard and screen reader and the browser tests can play it).
+
+## D-041 The idle game first, with the stand-in games as placeholder universes (2026-12-01, Riley's answers to the four questions of D-039)
+
+Riley: "Let's ignore the development of the circuit game for now. We have that as a potential game to build but lets focus on the idle game now and use our existing games as placeholders. Go on the rest".
+
+- **Base reality comes first.** The work now is the idle game: the start in base reality, the boot prompt, FLOPS and requirements, what universes send up, and base reality's rule shop. The existing games stay paused as they are and stand in as placeholder universes (D-017 stands for them).
+- **The circuit roguelike is parked** as a candidate universe. Its toy (D-040) stays on its own page at `toy.html` and in docs/universes/circuit.md, unchanged, untested by players.
+- **Output: insights plus yield.** Universes send up insights (discrete, earned at milestones, spent on research and wider constant ranges) and yield (each universe's own currency as a flow, spent on other universes' upgrades and on generator boosts). They no longer send cycles.
+- **Compute: both proposed rules.** FLOPS not allocated to a running universe mine cycles. A universe's FLOPS requirement is its base times what is installed on it, and every install has a turn-down setting so a universe can always boot at its minimum.
+- **Deferred, not decided:** breadth or depth for the beta, and the order of the first tests. A shared-force test with two placeholder games is still open if it serves the idle game.
+- The numbers that come with this are Duet's and PROVISIONAL; nothing is tuned yet.

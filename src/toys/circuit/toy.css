@@ -1,0 +1,24 @@
+/* The toy's own page: the computer's pixel lettering, nothing else from the shell. */
+@font-face {
+  font-family: 'GC Body';
+  src: url('../../ui/fonts/gc-body.woff2') format('woff2');
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'GC Head';
+  src: url('../../ui/fonts/gc-head.woff2') format('woff2');
+  font-display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: #071d15;
+}

@@ -4,7 +4,6 @@
 //   ?only=<sample id>   one sample
 //   ?width=<px>         one width
 //   ?list=1             no frames: only expose the shot list (window.__shots) for CI
-import { SAMPLES } from '../core/samples.ts';
 import { allShots } from './shots.ts';
 
 const params = new URLSearchParams(location.search);
@@ -31,9 +30,10 @@ root.innerHTML = `<h1>God's Computer · screen gallery (${__BUILD__})</h1>`;
 const shots = allShots({ only, width: onlyWidth });
 (window as unknown as { __shots: typeof shots }).__shots = shots;
 const listOnly = params.get('list') === '1';
-for (const sample of listOnly ? [] : SAMPLES) {
+// One section per sample (and per page outside the computer, like the circuit toy), in shot order.
+const groups = [...new Map(shots.map((s) => [s.sample, { id: s.sample, title: s.title, checks: s.checks }])).values()];
+for (const sample of listOnly ? [] : groups) {
   const mine = shots.filter((s) => s.sample === sample.id);
-  if (mine.length === 0) continue;
   const section = document.createElement('section');
   section.dataset.sample = sample.id;
   section.innerHTML = `<h2>${sample.title} <span style="color:#8a919a">(${sample.id})</span></h2><p class="checks">${sample.checks}</p>`;

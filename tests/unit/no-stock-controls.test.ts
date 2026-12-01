@@ -17,7 +17,7 @@ function svelteFiles(dir: string): string[] {
 }
 
 describe('the shell draws its own controls', () => {
-  const files = [...svelteFiles('ui'), ...svelteFiles('play')].filter((f) => !EXEMPT.has(f));
+  const files = [...svelteFiles('ui'), ...svelteFiles('play'), ...svelteFiles('toys')].filter((f) => !EXEMPT.has(f));
 
   it('finds the shell', () => {
     expect(files.length).toBeGreaterThan(5);

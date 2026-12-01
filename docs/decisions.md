@@ -329,3 +329,9 @@ What this overturns or reopens in this log:
 - **D-017:** the stand-in games stay paused; the circuit roguelike comes first. Whether the beta goes broad or deep is Riley's call.
 
 Still Riley's to settle (PROVISIONAL until then): breadth or depth for the beta; the order of the first tests; insights plus yield as the output type; which proposed compute rules to adopt (unallocated FLOPS mining cycles; requirements that scale with what is installed).
+
+## D-040 The circuit toy is a page of its own (2026-12-01, Duet; the toy itself is the brief's)
+
+The brief asks to test universe one as a toy before committing (6x6 grid, five component types, pulses along wires, one surge). It lives at `toy.html` with its code in `src/toys/circuit/`, outside the universe contract and the computer, so the first check (is it satisfying with no goals?) is made on the game alone and the toy can change shape freely. The five parts are wire, splitter, resistor, capacitor and clamp; the rules and numbers are in docs/universes/circuit.md, all untuned. It joins the contract as a universe once it passes the brief's tests.
+
+- Rejected: building it as a universe right away (the contract would add an economy, saves and a bot before we know the toy is fun); a canvas-only page (the board is 36 real buttons over the art, so it works by keyboard and screen reader and the browser tests can play it).

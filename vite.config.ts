@@ -29,6 +29,7 @@ export default defineConfig({
         gallery: resolve(import.meta.dirname, 'gallery.html'),
         play: resolve(import.meta.dirname, 'play.html'),
         economy: resolve(import.meta.dirname, 'economy.html'),
+        toy: resolve(import.meta.dirname, 'toy.html'),
       },
     },
   },

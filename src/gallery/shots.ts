@@ -35,6 +35,19 @@ export const DIALOGS: Record<string, string[]> = {
   systems: ['tests', 'mirror', 'game'],
 };
 
+/** The circuit toy (toy.html), on its own page outside the computer, at every width. */
+export const TOY_FRAMES: readonly { id: string; query: string; label: string }[] = [
+  { id: 'empty', query: '', label: 'empty board' },
+  { id: 'split-surge', query: 'example=split&t=44', label: 'split and rejoin, surge in flight' },
+  { id: 'bare-blown', query: 'example=bare&t=45', label: 'bare wire, blown by the surge' },
+  { id: 'reservoir-end', query: 'example=reservoir&t=96', label: 'reservoir, held' },
+];
+const TOY = {
+  sample: 'circuit-toy',
+  title: 'Circuit toy (universe one, first test)',
+  checks: 'Reads as a circuit board, not a web page; the five parts tell apart at phone size; pulses and the surge are visible; the line under the board says what happened.',
+};
+
 const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror', ledger: 'cycles ledger', game: 'a universe’s screen', tests: 'the test suite' };
 
 export interface Shot {
@@ -90,6 +103,21 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           h: size.h,
           dialog,
           url: `index.html?${q}`,
+        });
+      }
+    }
+  }
+  if (!filter.only || filter.only === TOY.sample) {
+    for (const size of WIDTHS) {
+      if (filter.width && String(size.w) !== filter.width) continue;
+      for (const f of TOY_FRAMES) {
+        shots.push({
+          ...TOY,
+          name: `${TOY.sample}-${size.id}-${f.id}`,
+          label: `${size.id} · ${f.label}`,
+          w: size.w,
+          h: size.h,
+          url: `toy.html${f.query ? `?${f.query}` : ''}`,
         });
       }
     }

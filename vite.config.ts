@@ -30,6 +30,7 @@ export default defineConfig({
         play: resolve(import.meta.dirname, 'play.html'),
         economy: resolve(import.meta.dirname, 'economy.html'),
         toy: resolve(import.meta.dirname, 'toy.html'),
+        field: resolve(import.meta.dirname, 'field.html'),
       },
     },
   },

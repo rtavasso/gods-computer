@@ -3,6 +3,7 @@
 // game full screen (D-024), so it also gets a frame of the computer screen
 // summoned over it; on a phone, the computer's tabs that matter.
 import { SAMPLES } from '../core/samples.ts';
+import { FIELD_SAMPLES } from '../field/samples.ts';
 
 export const WIDTHS = [
   { id: 'phone', w: 360, h: 760 },
@@ -51,6 +52,20 @@ const TOY = {
   sample: 'circuit-toy',
   title: 'Circuit toy (universe one, first test)',
   checks: 'Reads as a circuit board, not a web page; the five parts tell apart at phone size; pulses and the surge are visible; the line under the board says what happened.',
+};
+
+/**
+ * The noise field (field.html), structure against entropy, on its own page
+ * before it becomes the home screen: every field sample at every width, and a
+ * few extra frames with a tool's ring or the upgrades open.
+ */
+export const FIELD_EXTRA: Record<string, { id: string; query: string; label: string }[]> = {
+  'field-first-light': [{ id: 'seed-ring', query: 'tool=seed&at=32,32', label: 'seed ring over thick structure' }],
+  'field-seeds': [
+    { id: 'seed-short', query: 'tool=seed&at=10,50', label: 'seed ring where it is too thin' },
+    { id: 'upgrades', query: 'upgrades=1', label: 'upgrades open' },
+  ],
+  'field-weavers': [{ id: 'weaver-ring', query: 'tool=weaver&at=36,30', label: 'weaver ring' }],
 };
 
 const DIALOG_NAMES: Record<string, string> = { patch: 'patch bay', sheet: 'complexity', mirror: 'the mirror', ledger: 'cycles ledger', game: 'a universe’s screen', tests: 'the test suite' };
@@ -136,6 +151,25 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           w: size.w,
           h: size.h,
           url: `toy.html${f.query ? `?${f.query}` : ''}`,
+        });
+      }
+    }
+  }
+  for (const sample of FIELD_SAMPLES) {
+    if (filter.only && filter.only !== sample.id) continue;
+    for (const size of WIDTHS) {
+      if (filter.width && String(size.w) !== filter.width) continue;
+      const frames = [{ id: '', query: '', label: `${size.w}px` }, ...(FIELD_EXTRA[sample.id] ?? [])];
+      for (const f of frames) {
+        shots.push({
+          sample: sample.id,
+          title: sample.title,
+          checks: sample.checks,
+          name: [sample.id, size.id, f.id].filter(Boolean).join('-'),
+          label: `${size.id} · ${f.label}`,
+          w: size.w,
+          h: size.h,
+          url: `field.html?sample=${sample.id}&freeze=1${f.query ? `&${f.query}` : ''}`,
         });
       }
     }

@@ -1,0 +1,66 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { watchErrors } from './helpers.ts';
+
+// The noise field (field.html): structure against entropy, on its own page.
+
+const count = async (page: import('@playwright/test').Page) =>
+  Number((await page.getByTestId('structure').locator('.num').textContent())!.replace(/[^\d.]/g, ''));
+
+test('clicking the noise raises structure, and it fades when left alone', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./field.html');
+  await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
+  await page.reload();
+  await expect(page.getByTestId('structure')).toHaveText(/^0 structure/);
+  const box = (await page.locator('canvas').boundingBox())!;
+  for (let i = 0; i < 6; i++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const raised = await count(page);
+  expect(raised).toBeGreaterThan(20);
+  await page.waitForTimeout(3000);
+  expect(await count(page)).toBeLessThan(raised);
+  expect(errors).toEqual([]);
+});
+
+test('the field is kept on this device, and time away is caught up', async ({ page }) => {
+  await page.goto('./field.html');
+  await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
+  await page.reload();
+  const box = (await page.locator('canvas').boundingBox())!;
+  for (let i = 0; i < 4; i++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.getByTestId('tool-seed').click();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByTestId('line')).toHaveText('Seed placed.');
+  // Leave, and come back an hour later.
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('gods-computer.field')!);
+    save.at -= 3600 * 1000;
+    localStorage.setItem('gods-computer.field', JSON.stringify(save));
+  });
+  await page.reload();
+  await expect(page.getByTestId('line')).toContainText('You were away 60 minutes. The field grew');
+  await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
+});
+
+test('the field fits the screen, with the tools in reach', async ({ page }) => {
+  await page.goto('./field.html?sample=field-weavers&freeze=1');
+  const size = page.viewportSize()!;
+  for (const id of ['tool-raise', 'tool-seed', 'tool-weaver', 'open-upgrades']) {
+    const b = (await page.getByTestId(id).boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+    expect(b.y + b.height).toBeLessThanOrEqual(size.height);
+    expect(b.height).toBeGreaterThanOrEqual(36);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('no serious accessibility problems on the field', async ({ page }) => {
+  for (const url of ['./field.html?sample=field-fresh&freeze=1', './field.html?sample=field-seeds&freeze=1&upgrades=1', './field.html?sample=field-weavers&freeze=1&tool=weaver&at=36,30']) {
+    await page.goto(url);
+    await page.waitForTimeout(300);
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(serious.map((v) => `${url} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  }
+});

@@ -1,0 +1,82 @@
+// The field on its own page (field.html): structure against entropy
+// (docs/brief.md, "Current design: structure against entropy"), before it
+// becomes the home screen.
+//   field.html                           your field, kept on this device
+//   field.html?sample=<id>               start from a sample (src/field/samples.ts)
+//   field.html?sample=<id>&freeze=1      hold still (screenshots)
+//     &tool=seed|weaver&at=<x>,<y>        …with that tool's ring at a cell
+//     &upgrades=1                         …with the upgrades open
+import { mount } from 'svelte';
+import './field.css';
+import Field from './Field.svelte';
+import { BIG_STEP, OFFLINE_CAP, SIZE } from './numbers.ts';
+import { fieldSampleById } from './samples.ts';
+import { FIELD_KEY, loadField, saveField } from './save.ts';
+import { advance, createField, type Field as FieldState, total } from './sim.ts';
+import { fmt } from './format.ts';
+
+const params = new URLSearchParams(location.search);
+const sample = fieldSampleById(params.get('sample') ?? '');
+const frozen = params.get('freeze') === '1';
+const tool = params.get('tool');
+const at = (params.get('at') ?? '').split(',').map(Number);
+const start = {
+  tool: tool === 'seed' || tool === 'weaver' ? (tool as 'seed' | 'weaver') : undefined,
+  at: at.length === 2 && at.every((n) => Number.isInteger(n) && n >= 0 && n < SIZE) ? { x: at[0]!, y: at[1]! } : null,
+  upgrades: params.get('upgrades') === '1',
+};
+
+function saved(): { field: FieldState; at: number } | null {
+  try {
+    const raw = localStorage.getItem(FIELD_KEY);
+    return raw ? loadField(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function away(seconds: number): string {
+  if (seconds < 90) return `${Math.round(seconds)} seconds`;
+  if (seconds < 90 * 60) return `${Math.round(seconds / 60)} minutes`;
+  return `${(seconds / 3600).toFixed(1)} hours`;
+}
+
+let field: FieldState;
+let note: string | null = null;
+if (sample) {
+  field = sample.build();
+} else {
+  const s = saved();
+  field = s?.field ?? createField();
+  if (s) {
+    const gone = Math.max(0, (Date.now() - s.at) / 1000);
+    const seconds = Math.min(gone, OFFLINE_CAP);
+    const before = total(field);
+    advance(field, seconds, BIG_STEP);
+    if (seconds >= 10) {
+      const after = total(field);
+      const change = after >= before ? `grew from ${fmt(before)} to ${fmt(after)}` : `faded from ${fmt(before)} to ${fmt(after)}`;
+      note = `You were away ${away(gone)}. The field ${change}.`;
+    }
+  }
+}
+
+const app = mount(Field, {
+  target: document.getElementById('field')!,
+  props: {
+    field,
+    frozen,
+    note,
+    start,
+    onsave: (f: FieldState) => {
+      if (frozen || sample) return;
+      try {
+        localStorage.setItem(FIELD_KEY, JSON.stringify(saveField(f, Date.now())));
+      } catch {
+        // Private browsing: the field just isn't kept.
+      }
+    },
+  },
+});
+
+(window as unknown as { __field: unknown }).__field = { app, field };

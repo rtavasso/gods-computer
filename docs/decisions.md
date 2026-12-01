@@ -462,3 +462,16 @@ The brief's Burn-In ("Universe one: the circuit roguelike") on top of the toy's 
 - **The save** goes to version 3: each Burn-In universe keeps its run. A version 2 save keeps its universes and milestones and starts each one's run fresh, since the toy's board doesn't carry over.
 - **The simple player** (`src/burnin/auto.ts`, used by the samples and tests) lays parts in a row from IN and wires round to OUT. Over 40 seeds it finishes some runs and loses others, so the game has room either side of a player who doesn't think.
 - **Not built yet:** universes playing on their own while the player is away, Burn-In's own idle layer, and the larger universe's game.
+
+## D-051 Universes run on their own once played: glow (2026-12-01, Duet's, built during a check-in; not live until Riley says)
+
+The brief: "Universes run while the player is away" and "After playing it for a while, it can be automated at a slow rate." Its proposed channel for ongoing progress is **glow**: the universe's own structure value rises, so it radiates and shelters more. Glow is still a proposal in the brief (open question: how complexity gets outside a universe), so this is built to be easy to change or take out. Every number is PROVISIONAL (`GLOW` and `GAMES[...].auto` in `src/field/numbers.ts`).
+
+- **When.** A universe runs on its own once its game has reached the milestone its game names (`auto.after`); for Burn-In that is holding a round. It also needs a run that got somewhere: a universe from a version 2 save keeps the milestone but starts its game afresh, so it waits for a round held in the new game.
+- **How fast.** It grows a quarter of what it held before running on its own (founding and milestones, `baseOf`) each hour, a slow rate next to playing (holding one round grows it by half at once).
+- **How far.** Up to a ceiling of an eighth of that for each round held in its game's best run, so a full run of eight lets it double what it held, and a longer run raises the ceiling. Glow stops at the ceiling; nothing fades.
+- **Milestones still pay in full**, and a milestone's growth scales glow too, so what it grew keeps its share.
+- **Away.** The field already catches up time away in steps; glow grows linearly to its ceiling, so it comes out the same however long the steps. The away note adds what universes grew on their own.
+- **The save** keeps glow (a new field in the universe, no version change); a save that claims more glow than the universe holds is clamped.
+- **The card** says it: "Runs on its own once it has held a round", then "grows X an hour, G of C so far", then "grown C, all its best run allows. A longer run raises that."
+- **Not built:** Burn-In's own idle layer inside the universe (the stabilizer, upkeep), form (patterns made again outside), and glow showing as the universe growing on the map.

@@ -17,7 +17,7 @@
 //   and loose structure that drifts into its region is taken in. Sheltered
 //   structure is spendable, nearby and from the whole field.
 import type { BurnIn } from '../burnin/run.ts';
-import { GAMES, type GameId, HALF_LIFE, LARGE, LOOM, type MilestoneEffect, PAY_RADIUS, RAISE, REACH, SEED, SIZE, SPREAD, UNIVERSE, UPGRADES, WEAVER, type UpgradeId } from './numbers.ts';
+import { GAMES, type GameId, GLOW, HALF_LIFE, LARGE, LOOM, type MilestoneEffect, PAY_RADIUS, RAISE, REACH, SEED, SIZE, SPREAD, UNIVERSE, UPGRADES, WEAVER, type UpgradeId } from './numbers.ts';
 
 export type GenKind = 'seed' | 'weaver' | 'loom';
 
@@ -36,6 +36,8 @@ export interface Universe {
   r: number;
   /** The structure it holds: bound, never faded, never spent. */
   value: number;
+  /** The part of `value` it grew running on its own (D-051). */
+  glow: number;
   /** Loose structure sheltered in its reservoir: spendable, never faded. */
   stored: number;
   game: GameId;
@@ -139,6 +141,30 @@ export function slowedBy(f: Field): number {
 }
 
 export const halfLife = (f: Field) => HALF_LIFE * 1.5 ** f.up.halfLife * slowedBy(f);
+
+// ---- Universes running on their own (D-051) ----
+
+/** How far its game has got: for Burn-In, the most rounds held in one run. */
+export const depthOf = (u: Universe): number => (u.game === 'burn-in' ? (u.play?.best ?? 0) : 0);
+
+/**
+ * Whether a universe runs on its own: its game has been played far enough, and
+ * the run it keeps has got somewhere (a universe from before Burn-In keeps the
+ * milestone but starts its game afresh).
+ */
+export function runsOnItsOwn(u: Universe): boolean {
+  const auto = GAMES[u.game].auto;
+  return !!auto && u.milestones.includes(auto.after) && depthOf(u) > 0;
+}
+
+/** What it held before it ran on its own: founding and milestones. */
+export const baseOf = (u: Universe): number => u.value - u.glow;
+
+/** The most it can grow on its own, all told, at the depth its game has reached. */
+export const glowCap = (u: Universe): number => (runsOnItsOwn(u) ? baseOf(u) * GLOW.perRound * depthOf(u) : 0);
+
+/** What it grows on its own each second, while under its ceiling. */
+export const glowRate = (u: Universe): number => (runsOnItsOwn(u) && u.glow < glowCap(u) ? (baseOf(u) * GLOW.perHour) / 3600 : 0);
 
 // ---- Reading the field ----
 
@@ -401,7 +427,7 @@ export function found(f: Field, x: number, y: number, r: number = UNIVERSE.radiu
   f.stats.spent += q.premium;
   // What was loose inside is bound now.
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inDisc(dx, dy, r)) f.cells[index(x + dx, y + dy)] = 0;
-  f.universes.push({ x, y, r, value: q.value, stored: 0, game: gameFor(r)!, milestones: [], play: null });
+  f.universes.push({ x, y, r, value: q.value, glow: 0, stored: 0, game: gameFor(r)!, milestones: [], play: null });
   f.stats.founded += 1;
   return q;
 }
@@ -414,7 +440,11 @@ export function reachMilestone(f: Field, u: Universe, id: string): boolean {
   const m = GAMES[u.game].milestones[id];
   if (!m || u.milestones.includes(id) || !f.universes.includes(u)) return false;
   u.milestones.push(id);
-  if (m.growth) u.value *= 1 + m.growth;
+  if (m.growth) {
+    // Growth scales all it holds, so what it grew on its own keeps its share.
+    u.value *= 1 + m.growth;
+    u.glow *= 1 + m.growth;
+  }
   return true;
 }
 
@@ -473,7 +503,15 @@ export function step(f: Field, dt: number): void {
     f.stats.made += deposit(f, g.x, g.y, g.n * SEED.rate * dt * net, taps);
   }
 
-  // Universes radiate: into their reservoirs first, then, once full, onto the field around them...
+  // Universes that run on their own grow, up to the ceiling their game has reached
+  // (linear to a cap: exact for any step)...
+  for (const u of f.universes) {
+    const grow = Math.min(glowRate(u) * dt, Math.max(0, glowCap(u) - u.glow));
+    u.glow += grow;
+    u.value += grow;
+  }
+
+  // ...and radiate: into their reservoirs first, then, once full, onto the field around them...
   for (const u of f.universes) {
     const make = u.value * UNIVERSE.radiance * dt;
     const into = Math.min(make, Math.max(0, capacity(u) - u.stored));

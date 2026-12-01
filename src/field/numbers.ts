@@ -117,8 +117,29 @@ export interface MilestoneEffect {
   opens?: 'loom' | 'large';
 }
 
+/**
+ * A universe runs on its own once its game has been played to a milestone
+ * (D-051): what it holds grows slowly, up to a ceiling set by how far its game
+ * has got. Playing deeper raises the ceiling; waiting never does.
+ */
+export const GLOW = {
+  /** It grows by this share of what it held before running on its own, an hour. */
+  perHour: 0.25,
+  /** Its ceiling: this share of that again, for each round held in its game's best run. */
+  perRound: 0.125,
+} as const;
+
+export interface GameSpec {
+  name: string;
+  about: string;
+  enter: boolean;
+  milestones: Readonly<Record<string, MilestoneEffect>>;
+  /** The milestone after which a universe of this game runs on its own, and that goal in words. */
+  auto?: { after: string; goal: string };
+}
+
 /** The games a universe can host, by size. */
-export const GAMES: Readonly<Record<'burn-in' | 'unwritten', { name: string; about: string; enter: boolean; milestones: Readonly<Record<string, MilestoneEffect>> }>> = {
+export const GAMES: Readonly<Record<'burn-in' | 'unwritten', GameSpec>> = {
   'burn-in': {
     name: 'Burn-In',
     about: 'Wire boards through eight forecasts. Every board that holds is sealed into a chip for the next.',
@@ -132,6 +153,7 @@ export const GAMES: Readonly<Record<'burn-in' | 'unwritten', { name: string; abo
       clean: { name: 'A clean run', goal: 'Hold all eight rounds without losing a fuse', reward: 'entropy slows everywhere: loose structure lasts a quarter longer', halfLife: 1.25 },
       final: { name: 'The final forecast', goal: 'Hold the eighth round', reward: 'a larger region can be held as a universe', opens: 'large' },
     },
+    auto: { after: 'held', goal: 'once it has held a round' },
   },
   unwritten: {
     name: 'Unwritten',

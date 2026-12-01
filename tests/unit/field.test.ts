@@ -1,17 +1,21 @@
 // The noise field's rules (src/field/sim.ts; D-046, D-047): clicks, entropy,
 // local paying, generators, upgrades, universes, saves and samples.
 import { describe, expect, it } from 'vitest';
-import { GAMES, HALF_LIFE, PAY_RADIUS, SEED, SIZE, STEP, UNIVERSE, WEAVER } from '../../src/field/numbers.ts';
+import { GAMES, GLOW, HALF_LIFE, PAY_RADIUS, SEED, SIZE, STEP, UNIVERSE, WEAVER } from '../../src/field/numbers.ts';
 import { fmt, fmtRate } from '../../src/field/format.ts';
 import { FIELD_SAMPLES } from '../../src/field/samples.ts';
 import { loadField, saveField } from '../../src/field/save.ts';
+import { newBurnIn } from '../../src/burnin/run.ts';
 import {
   advance,
+  baseOf,
   cloneField,
   createField,
   type Field,
   found,
   genPrice,
+  glowCap,
+  glowRate,
   heldTotal,
   nearSum,
   spendable,
@@ -26,6 +30,7 @@ import {
   quotePlace,
   raise,
   reachMilestone,
+  runsOnItsOwn,
   universeAt,
   raiseAmount,
   step,
@@ -177,7 +182,7 @@ describe('saves', () => {
       expect(back.up).toEqual(f.up);
       expect(back.bought).toEqual(f.bought);
       expect(total(back)).toBeCloseTo(total(f), 3);
-      const rounded = (u: (typeof f.universes)[number]) => ({ ...u, value: Number(u.value.toPrecision(5)), stored: Number(u.stored.toPrecision(5)) });
+      const rounded = (u: (typeof f.universes)[number]) => ({ ...u, value: Number(u.value.toPrecision(5)), glow: Number(u.glow.toPrecision(5)), stored: Number(u.stored.toPrecision(5)) });
       expect(back.universes.map(rounded)).toEqual(f.universes.map(rounded));
     }
   }, 30_000);
@@ -197,8 +202,8 @@ describe('saves', () => {
     }).field;
     // A version 2 save's play was the old toy's board: it starts fresh.
     expect(back.universes).toEqual([
-      { ...good, stored: 0, play: null, milestones: ['held'] },
-      { ...good, x: 40, stored: 0, play: null, milestones: ['held'] },
+      { ...good, glow: 0, stored: 0, play: null, milestones: ['held'] },
+      { ...good, x: 40, glow: 0, stored: 0, play: null, milestones: ['held'] },
     ]);
   });
 
@@ -289,6 +294,90 @@ describe('universes', () => {
     expect(reachMilestone(f, u, 'held')).toBe(false);
     expect(reachMilestone(f, u, 'nonsense')).toBe(false);
     expect(u.milestones).toEqual(['held']);
+  });
+});
+
+// D-051: once its game has been played far enough, a universe grows on its own,
+// slowly, up to a ceiling set by how far its game has got.
+describe('universes running on their own', () => {
+  function played(best: number): { f: Field; u: Field['universes'][number]; base: number } {
+    const f = readyToFound();
+    found(f, C, C);
+    f.gens = [];
+    const u = f.universes[0]!;
+    u.play = newBurnIn(1);
+    u.play.best = best;
+    return { f, u, base: u.value };
+  }
+
+  it('do not, until their game has held a round', () => {
+    const { f, u, base } = played(3);
+    expect(runsOnItsOwn(u)).toBe(false);
+    expect(glowRate(u)).toBe(0);
+    advance(f, 3600, 60);
+    expect(u.value).toBe(base);
+    expect(u.glow).toBe(0);
+  });
+
+  it('grow a share of what they held each hour, up to a ceiling set by their best run', () => {
+    const { f, u } = played(1);
+    reachMilestone(f, u, 'held');
+    const base = u.value;
+    expect(runsOnItsOwn(u)).toBe(true);
+    expect(glowCap(u)).toBeCloseTo(base * GLOW.perRound, 9);
+    advance(f, 600, 60);
+    expect(u.glow).toBeCloseTo((base * GLOW.perHour * 600) / 3600, 9);
+    expect(u.value).toBeCloseTo(base + u.glow, 9);
+    expect(baseOf(u)).toBeCloseTo(base, 9);
+    advance(f, 3 * 3600, 60);
+    expect(u.glow).toBeCloseTo(base * GLOW.perRound, 9);
+    expect(glowRate(u)).toBe(0);
+  });
+
+  it('grow again when a longer run raises the ceiling', () => {
+    const { f, u } = played(1);
+    reachMilestone(f, u, 'held');
+    advance(f, 4 * 3600, 600);
+    const base = baseOf(u);
+    expect(glowRate(u)).toBe(0);
+    u.play!.best = 4;
+    expect(glowRate(u)).toBeCloseTo((base * GLOW.perHour) / 3600, 12);
+    advance(f, 24 * 3600, 600);
+    expect(u.glow).toBeCloseTo(base * GLOW.perRound * 4, 9);
+  });
+
+  it('grow the same in one long step as in many short ones', () => {
+    const a = played(2);
+    const b = played(2);
+    reachMilestone(a.f, a.u, 'held');
+    reachMilestone(b.f, b.u, 'held');
+    for (const s of [0.5, 5400]) {
+      advance(a.f, s, s);
+      advance(b.f, s, 30);
+      expect(a.u.glow).toBeCloseTo(b.u.glow, 6);
+    }
+  });
+
+  it('keep their share of what they hold when a milestone grows it', () => {
+    const { f, u } = played(2);
+    reachMilestone(f, u, 'held');
+    advance(f, 1800, 60);
+    const share = u.glow / u.value;
+    const id = Object.keys(GAMES['burn-in'].milestones).find((m) => m !== 'held' && GAMES['burn-in'].milestones[m]!.growth)!;
+    expect(reachMilestone(f, u, id)).toBe(true);
+    expect(u.glow / u.value).toBeCloseTo(share, 12);
+  });
+
+  it('keep what they grew through a save, and never more than they hold', () => {
+    const { f, u } = played(2);
+    reachMilestone(f, u, 'held');
+    advance(f, 1800, 60);
+    const back = loadField(JSON.parse(JSON.stringify(saveField(f, 0)))).field.universes[0]!;
+    expect(back.glow).toBeCloseTo(u.glow, 3);
+    const raw = JSON.parse(JSON.stringify(saveField(f, 0)));
+    raw.universes[0].glow = raw.universes[0].value * 10;
+    const clamped = loadField(raw).field.universes[0]!;
+    expect(clamped.glow).toBe(clamped.value);
   });
 });
 

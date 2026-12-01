@@ -121,6 +121,7 @@ describe('the field page', () => {
     press('Enter');
     expect(text('universe-card')).toContain('Burn-In');
     expect(text('universe-card')).toContain('Hold a round: the universe grows by half again.');
+    expect(text('glow')).toBe('Runs on its own once it has held a round.');
     click('enter');
     expect(q('universe-card')).toBeNull();
     expect(q('inside')).not.toBeNull();
@@ -137,6 +138,8 @@ describe('the field page', () => {
     setup(fieldSampleById('field-universe-grown')!.build());
     press('Enter');
     expect(text('milestone-held')).toBe('Held the surge: done.');
+    // Played, it grows on its own toward a ceiling its best run sets.
+    expect(text('glow')).toMatch(/^Runs on its own: grows \d+(\.\d+)? an hour, \d+(\.\d+)? of \d+(\.\d+)? so far\.$/);
     // Its reservoir has filled from what it radiated.
     const bar = q('reservoir')!;
     expect(bar.getAttribute('role')).toBe('progressbar');

@@ -19,6 +19,9 @@
     reachMilestone,
     spendable,
     capacity,
+    glowCap,
+    glowRate,
+    runsOnItsOwn,
     universeAt,
     GENS,
     genAt,
@@ -228,6 +231,14 @@
       draw();
       enterKey?.focus();
     });
+  }
+
+  /** How a universe runs on its own (D-051), in a line for its card. */
+  function glowLine(u: Field['universes'][number]): string {
+    if (!runsOnItsOwn(u)) return `Runs on its own ${GAMES[u.game].auto?.goal ?? 'later'}.`;
+    const cap = glowCap(u);
+    if (glowRate(u) > 0) return `Runs on its own: grows ${fmt(glowRate(u) * 3600)} an hour, ${fmt(u.glow)} of ${fmt(cap)} so far.`;
+    return `Runs on its own: grown ${fmt(cap)}, all its best run allows. A longer run raises that.`;
   }
 
   /** Milestones the game inside a universe just earned: each pays the field once. */
@@ -492,6 +503,9 @@
           <div class="c-fill" style:width="{Math.min(100, (100 * card.u.stored) / Math.max(1e-9, capacity(card.u)))}%"></div>
         </div>
       </div>
+      {#if card.game.auto}
+        <p class="c-line" data-testid="glow">{glowLine(card.u)}</p>
+      {/if}
       {#each card.steps as m (m.id)}
         <p class="c-line" class:done={m.reached} data-testid="milestone-{m.id}">
           {m.reached ? `${m.name}: done.` : `${m.goal}: ${m.reward}.`}

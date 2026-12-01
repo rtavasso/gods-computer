@@ -24,3 +24,5 @@ Every number is PROVISIONAL.
 | Chip | One cell, in at its dot and out the other pin, 4 turns. After `delay` ticks lets out `gain` of what it took, at most `cap`. Blows above its tolerance: the largest surge its board took with nothing blown, × 1.5. |
 
 Milestones, each paid once in the universe that reaches it: hold a round (grows by half again); hold a round with a chip on the board (shelters twice as much); hold the fifth round (grows by half again); seal a chip with two chips in it (looms open); a run with no fuse lost (entropy slows a quarter); hold the eighth round (a larger universe can be held).
+
+Running on its own (D-051): once a round is held, the universe grows on its own by a quarter of what it held an hour, up to an eighth of that for each round held in its best run. Every number is PROVISIONAL.

@@ -20,7 +20,7 @@ export interface FieldSave {
   t: number;
   cells: number[];
   gens: [GenKind, number, number, number][];
-  universes?: { x: number; y: number; r: number; value: number; stored?: number; game: string; milestones: string[]; play: BurnIn | string[] | null }[];
+  universes?: { x: number; y: number; r: number; value: number; glow?: number; stored?: number; game: string; milestones: string[]; play: BurnIn | string[] | null }[];
   up: Record<string, number>;
   bought: Record<string, number>;
   stats: Field['stats'];
@@ -35,7 +35,7 @@ export function saveField(f: Field, at: number): FieldSave {
     t: round(f.t),
     cells: Array.from(f.cells, round),
     gens: f.gens.map((g) => [g.kind, g.x, g.y, round(g.n)]),
-    universes: f.universes.map((u) => ({ ...u, value: round(u.value), stored: round(u.stored), milestones: [...u.milestones], play: u.play ? structuredClone(u.play) : null })),
+    universes: f.universes.map((u) => ({ ...u, value: round(u.value), glow: round(u.glow), stored: round(u.stored), milestones: [...u.milestones], play: u.play ? structuredClone(u.play) : null })),
     up: { ...f.up },
     bought: { ...f.bought },
     stats: { ...f.stats },
@@ -72,7 +72,8 @@ export function loadField(raw: unknown): { field: Field; at: number } {
       const known = Object.keys(GAMES[game as GameId].milestones);
       const milestones = Array.isArray(u.milestones) ? [...new Set(u.milestones.filter((m) => known.includes(m)))] : [];
       const play = game === 'burn-in' && s.v === FIELD_VERSION ? loadBurnIn(u.play) : null;
-      const universe = { x, y, r, value: num(u.value), stored: 0, game: game as GameId, milestones, play };
+      const value = num(u.value);
+      const universe = { x, y, r, value, glow: Math.min(num(u.glow), value), stored: 0, game: game as GameId, milestones, play };
       f.universes.push(universe);
       // A milestone the game earned that the field never heard of (the page closed first) pays now.
       for (const id of play?.earned ?? []) reachMilestone(f, universe, id);

@@ -456,7 +456,7 @@
             <h2>SEALED</h2>
             <p class="chip-new" data-testid="sealed">
               <canvas bind:this={icons[`chip:${settled.sealed.id}`]} width={CELL} height={CELL} class="icon" aria-hidden="true"></canvas>
-              <span><strong>Chip {settled.sealed.id}</strong> {chipLine(settled.sealed)}{settled.sealed.depth > 1 ? `. A chip of chips, ${settled.sealed.depth} deep.` : '.'}</span>
+              <span><strong>Chip {settled.sealed.id}</strong> {chipLine(settled.sealed)}{settled.sealed.depth > 1 ? `. Built on a chip: ${settled.sealed.depth} deep.` : '.'}</span>
             </p>
           {:else if b.phase === 'over'}
             <p>The last fuse went. The chips and parts go with the run; what the universe learned stays.</p>

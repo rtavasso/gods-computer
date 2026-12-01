@@ -16,7 +16,8 @@
     "check": "bash scripts/check.sh",
     "report": "bash scripts/report.sh",
     "whole-run": "node --experimental-strip-types --no-warnings scripts/whole-run.ts",
-    "economy": "node --experimental-strip-types --no-warnings scripts/economy-map.ts"
+    "economy": "node --experimental-strip-types --no-warnings scripts/economy-map.ts",
+    "field-pace": "node --experimental-strip-types --no-warnings scripts/field-pace.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

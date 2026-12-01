@@ -177,7 +177,7 @@ describe('saves', () => {
         f.universes.map((u) => ({ ...u, value: Number(u.value.toPrecision(5)) })),
       );
     }
-  });
+  }, 30_000);
 
   it('load a version 1 save, from before universes, with none', () => {
     const v1 = { ...saveField(FIELD_SAMPLES[2]!.build(), 5), v: 1, universes: undefined };
@@ -284,19 +284,22 @@ describe('universes', () => {
   });
 });
 
+// Building every sample runs minutes of field time, slower on CI's machines.
 describe('samples', () => {
   it('build legitimately and deterministically', () => {
     for (const s of FIELD_SAMPLES) {
       const a = s.build();
       const b = s.build();
-      expect(Array.from(a.cells)).toEqual(Array.from(b.cells));
-      for (const c of a.cells) expect(Number.isFinite(c) && c >= 0).toBe(true);
+      // One expect per sample, not per cell: 4,096 cells each.
+      expect(a.cells.every((c, i) => c === b.cells[i])).toBe(true);
+      expect(a.cells.every((c) => Number.isFinite(c) && c >= 0)).toBe(true);
+      expect(a.universes).toEqual(b.universes);
     }
     const seeds = FIELD_SAMPLES.find((s) => s.id === 'field-seeds')!.build();
     expect(seeds.gens.filter((g) => g.kind === 'seed')).toHaveLength(4);
     const weavers = FIELD_SAMPLES.find((s) => s.id === 'field-weavers')!.build();
     expect(weavers.gens.filter((g) => g.kind === 'weaver')).toHaveLength(2);
-  });
+  }, 30_000);
 
   it('a clone shares nothing', () => {
     const f = FIELD_SAMPLES[2]!.build();

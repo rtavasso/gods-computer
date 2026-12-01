@@ -182,7 +182,7 @@ describe('the circuit toy: invariants on any board', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, 30_000); // 200 random boards run to the end: slow on a CI runner
 
   it('a part that blew stays blown, and only a part that took too much blows', () => {
     fc.assert(

@@ -31,14 +31,14 @@ test('the field is kept on this device, and time away is caught up', async ({ pa
   await page.getByTestId('tool-seed').click();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.getByTestId('line')).toHaveText('Seed placed.');
-  // Leave, and come back an hour later.
-  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  // Leave (leaving saves the field), and come back an hour later.
+  await page.goto('./gallery.html?list=1');
   await page.evaluate(() => {
     const save = JSON.parse(localStorage.getItem('gods-computer.field')!);
     save.at -= 3600 * 1000;
     localStorage.setItem('gods-computer.field', JSON.stringify(save));
   });
-  await page.reload();
+  await page.goto('./field.html');
   await expect(page.getByTestId('line')).toContainText('You were away 60 minutes. The field grew');
   await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
 });

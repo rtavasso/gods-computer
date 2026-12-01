@@ -59,6 +59,8 @@
   let top: HTMLElement | undefined = $state();
   let tray: HTMLElement | undefined = $state();
   let view: View = fitView(360, 760, 80, 120);
+  /** The tray's height, so the upgrades sit just above it. */
+  let trayHeight = $state(120);
   let frame = 0;
 
   const read = <T,>(fn: () => T): T => {
@@ -145,7 +147,8 @@
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     canvas.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    view = fitView(w, h, (top?.offsetHeight ?? 80) + 8, (tray?.offsetHeight ?? 110) + 8);
+    trayHeight = tray?.offsetHeight ?? 120;
+    view = fitView(w, h, (top?.offsetHeight ?? 80) + 8, trayHeight + 8);
     draw();
   }
 
@@ -295,7 +298,7 @@
   </footer>
 
   {#if upgradesOpen}
-    <div class="upgrades" role="dialog" aria-label="Upgrades" data-testid="upgrades">
+    <div class="upgrades" role="dialog" aria-label="Upgrades" data-testid="upgrades" style:bottom="{trayHeight + 6}px">
       <p class="upgrades-head">Paid from all the loose structure on the field.</p>
       {#each upgrades as u (u.id)}
         <div class="upgrade">
@@ -445,7 +448,6 @@
   .upgrades {
     position: absolute;
     left: 50%;
-    bottom: 120px;
     transform: translateX(-50%);
     width: min(440px, calc(100vw - 20px));
     background: var(--space);

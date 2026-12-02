@@ -1,42 +1,79 @@
-// room.html: scene 1 on its own, with a placeholder field on God's monitor.
-// ?shot=<name> freezes a named moment (no animation, no sound) and sets
-// document.body.dataset.ready = '1' once it has rendered, for screenshots.
+// room.html: God's room and house on their own, with a placeholder field on
+// God's monitor. It plays scene 1, shows the field for a moment, then plays
+// scenes 5 to 7 (the house) while the placeholder grows into a universe.
+// ?house=1 starts at the house. ?shot=<name> freezes a named moment of either
+// (no animation, no sound) and sets document.body.dataset.ready = '1' once it
+// has rendered, for screenshots.
 import { SHOTS } from './director.ts';
-import { createPlaceholderField } from './placeholder.ts';
-import { mountRoom } from './room.ts';
+import { HOUSE_SHOTS } from './house.ts';
+import { createPlaceholderField, type PlaceholderField } from './placeholder.ts';
+import { mountRoom, type Room } from './room.ts';
 
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
+const houseFirst = params.get('house') === '1';
 
 document.documentElement.style.cssText = 'margin:0;height:100%;background:#07060d;overflow:hidden';
 document.body.style.cssText = 'margin:0;height:100%;overflow:hidden;background:#07060d';
 const host = document.getElementById('app') ?? document.body;
 host.style.cssText = 'position:fixed;inset:0;overflow:hidden';
 
-const field = createPlaceholderField(480, 300);
-field.draw(0);
-
-const room = mountRoom(host, { monitor: field.canvas, shot });
+const field: PlaceholderField = createPlaceholderField(480, 300);
+/** Scene 7's monitor: the universe grew while God was away. */
+const GROWN = ['sit', 'return'];
 
 if (shot) {
-  if (!(shot in SHOTS)) console.warn(`[room] unknown shot "${shot}"; known: ${Object.keys(SHOTS).join(', ')}`);
-  void room.playOpening().then(() => {
+  const isHouse = shot in HOUSE_SHOTS;
+  if (!isHouse && !(shot in SHOTS)) {
+    console.warn(`[room] unknown shot "${shot}"; known: ${[...Object.keys(SHOTS), ...Object.keys(HOUSE_SHOTS)].join(', ')}`);
+  }
+  // in the house the universe is partway grown, back at the desk it is full
+  field.setComplexity(isHouse ? (GROWN.includes(shot) ? 1 : 0.35) : 0);
+  field.draw(0);
+  const room = mountRoom(host, { monitor: field.canvas, shot });
+  void (isHouse ? room.playHouse() : room.playOpening()).then(() => {
     document.body.dataset.ready = '1';
   });
 } else {
   // the placeholder field runs on its own clock, as the real field would
   const t0 = performance.now();
+  let growFrom: number | null = null;
   const loop = (now: number): void => {
+    if (growFrom !== null) field.setComplexity(Math.min(1, (now - growFrom) / 60000));
     field.draw((now - t0) / 1000);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
-  void room.playOpening().then(() => {
-    // the hand-off: the 3D view goes and the field fills the window in the same place
-    room.dispose();
-    const c = field.canvas;
+  const c = field.canvas;
+
+  const showField = (): void => {
     c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
     host.appendChild(c);
+  };
+
+  const house = async (room: Room): Promise<void> => {
+    growFrom = performance.now();
+    host.appendChild(room.element);
+    c.remove();
+    await room.playHouse();
+    room.dispose();
+    showField();
     document.body.dataset.done = '1';
-  });
+  };
+
+  void (async () => {
+    if (houseFirst) {
+      showField();
+      await house(mountRoom(host, { monitor: c }));
+      return;
+    }
+    const room = mountRoom(host, { monitor: c });
+    await room.playOpening();
+    // the hand-off: the 3D view goes and the field fills the window in the same place
+    room.element.remove();
+    showField();
+    // scenes 2 to 5 happen on the field; here, a few seconds of it stand in for them
+    await new Promise((r) => setTimeout(r, 4000));
+    await house(room);
+  })();
 }

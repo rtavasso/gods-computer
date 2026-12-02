@@ -1,7 +1,9 @@
-// Sound for the cutscene, synthesized in Web Audio: invented speech in the
+// Sound for the cutscenes, synthesized in Web Audio: invented speech in the
 // manner of Simlish (a short formant blip per syllable, a pitch and timbre per
-// speaker), the knock, the lock, the door, cloth, clicks and a comic choir.
-// Nothing plays until the player has made a gesture on the page.
+// speaker), the knock, the lock, the door, cloth, clicks and a comic choir;
+// for the house, a stomach, footsteps, a chair's castors, a rubber duck, the
+// void's hum, a fork, a slammed door and a gasp. Nothing plays until the
+// player has made a gesture on the page.
 import type { Sound } from './director.ts';
 import type { Speaker } from './script.ts';
 
@@ -9,8 +11,8 @@ export interface Sfx {
   /** Call from a user gesture (or when the page already had one). */
   unlock(): void;
   play(s: Sound): void;
-  /** One spoken syllable. `muffled` for a voice through a closed door. */
-  syllable(speaker: Speaker, syl: string, rise: boolean, muffled: boolean): void;
+  /** One spoken syllable. `muffled` for a voice through a closed door, `big` for Mom in her full form. */
+  syllable(speaker: Speaker, syl: string, rise: boolean, muffled: boolean, big?: boolean): void;
   dispose(): void;
 }
 
@@ -214,16 +216,145 @@ export function createSfx(): Sfx {
           noise(c, t, 3.6, 'bandpass', 120, 2, 0.18, master, 3000);
           tone(c, t, 3.6, 'triangle', 55, 440, 0.05, master, 0.8);
           break;
+        case 'rumble': {
+          // a stomach: low gurgles that wobble, then a long complaint
+          const belly = muffle(c, 360);
+          const o = c.createOscillator();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(62, t);
+          o.frequency.linearRampToValueAtTime(48, t + 0.5);
+          o.frequency.linearRampToValueAtTime(70, t + 0.8);
+          o.frequency.linearRampToValueAtTime(40, t + 1.3);
+          const lfo = c.createOscillator();
+          lfo.frequency.setValueAtTime(9, t);
+          lfo.frequency.linearRampToValueAtTime(15, t + 1.3);
+          const lg = c.createGain();
+          lg.gain.value = 18;
+          lfo.connect(lg);
+          lg.connect(o.frequency);
+          const g = c.createGain();
+          env(c, g, t, 0.12, 0.9, 1.3);
+          o.connect(g);
+          g.connect(belly);
+          o.start(t);
+          lfo.start(t);
+          o.stop(t + 1.6);
+          lfo.stop(t + 1.6);
+          for (const [dt, f] of [
+            [0.05, 180],
+            [0.3, 140],
+            [0.62, 210],
+            [0.95, 120],
+          ] as const)
+            tone(c, t + dt, 0.09, 'sine', f, f * 0.6, 0.35, belly);
+          break;
+        }
+        case 'step':
+          noise(c, t, 0.05, 'lowpass', 420, 0.8, 0.22, master);
+          tone(c, t, 0.05, 'sine', 95, 60, 0.18, master);
+          break;
+        case 'roll':
+          noise(c, t, 0.55, 'bandpass', 1300, 2.5, 0.06, master, 900);
+          tone(c, t, 0.5, 'triangle', 70, 55, 0.05, master, 0.05);
+          break;
+        case 'squeak':
+          // a rubber duck: two squeaks
+          for (const dt of [0, 0.22]) {
+            const o = c.createOscillator();
+            o.type = 'square';
+            o.frequency.setValueAtTime(900, t + dt);
+            o.frequency.linearRampToValueAtTime(1500, t + dt + 0.06);
+            o.frequency.linearRampToValueAtTime(1150, t + dt + 0.15);
+            const f = c.createBiquadFilter();
+            f.type = 'bandpass';
+            f.frequency.value = 1400;
+            f.Q.value = 2;
+            const g = c.createGain();
+            env(c, g, t + dt, 0.01, 0.12, 0.15);
+            o.connect(f);
+            f.connect(g);
+            g.connect(master);
+            o.start(t + dt);
+            o.stop(t + dt + 0.2);
+          }
+          break;
+        case 'hum': {
+          // the void: a synth drone a fifth apart, slowly beating
+          const g = c.createGain();
+          env(c, g, t, 0.5, 0.07, 3.2);
+          const f = c.createBiquadFilter();
+          f.type = 'lowpass';
+          f.frequency.setValueAtTime(400, t);
+          f.frequency.linearRampToValueAtTime(2200, t + 1.5);
+          f.frequency.linearRampToValueAtTime(600, t + 3.5);
+          f.connect(g);
+          g.connect(master);
+          for (const [n, det] of [
+            [110, -7],
+            [110, 7],
+            [164.8, 0],
+            [220, 3],
+          ] as const) {
+            const o = c.createOscillator();
+            o.type = 'sawtooth';
+            o.frequency.value = n;
+            o.detune.value = det;
+            o.connect(f);
+            o.start(t);
+            o.stop(t + 3.8);
+          }
+          break;
+        }
+        case 'nom':
+          // fork on the plate, then a munch
+          tone(c, t, 0.06, 'triangle', 3100, 2900, 0.06, master);
+          noise(c, t + 0.12, 0.08, 'bandpass', 700, 1.4, 0.2, master);
+          noise(c, t + 0.24, 0.07, 'bandpass', 600, 1.4, 0.16, master);
+          break;
+        case 'slam':
+          tone(c, t, 0.26, 'sine', 95, 38, 1.0, master);
+          noise(c, t, 0.12, 'lowpass', 1600, 0.7, 0.6, master);
+          noise(c, t + 0.06, 0.04, 'bandpass', 2400, 3, 0.25, master);
+          break;
+        case 'gasp':
+          noise(c, t, 0.32, 'bandpass', 1500, 1.2, 0.16, master, 2600);
+          tone(c, t, 0.25, 'square', 210, 280, 0.03, master, 0.04);
+          break;
       }
     },
 
-    syllable(speaker, syl, rise, muffled) {
+    syllable(speaker, syl, rise, muffled, big = false) {
       const c = ready();
       if (!c || !master) return;
       const t = c.currentTime + 0.005;
       const h = hashStr(syl.toLowerCase());
       const v = syl.toLowerCase().match(/[aeiouy]/)?.[0] ?? 'a';
       const [F1, F2] = VOWELS[v] ?? [700, 1200];
+      if (big) {
+        // a voice too big for the house: the syllable sung as a low chord, long and buzzing
+        const g = c.createGain();
+        env(c, g, t, 0.03, 0.22, 0.32);
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = F1;
+        bp.Q.value = 2;
+        bp.connect(g);
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = F2;
+        lp.connect(g);
+        g.connect(master);
+        for (const m of [0.5, 0.75, 1, 1.5]) {
+          const o = c.createOscillator();
+          o.type = 'sawtooth';
+          o.frequency.value = (110 + h * 30) * m;
+          o.connect(bp);
+          o.connect(lp);
+          o.start(t);
+          o.stop(t + 0.4);
+        }
+        return;
+      }
       const mom = speaker === 'MOM';
       const base = mom ? 300 + h * 120 : 105 + h * 40;
       const dur = mom ? 0.075 : 0.1;

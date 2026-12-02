@@ -1,36 +1,106 @@
-// Scene 1, God's room: a real-time three.js cutscene. The room, the door, God
-// and Mom are glTF models built by blender/build.py; the director says where
-// everything is at each moment; this file loads the models, applies each
-// frame, runs the clock and the dialogue, and hands the picture to the
-// dithering post-process.
+// God's room and his house: real-time three.js scenes. Scene 1 is a cutscene
+// in God's room; scenes 5 to 7 take God, played in third person, through the
+// house to dinner and back. The room, the door, God, Mom and the house are
+// glTF models built by blender/build.py; the director (scene 1) and house.ts
+// (scenes 5 to 7) say where everything is at each moment; this file loads the
+// models, applies each frame, runs the clock, the input and the dialogue, and
+// hands the picture to the dithering post-process.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BEATS, SHOTS, beatIndex, frameAt, nodeStates, type FrameState } from './director.ts';
-import { drawUi } from './dialogue.ts';
+import {
+  BEATS,
+  MONITOR_FIELD,
+  SHOTS,
+  beatIndex,
+  frameAt,
+  nodeStates,
+  smooth,
+  type CamState,
+  type FrameState,
+  type NodeState,
+} from './director.ts';
+import { drawUi, type Hint } from './dialogue.ts';
+import {
+  CHAIR_AWAY,
+  DOORS,
+  EAT_SPOT,
+  HOUSE_BOXES,
+  HOUSE_SHOTS,
+  SEQUENCES,
+  STAND_SPOT,
+  WALK_START_YAW,
+  afterDoor,
+  atChair,
+  atTable,
+  doorContact,
+  doorInReach,
+  facing,
+  findPath,
+  followYaw,
+  houseBeat,
+  houseNodeStates,
+  houseShotFrame,
+  nearestFree,
+  roomDoorWanted,
+  sequenceFrame,
+  stepWalker,
+  walkFrame,
+  walkerAt,
+  type BeatCtx,
+  type Box,
+  type DoorId,
+  type HouseFrame,
+  type SequenceName,
+  type Walker,
+} from './house.ts';
 import { createBuf, type PixBuf } from './pixbuf.ts';
 import { createPost, type Post } from './post.ts';
-import { HEMI, LIGHTS, SCREEN } from './rig.ts';
-import { LINES, TYPE_SPEED } from './script.ts';
+import { DOOR_OPEN, HEMI, LIGHTS, SCREEN, type Ambient, type V3 } from './rig.ts';
+import { HOUSE_LINES, LINES, TYPE_SPEED, WALK_HINT, type Line } from './script.ts';
 import { createSfx, syllableStarts, type Sfx } from './voice.ts';
 import { drawPage } from './webpage.ts';
 
 export interface RoomOptions {
   monitor: HTMLCanvasElement;
+  /** A named frozen moment: one of SHOTS (scene 1) or HOUSE_SHOTS (scenes 5 to 7). */
   shot?: string | null;
 }
 
 export interface Room {
   /** Plays scene 1; resolves when the monitor fills the screen at the end of the zoom. With a shot, renders that frozen moment and resolves. */
   playOpening(): Promise<void>;
+  /**
+   * Plays scenes 5 (its end) to 7. It opens on the live field filling the
+   * screen, exactly as the field looks on its own (also while the models are
+   * still loading), so the caller can show the room's view just before
+   * calling it. God's stomach rumbles, he leaves the desk, the player walks
+   * him through the house to dinner and back to his chair, and the monitor
+   * grows until the field fills the screen again; then it resolves, holding
+   * that frame. With a shot, renders that frozen moment and resolves.
+   */
+  playHouse(): Promise<void>;
+  /** The canvas the room draws into. */
+  readonly element: HTMLCanvasElement;
   dispose(): void;
 }
 
 const MONITOR_W = 320;
 const MONITOR_H = 240;
+/** Seconds a dither dissolve across a camera cut takes. */
+const CUT_DISSOLVE = 0.3;
+/** Seconds the camera takes to settle from a scripted shot onto God's back. */
+const CAM_HANDOFF = 0.7;
+
+interface RigNode {
+  node: THREE.Object3D;
+  rest: THREE.Quaternion;
+  restScale: THREE.Vector3;
+  y: number;
+}
 
 interface Rig {
   /** Every named node the director moves, with its rest pose. */
-  nodes: Map<string, { node: THREE.Object3D; rest: THREE.Quaternion; y: number }>;
+  nodes: Map<string, RigNode>;
   mom: THREE.Object3D | null;
   wings: { node: THREE.Object3D; axis: THREE.Vector3; phase: number }[];
   screen: THREE.Mesh | null;
@@ -39,9 +109,22 @@ interface Rig {
 }
 
 const MOVED = [
-  'Door', 'Lock', 'God', 'Torso', 'Head', 'ArmL', 'ArmR', 'ForearmL', 'ForearmR', 'Mom', 'Core',
-  'RingA', 'RingB', 'RingC', 'Rays', 'Orrery', 'Accretion', 'LavaBlob0', 'LavaBlob1', 'LavaBlob2',
+  // scene 1
+  'Door', 'Lock', 'God', 'Chair', 'Body', 'Torso', 'Head', 'ArmL', 'ArmR', 'ForearmL', 'ForearmR',
+  'ThighL', 'ThighR', 'ShinL', 'ShinR', 'Mom', 'Core', 'RingA', 'RingB', 'RingC', 'Rays', 'Orrery',
+  'Accretion', 'LavaBlob0', 'LavaBlob1', 'LavaBlob2',
+  // the house
+  'DoorMom', 'DoorCloset', 'DoorBath', 'Food', 'Meatball0', 'Meatball1', 'Meatball2', 'PotSwirl',
+  'ClockHand', 'Duck', 'DuckHead', 'VoidCube', 'Towel0', 'Towel1', 'Towel2',
 ];
+
+/** What a tap on a named model means while walking. */
+const TAP_DOORS: Record<string, DoorId> = { DoorMom: 'mom', DoorCloset: 'closet', DoorBath: 'bath' };
+const TAP_TABLE = new Set(['Table', 'Food', 'Meatball0', 'Meatball1', 'Meatball2', 'Milk']);
+const NAMED = new Set(['God', 'Chair', ...TAP_TABLE, ...Object.keys(TAP_DOORS)]);
+
+/** God's own door, shut, as a box in the doorway (three.js x/z), while it is not yet open. */
+const ROOM_DOOR_SHUT: Box = { x0: 1.98, x1: 2.12, z0: 1.05, z1: 1.9, name: 'room door (shut)' };
 
 /** Make a canvas-backed texture that samples as hard pixels. */
 function pixelTexture(canvas: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture {
@@ -107,7 +190,7 @@ function findRig(scene: THREE.Object3D): Rig {
   };
   for (const n of MOVED) {
     const o = get(n);
-    if (o) rig.nodes.set(n, { node: o, rest: o.quaternion.clone(), y: o.position.y });
+    if (o) rig.nodes.set(n, { node: o, rest: o.quaternion.clone(), restScale: o.scale.clone(), y: o.position.y });
     else console.warn(`[room] model node "${n}" is missing`);
   }
   for (let k = 0; k < 6; k++) {
@@ -145,9 +228,49 @@ function screenUvs(mesh: THREE.Mesh): void {
   mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
+function lerpV(a: V3, b: V3, k: number): V3 {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+function lerpCam(a: CamState, b: CamState, k: number): CamState {
+  return { pos: lerpV(a.pos, b.pos, k), look: lerpV(a.look, b.look, k), fov: a.fov + (b.fov - a.fov) * k, roll: a.roll + (b.roll - a.roll) * k };
+}
+
+/** Did the camera jump (a cut) between two frames? */
+function isCut(a: CamState, b: CamState): boolean {
+  const dp = Math.hypot(b.pos[0] - a.pos[0], b.pos[1] - a.pos[1], b.pos[2] - a.pos[2]);
+  const ax = a.look[0] - a.pos[0];
+  const ay = a.look[1] - a.pos[1];
+  const az = a.look[2] - a.pos[2];
+  const bx = b.look[0] - b.pos[0];
+  const by = b.look[1] - b.pos[1];
+  const bz = b.look[2] - b.pos[2];
+  const dot = (ax * bx + ay * by + az * bz) / ((Math.hypot(ax, ay, az) || 1) * (Math.hypot(bx, by, bz) || 1));
+  return dp > 0.35 || dot < 0.9;
+}
+
+/** The screen shake for a frame, in internal pixels, as a pure function of its time. */
+function shakeOf(f: { shake: number; t: number }): [number, number] {
+  if (f.shake <= 0) return [0, 0];
+  return [f.shake * Math.sin(f.t * 47), f.shake * Math.cos(f.t * 39)];
+}
+
+function shown(o: THREE.Object3D | null): boolean {
+  for (let p = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
+function namedAncestor(o: THREE.Object3D | null): string | null {
+  for (let p = o; p; p = p.parent) if (NAMED.has(p.name)) return p.name;
+  return null;
+}
+
+type UiState = { chars: number; waiting: boolean; time: number };
+
 export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const shotName = opts.shot ?? null;
-  const shot = shotName ? (SHOTS[shotName] ?? null) : null;
+  const openingShot = shotName ? (SHOTS[shotName] ?? null) : null;
+  const houseShot = shotName ? (HOUSE_SHOTS[shotName] ?? null) : null;
   const frozen = shotName !== null;
 
   const renderer = new THREE.WebGLRenderer({
@@ -163,8 +286,9 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   el.style.width = '100%';
   el.style.height = '100%';
   el.style.imageRendering = 'pixelated';
-  el.style.touchAction = 'manipulation';
+  el.style.touchAction = 'none';
   el.style.cursor = 'default';
+  el.style.userSelect = 'none';
   host.appendChild(el);
 
   const post: Post = createPost(renderer);
@@ -173,8 +297,9 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.03, 40);
 
   // lights
-  scene.add(new THREE.HemisphereLight(HEMI.sky, HEMI.ground, HEMI.intensity));
-  const lights = new Map<string, { light: THREE.PointLight | THREE.DirectionalLight; base: number }>();
+  const hemi = new THREE.HemisphereLight(HEMI.sky, HEMI.ground, HEMI.intensity);
+  scene.add(hemi);
+  const lights = new Map<string, { light: THREE.PointLight | THREE.DirectionalLight; base: number; home: V3 }>();
   for (const def of LIGHTS) {
     let light: THREE.PointLight | THREE.DirectionalLight;
     if (def.type === 'point') light = new THREE.PointLight(def.color, def.intensity, 0, 2);
@@ -187,7 +312,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     }
     light.position.set(def.pos[0], def.pos[1], def.pos[2]);
     scene.add(light);
-    lights.set(def.name, { light, base: def.intensity });
+    lights.set(def.name, { light, base: def.intensity, home: def.pos });
   }
 
   // 2D layers: the full-screen page, the dialogue layer (both at the internal resolution) and the monitor's page
@@ -207,6 +332,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   let rig: Rig | null = null;
   let disposed = false;
   let aspect = 1;
+  let mode: 'opening' | 'house' = houseShot ? 'house' : 'opening';
 
   function resize(): void {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -246,82 +372,138 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   // ------------------------------------------------------------ applying a frame
 
   const tmpQ = new THREE.Quaternion();
+  const aimQ = new THREE.Quaternion();
+  const spinQ = new THREE.Quaternion();
   const tmpE = new THREE.Euler();
+  const aimV = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
   const lookAt = new THREE.Vector3();
 
-
-  function apply(f: FrameState, ambient: number, ui: { chars: number; waiting: boolean; time: number }): void {
-    // camera
-    camera.position.set(f.cam.pos[0], f.cam.pos[1], f.cam.pos[2]);
+  function setCamera(c: CamState): void {
+    camera.position.set(c.pos[0], c.pos[1], c.pos[2]);
     camera.up.set(0, 1, 0);
-    lookAt.set(f.cam.look[0], f.cam.look[1], f.cam.look[2]);
+    lookAt.set(c.look[0], c.look[1], c.look[2]);
     camera.lookAt(lookAt);
-    if (f.cam.roll) camera.rotateZ(f.cam.roll);
-    camera.fov = f.cam.fov;
+    if (c.roll) camera.rotateZ(c.roll);
+    camera.fov = c.fov;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
+  }
 
-    // lights
-    for (const [name, l] of lights) l.light.intensity = l.base * (f.lights[name] ?? 1);
+  function setLights(levels: Record<string, number>, momAt: V3 | null, ambient: Ambient): void {
+    for (const [name, l] of lights) l.light.intensity = l.base * (levels[name] ?? 1);
+    const mom = lights.get('mom');
+    if (mom) {
+      const p = momAt ?? mom.home;
+      mom.light.position.set(p[0], p[1], p[2]);
+    }
+    hemi.color.set(ambient.sky);
+    hemi.groundColor.set(ambient.ground);
+    hemi.intensity = ambient.intensity;
+  }
+
+  function applyNodes(states: Record<string, NodeState>, ambient: number, gap: number): void {
+    if (!rig) return;
+    for (const [name, st] of Object.entries(states)) {
+      const n = rig.nodes.get(name);
+      if (!n) continue;
+      if (st.rot || st.aim) {
+        const r = st.rot ?? [0, 0, 0];
+        tmpE.set(r[0], r[1], r[2], 'XYZ');
+        tmpQ.setFromEuler(tmpE);
+        const q = n.node.quaternion.copy(n.rest).multiply(tmpQ);
+        const mix = st.aimMix ?? 0;
+        if (st.aim && mix > 0) {
+          // turn the node's +Y toward `aim` (in its parent's frame), spun about it
+          aimV.set(st.aim[0], st.aim[1], st.aim[2]).normalize();
+          aimQ.setFromUnitVectors(UP, aimV);
+          spinQ.setFromAxisAngle(UP, st.spin ?? 0);
+          aimQ.multiply(spinQ);
+          q.slerp(aimQ, Math.min(1, mix));
+        }
+      }
+      if (st.pos) n.node.position.set(st.pos[0], st.pos[1], st.pos[2]);
+      if (st.dy !== undefined) n.node.position.y = n.y + st.dy;
+      if (st.visible !== undefined) n.node.visible = st.visible;
+      if (st.scale !== undefined) n.node.scale.copy(n.restScale).multiplyScalar(st.scale);
+    }
+    for (const w of rig.wings) w.node.quaternion.setFromAxisAngle(w.axis, 0.22 * Math.sin(ambient * 2.2 + w.phase));
+    if (rig.gap) {
+      rig.gap.visible = gap > 0.01;
+      (rig.gap.material as THREE.MeshBasicMaterial).color.copy(rig.gapColor).multiplyScalar(gap);
+    }
+  }
+
+  /** The monitor shows the live field, at this brightness. */
+  function showField(gain: number): void {
+    if (!rig?.screen) return;
+    fieldCrop();
+    fieldTex.needsUpdate = true;
+    screenMat.map = fieldTex;
+    screenMat.color.setScalar(gain);
+  }
+
+  function drawUiLayer(box: { rise: number; line: Line | null }, ui: UiState, title: number, hint: Hint | null): void {
+    drawUi(uiLayer.buf, { rise: box.rise, line: box.line, chars: ui.chars, waiting: ui.waiting, time: ui.time }, title, hint);
+    flush(uiLayer);
+    uiTex.needsUpdate = true;
+  }
+
+  function apply(f: FrameState, ambient: number, ui: UiState): void {
+    setCamera(f.cam);
+    setLights(f.lights, null, HEMI);
     const mon = lights.get('monitor');
     if (mon) mon.light.color.set(f.monitorTint);
-
-    if (rig) {
-      const states = nodeStates(f, ambient);
-      for (const [name, st] of Object.entries(states)) {
-        const n = rig.nodes.get(name);
-        if (!n) continue;
-        if (st.rot) {
-          tmpE.set(st.rot[0], st.rot[1], st.rot[2], 'XYZ');
-          tmpQ.setFromEuler(tmpE);
-          n.node.quaternion.copy(n.rest).multiply(tmpQ);
-        }
-        if (st.pos) n.node.position.set(st.pos[0], st.pos[1], st.pos[2]);
-        if (st.dy !== undefined) n.node.position.y = n.y + st.dy;
-        if (st.visible !== undefined) n.node.visible = st.visible;
-      }
-      for (const w of rig.wings) w.node.quaternion.setFromAxisAngle(w.axis, 0.22 * Math.sin(ambient * 2.2 + w.phase));
-      if (rig.gap) {
-        const g = f.lights.gap ?? 0;
-        rig.gap.visible = g > 0.01;
-        (rig.gap.material as THREE.MeshBasicMaterial).color.copy(rig.gapColor).multiplyScalar(g);
-      }
-      // the monitor shows the page or the live field
-      if (rig.screen) {
-        if (f.monitor === 'page') {
-          drawPage(monitorLayer.buf, f.pageT, f.pageClose);
-          flush(monitorLayer);
-          monitorPageTex.needsUpdate = true;
-          screenMat.map = monitorPageTex;
-          screenMat.color.setScalar(1);
-        } else {
-          fieldCrop();
-          fieldTex.needsUpdate = true;
-          screenMat.map = fieldTex;
-          // a CRT reads brighter in a dark room; ease back to the field's own levels as we zoom in
-          screenMat.color.setScalar(1 + 0.9 * (1 - f.endMix) * (f.name === 'zoom' ? Math.max(0, 1 - f.t / 4.3) : 1));
-        }
+    applyNodes(nodeStates(f, ambient), ambient, f.lights.gap ?? 0);
+    if (rig?.screen) {
+      if (f.monitor === 'page') {
+        drawPage(monitorLayer.buf, f.pageT, f.pageClose);
+        flush(monitorLayer);
+        monitorPageTex.needsUpdate = true;
+        screenMat.map = monitorPageTex;
+        screenMat.color.setScalar(1);
+      } else {
+        // a CRT reads brighter in a dark room; ease back to the field's own levels as we zoom in
+        showField(1 + 0.9 * (1 - f.endMix) * (f.name === 'zoom' ? Math.max(0, 1 - f.t / 4.3) : 1));
       }
     }
-
-    // full-screen page and dialogue layer
     if (f.pageMix > 0) {
       drawPage(pageLayer.buf, f.pageT, f.pageClose);
       flush(pageLayer);
       pageTex.needsUpdate = true;
     }
-    drawUi(uiLayer.buf, { rise: f.box.rise, line: f.box.line, chars: ui.chars, waiting: ui.waiting, time: ui.time }, f.title);
-    flush(uiLayer);
-    uiTex.needsUpdate = true;
+    const line = f.box.line === null ? null : (LINES[f.box.line] ?? null);
+    drawUiLayer({ rise: f.box.rise, line }, ui, f.title, null);
     if (f.endMix > 0) fieldTex.needsUpdate = true;
   }
 
-  function draw(f: FrameState): void {
-    if (f.pageMix < 1) {
+  function applyHouse(f: HouseFrame, ambient: number, ui: UiState, hint: Hint | null): void {
+    setCamera(f.cam);
+    setLights(f.lights, f.momLight, f.ambient);
+    const mon = lights.get('monitor');
+    if (mon) mon.light.color.set(MONITOR_FIELD);
+    applyNodes(houseNodeStates(f, ambient), ambient, 0);
+    showField(f.monitorGain);
+    drawUiLayer(f.box, ui, 0, hint);
+    if (f.endMix > 0) fieldTex.needsUpdate = true;
+  }
+
+  function draw(o: { pageMix: number; endMix: number; shake?: readonly [number, number]; hold?: number }): void {
+    const covered = o.pageMix >= 1 || o.endMix >= 1 || !rig;
+    if (!covered) {
       renderer.setRenderTarget(post.sceneTarget);
       renderer.render(scene, camera);
     }
-    post.render({ pageMix: f.pageMix, endMix: f.endMix, page: pageTex, ui: uiTex, field: fieldTex });
+    post.render({
+      pageMix: o.pageMix,
+      endMix: rig ? o.endMix : 1,
+      page: pageTex,
+      ui: uiTex,
+      field: fieldTex,
+      shake: o.shake,
+      hold: o.hold,
+      reuse: o.endMix >= 1 || !rig,
+    });
   }
 
   // ------------------------------------------------------------ loading
@@ -329,7 +511,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const loader = new GLTFLoader();
   const base = new URL('./models/', document.baseURI).href;
   const loaded: Promise<void> = Promise.all(
-    ['room', 'door', 'god', 'mom'].map((n) => loader.loadAsync(`${base}${n}.glb`).then((g) => g.scene)),
+    ['room', 'door', 'god', 'mom', 'house'].map((n) => loader.loadAsync(`${base}${n}.glb`).then((g) => g.scene)),
   ).then((roots) => {
     if (disposed) return;
     for (const r of roots) {
@@ -359,41 +541,56 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
   if (!frozen && activation?.hasBeenActive) sfx.unlock();
 
-  function lineText(): string | null {
+  /** The line on screen now, in either scene. */
+  function currentLine(): Line | null {
+    if (mode === 'house') return house.line();
     const b = BEATS[beat];
     if (!b || b.line === undefined) return null;
-    return LINES[b.line]?.text ?? null;
+    return LINES[b.line] ?? null;
   }
 
-  function onAdvance(): void {
-    if (frozen) return;
+  /** A click, tap, Space or Enter: finish typing the line, or move past it. Returns whether a line took it. */
+  function onAdvance(): boolean {
+    if (frozen) return false;
     sfx.unlock();
-    const txt = lineText();
-    if (txt === null || advanced) return;
-    const n = [...txt].length;
+    const line = currentLine();
+    if (line === null) return false;
+    if (advanced) return true;
+    const n = [...line.text].length;
     if (lineChars < n) {
       lineChars = n;
       lineDoneAt = clock;
-      return;
+      return true;
     }
-    if (clock - lineDoneAt < 0.2) return;
-    advanced = true;
+    if (clock - lineDoneAt >= 0.2) advanced = true;
+    return true;
   }
-  const onPointer = (e: PointerEvent): void => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    onAdvance();
-  };
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      if (!e.repeat) onAdvance();
+
+  /** Type a line out over time, voicing its syllables; `t` is seconds into the beat, `start` when typing begins. */
+  function typeLine(line: Line, t: number, start: number, muffled: boolean): void {
+    const chars = [...line.text];
+    const target = Math.max(0, Math.floor((t - start) * TYPE_SPEED[line.speaker] * (line.big ? 0.45 : 1)));
+    const syl = syllableStarts(line.text);
+    while (lineChars < Math.min(target, chars.length)) {
+      const s = syl[lineChars];
+      if (s) sfx.syllable(line.speaker, s, /\?/.test(line.text.slice(lineChars, lineChars + 12)), muffled, line.big);
+      lineChars++;
+      if (lineChars >= chars.length) lineDoneAt = clock;
     }
-  };
-  const ro = new ResizeObserver(() => {
-    resize();
-    if (frozen) renderShot();
-  });
-  ro.observe(host);
+  }
+
+  function nextLine(): void {
+    lineChars = 0;
+    lineDoneAt = -1;
+    advanced = false;
+  }
+
+  function uiState(line: Line | null): UiState {
+    const n = line ? [...line.text].length : 0;
+    return { chars: lineChars, waiting: line !== null && lineChars >= n && !advanced, time: clock };
+  }
+
+  // ------------------------------------------------------------ scene 1
 
   function typeStart(): number {
     const prev = BEATS[beat - 1];
@@ -409,25 +606,13 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     for (const s of b.sounds ?? []) if (s.t > prevT && s.t <= beatT) sfx.play(s.s);
     if (b.line !== undefined) {
       const line = LINES[b.line];
-      if (line) {
-        const chars = [...line.text];
-        const target = Math.max(0, Math.floor((beatT - typeStart()) * TYPE_SPEED[line.speaker]));
-        const syl = syllableStarts(line.text);
-        while (lineChars < Math.min(target, chars.length)) {
-          const s = syl[lineChars];
-          if (s) sfx.syllable(line.speaker, s, /\?/.test(line.text.slice(lineChars, lineChars + 12)), b.line === 0);
-          lineChars++;
-          if (lineChars >= chars.length) lineDoneAt = clock;
-        }
-      }
+      if (line) typeLine(line, beatT, typeStart(), b.line === 0);
     }
     const done = beatT >= b.dur && (b.line === undefined || advanced);
     if (done) {
       beat++;
       beatT = 0;
-      lineChars = 0;
-      lineDoneAt = -1;
-      advanced = false;
+      nextLine();
     }
     return beat < BEATS.length;
   }
@@ -448,46 +633,441 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       return;
     }
     const f = frameAt(beat, beatT, aspect);
-    const txt = lineText();
-    const n = txt ? [...txt].length : 0;
-    apply(f, clock, { chars: lineChars, waiting: txt !== null && lineChars >= n && !advanced, time: clock });
+    apply(f, clock, uiState(currentLine()));
     draw(f);
     raf = requestAnimationFrame((t) => tick(now, t));
   }
 
+  // ------------------------------------------------------------ scenes 5 to 7: the house
+
+  const touchFirst = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
+  const house = (() => {
+    interface Running {
+      name: SequenceName;
+      k: number;
+      t: number;
+      ctx: BeatCtx;
+    }
+    let seq: Running | null = null;
+    let walker: Walker = walkerAt(STAND_SPOT[0], STAND_SPOT[1], WALK_START_YAW);
+    let camYaw = WALK_START_YAW;
+    const st = { fed: false, roomDoor: 0 };
+    let doorOpening = false;
+    let camFrom: { cam: CamState; t: number } | null = null;
+    let smoothCam: CamState | null = null;
+    let lastCam: CamState | null = null;
+    let lastEndMix = 1;
+    let hold = 0;
+    let walkTime = 0;
+    let hasMoved = false;
+    let path: [number, number][] | null = null;
+    let pendingDoor: DoorId | null = null;
+    let stuck = 0;
+    const armed: Record<DoorId, boolean> = { mom: true, closet: true, bath: true };
+    const keys = new Set<string>();
+    let inputYaw: number | null = null;
+    let done = false;
+
+    const walking = (): boolean => seq === null && !done;
+
+    function beatOf(r: Running) {
+      return houseBeat(SEQUENCES[r.name][r.k] ?? '');
+    }
+
+    function start(name: SequenceName, from: Walker): void {
+      seq = { name, k: 0, t: 0, ctx: { from, st: { ...st } } };
+      path = null;
+      pendingDoor = null;
+      keys.clear();
+      inputYaw = null;
+      nextLine();
+    }
+
+    function toWalk(w: Walker): void {
+      seq = null;
+      walker = w;
+      camYaw = w.yaw;
+      camFrom = lastCam ? { cam: lastCam, t: 0 } : null;
+      smoothCam = null;
+      walkTime = 0;
+    }
+
+    function ended(name: SequenceName): void {
+      switch (name) {
+        case 'wake':
+          toWalk(walkerAt(STAND_SPOT[0], STAND_SPOT[1], WALK_START_YAW));
+          break;
+        case 'mom':
+        case 'closet':
+        case 'bath':
+          toWalk(afterDoor(DOORS[name], st));
+          break;
+        case 'eat':
+          st.fed = true;
+          toWalk(walkerAt(EAT_SPOT[0], EAT_SPOT[1], Math.PI / 2));
+          break;
+        case 'sit':
+          done = true;
+          break;
+      }
+    }
+
+    function seqStep(r: Running, dt: number): void {
+      const b = beatOf(r);
+      if (!b) {
+        seq = null;
+        ended(r.name);
+        return;
+      }
+      const prevT = r.t;
+      r.t += dt;
+      for (const s of b.sounds ?? []) if (s.t > prevT && s.t <= r.t) sfx.play(s.s);
+      if (b.line !== undefined) {
+        const line = HOUSE_LINES[b.line];
+        const prev = r.k > 0 ? houseBeat(SEQUENCES[r.name][r.k - 1] ?? '') : undefined;
+        if (line) typeLine(line, r.t, prev?.line !== undefined ? 0.12 : 0.3, false);
+      }
+      if (r.t >= b.dur && (b.line === undefined || advanced)) {
+        r.k++;
+        r.t = 0;
+        nextLine();
+        if (r.k >= SEQUENCES[r.name].length) {
+          seq = null;
+          ended(r.name);
+        }
+      }
+    }
+
+    /** The boxes God bumps into right now (his own door, while shut). */
+    function boxes(): readonly Box[] {
+      return st.roomDoor < 0.6 ? [...HOUSE_BOXES, ROOM_DOOR_SHUT] : HOUSE_BOXES;
+    }
+
+    function openDoor(id: DoorId): void {
+      armed[id] = false;
+      start(id, walker);
+    }
+
+    function walkStep(dt: number): void {
+      walkTime += dt;
+      if (camFrom) {
+        camFrom.t += dt;
+        if (camFrom.t >= CAM_HANDOFF) camFrom = null;
+      }
+      // the keys, in the camera's frame as it was when they went down (so the camera can swing round without turning the controls)
+      const kz = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
+      const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+      let dir: [number, number] | null = null;
+      if (kx !== 0 || kz !== 0) {
+        path = null;
+        pendingDoor = null;
+        if (inputYaw === null) inputYaw = camYaw;
+        const [fx, fz] = facing(inputYaw);
+        const dx = fx * kz - fz * kx;
+        const dz = fz * kz + fx * kx;
+        const n = Math.hypot(dx, dz) || 1;
+        dir = [dx / n, dz / n];
+        hasMoved = true;
+      } else inputYaw = null;
+      if (!dir && path) {
+        const wp = path[0];
+        if (wp) {
+          const dx = wp[0] - walker.x;
+          const dz = wp[1] - walker.z;
+          const d = Math.hypot(dx, dz);
+          if (d < (path.length > 1 ? 0.2 : 0.1)) path.shift();
+          else dir = [dx / d, dz / d];
+        }
+        if (path.length === 0) path = null;
+      }
+      const before = walker;
+      walker = stepWalker(walker, dir, dt, boxes());
+      // a path that is not getting anywhere is given up
+      if (path && walker.moved < 0.15) {
+        stuck += dt;
+        if (stuck > 0.6) {
+          path = null;
+          pendingDoor = null;
+        }
+      } else stuck = 0;
+      camYaw = followYaw(camYaw, walker, dt);
+      if (Math.floor(walker.phase * 2) !== Math.floor(before.phase * 2)) sfx.play('step');
+      // his own door opens as he comes to it, and stays open
+      if (!doorOpening && roomDoorWanted(walker) && st.roomDoor < DOOR_OPEN) {
+        doorOpening = true;
+        sfx.play('creak');
+      }
+      if (doorOpening) st.roomDoor = Math.min(DOOR_OPEN, st.roomDoor + 2.8 * dt);
+      // the wrong doors: on contact, and again only once he has stepped a metre away
+      for (const d of Object.values(DOORS)) {
+        if (!armed[d.id] && Math.hypot(walker.x - d.at[0], walker.z - d.at[1]) > 1.0) armed[d.id] = true;
+      }
+      const touching = doorContact(walker);
+      if (touching && armed[touching]) return openDoor(touching);
+      if (pendingDoor && !path) {
+        const d = DOORS[pendingDoor];
+        if (Math.hypot(walker.x - d.spot[0], walker.z - d.spot[1]) < 0.4) return openDoor(pendingDoor);
+        pendingDoor = null;
+      }
+      if (!st.fed && atTable(walker)) return start('eat', walker);
+      if (st.fed && atChair(walker)) return start('sit', walker);
+    }
+
+    function frame(dt: number): HouseFrame {
+      if (seq) return sequenceFrame(seq.name, seq.k, seq.t, aspect, seq.ctx);
+      const hintA = hasMoved ? 0 : smooth((walkTime - 1.2) / 0.5);
+      const f = walkFrame(walker, camYaw, aspect, st, hintA);
+      // the camera: settle onto God's back from the last shot, and ease out its small jumps against walls
+      let cam = f.cam;
+      if (camFrom) cam = lerpCam(camFrom.cam, cam, smooth(camFrom.t / CAM_HANDOFF));
+      if (smoothCam) cam = lerpCam(smoothCam, cam, 1 - Math.exp(-dt * 14));
+      smoothCam = cam;
+      f.cam = cam;
+      return f;
+    }
+
+    return {
+      reset(roomDoor: number): void {
+        st.fed = false;
+        st.roomDoor = roomDoor;
+        doorOpening = roomDoor >= DOOR_OPEN;
+        hasMoved = false;
+        done = false;
+        lastCam = null;
+        lastEndMix = 1;
+        start('wake', walkerAt(STAND_SPOT[0], STAND_SPOT[1], 0));
+      },
+      get done(): boolean {
+        return done;
+      },
+      walking,
+      line(): Line | null {
+        if (!seq) return null;
+        const b = beatOf(seq);
+        return b?.line === undefined ? null : (HOUSE_LINES[b.line] ?? null);
+      },
+      step(dt: number): void {
+        if (done) return;
+        if (seq) seqStep(seq, dt);
+        else walkStep(dt);
+      },
+      /** Draw the current moment; a jump of the camera dissolves across from the frame before. */
+      render(dt: number): void {
+        const f = frame(dt);
+        if (lastCam && lastEndMix < 1 && f.endMix < 1 && isCut(lastCam, f.cam)) {
+          post.hold();
+          hold = 1;
+        }
+        lastCam = f.cam;
+        lastEndMix = f.endMix;
+        const hint: Hint | null = f.hint > 0 ? { text: touchFirst ? WALK_HINT.touch : WALK_HINT.keys, alpha: f.hint } : null;
+        applyHouse(f, clock, uiState(f.box.line), hint);
+        draw({ pageMix: 0, endMix: f.endMix, shake: shakeOf(f), hold });
+        hold = Math.max(0, hold - dt / CUT_DISSOLVE);
+      },
+      key(k: string, down: boolean): void {
+        if (down) keys.add(k);
+        else keys.delete(k);
+      },
+      clearKeys(): void {
+        keys.clear();
+        inputYaw = null;
+      },
+      /** E: open the wrong door God faces, if he is close. */
+      use(): void {
+        if (!walking()) return;
+        const id = doorInReach(walker);
+        if (id) {
+          hasMoved = true;
+          openDoor(id);
+        }
+      },
+      /** A tap or click on the 3D view while walking: walk there, or to the door, the table or the chair tapped. */
+      tap(ndcX: number, ndcY: number): void {
+        if (!walking() || !rig) return;
+        hasMoved = true;
+        raycaster.setFromCamera(ndc.set(ndcX, ndcY), camera);
+        const from: [number, number] = [walker.x, walker.z];
+        for (const h of raycaster.intersectObjects(scene.children, true)) {
+          if (!shown(h.object)) continue;
+          const named = namedAncestor(h.object);
+          if (named === 'God') continue;
+          pendingDoor = null;
+          const door = named ? TAP_DOORS[named] : undefined;
+          if (door) {
+            const d = DOORS[door];
+            // already there: open it now
+            if (Math.hypot(walker.x - d.spot[0], walker.z - d.spot[1]) < 0.4) return openDoor(door);
+            path = findPath(from, d.spot);
+            if (path) pendingDoor = door;
+            return;
+          }
+          if (named && TAP_TABLE.has(named) && !st.fed) {
+            path = findPath(from, EAT_SPOT);
+            return;
+          }
+          if (named === 'Chair') {
+            path = findPath(from, CHAIR_AWAY);
+            return;
+          }
+          const goal = nearestFree(h.point.x, h.point.z, 1.2);
+          path = goal ? findPath(from, goal) : null;
+          return;
+        }
+      },
+    };
+  })();
+
+  function houseTick(prev: number, now: number): void {
+    if (disposed) return;
+    const dt = Math.min(0.05, Math.max(0, (now - prev) / 1000));
+    clock += dt;
+    if (!rig) {
+      // the models are still loading: the field, as it is
+      fieldTex.needsUpdate = true;
+      drawUiLayer({ rise: 0, line: null }, uiState(null), 0, null);
+      draw({ pageMix: 0, endMix: 1 });
+      raf = requestAnimationFrame((t) => houseTick(now, t));
+      return;
+    }
+    house.step(dt);
+    house.render(dt);
+    if (house.done) {
+      finish?.();
+      finish = null;
+      return;
+    }
+    raf = requestAnimationFrame((t) => houseTick(now, t));
+  }
+
+  // ------------------------------------------------------------ input
+
+  const onPointer = (e: PointerEvent): void => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (onAdvance()) return;
+    if (mode === 'house' && house.walking()) {
+      const r = el.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+      const y = -(((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1);
+      house.tap(x, y);
+    }
+  };
+  const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (!e.repeat) onAdvance();
+      return;
+    }
+    if (mode !== 'house') return;
+    const k = e.key.toLowerCase();
+    if (WALK_KEYS.has(k)) {
+      e.preventDefault();
+      sfx.unlock();
+      house.key(k, true);
+    } else if (k === 'e' && !e.repeat) {
+      sfx.unlock();
+      house.use();
+    }
+  };
+  const onKeyUp = (e: KeyboardEvent): void => {
+    const k = e.key.toLowerCase();
+    if (WALK_KEYS.has(k)) house.key(k, false);
+  };
+  const onBlur = (): void => house.clearKeys();
+
+  function listen(): void {
+    el.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+  }
+  function unlisten(): void {
+    el.removeEventListener('pointerdown', onPointer);
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
+  }
+
+  const ro = new ResizeObserver(() => {
+    resize();
+    if (frozen) renderShot();
+  });
+  ro.observe(host);
+
+  // ------------------------------------------------------------ frozen shots
+
   function renderShot(): void {
-    if (!rig || !shot) return;
-    const i = beatIndex(shot.beat);
-    const f = frameAt(i, shot.t, aspect);
+    if (!rig) return;
+    if (houseShot) {
+      const f = houseShotFrame(houseShot, aspect);
+      const t = 'walk' in houseShot ? 0 : houseShot.t;
+      const chars = f.box.line ? [...f.box.line.text].length : 0;
+      applyHouse(f, 1.0 + t, { chars, waiting: false, time: 0 }, null);
+      draw({ pageMix: 0, endMix: f.endMix, shake: shakeOf(f) });
+      return;
+    }
+    if (!openingShot) return;
+    const i = beatIndex(openingShot.beat);
+    const f = frameAt(i, openingShot.t, aspect);
     const line = f.box.line === null ? null : LINES[f.box.line];
-    apply(f, 1.0 + shot.t, { chars: line ? [...line.text].length : 0, waiting: false, time: 0 });
+    apply(f, 1.0 + openingShot.t, { chars: line ? [...line.text].length : 0, waiting: false, time: 0 });
     draw(f);
   }
 
+  async function playFrozen(): Promise<void> {
+    await loaded;
+    if (disposed) return;
+    if (!openingShot && !houseShot) {
+      console.warn(`[room] unknown shot "${shotName}"; known: ${[...Object.keys(SHOTS), ...Object.keys(HOUSE_SHOTS)].join(', ')}`);
+    }
+    renderShot();
+    await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  }
+
   return {
+    element: el,
     async playOpening() {
+      if (frozen) return playFrozen();
       await loaded;
       if (disposed) return;
-      if (frozen) {
-        if (!shot) console.warn(`[room] unknown shot "${shotName}"; known: ${Object.keys(SHOTS).join(', ')}`);
-        renderShot();
-        await new Promise<void>((r) => requestAnimationFrame(() => r()));
-        return;
-      }
-      host.addEventListener('pointerdown', onPointer);
-      window.addEventListener('keydown', onKey);
+      mode = 'opening';
+      beat = 0;
+      beatT = 0;
+      nextLine();
+      listen();
       await new Promise<void>((resolve) => {
         finish = resolve;
         const t0 = performance.now();
         raf = requestAnimationFrame((t) => tick(t0, t));
       });
+      unlisten();
+    },
+    async playHouse() {
+      if (frozen) return playFrozen();
+      if (disposed) return;
+      mode = 'house';
+      cancelAnimationFrame(raf);
+      // God's door is as scene 1 left it (shut)
+      const lastBeat = BEATS.length - 1;
+      house.reset(frameAt(lastBeat, BEATS[lastBeat]?.dur ?? 0, aspect).door);
+      nextLine();
+      listen();
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+        const t0 = performance.now();
+        raf = requestAnimationFrame((t) => houseTick(t0, t));
+      });
+      unlisten();
     },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
-      host.removeEventListener('pointerdown', onPointer);
-      window.removeEventListener('keydown', onKey);
+      unlisten();
       sfx.dispose();
       post.dispose();
       pageTex.dispose();

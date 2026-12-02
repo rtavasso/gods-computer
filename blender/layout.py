@@ -35,3 +35,37 @@ MOM_POS = (1.78, -1.475, 1.12)
 # Window in the north wall, to the left of the desk.
 WIN_X0, WIN_X1 = -1.75, -0.85
 WIN_Z0, WIN_Z1 = 1.0, 1.95
+
+# ------------------------------------------------------------------ the house (scenes 6 and 7)
+# A short hall runs east from God's door to the kitchen. Three other doors open
+# off it: Mom's room and the bathroom on the north side, the linen closet on
+# the south side. src/room/house.ts repeats these numbers (a test checks).
+
+# Where God's chair rolls when he stands up (Blender x, y), and how far it turns.
+CHAIR_AWAY = (-0.3, 0.62)
+CHAIR_AWAY_YAW = 0.5
+
+# The hall's inside faces. Its west end is God's room's east wall.
+HALL_X0, HALL_X1 = 2.1, 9.6
+HALL_Y0, HALL_Y1 = -2.35, -0.6
+
+# Doors off the hall: centre along x and width. All are 2.05 tall.
+MOMDOOR_X, MOMDOOR_W = 3.9, 0.82
+CLOSET_X, CLOSET_W = 5.75, 0.7
+BATHDOOR_X, BATHDOOR_W = 7.6, 0.78
+
+# Mom's room and the bathroom (inside faces), north of the hall.
+MOMROOM_X0, MOMROOM_X1, MOMROOM_Y1 = 2.6, 5.6, 2.6
+BATH_X0, BATH_X1, BATH_Y1 = 6.7, 8.7, 1.9
+
+# Mom in her full form, in the middle of her room, in line with her door.
+MOM_FULL = (3.9, 1.25, 1.3)
+
+# The kitchen's inside faces; its west wall is open to the hall.
+KITCHEN_X0, KITCHEN_X1 = 9.7, 14.2
+KITCHEN_Y0, KITCHEN_Y1 = -4.1, 1.2
+
+# The dinner table (centre, size along x and y, top) and God's plate at its west end.
+TABLE_C = (12.0, -1.475)
+TABLE_W, TABLE_D, TABLE_TOP = 1.5, 0.95, 0.76
+PLATE = (11.45, -1.475)

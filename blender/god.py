@@ -1,15 +1,20 @@
 """God, a placeholder: a grown man with a full beard and broad shoulders, in
-a flannel shirt with rolled sleeves and jeans, seated in an office chair.
+a flannel shirt with rolled sleeves and jeans. His office chair is its own
+model beside him, so he can get up and walk away from it.
 
 No skeleton. Parts are separate nodes with their pivots at the joints, so the
-game poses him by turning nodes:
-  God (root, on the floor under the chair; turning it swivels the chair)
-    Chair
-    Body (hips and legs)
+game poses him by turning nodes. His rest pose is seated (scene 1); to stand,
+the game raises Body by STAND_LIFT, turns each thigh down a quarter turn and
+each shin back by the same, which puts his soles on the floor:
+  God (root, on the floor; turning it swivels him, moving it walks him)
+    Body (hips; raised to stand)
+      ThighL / ThighR (pivot at the hip joint; rest pose points forward, seated)
+        ShinL / ShinR (pivot at the knee; rest pose hangs down; the foot is on it)
       Torso (pivot at the small of the back)
         Head (pivot at the top of the neck)
         ArmL / ArmR (pivot at the shoulder; rest pose hangs straight down)
           ForearmL / ForearmR (pivot at the elbow)
+  Chair (its own root, at the same spot as God in scene 1)
 He faces +Y in Blender, which is -Z in three.js.
 """
 
@@ -20,6 +25,14 @@ import math
 from common import (MeshBuilder, box_minmax, empty, frustum, hexrgb, image, mat, prism, segment, sphere,
                     xform)
 from layout import GOD_ROOT
+
+# Where the joints are, relative to Body (seated rest pose, Blender axes).
+HIP_X, HIP_Z = 0.1, 0.565
+KNEE = (0.02, 0.42, 0.005)     # knee relative to the hip joint: forward along +Y
+ANKLE = (0.01, 0.04, -0.47)    # ankle relative to the knee: down along -Z
+# Raising Body by this much, with the thighs turned straight down, stands him on the floor:
+# hip height standing = thigh + shin + ankle-to-sole = 0.42 + 0.47 + 0.1.
+STAND_LIFT = 0.425
 
 
 def tex_plaid():
@@ -38,6 +51,22 @@ def tex_plaid():
     return image("plaid", 8, 8, px)
 
 
+def build_chair(chair_m, chair_metal) -> None:
+    root = empty("Chair", loc=GOD_ROOT)
+    ch = MeshBuilder()
+    for k in range(5):
+        a = math.pi / 2 + 2 * math.pi * k / 5
+        tip = (math.cos(a) * 0.3, math.sin(a) * 0.3, 0.05)
+        ch.add(segment((0, 0, 0.08), tip, 0.022, 0.016, n=4), chair_metal)
+        ch.add(sphere(6, 3, 0.028, c=(tip[0], tip[1], 0.028)), chair_m)
+    ch.add(prism(6, 0.03, 0.025, 0.36, c=(0, 0, 0.07)), chair_metal)
+    ch.add(frustum(0.5, 0.48, 0.48, 0.46, 0.07, c=(0, -0.01, 0.42)), chair_m)
+    ch.add(segment((0, -0.22, 0.47), (0, -0.28, 0.62), 0.02, 0.02, n=4), chair_metal)
+    back = frustum(0.42, 0.06, 0.4, 0.05, 0.42, c=(0, -0.29, 0.58), dy1=-0.05)
+    ch.add(back, chair_m)
+    ch.build("ChairMesh", parent=root)
+
+
 def build() -> None:
     skin = mat("skin", hexrgb("#c98e64"))
     skin_dark = mat("skin_dark", hexrgb("#a06a48"))
@@ -52,37 +81,36 @@ def build() -> None:
     chair_m = mat("chair", hexrgb("#26222e"))
     chair_metal = mat("chair_metal", hexrgb("#6a6478"))
 
+    build_chair(chair_m, chair_metal)
     root = empty("God", loc=GOD_ROOT)
 
-    # ------------------------------------------------------------ chair
-    ch = MeshBuilder()
-    for k in range(5):
-        a = math.pi / 2 + 2 * math.pi * k / 5
-        tip = (math.cos(a) * 0.3, math.sin(a) * 0.3, 0.05)
-        ch.add(segment((0, 0, 0.08), tip, 0.022, 0.016, n=4), chair_metal)
-        ch.add(sphere(6, 3, 0.028, c=(tip[0], tip[1], 0.028)), chair_m)
-    ch.add(prism(6, 0.03, 0.025, 0.36, c=(0, 0, 0.07)), chair_metal)
-    ch.add(frustum(0.5, 0.48, 0.48, 0.46, 0.07, c=(0, -0.01, 0.42)), chair_m)
-    ch.add(segment((0, -0.22, 0.47), (0, -0.28, 0.62), 0.02, 0.02, n=4), chair_metal)
-    back = frustum(0.42, 0.06, 0.4, 0.05, 0.42, c=(0, -0.29, 0.58), dy1=-0.05)
-    ch.add(back, chair_m)
-    ch.build("Chair", parent=root)
-
-    # ------------------------------------------------------------ hips and legs
+    # ------------------------------------------------------------ hips
     body = empty("Body", parent=root)
-    lg = MeshBuilder()
-    lg.add(frustum(0.38, 0.28, 0.4, 0.26, 0.15, c=(0, -0.03, 0.48)), jeans)
-    for s in (-1, 1):
-        hip = (s * 0.1, -0.0, 0.565)
-        knee = (s * 0.12, 0.42, 0.57)
-        ankle = (s * 0.13, 0.46, 0.1)
-        lg.add(segment(hip, knee, 0.09, 0.068, n=6), jeans)
-        lg.add(sphere(6, 4, 0.068, c=knee), jeans)
-        lg.add(segment(knee, ankle, 0.062, 0.048, n=6), jeans)
-        lg.add(box_minmax(ankle[0] - 0.055, ankle[1] - 0.06, 0.0, ankle[0] + 0.055, ankle[1] + 0.2, 0.03), sole)
-        lg.add(frustum(0.1, 0.25, 0.08, 0.18, 0.07, c=(ankle[0], ankle[1] + 0.07, 0.03), dy1=-0.03), shoe)
-        lg.add(prism(6, 0.05, 0.05, 0.05, c=(ankle[0], ankle[1], 0.08)), jeans_dark)  # hem
-    lg.build("Legs", parent=body)
+    hp = MeshBuilder()
+    hp.add(frustum(0.38, 0.28, 0.4, 0.26, 0.15, c=(0, -0.03, 0.48)), jeans)
+    hp.build("Hips", parent=body)
+
+    # ------------------------------------------------------------ legs: thigh from the hip, shin from the knee
+    for side, s in (("L", -1), ("R", 1)):
+        hip = (s * HIP_X, 0.0, HIP_Z)
+        thigh = empty(f"Thigh{side}", parent=body, loc=hip)
+        tb = MeshBuilder()
+        knee = (s * KNEE[0], KNEE[1], KNEE[2])
+        tb.add(sphere(6, 4, 0.088, c=(0, 0, 0)), jeans)
+        tb.add(segment((0, 0, 0), knee, 0.09, 0.068, n=6), jeans)
+        tb.add(sphere(6, 4, 0.068, c=knee), jeans)
+        tb.build(f"ThighMesh{side}", parent=thigh)
+        shin = empty(f"Shin{side}", parent=thigh, loc=knee)
+        sb = MeshBuilder()
+        ankle = (s * ANKLE[0], ANKLE[1], ANKLE[2])
+        ax, ay, az = ankle
+        sb.add(segment((0, 0, 0), ankle, 0.062, 0.048, n=6), jeans)
+        sb.add(prism(6, 0.05, 0.05, 0.05, c=(ax, ay, az - 0.02)), jeans_dark)  # hem
+        # the shoe: sole flat on the floor when the shin hangs straight down
+        floor = az - 0.1
+        sb.add(box_minmax(ax - 0.055, ay - 0.06, floor, ax + 0.055, ay + 0.2, floor + 0.03), sole)
+        sb.add(frustum(0.1, 0.25, 0.08, 0.18, 0.07, c=(ax, ay + 0.07, floor + 0.03), dy1=-0.03), shoe)
+        sb.build(f"ShinMesh{side}", parent=shin)
 
     # ------------------------------------------------------------ torso
     torso = empty("Torso", parent=body, loc=(0, -0.04, 0.6))

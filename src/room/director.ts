@@ -8,9 +8,11 @@ import {
   DOOR_OPEN,
   GOD_FACE_DOOR,
   GOD_HEAD,
+  GOD_ROOT,
   MOM_HALL_OFFSET,
   MOM_POS,
   SCREEN,
+  HOUSE_LIGHTS_OFF,
   type V3,
 } from './rig.ts';
 import { LINES } from './script.ts';
@@ -45,7 +47,25 @@ export interface CamState {
 /** Node name -> Euler XYZ rotation (radians), three.js axes, relative to the rest pose. */
 export type Pose = Record<string, V3>;
 
-export type Sound = 'knock' | 'click' | 'rustle' | 'lock' | 'creak' | 'choir' | 'close' | 'whoosh' | 'swell';
+export type Sound =
+  | 'knock'
+  | 'click'
+  | 'rustle'
+  | 'lock'
+  | 'creak'
+  | 'choir'
+  | 'close'
+  | 'whoosh'
+  | 'swell'
+  // scenes 5 to 7
+  | 'rumble'
+  | 'step'
+  | 'squeak'
+  | 'hum'
+  | 'nom'
+  | 'slam'
+  | 'roll'
+  | 'gasp';
 
 export interface FrameState {
   beat: number;
@@ -86,12 +106,12 @@ export interface Beat {
 // ------------------------------------------------------------------ easing
 
 export const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
-const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 export const smooth = (x: number): number => {
   const t = clamp01(x);
   return t * t * (3 - 2 * t);
 };
-function ease(kind: Ease, x: number): number {
+export function ease(kind: Ease, x: number): number {
   const t = clamp01(x);
   switch (kind) {
     case 'linear':
@@ -109,8 +129,8 @@ function ease(kind: Ease, x: number): number {
   }
 }
 /** 0 before a, 1 after b, eased between. */
-const span = (t: number, a: number, b: number, kind: Ease = 'inOut'): number => ease(kind, (t - a) / (b - a));
-const backOut = (x: number): number => {
+export const span = (t: number, a: number, b: number, kind: Ease = 'inOut'): number => ease(kind, (t - a) / (b - a));
+export const backOut = (x: number): number => {
   const t = clamp01(x);
   const c = 1.4;
   return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
@@ -207,7 +227,7 @@ const AT_DOOR = { pos: [-0.5, 1.5, -0.27] as V3, look: D, fov: 46, fit: 0.7 };
 // ------------------------------------------------------------------ the beats
 
 const MONITOR_PAGE = '#ffd6ee';
-const MONITOR_FIELD = '#7d8fc0';
+export const MONITOR_FIELD = '#7d8fc0';
 
 function boxFor(beats: readonly Beat[], i: number, t: number): { rise: number; line: number | null } {
   const beat = beats[i];
@@ -526,7 +546,7 @@ function baseFrame(i: number, t: number): FrameState {
     godYaw: 0,
     pose: { ...POSES.mouse },
     mom: { visible: false, offset: MOM_HALL_OFFSET, look: null },
-    lights: { monitor: 1, lamp: 1, lava: 1, stars: 1, mom: 0, hall: 0, gap: 0 },
+    lights: { monitor: 1, lamp: 1, lava: 1, stars: 1, mom: 0, hall: 0, gap: 0, ...HOUSE_LIGHTS_OFF },
     monitorTint: MONITOR_PAGE,
     box: { rise: 0, line: null },
     title: 0,
@@ -661,6 +681,12 @@ export interface NodeState {
   /** Added to the node's rest height. */
   dy?: number;
   visible?: boolean;
+  /** Uniform scale. */
+  scale?: number;
+  /** Turn the node's local +Y toward this direction (in its parent's frame), spun by `spin` about it, blended in by `aimMix`. */
+  aim?: V3;
+  aimMix?: number;
+  spin?: number;
 }
 
 /**
@@ -672,14 +698,21 @@ export function nodeStates(f: FrameState, ambient: number): Record<string, NodeS
   const out: Record<string, NodeState> = {
     Door: { rot: [0, f.door, 0] },
     Lock: { rot: [f.lock, 0, 0] },
-    God: { rot: [0, f.godYaw, 0] },
+    // scene 1 keeps God seated in his chair at the desk; the chair swivels with him
+    God: { rot: [0, f.godYaw, 0], pos: GOD_ROOT },
+    Chair: { rot: [0, f.godYaw, 0], pos: GOD_ROOT },
+    Body: { dy: 0 },
+    ThighL: { rot: ZERO },
+    ThighR: { rot: ZERO },
+    ShinL: { rot: ZERO },
+    ShinR: { rot: ZERO },
     Rays: { rot: [ambient * 0.12, 0, 0] },
     Orrery: { rot: [0, ambient * 0.25, 0] },
     Accretion: { rot: [0, ambient * 1.6, 0] },
   };
   for (const n of POSE_NODES) out[n] = { rot: f.pose[n] ?? ZERO };
   const momPos: V3 = [MOM_POS[0] + f.mom.offset, MOM_POS[1] + 0.035 * Math.sin(ambient * 1.3), MOM_POS[2]];
-  out.Mom = { pos: momPos, visible: f.mom.visible };
+  out.Mom = { pos: momPos, visible: f.mom.visible, scale: 1, rot: ZERO };
   const speeds = [0.35, -0.5, 0.7];
   ['RingA', 'RingB', 'RingC'].forEach((n, k) => {
     out[n] = { rot: [0, ambient * (speeds[k] ?? 0.4), 0] };

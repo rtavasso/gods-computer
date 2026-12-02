@@ -1,4 +1,4 @@
-"""Rebuild every 3D asset of God's room and export it as binary glTF.
+"""Rebuild every 3D asset of God's room and house and export it as binary glTF.
 
     python3 -m pip install bpy        # once (Blender as a Python module)
     python3 blender/build.py          # writes public/models/*.glb
@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 import common  # noqa: E402
 import door  # noqa: E402
 import god  # noqa: E402
+import house  # noqa: E402
 import mom  # noqa: E402
 import room  # noqa: E402
 
@@ -30,6 +31,7 @@ ASSETS = {
     "door": door.build,
     "god": god.build,
     "mom": mom.build,
+    "house": house.build,
 }
 
 

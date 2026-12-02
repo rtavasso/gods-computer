@@ -462,3 +462,12 @@ The brief's Burn-In ("Universe one: the circuit roguelike") on top of the toy's 
 - **The save** goes to version 3: each Burn-In universe keeps its run. A version 2 save keeps its universes and milestones and starts each one's run fresh, since the toy's board doesn't carry over.
 - **The simple player** (`src/burnin/auto.ts`, used by the samples and tests) lays parts in a row from IN and wires round to OUT. Over 40 seeds it finishes some runs and loses others, so the game has room either side of a player who doesn't think.
 - **Not built yet:** universes playing on their own while the player is away, Burn-In's own idle layer, and the larger universe's game.
+
+## D-052 The script replaces the field brief for the opening (2026-12-02, Riley's script draft 4; the defaults are Duet's under Riley's "go with its default unless I correct it")
+
+Riley's script, draft 4, now decides how the game opens: God's room, the field (scenes 2 to 4), the first universe and its garden (scenes 5 and 7), with the house walk (scene 6) in the room. Where it disagrees with the field brief and the field built from it (D-045 to D-050), the script wins for the opening. The older field stays at `index.html`; the opening is `opening.html`, built in `src/opening/`.
+
+- **What the script settles** is taken as written: textures on dim grain, free structure that flickers and wears away, held structure that is steady, the generator first and the condenser after, a recipes panel in the field's own pixels, free structure spent first, the player placing machines and the universe, and an empty universe the player seeds before God gets hungry.
+- **What the script leaves open** (its gaps table) got a default for each gap, listed against its number in `docs/opening.md`. The main ones: everything free and held goes into the universe and machines survive (gap 16), and the first subgame is a garden that runs as a cellular automaton (gap 23).
+- **Every number** is in `src/opening/numbers.ts` and is PROVISIONAL. The script says this version is about tone, look and interaction, not tuning.
+- **Not carried over:** the field's economy, its universes and Burn-In (D-047 to D-050) aren't part of the opening. The opening's save is separate (`gods-computer.opening`, version 1).

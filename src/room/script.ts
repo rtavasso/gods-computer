@@ -9,6 +9,8 @@ export interface Line {
   /** A stage direction shown beside the name, e.g. "(through the door)". */
   readonly aside?: string;
   readonly text: string;
+  /** Spoken in a voice too big for the house (Mom in her full form). */
+  readonly big?: boolean;
 }
 
 export const LINES: readonly Line[] = [
@@ -34,3 +36,21 @@ export const TYPE_SPEED: Record<Speaker, number> = { MOM: 34, GOD: 22 };
 
 /** The title that may appear and fade during the final zoom. */
 export const TITLE = "GOD'S COMPUTER";
+
+// Scenes 5 to 7 (draft 4: "Inside, and a stomach", "The house", "What happened
+// while he was away"). God's first line is the script's, word for word. The
+// rest fill in what the script leaves to gap 21 and to "PLAYER (finds the
+// food, and God eats)": Mom's full form says the one thing angels say, the
+// closet and the bathroom get a line each, and Mom calls from somewhere.
+export const HOUSE_LINES: readonly Line[] = [
+  { speaker: 'GOD', text: "I gotta get some food. I'll just leave this open." },
+  { speaker: 'MOM', text: 'BE NOT AFRAID', big: true },
+  { speaker: 'GOD', text: 'Sorry! Wrong door!' },
+  { speaker: 'GOD', text: "Huh. So that's where the towels went." },
+  { speaker: 'GOD', text: 'Oh. Occupied.' },
+  { speaker: 'GOD', text: 'Mmm. That hit the spot.' },
+  { speaker: 'MOM', aside: '(from somewhere)', text: 'Rinse your plate, honey!' },
+];
+
+/** The controls, shown small until God first moves. */
+export const WALK_HINT = { keys: 'WASD or arrows to walk', touch: 'Tap the floor to walk' } as const;

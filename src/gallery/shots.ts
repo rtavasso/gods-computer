@@ -4,6 +4,7 @@
 // summoned over it; on a phone, the computer's tabs that matter.
 import { SAMPLES } from '../core/samples.ts';
 import { FIELD_SAMPLES } from '../field/samples.ts';
+import { OPENING_SAMPLES } from '../opening/samples.ts';
 
 export const WIDTHS = [
   { id: 'phone', w: 360, h: 760 },
@@ -110,11 +111,26 @@ export const ROOM_SHOTS: readonly { id: string; label: string }[] = [
   { id: 'mom', label: 'Mom in the doorway' },
   { id: 'deal', label: 'the deal' },
   { id: 'zoom', label: 'into the monitor' },
+  { id: 'stomach', label: 'the stomach rumbles (scene 5)' },
+  { id: 'hall', label: 'the hall (scene 6)' },
+  { id: 'wrong-door', label: "a wrong door: Mom's room" },
+  { id: 'void', label: 'a wrong door: the linen closet' },
+  { id: 'kitchen', label: 'the kitchen' },
+  { id: 'sit', label: 'back at the desk (scene 7)' },
 ];
 const ROOM = {
   sample: 'opening-room',
-  title: "The opening: God's room (scene 1)",
+  title: "The opening: God's room and house (scenes 1, 5 to 7)",
   checks: '90s low-poly CG rendered down to dithered pixels; God reads plainly adult; Mom is an angel of wheels and eyes; the web page is a tame joke with no human figures; the dialogue box is drawn in pixels.',
+};
+
+/** The opening's 2D part (script draft 4): the field, the first universe and the garden, each built by playing (opening.html?sample=). */
+export const OPENING_SHOTS: readonly { id: string; label: string }[] = OPENING_SAMPLES.map((s) => ({ id: s.id, label: s.label }));
+const OPENING = {
+  sample: 'opening-field',
+  title: 'The opening: the field and the first universe (scenes 2 to 7)',
+  checks:
+    'Dim grain over slow clouds; loose structure is grey grain and flickers; generator specks are chrome; held structure is light blue with orange and crimson rings; the universe is a churning blob of saturated blocks in a dark disc that settles into bands as the garden grows; every word is drawn in pixels.',
 };
 
 export function allShots(filter: { only?: string | null; width?: string | null } = {}): Shot[] {
@@ -192,6 +208,22 @@ export function allShots(filter: { only?: string | null; width?: string | null }
       if (filter.width && String(size.w) !== filter.width) continue;
       for (const f of ROOM_SHOTS) {
         shots.push({ ...ROOM, name: `${ROOM.sample}-${size.id}-${f.id}`, label: `${size.id} · ${f.label}`, w: size.w, h: size.h, url: `room.html?shot=${f.id}`, ready: true });
+      }
+    }
+  }
+  if (!filter.only || filter.only === OPENING.sample) {
+    for (const size of WIDTHS) {
+      if (filter.width && String(size.w) !== filter.width) continue;
+      for (const f of OPENING_SHOTS) {
+        shots.push({
+          ...OPENING,
+          name: `${OPENING.sample}-${size.id}-${f.id}`,
+          label: `${size.id} · ${f.label}`,
+          w: size.w,
+          h: size.h,
+          url: `opening.html?sample=${f.id}&freeze=1`,
+          ready: true,
+        });
       }
     }
   }

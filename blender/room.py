@@ -145,8 +145,6 @@ def build() -> None:
     wall_trim = mat("trim", hexrgb("#d8d0c4"))
     ceiling = mat("ceiling", hexrgb("#6a6384"))
     floor = mat("floor", (1, 1, 1), tex=tex_floor(11))
-    hall_wall = mat("hall_wall", hexrgb("#c9a878"))
-    hall_floor = mat("hall_floor", hexrgb("#7a4e30"))
     wood_dark = mat("wood_dark", hexrgb("#3a2418"))
     wood = mat("wood", hexrgb("#6e4630"))
     plastic = mat("beige", hexrgb("#bdb49a"))
@@ -219,15 +217,7 @@ def build() -> None:
     shell.add(box_minmax(mx - 0.02, wy, WIN_Z0, mx + 0.02, wy + 0.03, WIN_Z1), wall_trim)
     mz = WIN_Z0 + (WIN_Z1 - WIN_Z0) * 0.55
     shell.add(box_minmax(WIN_X0, wy, mz - 0.02, WIN_X1, wy + 0.03, mz + 0.02), wall_trim)
-    # hallway behind the door, so the doorway shows somewhere real
-    hx0, hx1, hy0, hy1 = x1 + T, x1 + 1.9, -3.2, 0.3
-    shell.add(box_minmax(hx0, hy0, -0.1, hx1, hy1, 0), hall_floor)
-    shell.add(box_minmax(hx0, hy0, H, hx1, hy1, H + 0.1), hall_wall)
-    shell.add(box_minmax(hx1, hy0, 0, hx1 + 0.1, hy1, H), hall_wall)
-    shell.add(box_minmax(hx0, hy0 - 0.1, 0, hx1, hy0, H), hall_wall)
-    shell.add(box_minmax(hx0, hy1, 0, hx1, hy1 + 0.1, H), hall_wall)
-    # a picture frame in the hall
-    shell.add(box_minmax(hx1 - 0.02, -1.75, 1.2, hx1, -1.2, 1.6), wood_dark)
+    # the hallway behind the door is part of the house (house.py)
     shell.build("Shell")
 
     # sill light under the door (lit while someone stands in the hall)

@@ -5,14 +5,14 @@
 import { measure, text, textShadow, wrap, LINE_H } from './font.ts';
 import { C } from './palette.ts';
 import { bayer, checker, clear, hash2, px, rect, type PixBuf } from './pixbuf.ts';
-import { LINES, TITLE, type Line } from './script.ts';
+import { TITLE, type Line } from './script.ts';
 
 const NAME_INK = { MOM: C.yellow, GOD: C.ice } as const;
 
 export interface BoxState {
   /** 0 = below the screen, 1 = fully up. */
   rise: number;
-  line: number | null;
+  line: Line | null;
   /** Characters of the line shown so far. */
   chars: number;
   /** The line is complete and waits for a click (blinks the arrow). */
@@ -21,27 +21,35 @@ export interface BoxState {
   time: number;
 }
 
-/** The box's layout for a buffer of this size (wider screens get wider margins). */
+/** The box's layout for a buffer of this size (wider screens get wider margins). A big line is set at double size. */
 export function boxLayout(w: number, h: number, line: Line) {
   const margin = w >= 300 ? 8 : 4;
   const boxW = Math.min(w - margin * 2, 420);
   const pad = 6;
-  const lines = wrap(line.text, boxW - pad * 2);
-  const boxH = pad * 2 + lines.length * LINE_H - 2;
+  const scale = line.big ? 2 : 1;
+  const lines = wrap(line.text, Math.floor((boxW - pad * 2) / scale));
+  const boxH = pad * 2 + lines.length * LINE_H * scale - 2 * scale;
   const x = Math.floor((w - boxW) / 2);
   const y = h - margin - boxH;
-  return { x, y, boxW, boxH, pad, lines, margin };
+  return { x, y, boxW, boxH, pad, lines, margin, scale };
+}
+
+/** A small line of help at the bottom of the screen (the walking controls), dissolving in with `alpha`. */
+export interface Hint {
+  text: string;
+  alpha: number;
 }
 
 /** Draw the UI layer (transparent where nothing is). */
-export function drawUi(buf: PixBuf, box: BoxState, title: number): void {
+export function drawUi(buf: PixBuf, box: BoxState, title: number, hint: Hint | null = null): void {
   clear(buf, null);
   if (box.line !== null && box.rise > 0) drawBox(buf, box);
   if (title > 0) drawTitle(buf, title);
+  if (hint && hint.alpha > 0) drawHint(buf, hint);
 }
 
 function drawBox(buf: PixBuf, box: BoxState): void {
-  const line = box.line === null ? undefined : LINES[box.line];
+  const line = box.line;
   if (!line) return;
   const L = boxLayout(buf.w, buf.h, line);
   const tabH = 11;
@@ -59,12 +67,17 @@ function drawBox(buf: PixBuf, box: BoxState): void {
   // backing: dark dots
   checker(buf, x, y, L.boxW, L.boxH, C.black, C.night);
   grainBorder(buf, x, y, L.boxW, L.boxH, 3, true);
-  // text, typed out
+  // text, typed out (a big line in gold, centred, shaking a little)
   let left = box.chars;
   L.lines.forEach((ln, k) => {
     if (left <= 0) return;
     const n = [...ln].length;
-    textShadow(buf, x + L.pad, y + L.pad + k * LINE_H, ln, C.white, C.violet, 1, left);
+    if (line.big) {
+      const jx = Math.round(Math.sin(box.time * 37 + k) * 0.7);
+      const jy = Math.round(Math.sin(box.time * 29 + k * 2) * 0.7);
+      const lx = x + Math.floor((L.boxW - measure(ln) * L.scale) / 2);
+      textShadow(buf, lx + jx, y + L.pad + k * LINE_H * L.scale + jy, ln, C.yellow, C.wine, L.scale, left);
+    } else textShadow(buf, x + L.pad, y + L.pad + k * LINE_H, ln, C.white, C.violet, 1, left);
     left -= n + 1;
   });
   // the waiting arrow
@@ -111,6 +124,25 @@ function drawTitle(buf: PixBuf, alpha: number): void {
       const i = (yy * buf.w + xx) * 4;
       if ((tmp.data[i + 3] ?? 0) === 0) continue;
       if (bayer(xx, yy) >= alpha) continue;
+      buf.data[i] = tmp.data[i] ?? 0;
+      buf.data[i + 1] = tmp.data[i + 1] ?? 0;
+      buf.data[i + 2] = tmp.data[i + 2] ?? 0;
+      buf.data[i + 3] = 255;
+    }
+}
+
+/** The hint: small text with a shadow, centred near the bottom, dissolving with the ordered dither. */
+function drawHint(buf: PixBuf, hint: Hint): void {
+  const w = measure(hint.text);
+  const x = Math.floor((buf.w - w) / 2);
+  const y = buf.h - (buf.w >= 300 ? 18 : 16);
+  const tmp: PixBuf = { w: buf.w, h: buf.h, data: new Uint8ClampedArray(buf.w * buf.h * 4) };
+  checker(tmp, x - 4, y - 3, w + 8, LINE_H + 3, C.black, C.night);
+  textShadow(tmp, x, y, hint.text, C.mist, C.black);
+  for (let yy = Math.max(0, y - 3); yy < Math.min(buf.h, y + LINE_H); yy++)
+    for (let xx = Math.max(0, x - 4); xx < Math.min(buf.w, x + w + 4); xx++) {
+      const i = (yy * buf.w + xx) * 4;
+      if ((tmp.data[i + 3] ?? 0) === 0 || bayer(xx, yy) >= hint.alpha) continue;
       buf.data[i] = tmp.data[i] ?? 0;
       buf.data[i + 1] = tmp.data[i + 1] ?? 0;
       buf.data[i + 2] = tmp.data[i + 2] ?? 0;

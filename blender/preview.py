@@ -16,8 +16,11 @@ shots.json (all positions and rotations in three.js coordinates, Y up):
     "lights": [{"name", "type": "point"|"dir", "pos": [x,y,z], "color", "intensity"}],
     "shots": [{"name", "cam": {"pos", "look", "fov", "roll"},
                "nodes": {"Door": {"rot": [x,y,z]}, "Mom": {"pos": [..], "visible": false}},
-               "lights": {"name": intensity}, "screen": "png", "overlay": "png",
-               "page": "png", "pageMix": 0..1}] }
+               "lights": {"name": intensity}, "lightPos": {"name": [x,y,z]},
+               "screen": "png", "overlay": "png", "page": "png", "pageMix": 0..1,
+               "endMix": 0..1, "endImage": "png"}] }
+  A node may also give "scale" and "aim"/"aimMix"/"spin" (see NodeState in
+  src/room/director.ts).
 """
 
 from __future__ import annotations
@@ -94,12 +97,25 @@ def dither(img: np.ndarray, pal: np.ndarray, spread: float) -> np.ndarray:
 
 def load_models() -> dict[str, Matrix]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for name in ("room", "door", "god", "mom"):
-        bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, f"{name}.glb"))
+    for name in ("room", "door", "god", "mom", "house"):
+        path = os.path.join(MODELS, f"{name}.glb")
+        if os.path.exists(path):
+            bpy.ops.import_scene.gltf(filepath=path)
     base = {}
     for ob in bpy.data.objects:
         base[ob.name] = ob.matrix_basis.copy()
     return base
+
+
+_HEMI_MIX: list = []
+
+
+def set_hemi(hemi: dict) -> None:
+    """Change the ambient of every lit material (a shot may light another part of the house)."""
+    k = hemi["intensity"] / math.pi
+    for mix in _HEMI_MIX:
+        mix.inputs["A"].default_value = (*[c * k for c in hex_lin(hemi["ground"])], 1)
+        mix.inputs["B"].default_value = (*[c * k for c in hex_lin(hemi["sky"])], 1)
 
 
 def setup_materials(hemi: dict) -> dict[str, bpy.types.Material]:
@@ -143,6 +159,7 @@ def setup_materials(hemi: dict) -> dict[str, bpy.types.Material]:
             mix.data_type = "RGBA"
             mix.inputs["A"].default_value = (*[c * k for c in ground], 1)
             mix.inputs["B"].default_value = (*[c * k for c in sky], 1)
+            _HEMI_MIX.append(mix)
             nt.links.new(mr.outputs["Result"], mix.inputs["Factor"])
             mul = nt.nodes.new("ShaderNodeMix")
             mul.data_type = "RGBA"
@@ -196,6 +213,7 @@ def make_lights(lights: list[dict]) -> dict[str, bpy.types.Object]:
             d = (target - ob.location).normalized()
             ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         ob["base_energy"] = data.energy
+        ob["home"] = list(ob.location)
         out[L["name"]] = ob
     return out
 
@@ -247,9 +265,20 @@ def apply_nodes(nodes: dict, base: dict[str, Matrix]) -> None:
         loc, rot, scl = base[name].decompose()
         if "pos" in st:
             loc = t2b(st["pos"])
+        if "scale" in st:
+            scl = Vector((st["scale"],) * 3)
         r = rot.to_matrix()
         if "rot" in st:
             r = r @ rot_t2b(st["rot"])
+        if "aim" in st and st.get("aimMix", 0) > 0:
+            # turn the node's +Y (three.js) toward `aim` in its parent's frame, spun about it
+            from mathutils import Quaternion
+
+            cur = (C @ r @ C.transposed()).to_quaternion()
+            aim = Vector(st["aim"]).normalized()
+            want = Vector((0, 1, 0)).rotation_difference(aim) @ Quaternion((0, 1, 0), st.get("spin", 0))
+            q = cur.slerp(want, min(1.0, st["aimMix"]))
+            r = C.transposed() @ q.to_matrix() @ C
         ob.matrix_basis = Matrix.Translation(loc) @ r.to_4x4() @ Matrix.Diagonal((*scl, 1))
         if st.get("visible") is False:
             ob.hide_render = True
@@ -257,11 +286,11 @@ def apply_nodes(nodes: dict, base: dict[str, Matrix]) -> None:
                 ch.hide_render = True
 
 
-def render(path: str, w: int, h: int) -> np.ndarray:
+def render(path: str, w: int, h: int, samples: int = 32) -> np.ndarray:
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 32
+    scene.cycles.samples = samples
     scene.cycles.use_denoising = False
     scene.cycles.max_bounces = 0
     scene.cycles.filter_width = 0.01
@@ -338,27 +367,34 @@ def main(argv: list[str]) -> None:
             continue
         sw, sh = shot.get("size", [w, h])
         apply_nodes(shot.get("nodes", {}), base)
+        set_hemi(shot.get("hemi", cfg["hemi"]))
         for name, ob in lights.items():
             ob.data.energy = ob["base_energy"] * shot.get("lights", {}).get(name, 1.0)
             col = shot.get("lightColors", {}).get(name)
             if col:
                 ob.data.color = hex_lin(col)
+            pos = shot.get("lightPos", {}).get(name)
+            if pos:
+                ob.location = t2b(pos)
+            elif "home" in ob:
+                ob.location = Vector(ob["home"])
         set_screen_image(shot.get("screen"), shot.get("screenGain", 1.0))
         set_camera(shot["cam"], sw, sh)
-        raw = render(os.path.join(out, f"_raw_{shot['name']}.png"), sw, sh)
+        raw = render(os.path.join(out, f"_raw_{shot['name']}.png"), sw, sh, cfg.get("samples", 32))
         img = dither(raw, pal, cfg.get("spread", 0.16))
         ys, xs = np.mgrid[0:sh, 0:sw]
         th = (BAYER4[(sh - 1 - ys) % 4, xs % 4] + 0.47 + 0.5 / 16)[..., None]
         if shot.get("page") and shot.get("pageMix", 0) > 0:
             page = load_png(shot["page"])[:, :, :3]
             img = np.where(th < shot["pageMix"], page, img)
+        if shot.get("endMix", 0) > 0 and shot.get("endImage"):
+            end = load_png(shot["endImage"])[:, :, :3]
+            img = np.where(th < shot["endMix"], end, img)
+        # the dialogue layer goes on last, over the field too (as src/room/post.ts does)
         if shot.get("overlay"):
             ov = load_png(shot["overlay"])
             a = ov[:, :, 3:4]
             img = img * (1 - a) + ov[:, :, :3] * a
-        if shot.get("endMix", 0) > 0 and shot.get("endImage"):
-            end = load_png(shot["endImage"])[:, :, :3]
-            img = np.where(th < shot["endMix"], end, img)
         scale = shot.get("scale", scale)
         big = np.repeat(np.repeat(img, scale, axis=0), scale, axis=1)
         dst = os.path.join(out, f"{shot['name']}.png")

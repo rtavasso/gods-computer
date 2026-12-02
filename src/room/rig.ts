@@ -54,6 +54,15 @@ export interface PointLightDef {
 
 export const HEMI = { sky: '#a99bd8', ground: '#3a2e48', intensity: 1.35 } as const;
 
+export interface Ambient {
+  readonly sky: string;
+  readonly ground: string;
+  readonly intensity: number;
+}
+/** The ambient light in the hall and in the kitchen (God's room keeps HEMI). */
+export const HEMI_HALL: Ambient = { sky: '#d8b890', ground: '#4a3020', intensity: 1.15 };
+export const HEMI_KITCHEN: Ambient = { sky: '#f0d8a0', ground: '#5a4030', intensity: 1.35 };
+
 /** The light rig. Each light's intensity is scaled per frame by FrameState.lights[name] (default 1). */
 export const LIGHTS: readonly PointLightDef[] = [
   // the monitor's glow on God and the desk; its colour follows what is on screen
@@ -68,4 +77,21 @@ export const LIGHTS: readonly PointLightDef[] = [
   { name: 'mom', type: 'point', pos: [1.6, 1.15, 1.475], color: '#f2d04a', intensity: 2.6 },
   // a little warm spill from the hall through the open doorway
   { name: 'hall', type: 'point', pos: [2.5, 2.2, 1.0], color: '#f6d6a8', intensity: 0.9 },
+  // the rest of the house (scenes 6 and 7); off in scene 1
+  { name: 'hallA', type: 'point', pos: [4.6, 2.35, 1.475], color: '#f6d6a8', intensity: 2.3 },
+  { name: 'hallB', type: 'point', pos: [8.0, 2.35, 1.475], color: '#f6d6a8', intensity: 2.3 },
+  { name: 'kitchen', type: 'point', pos: [12.0, 1.7, 1.475], color: '#fff0c8', intensity: 3.2 },
+  { name: 'kitchenFill', type: 'point', pos: [12.6, 2.4, -0.3], color: '#f6d6a8', intensity: 2.0 },
+  { name: 'bath', type: 'point', pos: [7.7, 2.3, -0.7], color: '#a6ecf0', intensity: 1.6 },
+  { name: 'void', type: 'point', pos: [5.75, 0.9, 3.4], color: '#ff8ad0', intensity: 1.8 },
 ];
+
+/** The house's own lights, all off (scene 1 spreads this into its frames). */
+export const HOUSE_LIGHTS_OFF: Readonly<Record<string, number>> = {
+  hallA: 0,
+  hallB: 0,
+  kitchen: 0,
+  kitchenFill: 0,
+  bath: 0,
+  void: 0,
+};

@@ -50,7 +50,7 @@ The script's gaps table numbers what a builder would still have to guess. Each d
 
 - **The words.** Field text is terse and sincere, in capitals. The comedy stays in the room.
 - **One hint the script doesn't ask for.** If nothing has been grown after 5 seconds, "PRESS AND HOLD." shows at the bottom. The script says nothing about hints, so this may need to go.
-- **Pixels.** The field is a fixed world of 512 by 384 cells, drawn at 2 CSS pixels a cell on screens under 700 pixels wide and 3 on wider ones (more if the window is bigger than the world). The view is centred on the world.
+- **Pixels.** The field is a fixed world of 512 by 384 cells. A cell is at least 3 CSS pixels on screens under 700 pixels wide and 4 on wider ones, and grows so that about 130 cells fit across a phone and about 340 across a desktop (more if the window is bigger than the world). The view is centred on the world. The universe's Blocks slide in bands: churning and uneven in a new universe, steady and evenly spaced as the garden inside fills.
 - **Generator.** It is a pink and gold ring throwing white motes 2.5 a second, 6 to 22 cells away. Each lands as a speck of up to 4 Liquid cells, which are free and wear away like any other. Its upgrade, RATE+, multiplies the rate by 1.5.
 - **Condenser.** It is a spiral with a dotted reach circle, radius 14. It pulls loose structure from up to 10 cells beyond its reach, 3 cells a second per cell, at most 60 a second, and the pulled cells swirl in and settle as held Rings. Hand-grown structure inside the reach is held directly. The patch fills from 2 cells out, leaving the spiral clear. Its upgrade, REACH+, adds 4 to the reach, up to 64.
 - **Upgrades.** Each machine has one upgrade. It costs 80, then 1.6 times more each time, and is paid the same way as a machine. The menu sits on a dotted line beside the machine, clear of its reach.
@@ -64,6 +64,7 @@ The script's gaps table numbers what a builder would still have to guess. Each d
 - `opening.html?scene=field`, `?scene=universe` (the empty garden) and `?scene=garden` (scene 7) start at that scene.
 - `?sample=<id>` starts at a state reached by playing. The ids are fresh, blob, generator, recipes, condenser, prompt, funnel, universe, universe-menu, empty-universe, garden and ordered.
 - `&freeze=1` draws one deterministic frame.
+- `?watch=1` plays the whole opening by itself, from the room to the garden and back out, with the house walked and every wrong door opened. Any click or key in the field takes over. CI plays it on every build (`tests/e2e/opening-watch.spec.ts`), and a run started by hand also keeps a video.
 - None of these reads or writes the save.
 - The gallery's opening frames are `opening-field-<width>-<id>` for each sample.
 

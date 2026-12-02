@@ -741,6 +741,11 @@ function doorOpen(t: number, a: number, b: number): number {
 const M = DOORS.mom;
 const C = DOORS.closet;
 const B = DOORS.bath;
+// Where God leans to once the bathroom door is open: back and to the left of
+// the doorway's middle, so the camera over his right shoulder sees the duck.
+const BATH_PEEK: readonly [number, number] = [B.spot[0] - 0.3, B.spot[1] + 0.12];
+const BATH_CAM_IN = { pos: [7.8, 1.88, 2.15] as V3, look: [7.52, 1.1, -1.5] as V3, fov: 44, fit: 0.85 };
+const BATH_CAM_HOLD = { pos: [7.79, 1.86, 2.05] as V3, look: [7.52, 1.12, -1.5] as V3, fov: 44, fit: 0.85 };
 const MOM_HEAD = (f: HouseFrame): V3 => [f.god.x, 1.68 + f.god.lift - STAND_LIFT, f.god.z];
 
 export const HOUSE_BEATS: readonly HouseBeat[] = [
@@ -960,14 +965,20 @@ export const HOUSE_BEATS: readonly HouseBeat[] = [
   {
     name: 'bath-open',
     dur: 2.4,
+    // High and over his right shoulder, square on the doorway; once the door
+    // is open he leans back and to the left, so the duck has the frame.
     cams: [
-      { t: 0, pos: [8.08, 1.72, 2.15], look: [7.66, 1.22, -1.0], fov: 56, fit: 0.95 },
-      { t: 2.4, pos: [8.02, 1.68, 1.98], look: [7.7, 1.3, -1.2], fov: 54, fit: 0.95, ease: 'linear' },
+      { t: 0, pos: [7.88, 1.78, 2.2], look: [7.62, 1.25, -1.0], fov: 52, fit: 0.95 },
+      { t: 2.4, ...BATH_CAM_IN, ease: 'inOut' },
     ],
     sounds: [...DOOR_SOUNDS, { t: 1.55, s: 'squeak' }],
     build(t, f, { from }) {
       arrive(f, t, from, B.spot, B.yaw);
       f.god.pose = blend(f.god.pose, REACH, span(t, 0.25, 0.45) * (1 - span(t, 0.75, 1.0)));
+      const aside = span(t, 1.45, 2.0, 'out');
+      f.god.x = lerp(f.god.x, BATH_PEEK[0], aside);
+      f.god.z = lerp(f.god.z, BATH_PEEK[1], aside);
+      f.god.pose = blend(f.god.pose, blend(STANDING, RECOIL, 0.25), aside);
       f.doors.bath = B.open * doorOpen(t, 0.45, 1.35);
       f.lights.bath = clamp01((t - 0.5) / 0.4);
       f.duck = span(t, 1.3, 1.7, 'out');
@@ -978,11 +989,11 @@ export const HOUSE_BEATS: readonly HouseBeat[] = [
     dur: 1.7,
     line: 4,
     cams: [
-      { t: 0, pos: [7.98, 1.52, 1.72], look: [7.78, 1.38, -1.4], fov: 50, fit: 0.85 },
-      { t: 1.7, pos: [7.95, 1.52, 1.62], look: [7.78, 1.4, -1.4], fov: 50, fit: 0.85, ease: 'linear' },
+      { t: 0, ...BATH_CAM_IN },
+      { t: 1.7, ...BATH_CAM_HOLD, ease: 'linear' },
     ],
     build(t, f) {
-      f.god = { x: B.spot[0], z: B.spot[1], yaw: B.yaw, lift: STAND_LIFT, pose: blend(STANDING, RECOIL, 0.25) };
+      f.god = { x: BATH_PEEK[0], z: BATH_PEEK[1], yaw: B.yaw, lift: STAND_LIFT, pose: blend(STANDING, RECOIL, 0.25) };
       add(f.god.pose, 'Head', [0, 0, 0.1 * Math.sin(t * 2)]);
       f.doors.bath = B.open;
       f.lights.bath = 1;
@@ -993,8 +1004,8 @@ export const HOUSE_BEATS: readonly HouseBeat[] = [
     name: 'bath-shut',
     dur: 1.6,
     cams: (aspect, { st }) => [
-      { t: 0, pos: [8.02, 1.68, 1.98], look: [7.7, 1.3, -1.2], fov: 54, fit: 0.95 },
-      { t: 0.5, pos: [8.02, 1.68, 1.98], look: [7.7, 1.3, -1.2], fov: 54, fit: 0.95 },
+      { t: 0, ...BATH_CAM_HOLD },
+      { t: 0.5, ...BATH_CAM_HOLD },
       followKey(1.6, afterDoor(B, st), aspect),
     ],
     sounds: [{ t: 0.5, s: 'close' }],
@@ -1002,6 +1013,10 @@ export const HOUSE_BEATS: readonly HouseBeat[] = [
       const end = afterDoor(B, st);
       f.god = { x: B.spot[0], z: B.spot[1], yaw: B.yaw, lift: STAND_LIFT, pose: blend(blend(STANDING, RECOIL, 0.25), REACH, span(t, 0, 0.2) * (1 - span(t, 0.5, 0.8))) };
       backAway(f, t, B.spot, B.yaw, end.z - B.spot[1], 0.55, 1.05, end.yaw, 0.95, 1.5);
+      // from where he leaned, back into line as he backs off
+      const lean = 1 - span(t, 0.55, 1.05, 'out');
+      f.god.x += (BATH_PEEK[0] - B.spot[0]) * lean;
+      f.god.z += (BATH_PEEK[1] - B.spot[1]) * lean;
       f.doors.bath = B.open * (1 - span(t, 0.1, 0.5, 'in'));
       f.lights.bath = 1 - span(t, 0.3, 0.5);
       f.duck = 1;

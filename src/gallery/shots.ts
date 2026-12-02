@@ -115,6 +115,7 @@ export const ROOM_SHOTS: readonly { id: string; label: string }[] = [
   { id: 'hall', label: 'the hall (scene 6)' },
   { id: 'wrong-door', label: "a wrong door: Mom's room" },
   { id: 'void', label: 'a wrong door: the linen closet' },
+  { id: 'bath', label: 'a wrong door: the bathroom' },
   { id: 'kitchen', label: 'the kitchen' },
   { id: 'sit', label: 'back at the desk (scene 7)' },
 ];

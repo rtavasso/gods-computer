@@ -32,6 +32,8 @@ export default defineConfig({
         economy: resolve(import.meta.dirname, 'economy.html'),
         toy: resolve(import.meta.dirname, 'toy.html'),
         field: resolve(import.meta.dirname, 'field.html'),
+        opening: resolve(import.meta.dirname, 'opening.html'),
+        room: resolve(import.meta.dirname, 'room.html'),
       },
     },
   },

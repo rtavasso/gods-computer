@@ -99,7 +99,23 @@ export interface Shot {
   dialog?: string;
   /** Path and query relative to the site root. */
   url: string;
+  /** The page sets body[data-ready] once its frame is drawn (3D scenes load models first). */
+  ready?: boolean;
 }
+
+/** The opening (script draft 4): God's room, scene 1, frozen at named moments (room.html?shot=). */
+export const ROOM_SHOTS: readonly { id: string; label: string }[] = [
+  { id: 'page', label: 'the web page' },
+  { id: 'room', label: 'the room, first frame' },
+  { id: 'mom', label: 'Mom in the doorway' },
+  { id: 'deal', label: 'the deal' },
+  { id: 'zoom', label: 'into the monitor' },
+];
+const ROOM = {
+  sample: 'opening-room',
+  title: "The opening: God's room (scene 1)",
+  checks: '90s low-poly CG rendered down to dithered pixels; God reads plainly adult; Mom is an angel of wheels and eyes; the web page is a tame joke with no human figures; the dialogue box is drawn in pixels.',
+};
 
 export function allShots(filter: { only?: string | null; width?: string | null } = {}): Shot[] {
   const shots: Shot[] = [];
@@ -168,6 +184,14 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           h: size.h,
           url: `toy.html${f.query ? `?${f.query}` : ''}`,
         });
+      }
+    }
+  }
+  if (!filter.only || filter.only === ROOM.sample) {
+    for (const size of WIDTHS) {
+      if (filter.width && String(size.w) !== filter.width) continue;
+      for (const f of ROOM_SHOTS) {
+        shots.push({ ...ROOM, name: `${ROOM.sample}-${size.id}-${f.id}`, label: `${size.id} · ${f.label}`, w: size.w, h: size.h, url: `room.html?shot=${f.id}`, ready: true });
       }
     }
   }

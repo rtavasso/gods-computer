@@ -1,0 +1,54 @@
+"""Rebuild every 3D asset of God's room and export it as binary glTF.
+
+    python3 -m pip install bpy        # once (Blender as a Python module)
+    python3 blender/build.py          # writes public/models/*.glb
+
+Each asset is built in a fresh empty scene from seeded, hand-written vertex
+lists, so a rebuild gives the same files. Add --preview to also render a few
+low-resolution stills to /tmp/gods-room-stills (see preview.py).
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True  # keep __pycache__ out of the repo
+sys.path.insert(0, HERE)
+
+import common  # noqa: E402
+import door  # noqa: E402
+import god  # noqa: E402
+import mom  # noqa: E402
+import room  # noqa: E402
+
+OUT = os.path.join(os.path.dirname(HERE), "public", "models")
+
+ASSETS = {
+    "room": room.build,
+    "door": door.build,
+    "god": god.build,
+    "mom": mom.build,
+}
+
+
+def main() -> None:
+    os.makedirs(OUT, exist_ok=True)
+    total = 0
+    for name, build in ASSETS.items():
+        common.reset()
+        build()
+        path = os.path.join(OUT, f"{name}.glb")
+        common.export_glb(path)
+        size = os.path.getsize(path)
+        total += size
+        print(f"[build] {name}.glb  {size / 1024:.1f} KB")
+    print(f"[build] total {total / 1024:.1f} KB")
+    if "--preview" in sys.argv:
+        import preview  # noqa: E402
+        preview.main([])
+
+
+if __name__ == "__main__":
+    main()

@@ -7,3 +7,4 @@ reports/out/
 *.log
 .DS_Store
 .vite/
+__pycache__/

@@ -34,6 +34,7 @@ test('gallery frames', async ({ page }, info) => {
     await page.setViewportSize({ width: shot.w, height: shot.h });
     await page.goto(`./${shot.url}`);
     await page.waitForLoadState('networkidle');
+    if (shot.ready) await page.waitForSelector('body[data-ready="1"]', { timeout: 30_000 });
     await page.waitForTimeout(250);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const text = await page.evaluate(() => document.body.innerText);

@@ -48,9 +48,14 @@ const playRoom = !testing && (!save || save.stage === 'room');
 async function house(): Promise<void> {
   opening.lockSize(true);
   roomHost.style.display = 'block';
-  const room = await mountRoom(roomHost, { monitor: opening.canvas });
-  if (typeof room.playHouse !== 'function') {
-    room.dispose();
+  let room: HouseRoom | null = null;
+  try {
+    room = await mountRoom(roomHost, { monitor: opening.canvas });
+  } catch (e: unknown) {
+    console.warn('[opening] the room could not play the house; waiting in the field instead', e);
+  }
+  if (!room || typeof room.playHouse !== 'function') {
+    room?.dispose();
     roomHost.style.display = 'none';
     opening.lockSize(false);
     await opening.fallbackAway();

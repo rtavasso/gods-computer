@@ -19,10 +19,26 @@ const host = document.getElementById('app') ?? document.body;
 host.style.cssText = 'position:fixed;inset:0;overflow:hidden';
 
 const field: PlaceholderField = createPlaceholderField(480, 300);
+
+/** Without WebGL the room cannot draw; say so in place of a black page. */
+function noWebgl(): boolean {
+  const probe = document.createElement('canvas');
+  if (probe.getContext('webgl2') || probe.getContext('webgl')) return false;
+  const note = document.createElement('div');
+  note.textContent = "GOD'S ROOM NEEDS 3D GRAPHICS (WEBGL), AND THIS BROWSER HAS IT TURNED OFF.";
+  note.style.cssText =
+    'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-width:30em;color:#c9c3e6;font:16px/1.5 ui-monospace,monospace;letter-spacing:.06em;text-align:center';
+  host.appendChild(note);
+  document.body.dataset.ready = '1';
+  document.body.dataset.noWebgl = '1';
+  return true;
+}
 /** Scene 7's monitor: the universe grew while God was away. */
 const GROWN = ['sit', 'return'];
 
-if (shot) {
+if (noWebgl()) {
+  // nothing else to do
+} else if (shot) {
   const isHouse = shot in HOUSE_SHOTS;
   if (!isHouse && !(shot in SHOTS)) {
     console.warn(`[room] unknown shot "${shot}"; known: ${[...Object.keys(SHOTS), ...Object.keys(HOUSE_SHOTS)].join(', ')}`);

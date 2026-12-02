@@ -241,7 +241,7 @@ export function allShots(filter: { only?: string | null; width?: string | null }
           label: `${size.id} · ${f.label}`,
           w: size.w,
           h: size.h,
-          url: `index.html?sample=${sample.id}&freeze=1${f.query ? `&${f.query}` : ''}`,
+          url: `field.html?sample=${sample.id}&freeze=1${f.query ? `&${f.query}` : ''}`,
         });
       }
     }

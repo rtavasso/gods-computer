@@ -9,7 +9,7 @@ const count = async (page: import('@playwright/test').Page) =>
 
 test('clicking the noise raises structure, and it fades when left alone', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./');
+  await page.goto('./field.html');
   await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
   await page.reload();
   await expect(page.getByTestId('structure')).toHaveText(/^0 structure/);
@@ -23,7 +23,7 @@ test('clicking the noise raises structure, and it fades when left alone', async 
 });
 
 test('the field is kept on this device, and time away is caught up', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./field.html');
   await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
   await page.reload();
   const box = (await page.locator('canvas').boundingBox())!;
@@ -38,13 +38,13 @@ test('the field is kept on this device, and time away is caught up', async ({ pa
     save.at -= 3600 * 1000;
     localStorage.setItem('gods-computer.field', JSON.stringify(save));
   });
-  await page.goto('./');
+  await page.goto('./field.html');
   await expect(page.getByTestId('line')).toContainText('You were away 60 minutes. The field grew');
   await page.evaluate(() => localStorage.removeItem('gods-computer.field'));
 });
 
 test('the field fits the screen, with the tools in reach', async ({ page }) => {
-  await page.goto('./?sample=field-weavers&freeze=1');
+  await page.goto('./field.html?sample=field-weavers&freeze=1');
   const size = page.viewportSize()!;
   for (const id of ['tool-raise', 'tool-seed', 'tool-weaver', 'open-upgrades']) {
     const b = (await page.getByTestId(id).boundingBox())!;
@@ -74,7 +74,7 @@ test('no serious accessibility problems on the field', async ({ page }) => {
 
 test('a universe opens from the field, a round of Burn-In holds inside it, and the universe grows', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./?sample=field-universe');
+  await page.goto('./field.html?sample=field-universe');
   // The cursor starts at the centre of the field, inside the universe.
   await page.locator('.keys-layer').focus();
   await page.keyboard.press('Enter');
@@ -105,7 +105,7 @@ test('a universe opens from the field, a round of Burn-In holds inside it, and t
 });
 
 test('the game opens on the field, and links into the retired computer still land on it', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./field.html');
   await expect(page.getByTestId('field')).toBeVisible();
   await page.goto('./?sample=early&freeze=1&tab=machine');
   await expect(page).toHaveURL(/computer\.html\?sample=early&freeze=1&tab=machine$/);

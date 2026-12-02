@@ -1,6 +1,6 @@
 # After the opening: a proposal for the idle loop (gaps 13 and 15)
 
-**Status: a proposal, not built.** Riley's script draft 4 leaves two gaps open that it says aren't needed to build the opening but are needed before anything past scene 7 is built. They are gap 13 (what the idle game's own loop is) and gap 15 (how a higher tier is unlocked and what upgrading into it looks like). This page is Duet's default for both, written under Riley's "go with its default unless I correct it". Nothing here is built until Riley reacts to it. Every number is a placeholder.
+**Status: decided and built (D-053).** Riley answered the four calls on 2 December: the tiers as proposed, planting costs structure, a universe's game is set by its size (several universes of one size play the same game), and the room probably comes back. What is being built, with the changes those answers made to this proposal, is D-053 in `docs/decisions.md`; where this page and D-053 differ, D-053 wins. The proposal as it was first written follows.
 
 It is built only on rules the script already states:
 

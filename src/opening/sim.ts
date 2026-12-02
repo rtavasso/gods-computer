@@ -1,6 +1,8 @@
 // The field's rules, scenes 2 to 4 of the script: structure grown by hand
 // erodes from its edges, generators throw loose specks, condensers pull loose
 // structure into a held patch, and the first universe takes everything.
+// After the opening (D-053): condensers press Rings into Liquid, gardens'
+// milestones pay the field, and universes come in sizes.
 // Pure data and a fixed step, no DOM, so tests and samples run it headless.
 import * as N from './numbers.ts';
 
@@ -10,12 +12,18 @@ export const HELD = 2;
 /** A held slot a swirling cell is on its way to. Blocks growth, counts as nothing. */
 export const RESERVED = 3;
 
-/** Cell textures: hand-grown, generator specks, held. The universe has its own. */
+/** Cell textures: loose (Grain), held tier 1 (Rings), held tier 2 (Liquid). The universe has its own. */
 export const GRAIN = 0;
 export const LIQUID = 1;
 export const RINGS = 2;
 
-export type MachineKind = 'gen' | 'cond' | 'universe';
+/** A small universe plays a garden; a large one plays Burn-In. */
+export type MachineKind = 'gen' | 'cond' | 'universe' | 'large';
+export type UniverseKind = 'universe' | 'large';
+
+export function isUniverse(kind: MachineKind): kind is UniverseKind {
+  return kind === 'universe' || kind === 'large';
+}
 
 export interface Machine {
   id: number;
@@ -34,9 +42,14 @@ export interface Machine {
   inflight: number;
   /** Universe: how ordered it looks, 0 to 1, from the game inside. */
   order: number;
+  /** Condenser: PRESS bought, and the fractional fold carried between steps. */
+  press: boolean;
+  pressAcc: number;
+  /** Universe: its garden is a quarter grown, so generators near it throw faster. */
+  glow: boolean;
 }
 
-export type MoteKind = 'emit' | 'swirl' | 'pay';
+export type MoteKind = 'emit' | 'swirl' | 'pay' | 'fold';
 
 export interface Mote {
   kind: MoteKind;
@@ -55,6 +68,8 @@ export interface Mote {
   slot: number;
   /** Swirl and funnel: turns about the target. */
   spin: number;
+  /** Pay: the structure it carries (a Liquid cell carries more than one). */
+  worth?: number;
 }
 
 export interface Seen {
@@ -63,7 +78,19 @@ export interface Seen {
   condenser: boolean;
   held: boolean;
   prompt: boolean;
+  /** The first universe's game has been played: more universes are offered. */
+  more: boolean;
 }
+
+/** What gardens' milestones have opened, once each. */
+export interface Unlocked {
+  tier2: boolean;
+  reach96: boolean;
+  large: boolean;
+}
+
+/** A milestone just reached, for the interface to tell. */
+export type News = { kind: 'glow'; id: number } | { kind: 'tier2' } | { kind: 'reach' } | { kind: 'large' };
 
 export interface Funnel {
   /** Cell indices still to be drawn in, nearest first. */
@@ -77,6 +104,17 @@ export interface Fx {
   settle: number;
   built: number;
   landed: number;
+  pressed: number;
+}
+
+export interface Bought {
+  gen: number;
+  cond: number;
+  universe: number;
+  large: number;
+  press: number;
+  /** Seeds paid for, after the guided segment. */
+  seeds: number;
 }
 
 export interface Sim {
@@ -84,7 +122,7 @@ export interface Sim {
   readonly h: number;
   state: Uint8Array;
   tex: Uint8Array;
-  /** Held cells: the condenser that holds them. */
+  /** Held cells: the condenser that holds them. `held` counts structure, so a Liquid cell counts for several. */
   owner: Int16Array;
   /** Cells nothing may grow on (under the universe). */
   wall: Uint8Array;
@@ -97,7 +135,9 @@ export interface Sim {
   t: number;
   hand: { x: number; y: number; down: boolean; acc: number };
   seen: Seen;
-  bought: { gen: number; cond: number };
+  bought: Bought;
+  unlocked: Unlocked;
+  news: News[];
   funnel: Funnel | null;
   /** Bounding box of every non-empty cell (inclusive), or minX > maxX when empty. */
   box: { minX: number; minY: number; maxX: number; maxY: number };
@@ -107,7 +147,7 @@ export interface Sim {
 /** Offsets within MAX_REACH sorted by distance: the order a held patch fills in. */
 export const SLOTS: readonly { dx: number; dy: number; d: number }[] = (() => {
   const out: { dx: number; dy: number; d: number }[] = [];
-  const r = N.MAX_REACH;
+  const r = N.MAX_REACH_2;
   for (let dy = -r; dy <= r; dy++)
     for (let dx = -r; dx <= r; dx++) {
       const d = Math.hypot(dx, dy);
@@ -134,11 +174,13 @@ export function createSim(seed = 1, w = N.WORLD_W, h = N.WORLD_H): Sim {
     rng: (seed >>> 0) || 1,
     t: 0,
     hand: { x: w >> 1, y: h >> 1, down: false, acc: 0 },
-    seen: { loose: false, recipes: false, condenser: false, held: false, prompt: false },
-    bought: { gen: 0, cond: 0 },
+    seen: { loose: false, recipes: false, condenser: false, held: false, prompt: false, more: false },
+    bought: { gen: 0, cond: 0, universe: 0, large: 0, press: 0, seeds: 0 },
+    unlocked: { tier2: false, reach96: false, large: false },
+    news: [],
     funnel: null,
     box: { minX: w, minY: h, maxX: -1, maxY: -1 },
-    fx: { settle: 0, built: 0, landed: 0 },
+    fx: { settle: 0, built: 0, landed: 0, pressed: 0 },
   };
 }
 
@@ -157,47 +199,101 @@ export function isBuilt(m: Machine): boolean {
 }
 
 export function reach(m: Machine): number {
-  return Math.min(N.MAX_REACH, N.REACH_BASE + N.REACH_UP * m.level);
+  return Math.min(N.MAX_REACH_2, N.REACH_BASE + N.REACH_UP * m.level);
+}
+
+/** How far a condenser may be upgraded to reach: further once a garden is three quarters grown. */
+export function reachCap(sim: Sim): number {
+  return sim.unlocked.reach96 ? N.MAX_REACH_2 : N.MAX_REACH;
 }
 
 export function genRate(m: Machine): number {
   return N.GEN_RATE * N.GEN_RATE_UP ** m.level;
 }
 
+/** A generator near a universe whose garden is a quarter grown throws faster. */
+export function genBoost(sim: Sim, g: Machine): number {
+  for (const u of sim.machines)
+    if (u.kind === 'universe' && u.glow && Math.hypot(u.x - g.x, u.y - g.y) <= N.GLOW_R) return N.GLOW_GEN;
+  return 1;
+}
+
 export function machineR(kind: MachineKind): number {
-  return kind === 'gen' ? N.GEN_R : kind === 'cond' ? N.COND_R : N.UNIVERSE_R;
+  return kind === 'gen' ? N.GEN_R : kind === 'cond' ? N.COND_R : kind === 'large' ? N.LARGE_R : N.UNIVERSE_R;
+}
+
+/** The first universe of all takes everything (the opening); every later one has a price. */
+function firstUniverse(sim: Sim): boolean {
+  return !sim.machines.some((m) => isUniverse(m.kind));
 }
 
 export function cost(sim: Sim, kind: MachineKind): number {
   if (kind === 'gen') return Math.round(N.GEN_COST * N.COST_GROWTH ** sim.bought.gen);
   if (kind === 'cond') return Math.round(N.COND_COST * N.COST_GROWTH ** sim.bought.cond);
-  return Math.max(1, sim.free + sim.held);
+  if (kind === 'large') return Math.round(N.LARGE_COST * N.UNIVERSE_GROWTH ** sim.bought.large);
+  if (firstUniverse(sim)) return Math.max(1, sim.free + sim.held);
+  return Math.round(N.SMALL_COST * N.UNIVERSE_GROWTH ** Math.max(0, sim.bought.universe - 1));
+}
+
+/** A recipe's price as the panel shows it. */
+export function priceLabel(sim: Sim, kind: MachineKind): string {
+  return kind === 'universe' && firstUniverse(sim) ? 'ALL' : String(cost(sim, kind));
 }
 
 export function upgradeCost(m: Machine): number {
+  if (m.kind === 'universe') return Math.round(N.SEEDS_UP_COST * N.SEEDS_UP_GROWTH ** m.level);
   return Math.round(N.UPGRADE_COST * N.UPGRADE_GROWTH ** m.level);
 }
 
-export function canUpgrade(m: Machine): boolean {
-  return m.kind !== 'universe' && isBuilt(m) && (m.kind !== 'cond' || reach(m) < N.MAX_REACH);
+/** Whether a machine has an upgrade left: RATE+, REACH+ up to the cap, or a small universe's SEEDS+. */
+export function canUpgrade(m: Machine, sim: Sim): boolean {
+  if (!isBuilt(m) || m.kind === 'large') return false;
+  if (m.kind === 'cond') return reach(m) + N.REACH_UP <= reachCap(sim);
+  if (m.kind === 'universe') return m.level < N.SEEDS_UP_MAX;
+  return true;
 }
 
+/** How far a seed planted in this universe makes the ground fertile. */
+export function seedReach(u: Machine): number {
+  return N.SEED_REACH + N.SEED_REACH_UP * u.level;
+}
+
+export function pressCost(sim: Sim): number {
+  return Math.round(N.PRESS_COST * N.PRESS_GROWTH ** sim.bought.press);
+}
+
+/** Whether PRESS is on offer for this condenser: tier 2 is open and it doesn't press yet. */
+export function canPress(sim: Sim, m: Machine): boolean {
+  return m.kind === 'cond' && isBuilt(m) && sim.unlocked.tier2 && !m.press;
+}
+
+/** The first small universe (the opening's). */
 export function universe(sim: Sim): Machine | null {
   return sim.machines.find((m) => m.kind === 'universe') ?? null;
 }
 
-/** Recipes the player has been shown: generator, then condenser, then the universe. */
+export function universes(sim: Sim): Machine[] {
+  return sim.machines.filter((m) => isUniverse(m.kind));
+}
+
+/** Recipes the player has been shown: generator, then condenser, then the universe, then the large one. */
 export function recipes(sim: Sim): MachineKind[] {
   const out: MachineKind[] = [];
   if (sim.seen.recipes) out.push('gen');
   if (sim.seen.condenser) out.push('cond');
-  if (sim.seen.prompt && !universe(sim)) out.push('universe');
+  if (firstUniverse(sim) ? sim.seen.prompt : sim.seen.more) out.push('universe');
+  if (sim.unlocked.large) out.push('large');
   return out;
 }
 
 export function canAfford(sim: Sim, kind: MachineKind): boolean {
-  if (kind === 'universe') return sim.seen.prompt && !universe(sim) && sim.free + sim.held > 0;
+  if (kind === 'universe' && firstUniverse(sim)) return sim.seen.prompt && sim.free + sim.held > 0;
   return sim.free + sim.held >= cost(sim, kind);
+}
+
+/** What a held or loose cell is worth: a Liquid cell held is worth several. */
+export function worthAt(sim: Sim, i: number): number {
+  return sim.state[i] === HELD && sim.tex[i] === LIQUID ? N.LIQUID_WORTH : 1;
 }
 
 export function machineAt(sim: Sim, x: number, y: number, slack = 1): Machine | null {
@@ -248,7 +344,8 @@ export function holderAt(sim: Sim, x: number, y: number): Machine | null {
 
 function setHeld(sim: Sim, i: number, owner: number): void {
   if (sim.state[i] === FREE) sim.free--;
-  if (sim.state[i] !== HELD) sim.held++;
+  if (sim.state[i] === HELD) sim.held -= worthAt(sim, i);
+  sim.held++;
   sim.state[i] = HELD;
   sim.tex[i] = RINGS;
   sim.owner[i] = owner;
@@ -284,7 +381,7 @@ function removeCell(sim: Sim, i: number): void {
   const s = sim.state[i];
   if (s === FREE) sim.free--;
   else if (s === HELD) {
-    sim.held--;
+    sim.held -= worthAt(sim, i);
     const o = sim.machines.find((m) => m.id === sim.owner[i]);
     if (o) o.fill = 0;
   }
@@ -481,6 +578,18 @@ export function room(sim: Sim, c: Machine): number {
 /** A condenser draws loose cells near it into a swirl that settles as held structure. */
 function pull(sim: Sim, c: Machine, dt: number): void {
   let left = room(sim, c);
+  if (left <= 0 && c.press) {
+    // full: fold Rings into Liquid to make room, about PRESS_HZ times a second
+    c.pressAcc += N.PRESS_HZ * dt;
+    while (c.pressAcc >= 1) {
+      c.pressAcc -= 1;
+      if (!fold(sim, c, true)) {
+        c.pressAcc = 0;
+        break;
+      }
+    }
+    left = room(sim, c);
+  } else c.pressAcc = 0;
   if (left <= 0) {
     c.acc = 0;
     return;
@@ -535,16 +644,108 @@ function pull(sim: Sim, c: Machine, dt: number): void {
   }
 }
 
+/** Index past the last slot within distance r. */
+function slotEnd(r: number): number {
+  let lo = 0;
+  let hi = SLOTS.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((SLOTS[mid]?.d ?? Infinity) <= r) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function slotCell(sim: Sim, c: Machine, k: number): number {
+  const s = SLOTS[k];
+  if (!s) return -1;
+  const x = c.x + s.dx;
+  const y = c.y + s.dy;
+  if (x < 0 || y < 0 || x >= sim.w || y >= sim.h) return -1;
+  return y * sim.w + x;
+}
+
+function ringOf(sim: Sim, c: Machine, i: number): boolean {
+  return i >= 0 && sim.state[i] === HELD && sim.owner[i] === c.id && sim.tex[i] === RINGS;
+}
+
+/**
+ * Press: the five outermost Rings of a condenser's patch fold into the
+ * innermost Ring, which turns to Liquid worth six. Nothing is lost; the rim
+ * has room again. False when there aren't six Rings to fold.
+ */
+export function fold(sim: Sim, c: Machine, visual: boolean): boolean {
+  const end = slotEnd(reach(c));
+  let inner = -1;
+  for (let k = 0; k < end && inner < 0; k++) {
+    const i = slotCell(sim, c, k);
+    if (ringOf(sim, c, i)) inner = i;
+  }
+  if (inner < 0) return false;
+  const outer: number[] = [];
+  for (let k = end - 1; k >= 0 && outer.length < N.LIQUID_WORTH - 1; k--) {
+    const i = slotCell(sim, c, k);
+    if (i !== inner && ringOf(sim, c, i)) outer.push(i);
+  }
+  if (outer.length < N.LIQUID_WORTH - 1) return false;
+  sim.tex[inner] = LIQUID;
+  sim.held += N.LIQUID_WORTH - 1;
+  const ix = inner % sim.w;
+  const iy = (inner / sim.w) | 0;
+  for (const i of outer) {
+    removeCell(sim, i);
+    if (!visual) continue;
+    const x = i % sim.w;
+    const y = (i / sim.w) | 0;
+    sim.motes.push({ kind: 'fold', x0: x, y0: y, x1: ix, y1: iy, t: 0, dur: 0.35 + Math.hypot(x - ix, y - iy) / 160, tex: RINGS, target: c.id, slot: -1, spin: 0 });
+  }
+  c.fill = 0;
+  if (visual) sim.fx.pressed++;
+  return true;
+}
+
+/**
+ * Lay a condenser's patch out afresh holding `worth`: Liquid from the core
+ * out, Rings beyond, as pressing leaves it. For time away, where folding one
+ * pane at a time would take too long.
+ */
+function repack(sim: Sim, c: Machine, worth: number): void {
+  const end = slotEnd(reach(c));
+  for (let k = 0; k < end; k++) {
+    const i = slotCell(sim, c, k);
+    if (i >= 0 && sim.state[i] === HELD && sim.owner[i] === c.id) removeCell(sim, i);
+  }
+  const open: number[] = [];
+  for (let k = 0; k < end; k++) {
+    const i = slotCell(sim, c, k);
+    if (i >= 0 && sim.state[i] === EMPTY && !sim.wall[i]) open.push(i);
+  }
+  const S = open.length;
+  const W = Math.min(worth, S * N.LIQUID_WORTH);
+  const liquid = W <= S ? 0 : Math.min(S, Math.floor((W - S) / (N.LIQUID_WORTH - 1)));
+  const rings = W <= S ? W : S - liquid;
+  for (let k = 0; k < liquid + rings; k++) {
+    const i = open[k];
+    if (i === undefined) break;
+    setHeld(sim, i, c.id);
+    if (k < liquid) {
+      sim.tex[i] = LIQUID;
+      sim.held += N.LIQUID_WORTH - 1;
+    }
+  }
+  c.fill = 0;
+}
+
 /** A generator throws white motes that land as loose specks. */
 function emit(sim: Sim, g: Machine, dt: number): void {
-  g.acc += genRate(g) * dt;
+  g.acc += genRate(g) * genBoost(sim, g) * dt;
   while (g.acc >= 1) {
     g.acc -= 1;
     const a = rand(sim) * Math.PI * 2;
     const d = N.THROW_MIN + rand(sim) * (N.THROW_MAX - N.THROW_MIN);
     const x1 = Math.round(g.x + Math.cos(a) * d);
     const y1 = Math.round(g.y + Math.sin(a) * d);
-    sim.motes.push({ kind: 'emit', x0: g.x, y0: g.y, x1, y1, t: 0, dur: 0.45 + d / 40, tex: LIQUID, target: g.id, slot: -1, spin: rand(sim) < 0.5 ? -1 : 1 });
+    sim.motes.push({ kind: 'emit', x0: g.x, y0: g.y, x1, y1, t: 0, dur: 0.45 + d / 40, tex: GRAIN, target: g.id, slot: -1, spin: rand(sim) < 0.5 ? -1 : 1 });
   }
 }
 
@@ -552,11 +753,11 @@ function land(sim: Sim, m: Mote): void {
   const x = Math.round(m.x1);
   const y = Math.round(m.y1);
   let n = 0;
-  if (addCell(sim, x, y, LIQUID, false)) n++;
+  if (addCell(sim, x, y, GRAIN, false)) n++;
   for (let k = 0; k < 10 && n < N.MOTE_SPECK; k++) {
     const dx = Math.round((rand(sim) - 0.5) * 3);
     const dy = Math.round((rand(sim) - 0.5) * 3);
-    if (hasNeighbour(sim, x + dx, y + dy) && addCell(sim, x + dx, y + dy, LIQUID, false)) n++;
+    if (hasNeighbour(sim, x + dx, y + dy) && addCell(sim, x + dx, y + dy, GRAIN, false)) n++;
   }
   if (n) sim.fx.landed++;
 }
@@ -577,10 +778,10 @@ function settle(sim: Sim, m: Mote): void {
 function arrive(sim: Sim, m: Mote): void {
   if (m.kind === 'emit') land(sim, m);
   else if (m.kind === 'swirl') settle(sim, m);
-  else {
+  else if (m.kind === 'pay') {
     const target = sim.machines.find((q) => q.id === m.target);
     if (target && target.got < target.need) {
-      target.got++;
+      target.got = Math.min(target.need, target.got + (m.worth ?? 1));
       if (target.got >= target.need) {
         sim.fx.built++;
         if (target.kind === 'gen') sim.seen.condenser = true;
@@ -617,11 +818,12 @@ function runFunnel(sim: Sim, dt: number): void {
       continue;
     }
     const tex = sim.tex[i] ?? GRAIN;
+    const worth = worthAt(sim, i);
     removeCell(sim, i);
     const x = i % sim.w;
     const y = (i / sim.w) | 0;
     const r0 = Math.hypot(x - u.x, y - u.y);
-    sim.motes.push({ kind: 'pay', x0: x, y0: y, x1: u.x, y1: u.y, t: 0, dur: 0.5 + r0 / 90, tex, target: u.id, slot: -1, spin: 0.75 });
+    sim.motes.push({ kind: 'pay', x0: x, y0: y, x1: u.x, y1: u.y, t: 0, dur: 0.5 + r0 / 90, tex, target: u.id, slot: -1, spin: 0.75, worth });
   }
   if (f.next >= f.queue.length) {
     sim.funnel = null;
@@ -656,6 +858,36 @@ export function step(sim: Sim, dt = N.DT): void {
   moveMotes(sim, dt);
   erode(sim, dt);
   reveal(sim);
+  milestones(sim);
+}
+
+/**
+ * A garden's milestones, on how much of its disc is grown (its universe's
+ * order): a quarter makes it glow, so generators near it throw faster; a half
+ * opens tier 2, three quarters a longer reach, full the large universe. The
+ * glow is each universe's own; the rest happen once.
+ */
+export function milestones(sim: Sim): void {
+  for (const u of sim.machines) {
+    if (u.kind !== 'universe' || !isBuilt(u)) continue;
+    if (!u.glow && u.order >= N.MILESTONE_GLOW) {
+      u.glow = true;
+      sim.news.push({ kind: 'glow', id: u.id });
+    }
+    const k = sim.unlocked;
+    if (!k.tier2 && u.order >= N.MILESTONE_TIER2) {
+      k.tier2 = true;
+      sim.news.push({ kind: 'tier2' });
+    }
+    if (!k.reach96 && u.order >= N.MILESTONE_REACH) {
+      k.reach96 = true;
+      sim.news.push({ kind: 'reach' });
+    }
+    if (!k.large && u.order >= N.MILESTONE_LARGE) {
+      k.large = true;
+      sim.news.push({ kind: 'large' });
+    }
+  }
 }
 
 // ---- buying -----------------------------------------------------------------
@@ -673,6 +905,8 @@ export function spend(sim: Sim, amount: number, tx: number, ty: number, target: 
   const held: { i: number; d: number }[] = [];
   const owners = new Map<number, Machine>();
   for (const m of sim.machines) owners.set(m.id, m);
+  // Rings before Liquid, each from the outside of its patch in
+  const FAR = (sim.w + sim.h) ** 2;
   for (let y = b.minY; y <= b.maxY; y++)
     for (let x = b.minX; x <= b.maxX; x++) {
       const i = y * sim.w + x;
@@ -680,14 +914,30 @@ export function spend(sim: Sim, amount: number, tx: number, ty: number, target: 
       if (s === FREE) free.push({ i, d: (x - tx) ** 2 + (y - ty) ** 2 });
       else if (s === HELD) {
         const o = owners.get(sim.owner[i] ?? -1);
-        held.push({ i, d: o ? -((x - o.x) ** 2 + (y - o.y) ** 2) : 0 });
+        const out = o ? (x - o.x) ** 2 + (y - o.y) ** 2 : 0;
+        held.push({ i, d: (sim.tex[i] === LIQUID ? FAR : 0) - out });
       }
     }
   free.sort((p, q) => p.d - q.d);
   held.sort((p, q) => p.d - q.d);
-  const take = free.slice(0, amount);
-  if (take.length < amount) take.push(...held.slice(0, amount - take.length));
-  take.forEach(({ i }, k) => {
+  const take: { i: number; worth: number }[] = [];
+  let got = 0;
+  for (const { i } of free) {
+    if (got >= amount) break;
+    take.push({ i, worth: 1 });
+    got++;
+  }
+  for (const { i } of held) {
+    if (got >= amount) break;
+    const worth = worthAt(sim, i);
+    take.push({ i, worth });
+    got += worth;
+  }
+  // a Liquid cell spent for less than its worth leaves the change as Rings
+  let change = got - amount;
+  const last = take[take.length - 1];
+  const changeTo = last && change > 0 ? owners.get(sim.owner[last.i] ?? -1) : undefined;
+  take.forEach(({ i, worth }, k) => {
     const tex = sim.tex[i] ?? GRAIN;
     removeCell(sim, i);
     const x = i % sim.w;
@@ -705,23 +955,31 @@ export function spend(sim: Sim, amount: number, tx: number, ty: number, target: 
       target,
       slot: -1,
       spin: 0,
+      worth,
     });
   });
+  if (change > 0) {
+    if (changeTo) change -= fillHeld(sim, changeTo, change);
+    for (const c of sim.machines) {
+      if (change <= 0) break;
+      if (c.kind === 'cond' && isBuilt(c)) change -= fillHeld(sim, c, change);
+    }
+  }
   return true;
 }
 
 function newMachine(sim: Sim, kind: MachineKind, x: number, y: number, need: number): Machine {
-  const m: Machine = { id: sim.nextId++, kind, x, y, level: 0, need, got: 0, acc: 0, fill: 0, inflight: 0, order: 0 };
+  const m: Machine = { id: sim.nextId++, kind, x, y, level: 0, need, got: 0, acc: 0, fill: 0, inflight: 0, order: 0, press: false, pressAcc: 0, glow: false };
   sim.machines.push(m);
   return m;
 }
 
-/** Buy and place a machine. The universe takes every cell there is. */
+/** Buy and place a machine. The first universe of all takes every cell there is. */
 export function buy(sim: Sim, kind: MachineKind, x: number, y: number): Machine | null {
   x = Math.round(x);
   y = Math.round(y);
   if (!recipes(sim).includes(kind) || !canAfford(sim, kind) || !canPlace(sim, kind, x, y)) return null;
-  if (kind === 'universe') return placeUniverse(sim, x, y);
+  if (kind === 'universe' && firstUniverse(sim)) return placeFirst(sim, x, y);
   const c = cost(sim, kind);
   const m = newMachine(sim, kind, x, y, c);
   if (!spend(sim, c, x, y, m.id)) {
@@ -729,10 +987,11 @@ export function buy(sim: Sim, kind: MachineKind, x: number, y: number): Machine 
     return null;
   }
   sim.bought[kind]++;
+  if (isUniverse(kind)) markWall(sim, m);
   return m;
 }
 
-function placeUniverse(sim: Sim, x: number, y: number): Machine {
+function placeFirst(sim: Sim, x: number, y: number): Machine {
   const b = sim.box;
   const cells: { i: number; d: number }[] = [];
   for (let yy = b.minY; yy <= b.maxY; yy++)
@@ -742,7 +1001,10 @@ function placeUniverse(sim: Sim, x: number, y: number): Machine {
       if (s === FREE || s === HELD) cells.push({ i, d: (xx - x) ** 2 + (yy - y) ** 2 });
     }
   cells.sort((p, q) => p.d - q.d);
-  const u = newMachine(sim, 'universe', x, y, cells.length);
+  let need = 0;
+  for (const c of cells) need += worthAt(sim, c.i);
+  const u = newMachine(sim, 'universe', x, y, need);
+  sim.bought.universe++;
   sim.funnel = { queue: cells.map((c) => c.i), next: 0, acc: 0, rate: Math.max(60, cells.length / N.FUNNEL_SECONDS) };
   markWall(sim, u);
   return u;
@@ -750,7 +1012,7 @@ function placeUniverse(sim: Sim, x: number, y: number): Machine {
 
 /** Nothing grows under a universe. */
 export function markWall(sim: Sim, u: Machine): void {
-  const r = N.UNIVERSE_R + 1;
+  const r = machineR(u.kind) + 1;
   for (let dy = -r; dy <= r; dy++)
     for (let dx = -r; dx <= r; dx++) {
       const xx = u.x + dx;
@@ -773,6 +1035,8 @@ export function cloneSim(s: Sim): Sim {
     hand: { ...s.hand },
     seen: { ...s.seen },
     bought: { ...s.bought },
+    unlocked: { ...s.unlocked },
+    news: s.news.slice(),
     funnel: s.funnel ? { ...s.funnel, queue: s.funnel.queue.slice() } : null,
     box: { ...s.box },
     fx: { ...s.fx },
@@ -788,7 +1052,7 @@ export function recount(sim: Sim): void {
     const s = sim.state[i];
     if (!s) continue;
     if (s === FREE) free++;
-    else if (s === HELD) held++;
+    else if (s === HELD) held += worthAt(sim, i);
     const x = i % sim.w;
     const y = (i / sim.w) | 0;
     if (x < b.minX) b.minX = x;
@@ -801,14 +1065,36 @@ export function recount(sim: Sim): void {
   sim.box = b;
 }
 
-/** Raise a machine one level: a generator throws faster, a condenser reaches further. */
+/** Raise a machine one level: a generator throws faster, a condenser reaches further, a universe's seeds reach wider. */
 export function upgrade(sim: Sim, id: number): boolean {
   const m = sim.machines.find((q) => q.id === id);
-  if (!m || !canUpgrade(m)) return false;
+  if (!m || !canUpgrade(m, sim)) return false;
   const c = upgradeCost(m);
   if (!spend(sim, c, m.x, m.y, -1)) return false;
   m.level++;
   m.fill = 0;
+  return true;
+}
+
+/** Buy PRESS for a condenser: once full, it folds Rings into Liquid. */
+export function buyPress(sim: Sim, id: number): boolean {
+  const m = sim.machines.find((q) => q.id === id);
+  if (!m || !canPress(sim, m)) return false;
+  if (!spend(sim, pressCost(sim), m.x, m.y, -1)) return false;
+  m.press = true;
+  sim.bought.press++;
+  return true;
+}
+
+/** What the next seed planted after the opening costs. */
+export function seedCost(sim: Sim): number {
+  return Math.round(N.SEED_COST * N.SEED_GROWTH ** sim.bought.seeds);
+}
+
+/** Pay for a seed in universe u: structure flies off the field toward it. */
+export function paySeed(sim: Sim, u: Machine): boolean {
+  if (!spend(sim, seedCost(sim), u.x, u.y, -1)) return false;
+  sim.bought.seeds++;
   return true;
 }
 
@@ -878,15 +1164,28 @@ export function catchUp(sim: Sim, seconds: number): void {
           bd = dd;
         }
       }
-      if (best) income.set(best.id, (income.get(best.id) ?? 0) + (genRate(g) * N.MOTE_SPECK) / SAMPLES);
+      if (best) income.set(best.id, (income.get(best.id) ?? 0) + (genRate(g) * genBoost(sim, g) * N.MOTE_SPECK) / SAMPLES);
     }
   }
   for (const c of conds) {
     const perSec = income.get(c.id) ?? 0;
-    fillHeld(sim, c, Math.floor(perSec * seconds * N.AWAY_KEEP));
+    const n = Math.floor(perSec * seconds * N.AWAY_KEEP);
+    const left = n - fillHeld(sim, c, n);
+    if (left > 0 && c.press) repack(sim, c, patchWorth(sim, c) + left);
   }
   sim.t += seconds;
   reveal(sim);
+}
+
+/** The structure a condenser's patch holds. */
+export function patchWorth(sim: Sim, c: Machine): number {
+  const end = slotEnd(reach(c));
+  let n = 0;
+  for (let k = 0; k < end; k++) {
+    const i = slotCell(sim, c, k);
+    if (i >= 0 && sim.state[i] === HELD && sim.owner[i] === c.id) n += worthAt(sim, i);
+  }
+  return n;
 }
 
 export function total(sim: Sim): number {

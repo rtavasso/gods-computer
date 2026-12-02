@@ -1,12 +1,15 @@
 // The opening's 2D game on one canvas, which is also God's monitor: the dim
 // noise during scene 1, the field (scenes 2 to 4), and inside the first
-// universe (scenes 5 and 7). Owns the clock, input, sound and saving; the
+// universe (scenes 5 and 7); then the loop after it (D-053): more small
+// universes, each a garden of its own, and large ones that play Burn-In
+// (large.ts, over the canvas). Owns the clock, input, sound and saving; the
 // room's scenes are handed in as a hook (main.ts).
 import { createBuf, type PixBuf } from '../room/pixbuf.ts';
 import { measure, text, wrap } from '../room/font.ts';
 import { createFieldAudio } from './audio.ts';
 import { createDemo, type Demo, type DemoHost } from './demo.ts';
 import { advance, createGarden, inside, order, plant, stepGarden, type Garden } from './garden.ts';
+import type { Large } from './large.ts';
 import * as N from './numbers.ts';
 import {
   createPainter,
@@ -20,21 +23,30 @@ import {
   type View,
 } from './render.ts';
 import { GARDEN_SEEDS, type Built } from './samples.ts';
-import { awaySeconds, decodeGarden, decodeSim, encode, exportSave, importSave, writeSave, type SaveV1, type Stage } from './save.ts';
+import { awaySeconds, decodeGardens, decodePlays, decodeSim, encode, exportSave, importSave, writeSave, type Save, type Stage } from './save.ts';
 import {
   buy,
+  buyPress,
   catchUp,
   createSim,
   isBuilt,
+  isUniverse,
   machineAt,
+  machineR,
+  paySeed,
   press,
   release,
+  seedCost,
+  seedReach,
   step,
+  total,
   universe,
   upgrade,
+  type Machine,
+  type News,
   type Sim,
 } from './sim.ts';
-import { NAMES, backKey, drawCursor, drawHud, hitAt, panel, tooltip, type Action, type Hit, type Tip, type UiState } from './ui.ts';
+import { NAMES, backKey, drawCursor, drawHud, gardenHud, hitAt, panel, tooltip, type Action, type Hit, type Tip, type UiState } from './ui.ts';
 
 export type Mode = 'noise' | 'field' | 'inside';
 
@@ -48,7 +60,7 @@ export interface OpeningOptions {
   /** Start from a named sample (built by playing). */
   built: Built | null;
   /** Start from a save. */
-  save: SaveV1 | null;
+  save: Save | null;
   /** Start showing only the dim noise (scene 1 is on top). */
   noise: boolean;
   /** The room's house walk (scene 6). Resolves when God is back at the desk. */
@@ -97,7 +109,15 @@ export function createOpening(opts: OpeningOptions): Opening {
 
   // ---- state ----
   let sim: Sim = createSim(opts.seed);
+  /** Each small universe's garden, by its id; `garden` is the one the player is in, or was last. */
+  let gardens = new Map<number, Garden>();
   let garden: Garden | null = null;
+  let here: number | null = null;
+  /** Each large universe's Burn-In as last saved, by its id. */
+  const plays = new Map<number, unknown>();
+  let large: Large | null = null;
+  /** A large universe is being opened (its code loads first): the page isn't ready until it is up. */
+  let opening = false;
   let stage: Stage = opts.noise ? 'room' : 'field';
   let mode: Mode = opts.noise ? 'noise' : 'field';
   const ui: UiState = { placing: null, menu: null, cursor: { x: 0, y: 0, visible: false, down: false }, tips: [] };
@@ -108,23 +128,30 @@ export function createOpening(opts: OpeningOptions): Opening {
 
   if (opts.save) {
     sim = decodeSim(opts.save);
-    garden = decodeGarden(opts.save);
+    gardens = decodeGardens(opts.save);
+    for (const [id, st] of decodePlays(opts.save)) plays.set(id, st);
     stage = opts.save.stage === 'room' ? 'field' : opts.save.stage;
     const away = awaySeconds(opts.save);
     catchUp(sim, away);
-    if (garden && (stage === 'garden' || stage === 'free')) advance(garden, Math.min(N.GARDEN_AWAY_MAX, Math.floor(away * N.GARDEN_AWAY_HZ)));
+    if (stage === 'garden' || stage === 'free')
+      for (const g of gardens.values()) advance(g, Math.min(N.GARDEN_AWAY_MAX, Math.floor(away * N.GARDEN_AWAY_HZ)));
     mode = stage === 'universe' || stage === 'garden' || stage === 'away' ? 'inside' : 'field';
   }
   if (opts.built) {
     const b = opts.built;
     sim = b.sim;
-    garden = b.garden;
+    const first = universe(sim);
+    gardens = b.gardens ?? new Map(b.garden && first ? [[first.id, b.garden]] : []);
+    if (b.here !== undefined) here = b.here;
     stage = b.stage;
     mode = b.mode;
     ui.menu = b.menu;
     ui.placing = b.placing;
     idle = b.idle;
   }
+  here ??= universe(sim)?.id ?? null;
+  garden = here === null ? null : (gardens.get(here) ?? null);
+  if (stage === 'free') sim.seen.more = true;
 
   let view: View = createView(window.innerWidth, window.innerHeight);
   let pf: Painter = createPainter(view);
@@ -153,6 +180,8 @@ export function createOpening(opts: OpeningOptions): Opening {
   let seedingSince = 0;
   let handingOff = false;
   let plantsAtReturn = garden?.plants ?? 0;
+  /** Milestones told as tips, one at a time, each for a few seconds. */
+  const flashes: { text: string; id: number | null; key: string; since: number | null }[] = [];
   let pulses: { x: number; y: number; born: number }[] = [];
   let transition: { kind: 'enter' | 'back'; start: number; from: Uint8ClampedArray; cx: number; cy: number } | null = null;
   let curtain: { start: number; text: string; hold: number } | null = null;
@@ -197,11 +226,13 @@ export function createOpening(opts: OpeningOptions): Opening {
     const now = performance.now();
     if (!force && now - lastSave < 5000) return;
     lastSave = now;
-    writeSave(encode(stage, sim, garden));
+    keepLarge();
+    writeSave(encode(stage, sim, gardens, Date.now(), plays));
   }
 
   function setStage(s: Stage): void {
     stage = s;
+    if (s === 'free') sim.seen.more = true;
     document.body.dataset.stage = s;
     save(true);
   }
@@ -234,7 +265,38 @@ export function createOpening(opts: OpeningOptions): Opening {
         out.push({ text: `THIS IS A GAME YOU CAN PLAY. ${word()} TO ADD LIFE.`, at: null, place: 'bottom' });
       }
     }
+    if (!out.length && !transition && (stage === 'garden' || stage === 'free')) {
+      const f = flashes[0];
+      if (f) {
+        f.since ??= clock;
+        if (clock - f.since > N.NEWS_SECONDS) flashes.shift();
+        else {
+          const u = f.id === null ? null : byId(f.id);
+          const at = mode === 'field' && u ? { x: u.x - view.ox, y: u.y - view.oy + machineR(u.kind) } : null;
+          out.push({ text: f.text, at, place: 'bottom' });
+        }
+      }
+    }
     return out;
+  }
+
+  function byId(id: number): Machine | null {
+    return sim.machines.find((m) => m.id === id) ?? null;
+  }
+
+  /** A milestone reached: told once, as a tip and to a screen reader. */
+  function tell(n: News): void {
+    const text =
+      n.kind === 'glow'
+        ? 'THIS UNIVERSE IS A QUARTER GROWN. GENERATORS NEAR IT THROW TWICE AS FAST.'
+        : n.kind === 'tier2'
+          ? 'HALF GROWN. A CONDENSER CAN PRESS NOW: WHEN IT IS FULL, ITS RINGS FOLD INTO LIQUID.'
+          : n.kind === 'reach'
+            ? 'THREE QUARTERS GROWN. CONDENSERS CAN REACH FURTHER.'
+            : 'FULLY GROWN. A LARGER UNIVERSE CAN BE MADE.';
+    const key = n.kind === 'glow' ? `glow${n.id}` : n.kind;
+    flashes.push({ text, id: n.kind === 'glow' ? n.id : null, key, since: null });
+    say(key, text.charAt(0) + text.slice(1).toLowerCase());
   }
 
   // ---- the hand-off to the house (scene 6) and back (scene 7) ----
@@ -270,13 +332,24 @@ export function createOpening(opts: OpeningOptions): Opening {
     say('garden', 'It grew while you were gone. This is a game you can play: tap to add life.');
   }
 
-  function enterUniverse(): void {
-    const u = universe(sim);
-    if (!u || !isBuilt(u) || mode !== 'field') return;
+  /** Go into a universe: a small one's garden on this canvas, a large one's Burn-In over it. */
+  function enterUniverse(id?: number): void {
+    const u = id === undefined ? universe(sim) : byId(id);
+    if (!u || !isUniverse(u.kind) || !isBuilt(u) || mode !== 'field' || large) return;
     ui.menu = null;
     ui.placing = null;
     release(sim);
-    garden ??= createGarden(opts.seed);
+    if (u.kind === 'large') {
+      void openLarge(u);
+      return;
+    }
+    const first = u.id === universe(sim)?.id;
+    here = u.id;
+    garden = gardens.get(u.id) ?? null;
+    if (!garden) {
+      garden = createGarden(first ? opts.seed : (opts.seed + u.id * 7919) >>> 0);
+      gardens.set(u.id, garden);
+    }
     transition = { kind: 'enter', start: clock, from: fieldFrame(), cx: u.x - view.ox, cy: u.y - view.oy };
     mode = 'inside';
     audio.enter();
@@ -285,12 +358,51 @@ export function createOpening(opts: OpeningOptions): Opening {
       setStage('universe');
       say('enter', 'Inside the universe. It is empty. Put something in.');
     }
-    canvas.setAttribute('aria-label', 'Inside the first universe. Tap to plant.');
+    canvas.setAttribute('aria-label', first ? 'Inside the first universe. Tap to plant.' : 'Inside a universe. Tap to plant; each seed costs structure from the field.');
+  }
+
+  /** A large universe: Burn-In, mounted over the canvas while the field runs on beneath. */
+  async function openLarge(u: Machine): Promise<void> {
+    if (opening) return;
+    opening = true;
+    const { mountLarge } = await import('./large.ts').finally(() => {
+      opening = false;
+    });
+    if (disposed || large) return;
+    large = mountLarge(host, {
+      id: u.id,
+      saved: plays.get(u.id),
+      seed: (opts.seed ^ Math.imul(u.id, 0x9e3779b1)) >>> 0,
+      onchange(state, order) {
+        plays.set(u.id, state);
+        u.order = order;
+        save();
+      },
+      onback: closeLarge,
+    });
+    ui.cursor.visible = false;
+    document.body.dataset.inside = 'large';
+    say(`large${u.id}`, 'Inside a large universe: Burn-In.');
+    if (!drawn) render();
+  }
+
+  function keepLarge(): void {
+    if (large) plays.set(large.id(), large.state());
+  }
+
+  function closeLarge(): void {
+    if (!large) return;
+    keepLarge();
+    large.dispose();
+    large = null;
+    delete document.body.dataset.inside;
+    canvas.focus({ preventScroll: true });
+    save(true);
   }
 
   function goBack(): void {
     if (mode !== 'inside' || (stage !== 'garden' && stage !== 'free')) return;
-    const u = universe(sim);
+    const u = here === null ? universe(sim) : byId(here);
     paintInside();
     transition = { kind: 'back', start: clock, from: pg.buf.data.slice(), cx: u ? u.x - view.ox : view.bw >> 1, cy: u ? u.y - view.oy : view.bh >> 1 };
     mode = 'field';
@@ -310,12 +422,14 @@ export function createOpening(opts: OpeningOptions): Opening {
       ui.menu = null;
     } else if (a.type === 'upgrade') {
       if (upgrade(sim, a.id)) audio.built();
-    } else if (a.type === 'enter') enterUniverse();
+    } else if (a.type === 'press') {
+      if (buyPress(sim, a.id)) audio.built();
+    } else if (a.type === 'enter') enterUniverse(a.id);
     else if (a.type === 'back') goBack();
   }
 
   function onDown(e: PointerEvent): void {
-    if (opts.freeze || mode === 'noise' || stage === 'away' || transition) return;
+    if (opts.freeze || mode === 'noise' || stage === 'away' || transition || large) return;
     stopWatching();
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
@@ -348,7 +462,7 @@ export function createOpening(opts: OpeningOptions): Opening {
       pointer = { id: e.pointerId, does: 'none' };
       if (m) {
         ui.placing = null;
-        if (kind === 'universe') {
+        if (kind === 'universe' && sim.funnel) {
           audio.funnel();
           say('universe', 'The universe draws everything in.');
         }
@@ -397,7 +511,7 @@ export function createOpening(opts: OpeningOptions): Opening {
   }
 
   function onKey(e: KeyboardEvent): void {
-    if (opts.freeze) return;
+    if (opts.freeze || large) return;
     if (mode !== 'noise' && stage !== 'away') stopWatching();
     audio.unlock();
     if (e.key !== 'Escape') return;
@@ -417,7 +531,17 @@ export function createOpening(opts: OpeningOptions): Opening {
     const gx = Math.floor((bx - L.x) / L.cell);
     const gy = Math.floor((by - L.y) / L.cell);
     if (!inside(garden, gx, gy)) return;
-    plant(garden, gx, gy);
+    const u = here === null ? null : byId(here);
+    // the opening's seeds are free; from scene 7 on, each costs structure from the field
+    if (stage !== 'universe') {
+      if (!u || !paySeed(sim, u)) {
+        const key = 'short';
+        if (!flashes.some((f) => f.key === key)) flashes.unshift({ text: `A SEED COSTS ${seedCost(sim)}. THE FIELD HAS ${total(sim)}.`, id: null, key, since: null });
+        say(`short${seedCost(sim)}`, `Not enough structure: a seed costs ${seedCost(sim)}.`);
+        return;
+      }
+    }
+    plant(garden, gx, gy, u ? seedReach(u) : N.SEED_REACH);
     pulses.push({ x: gx, y: gy, born: clock });
     audio.click();
     if (stage === 'universe') say(`seed${garden.plants}`, `Seed ${garden.plants} planted.`);
@@ -468,7 +592,7 @@ export function createOpening(opts: OpeningOptions): Opening {
         const m = buy(sim, kind, wx, wy);
         if (m) {
           ui.placing = null;
-          if (kind === 'universe') {
+          if (kind === 'universe' && sim.funnel) {
             audio.funnel();
             say('universe', 'The universe draws everything in.');
           }
@@ -483,7 +607,7 @@ export function createOpening(opts: OpeningOptions): Opening {
         if (ok) audio.built();
         return ok;
       },
-      enter: enterUniverse,
+      enter: () => enterUniverse(),
       plant(gx, gy) {
         if (!garden) return;
         const L = gardenLayout(view, garden.n);
@@ -514,7 +638,9 @@ export function createOpening(opts: OpeningOptions): Opening {
       pulses: pulses.map((p) => ({ x: p.x, y: p.y, age: clock - p.born })),
       seeding: stage === 'universe',
     });
+    hudBox = stage === 'garden' || stage === 'free' ? gardenHud(pg.buf, view, sim.held, seedCost(sim), order(garden)) : null;
   }
+  let hudBox: ReturnType<typeof gardenHud> | null = null;
 
   function drawCurtain(buf: PixBuf): void {
     if (!curtain) return;
@@ -578,7 +704,7 @@ export function createOpening(opts: OpeningOptions): Opening {
     } else {
       paintInside();
       if (stage === 'garden' || stage === 'free') backKey(pg.buf, hits);
-      for (const tip of ui.tips) tooltip(pg.buf, view, tip);
+      for (const tip of ui.tips) tooltip(pg.buf, view, tip, null, hudBox);
       drawCurtain(pg.buf);
       if (stage !== 'away') drawCursor(pg.buf, ui, clock, false);
       out.data.set(pg.buf.data);
@@ -587,7 +713,7 @@ export function createOpening(opts: OpeningOptions): Opening {
       image.data.set(out.data);
       ctx.putImageData(image, 0, 0);
     }
-    if (!drawn) {
+    if (!drawn && !opening) {
       drawn = true;
       document.body.dataset.ready = '1';
     }
@@ -602,6 +728,15 @@ export function createOpening(opts: OpeningOptions): Opening {
     if (universe(sim)) list.push('universe');
     const r = list.join(' ');
     if (document.body.dataset.reveal !== r) document.body.dataset.reveal = r;
+    const k = Object.entries(sim.unlocked)
+      .filter(([, v]) => v)
+      .map(([key]) => key)
+      .join(' ');
+    if (document.body.dataset.unlocked !== k) document.body.dataset.unlocked = k;
+    const n = String(sim.machines.filter((m) => isUniverse(m.kind)).length);
+    if (document.body.dataset.universes !== n) document.body.dataset.universes = n;
+    const seeds = String(sim.bought.seeds);
+    if (document.body.dataset.seeds !== seeds) document.body.dataset.seeds = seeds;
     document.body.dataset.mode = mode;
     document.body.dataset.stage = stage;
     if (s.loose) say('loose', `Loose structure: ${sim.free}. It wears away.`);
@@ -630,17 +765,18 @@ export function createOpening(opts: OpeningOptions): Opening {
       if (n >= most) acc = 0;
       if (mode === 'field' && !pointer) idle += dt;
     }
-    if (garden && (stage === 'away' || stage === 'garden' || stage === 'free')) {
+    if (gardens.size && (stage === 'away' || stage === 'garden' || stage === 'free')) {
       gardenAcc += dt * N.GARDEN_HZ;
       while (gardenAcc >= 1) {
-        stepGarden(garden);
+        for (const g of gardens.values()) stepGarden(g);
         gardenAcc -= 1;
       }
     }
-    if (garden) {
-      const u = universe(sim);
-      if (u) u.order = order(garden);
+    for (const [id, g] of gardens) {
+      const u = byId(id);
+      if (u) u.order = order(g);
     }
+    for (const n of sim.news.splice(0)) tell(n);
     if (stage === 'universe' && garden && !handingOff && !transition) {
       if (garden.plants >= N.SEEDS_TO_HANDOFF || clock - seedingSince >= N.HANDOFF_SECONDS) {
         // let the last seed pulse a moment before God gets up
@@ -652,6 +788,8 @@ export function createOpening(opts: OpeningOptions): Opening {
     const fx = sim.fx;
     if (fx.settle > 0) for (let k = 0; k < Math.min(3, fx.settle); k++) audio.click();
     if (fx.built > 0) audio.built();
+    if (fx.pressed > 0) audio.press();
+    fx.pressed = 0;
     fx.settle = 0;
     fx.built = 0;
     fx.landed = 0;
@@ -671,6 +809,9 @@ export function createOpening(opts: OpeningOptions): Opening {
     stage: () => stage,
     mode: () => mode,
     start() {
+      for (const n of sim.news.splice(0)) tell(n);
+      const L = opts.built?.large === undefined ? null : byId(opts.built.large);
+      if (L) void openLarge(L);
       if (opts.freeze) {
         render();
         return;
@@ -702,7 +843,8 @@ export function createOpening(opts: OpeningOptions): Opening {
       });
     },
     exportSave() {
-      return exportSave(encode(stage, sim, garden));
+      keepLarge();
+      return exportSave(encode(stage, sim, gardens, Date.now(), plays));
     },
     importSave(textIn: string) {
       const s = importSave(textIn);
@@ -712,6 +854,7 @@ export function createOpening(opts: OpeningOptions): Opening {
     },
     dispose() {
       disposed = true;
+      large?.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKey);

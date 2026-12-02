@@ -92,3 +92,44 @@ export const GARDEN_AWAY_MAX = 1500;
 export const GARDEN_RETURN_MIN = 260;
 /** Without a house scene to play, the fallback wait (seconds). */
 export const HOUSE_FALLBACK_SECONDS = 6;
+
+// ---- after the opening (D-053) ----------------------------------------------
+
+// Tiers: a held Liquid cell is worth this many Rings.
+export const LIQUID_WORTH = 6;
+/** PRESS, bought once per condenser: its price, and how much more each one after costs. */
+export const PRESS_COST = 600;
+export const PRESS_GROWTH = 1.6;
+/** Folds a second, for a pressing condenser whose patch is full. */
+export const PRESS_HZ = 2;
+/** Condenser reach once a garden is three quarters grown. */
+export const MAX_REACH_2 = 96;
+
+// Seeds after the guided segment: their price, and how much more each one after costs.
+export const SEED_COST = 20;
+export const SEED_GROWTH = 1.12;
+/** A seed makes the ground this far around it fertile; SEEDS+ adds to it. */
+export const SEED_REACH = 10;
+export const SEED_REACH_UP = 3;
+export const SEEDS_UP_COST = 300;
+export const SEEDS_UP_GROWTH = 1.6;
+export const SEEDS_UP_MAX = 5;
+/** The living share of fertile ground once the maze has filled it. */
+export const MAZE_DENSITY = 0.45;
+
+// A garden's milestones, on how much of its disc is grown.
+export const MILESTONE_GLOW = 0.25;
+export const MILESTONE_TIER2 = 0.5;
+export const MILESTONE_REACH = 0.75;
+export const MILESTONE_LARGE = 1;
+/** Generators this close to a universe whose garden is a quarter grown throw this much faster. */
+export const GLOW_R = 40;
+export const GLOW_GEN = 2;
+
+// Universes by size: every universe of a size plays the same game.
+export const SMALL_COST = 2000;
+export const LARGE_COST = 9000;
+export const UNIVERSE_GROWTH = 1.5;
+export const LARGE_R = 16;
+/** Seconds a milestone's tip stays up. */
+export const NEWS_SECONDS = 7;

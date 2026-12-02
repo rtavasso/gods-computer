@@ -137,7 +137,7 @@ export function createDemo(h: DemoHost): Demo {
     yield* moveTo(m.x + 1, m.y + 1);
     h.menu(m.id);
     yield* frames(0.9);
-    if (canUpgrade(m) && sim.free + sim.held >= upgradeCost(m)) h.upgrade(m.id);
+    if (canUpgrade(m, sim) && sim.free + sim.held >= upgradeCost(m)) h.upgrade(m.id);
     yield* frames(0.6);
     h.menu(null);
   }

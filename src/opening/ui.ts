@@ -9,10 +9,15 @@ import { INK, drawCondenser, drawGenerator, dottedCircle, type View } from './re
 import {
   canAfford,
   canPlace,
+  canPress,
   canUpgrade,
-  cost,
   isBuilt,
+  isUniverse,
+  machineR,
+  pressCost,
+  priceLabel,
   reach,
+  reachCap,
   recipes,
   upgradeCost,
   type Machine,
@@ -25,6 +30,7 @@ type Rgb = readonly [number, number, number];
 export type Action =
   | { type: 'recipe'; kind: MachineKind }
   | { type: 'upgrade'; id: number }
+  | { type: 'press'; id: number }
   | { type: 'enter'; id: number }
   | { type: 'back' }
   /** A panel or a greyed row: takes the click and does nothing. */
@@ -53,7 +59,7 @@ export interface UiState {
   tips: Tip[];
 }
 
-export const NAMES: Record<MachineKind, string> = { gen: 'GENERATOR', cond: 'CONDENSER', universe: 'UNIVERSE' };
+export const NAMES: Record<MachineKind, string> = { gen: 'GENERATOR', cond: 'CONDENSER', universe: 'UNIVERSE', large: 'LARGE UNIVERSE' };
 const CAP = 7;
 const ROW = 10;
 
@@ -132,7 +138,7 @@ function countersRight(sim: Sim, view: View): number {
 }
 
 function recipeRows(sim: Sim): { k: MachineKind; name: string; price: string }[] {
-  return recipes(sim).map((k) => ({ k, name: NAMES[k], price: k === 'universe' ? 'ALL' : String(cost(sim, k)) }));
+  return recipes(sim).map((k) => ({ k, name: NAMES[k], price: priceLabel(sim, k) }));
 }
 
 /**
@@ -169,30 +175,48 @@ function recipePanel(buf: PixBuf, sim: Sim, view: View, ui: UiState, hits: Hit[]
   });
 }
 
-function machineMenu(buf: PixBuf, sim: Sim, view: View, m: Machine, hits: Hit[]): void {
+function overlaps(a: Rect, b: Rect | null): boolean {
+  return !!b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function machineMenu(buf: PixBuf, sim: Sim, view: View, m: Machine, hits: Hit[], avoid: Rect | null): void {
   const mx = m.x - view.ox;
   const my = m.y - view.oy;
   // clear of what the machine covers: a condenser's patch, the universe's disc
-  const r = m.kind === 'gen' ? N.GEN_R : m.kind === 'cond' ? reach(m) + 2 : N.UNIVERSE_R + 3;
-  const title = m.kind === 'universe' ? 'UNIVERSE' : `${NAMES[m.kind]} L${m.level + 1}`;
+  const r = m.kind === 'gen' ? N.GEN_R : m.kind === 'cond' ? reach(m) + 2 : machineR(m.kind) + 3;
+  const title = m.kind === 'large' ? NAMES.large : m.kind === 'universe' ? 'UNIVERSE' : `${NAMES[m.kind]} L${m.level + 1}`;
   const rows: MenuRow[] = [];
-  if (m.kind === 'universe') {
+  const have = sim.free + sim.held;
+  if (isUniverse(m.kind)) {
     rows.push({ label: 'ENTER', price: '', action: { type: 'enter', id: m.id }, ok: true });
-    rows.push({ label: 'UPGRADE', price: '--', action: { type: 'none' }, ok: false });
+    if (m.kind === 'universe') {
+      const max = m.level >= N.SEEDS_UP_MAX;
+      const c = upgradeCost(m);
+      const ok = canUpgrade(m, sim) && have >= c;
+      rows.push({ label: 'SEEDS+', price: max ? 'MAX' : String(c), action: ok ? { type: 'upgrade', id: m.id } : { type: 'none' }, ok });
+    }
   } else {
     const label = m.kind === 'gen' ? 'RATE+' : 'REACH+';
-    const max = m.kind === 'cond' && reach(m) >= N.MAX_REACH;
+    const max = m.kind === 'cond' && reach(m) + N.REACH_UP > reachCap(sim);
     const c = upgradeCost(m);
-    const ok = canUpgrade(m) && sim.free + sim.held >= c;
+    const ok = canUpgrade(m, sim) && have >= c;
     rows.push({ label, price: max ? 'MAX' : String(c), action: ok ? { type: 'upgrade', id: m.id } : { type: 'none' }, ok });
+    if (m.kind === 'cond' && m.press) rows.push({ label: 'PRESS', price: 'ON', action: { type: 'none' }, ok: false });
+    else if (m.kind === 'cond' && canPress(sim, m)) {
+      const pc = pressCost(sim);
+      const pok = have >= pc;
+      rows.push({ label: 'PRESS', price: String(pc), action: pok ? { type: 'press', id: m.id } : { type: 'none' }, ok: pok });
+    }
   }
   const inner = Math.max(measure(title), ...rows.map((q) => measure(q.label) + (q.price ? 8 + measure(q.price) : 0)));
   const w = inner + 12;
   const h = 6 + 9 + rows.length * ROW + 2;
+  const sideY = Math.max(2, Math.min(view.bh - h - 2, my - Math.floor(h / 2)));
+  // the right side, else the left, clear of the edge and of the recipes panel
   let bx = mx + r + 10;
-  if (bx + w > view.bw - 2) bx = mx - r - 10 - w;
-  if (bx >= 2) {
-    const by = Math.max(2, Math.min(view.bh - h - 2, my - Math.floor(h / 2)));
+  if (bx + w > view.bw - 2 || overlaps({ x: bx, y: sideY, w, h }, avoid)) bx = mx - r - 10 - w;
+  if (bx >= 2 && !overlaps({ x: bx, y: sideY, w, h }, avoid)) {
+    const by = sideY;
     const ex = bx > mx ? bx : bx + w - 1;
     dottedLine(buf, mx + (bx > mx ? r + 2 : -r - 2), my, ex, Math.max(by + 2, Math.min(by + h - 3, my)), INK.white);
     menuBox(buf, bx, by, w, h, title, rows, m.id, hits);
@@ -261,8 +285,8 @@ function placingGhost(buf: PixBuf, sim: Sim, view: View, ui: UiState, t: number)
   const ok = canPlace(sim, kind, x + view.ox, y + view.oy);
   if (kind === 'gen') drawGenerator(buf, x, y, 1, t, true);
   else if (kind === 'cond') drawCondenser(buf, x, y, 1, N.REACH_BASE, t, true);
-  else dottedCircle(buf, x, y, N.UNIVERSE_R + 2, t * 0.2, INK.white, 3);
-  if (!ok) dottedCircle(buf, x, y, kind === 'universe' ? N.UNIVERSE_R : 5, 0, INK.ringCrimson, 2);
+  else dottedCircle(buf, x, y, machineR(kind) + 2, t * 0.2, INK.white, 3);
+  if (!ok) dottedCircle(buf, x, y, isUniverse(kind) ? machineR(kind) : 5, 0, INK.ringCrimson, 2);
 }
 
 /** Draw the interface over the painted field and return where clicks land. */
@@ -271,11 +295,46 @@ export function drawHud(buf: PixBuf, sim: Sim, view: View, ui: UiState, t: numbe
   counters(buf, sim, view);
   placingGhost(buf, sim, view, ui, t);
   const m = ui.menu === null ? null : (sim.machines.find((q) => q.id === ui.menu) ?? null);
-  if (m && isBuilt(m)) machineMenu(buf, sim, view, m, hits);
   const box = recipeRect(sim, view);
+  if (m && isBuilt(m)) machineMenu(buf, sim, view, m, hits, box);
   for (const tip of ui.tips) tooltip(buf, view, tip, null, box);
   recipePanel(buf, sim, view, ui, hits);
   return hits;
+}
+
+/**
+ * Inside a small universe, top right: the field's HELD, what the next seed
+ * costs, and how much of the disc has grown, on a bar marked at the
+ * milestones (a quarter, a half, three quarters, full).
+ */
+export function gardenHud(buf: PixBuf, view: View, held: number, seed: number | null, grown: number): Rect {
+  const pct = `${Math.floor(grown * 100)}%`;
+  const rows: [string, string, Rgb][] = [['HELD', String(held), INK.white]];
+  if (seed !== null) rows.push(['SEED', String(seed), held >= seed ? INK.yellow : INK.dim]);
+  rows.push(['GROWN', pct, INK.white]);
+  const inner = Math.max(64, ...rows.map(([l, v]) => measure(l) + 8 + measure(v)));
+  const w = inner + 12;
+  const h = 5 + rows.length * ROW + 8;
+  const x = view.bw - w - 4;
+  const y = 4;
+  panel(buf, x, y, w, h, 17);
+  rows.forEach(([l, v, c], k) => {
+    const ry = y + 5 + k * ROW;
+    text(buf, x + 6, ry, l, INK.dim);
+    textRight(buf, x + w - 6, ry, v, c);
+  });
+  const by = y + 5 + rows.length * ROW;
+  const bw = w - 12;
+  for (let k = 0; k < bw; k++) {
+    const on = k < Math.round(grown * bw);
+    for (let dy = 0; dy < 3; dy++) put(buf, x + 6 + k, by + dy, on ? INK.white : INK.dim, on ? 1 : (k + dy) & 1 ? 0.25 : 0.6);
+  }
+  for (const m of [N.MILESTONE_GLOW, N.MILESTONE_TIER2, N.MILESTONE_REACH]) {
+    const mx = x + 6 + Math.round(m * bw);
+    put(buf, mx, by - 1, INK.yellow);
+    put(buf, mx, by + 3, INK.yellow);
+  }
+  return { x, y, w, h };
 }
 
 /** The drawn BACK key, top left. */

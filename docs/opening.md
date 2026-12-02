@@ -72,4 +72,4 @@ The script's gaps table numbers what a builder would still have to guess. Each d
 
 - Keyboard play beyond Escape.
 - The universe's upgrade (it shows greyed).
-- Later returns to the room, and the idle loop after the opening. A proposal for the loop and for tiers (gaps 13 and 15) is in `docs/after-the-opening.md`, not built until Riley reacts.
+- Later returns to the room. The idle loop after the opening and its tiers (gaps 13 and 15) are built as D-053 (`docs/decisions.md`); the proposal it came from is `docs/after-the-opening.md`. Samples of the loop: `pressed`, `garden-paid`, `two-universes`, `large` and `large-inside`.

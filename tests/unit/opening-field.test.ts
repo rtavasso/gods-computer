@@ -72,7 +72,7 @@ function mean(xs: number[]): number {
 
 /** A built condenser, placed by hand (no purchase). */
 function condenser(sim: Sim, x: number, y: number): Machine {
-  const m: Machine = { id: sim.nextId++, kind: 'cond', x, y, level: 0, need: 1, got: 1, acc: 0, fill: 0, inflight: 0, order: 0 };
+  const m: Machine = { id: sim.nextId++, kind: 'cond', x, y, level: 0, need: 1, got: 1, acc: 0, fill: 0, inflight: 0, order: 0, press: false, pressAcc: 0, glow: false };
   sim.machines.push(m);
   return m;
 }

@@ -1,0 +1,65 @@
+/* A large universe's Burn-In, over the opening's canvas: the computer's pixel
+   lettering, and a BACK key drawn like the canvas's own. */
+@font-face {
+  font-family: 'GC Body';
+  src: url('../ui/fonts/gc-body.woff2') format('woff2');
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'GC Head';
+  src: url('../ui/fonts/gc-head.woff2') format('woff2');
+  font-display: block;
+}
+
+.gc-large {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  background: #071d15;
+  -webkit-font-smoothing: none;
+}
+
+.gc-large *,
+.gc-large *::before,
+.gc-large *::after {
+  box-sizing: border-box;
+}
+
+.gc-large-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px;
+  background: #06070c;
+  border-bottom: 2px dotted #3a3e58;
+}
+
+.gc-large-back {
+  font-family: 'GC Head', 'GC Body', ui-monospace, monospace;
+  font-size: 18px;
+  letter-spacing: 1px;
+  color: #ece8f4;
+  background: #06070c;
+  border: 2px dashed #8c8ea0;
+  border-radius: 0;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.gc-large-back:hover,
+.gc-large-back:focus-visible {
+  color: #f2d04a;
+  border-color: #f2d04a;
+  outline: none;
+}
+
+.gc-large-line {
+  font-family: 'GC Body', ui-monospace, monospace;
+  font-size: 16px;
+  color: #a9c4b4;
+}

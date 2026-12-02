@@ -1,7 +1,8 @@
-// The first universe's game, "the garden" (scenes 5 and 7): a small cellular
-// automaton in a disc. The player plants seeds; it grows on its own, and
-// keeps growing while they are away. Deterministic given its seed and where
-// the seeds went.
+// A small universe's game, "the garden" (scenes 5 and 7, and every small
+// universe after, D-053): a small cellular automaton in a disc. The player
+// plants seeds; each makes the ground near it fertile, and the maze grows only
+// on fertile ground, on its own and while they are away. Deterministic given
+// its seed and where the seeds went.
 import * as N from './numbers.ts';
 
 /** A life-like rule as bit masks over the neighbour count: bit k set means k neighbours. */
@@ -34,6 +35,8 @@ export interface Garden {
   cells: Uint8Array;
   /** 1 inside the disc. */
   readonly mask: Uint8Array;
+  /** 1 where a seed has made the ground fertile: the only ground anything is born on. */
+  fertile: Uint8Array;
   readonly area: number;
   gen: number;
   seed: number;
@@ -41,7 +44,8 @@ export interface Garden {
   rule: Rule;
 }
 
-export function createGarden(seed = 1, rule: Rule = MAZECTRIC, n = N.GARDEN_N): Garden {
+/** A new garden. `open` makes the whole disc fertile (a version 1 save's garden). */
+export function createGarden(seed = 1, rule: Rule = MAZECTRIC, n = N.GARDEN_N, open = false): Garden {
   const mask = new Uint8Array(n * n);
   const r = n / 2 - 0.5;
   let area = 0;
@@ -52,7 +56,7 @@ export function createGarden(seed = 1, rule: Rule = MAZECTRIC, n = N.GARDEN_N): 
         area++;
       }
     }
-  return { n, cells: new Uint8Array(n * n), mask, area, gen: 0, seed: seed >>> 0, plants: 0, rule };
+  return { n, cells: new Uint8Array(n * n), mask, fertile: open ? mask.slice() : new Uint8Array(n * n), area, gen: 0, seed: seed >>> 0, plants: 0, rule };
 }
 
 function hash(a: number, b: number, c: number): number {
@@ -68,11 +72,15 @@ export function inside(g: Garden, x: number, y: number): boolean {
 }
 
 /**
- * Plant a seed: a 5 by 5 cluster whose pattern comes from the garden's seed
- * and how many have gone before, so a replay grows the same.
+ * Plant a seed: the ground within `reach` turns fertile, and a 5 by 5 cluster
+ * goes in whose pattern comes from the garden's seed and how many have gone
+ * before, so a replay grows the same.
  */
-export function plant(g: Garden, x: number, y: number): number {
+export function plant(g: Garden, x: number, y: number, reach: number = N.SEED_REACH): number {
   const k = g.plants++;
+  const r = Math.ceil(reach);
+  for (let dy = -r; dy <= r; dy++)
+    for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= reach * reach && inside(g, x + dx, y + dy)) g.fertile[(y + dy) * g.n + x + dx] = 1;
   let n = 0;
   for (let dy = -2; dy <= 2; dy++)
     for (let dx = -2; dx <= 2; dx++) {
@@ -89,12 +97,12 @@ export function plant(g: Garden, x: number, y: number): number {
 }
 
 export function stepGarden(g: Garden): void {
-  const { n, cells, mask } = g;
+  const { n, cells, fertile } = g;
   const next = new Uint8Array(n * n);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
       const i = y * n + x;
-      if (!mask[i]) continue;
+      if (!fertile[i]) continue;
       let c = 0;
       for (let dy = -1; dy <= 1; dy++) {
         const yy = y + dy;
@@ -123,7 +131,19 @@ export function population(g: Garden): number {
   return p;
 }
 
-/** How ordered the universe looks from outside: how much of the disc the garden has filled. */
+/** How much of the disc the garden has grown: its living share against a full maze's density, 0 to 1. */
+export function coverage(g: Garden): number {
+  return Math.min(1, population(g) / (N.MAZE_DENSITY * g.area));
+}
+
+/** How ordered the universe looks from outside, and what its milestones go by: its coverage. */
 export function order(g: Garden): number {
-  return Math.min(1, population(g) / (0.35 * g.area));
+  return coverage(g);
+}
+
+/** The share of the disc a seed has made fertile. */
+export function fertileShare(g: Garden): number {
+  let f = 0;
+  for (const v of g.fertile) if (v) f++;
+  return f / g.area;
 }

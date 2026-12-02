@@ -8,6 +8,8 @@ export interface FieldAudio {
   unlock(): void;
   click(): void;
   built(): void;
+  /** A condenser folding Rings into Liquid. */
+  press(): void;
   funnel(): void;
   enter(): void;
   dispose(): void;
@@ -88,6 +90,11 @@ export function createFieldAudio(): FieldAudio {
     built() {
       tone(150, 0.22, 0.25, 'sine', 90);
       burst(0.08, 700, 2, 0.2);
+    },
+    press() {
+      // a fold: lower and softer than a settle
+      tone(260, 0.09, 0.07, 'triangle', 170);
+      burst(0.05, 900, 3, 0.1);
     },
     funnel() {
       tone(80, 2.4, 0.18, 'sine', 240);

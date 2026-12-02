@@ -6,11 +6,14 @@ import * as N from './numbers.ts';
 import type { Stage } from './save.ts';
 import {
   buy,
+  buyPress,
   canAfford,
   catchUp,
   createSim,
+  paySeed,
   press,
   release,
+  seedReach,
   step,
   upgrade,
   universe,
@@ -21,7 +24,14 @@ import {
 
 export interface Built {
   sim: Sim;
+  /** The first universe's garden. */
   garden: Garden | null;
+  /** Every small universe's garden, by its id, when there is more than the first. */
+  gardens?: Map<number, Garden>;
+  /** The universe the player is in, when it isn't the first. */
+  here?: number;
+  /** A large universe to open (its Burn-In over the canvas). */
+  large?: number;
   stage: Stage;
   mode: 'field' | 'inside';
   menu: number | null;
@@ -49,6 +59,8 @@ const AT = {
   cond2: { x: CX + 30, y: CY + 52 },
   gen3: { x: CX + 48, y: CY + 52 },
   universe: { x: CX, y: CY - 52 },
+  universe2: { x: CX + 36, y: CY - 24 },
+  large: { x: CX - 44, y: CY - 66 },
 };
 /** The same spots, for the watched opening's player (demo.ts). */
 export const SAMPLE_SPOTS: Readonly<typeof AT> = AT;
@@ -57,6 +69,25 @@ export const GARDEN_SEEDS: readonly [number, number][] = [
   [22, 30],
   [40, 24],
   [34, 42],
+];
+/** Where a player goes on to plant, once seeds cost: out toward the rim, then into the gaps. */
+const MORE_SEEDS: readonly [number, number][] = [
+  [12, 40],
+  [52, 40],
+  [28, 12],
+  [48, 12],
+  [20, 52],
+  [44, 54],
+  [10, 24],
+  [54, 26],
+  [32, 56],
+  [16, 12],
+  [8, 34],
+  [56, 48],
+  [32, 32],
+  [24, 44],
+  [40, 34],
+  [32, 6],
 ];
 
 function run(sim: Sim, seconds: number, each?: (t: number) => void): void {
@@ -157,6 +188,74 @@ function grownGarden(): Garden {
   return g;
 }
 
+// ---- after the opening (D-053) ----
+
+/** Back on the field after the opening: the first universe, its garden grown from the three free seeds. */
+function afterOpening(): { sim: Sim; gardens: Map<number, Garden>; u: Machine; g: Garden } {
+  const sim = withUniverse();
+  const u = must(universe(sim), 'find the universe');
+  const g = grownGarden();
+  u.order = order(g);
+  run(sim, 2);
+  sim.seen.more = true;
+  return { sim, gardens: new Map([[u.id, g]]), u, g };
+}
+
+/** Pay for seeds and plant them, letting the garden grow after each, until it is `upTo` grown. */
+function seedOn(sim: Sim, u: Machine, g: Garden, upTo: number): void {
+  for (const [x, y] of MORE_SEEDS) {
+    if (order(g) >= upTo) break;
+    for (let k = 0; k < 20 && !paySeed(sim, u); k++) catchUp(sim, 60);
+    plant(g, x, y, seedReach(u));
+    advance(g, 50);
+    u.order = order(g);
+    run(sim, 0.5);
+  }
+}
+
+function conds(sim: Sim): Machine[] {
+  return sim.machines.filter((m) => m.kind === 'cond');
+}
+
+/** Tier 2 open: both condensers press, their cores gone to Liquid. */
+function pressing(): ReturnType<typeof afterOpening> {
+  const a = afterOpening();
+  const { sim, u, g } = a;
+  seedOn(sim, u, g, N.MILESTONE_TIER2);
+  if (!sim.unlocked.tier2) throw new Error('sample: the garden never got half grown');
+  for (const c of conds(sim)) {
+    for (let k = 0; k < 20 && !buyPress(sim, c.id); k++) catchUp(sim, 60);
+    must(c.press ? c : null, 'press a condenser');
+  }
+  catchUp(sim, 240);
+  run(sim, 2.5);
+  return a;
+}
+
+/** A second small universe beside the first. */
+function twoUniverses(): ReturnType<typeof afterOpening> & { u2: Machine } {
+  const a = pressing();
+  const { sim } = a;
+  for (let k = 0; k < 30 && !canAfford(sim, 'universe'); k++) catchUp(sim, 120);
+  const u2 = must(buy(sim, 'universe', AT.universe2.x, AT.universe2.y), 'buy a second universe');
+  run(sim, 5);
+  return { ...a, u2 };
+}
+
+/** The first garden fully grown, and a large universe bought with what pressing kept. */
+function withLarge(): ReturnType<typeof twoUniverses> & { L: Machine } {
+  const a = twoUniverses();
+  const { sim, u, g } = a;
+  for (let k = 0; k < 20 && !upgrade(sim, u.id); k++) catchUp(sim, 60);
+  seedOn(sim, u, g, N.MILESTONE_LARGE);
+  if (!sim.unlocked.large) throw new Error('sample: the garden never got fully grown');
+  for (const c of conds(sim)) for (let k = 0; k < 3; k++) upgrade(sim, c.id);
+  for (let k = 0; k < 40 && !canAfford(sim, 'large'); k++) catchUp(sim, 300);
+  const L = must(buy(sim, 'large', AT.large.x, AT.large.y), 'buy a large universe');
+  run(sim, 6);
+  return { ...a, L };
+}
+
 export const OPENING_SAMPLES: readonly Sample[] = [
   {
     id: 'fresh',
@@ -248,6 +347,52 @@ export const OPENING_SAMPLES: readonly Sample[] = [
       u.order = order(garden);
       run(sim, 3);
       return field(sim, { garden, stage: 'free', cursor: { x: u.x + 24, y: u.y + 20, down: false } });
+    },
+  },
+  {
+    id: 'pressed',
+    label: 'after the opening: a pressing condenser, Liquid at its core, its menu open',
+    build: () => {
+      const { sim, gardens } = pressing();
+      const c = must(conds(sim)[0], 'find a condenser');
+      sim.news.length = 0;
+      return field(sim, { gardens, stage: 'free', menu: c.id, cursor: { x: c.x + 2, y: c.y + 2, down: false } });
+    },
+  },
+  {
+    id: 'garden-paid',
+    label: 'after the opening: inside, seeds paid for, the ground they made fertile',
+    build: () => {
+      const { sim, gardens, u } = pressing();
+      sim.news.length = 0;
+      return { ...field(sim, { gardens, here: u.id }), stage: 'free', mode: 'inside', cursor: { x: 50, y: 20, down: false } };
+    },
+  },
+  {
+    id: 'two-universes',
+    label: 'after the opening: a second small universe, and the next one dearer',
+    build: () => {
+      const { sim, gardens } = twoUniverses();
+      sim.news.length = 0;
+      return field(sim, { gardens, stage: 'free', cursor: { x: CX + 70, y: CY - 40, down: false } });
+    },
+  },
+  {
+    id: 'large',
+    label: 'after the opening: a large universe, its menu open',
+    build: () => {
+      const { sim, gardens, L } = withLarge();
+      sim.news.length = 0;
+      return field(sim, { gardens, stage: 'free', menu: L.id, cursor: { x: L.x + 3, y: L.y + 3, down: false } });
+    },
+  },
+  {
+    id: 'large-inside',
+    label: 'inside a large universe: Burn-In',
+    build: () => {
+      const { sim, gardens, L } = withLarge();
+      sim.news.length = 0;
+      return field(sim, { gardens, stage: 'free', large: L.id });
     },
   },
 ];

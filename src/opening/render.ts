@@ -6,7 +6,7 @@
 import { bayer, createBuf, hash2, type PixBuf } from '../room/pixbuf.ts';
 import type { Garden } from './garden.ts';
 import * as N from './numbers.ts';
-import { FREE, GRAIN, HELD, LIQUID, isBuilt, reach, type Machine, type Mote, type Sim } from './sim.ts';
+import { FREE, GRAIN, HELD, LIQUID, isBuilt, machineR, reach, type Machine, type Mote, type Sim } from './sim.ts';
 
 type Rgb = readonly [number, number, number];
 
@@ -176,7 +176,7 @@ function grainInk(wx: number, wy: number, frame: number): number {
   return v + (hash2(wx, wy, frame * 17 + 5) - 0.5) * 44;
 }
 
-/** Generator specks: warped chrome panes that slide. */
+/** Held tier 2 (a pressed condenser's core) and old generator specks: warped chrome panes that slide. */
 function liquidInk(wx: number, wy: number, t: number): Rgb {
   const v = wx * 0.42 + Math.sin(wy * 0.37 + t * 1.4) * 2.4 + wy * 0.15 - t * 2.2;
   const seam = (wx + wy * 2) % 7 === 0 ? 1 : 0;
@@ -229,7 +229,8 @@ function paintCells(p: Painter, sim: Sim, t: number): void {
           put(buf, x, y, [v * 0.97, v * 0.98, v * 1.04]);
         }
       } else if (s === HELD) {
-        put(buf, x, y, ringsInk(wx, wy, owners.get(owner[i] ?? -1), t));
+        if (tex[i] === LIQUID) put(buf, x, y, liquidInk(wx, wy, t));
+        else put(buf, x, y, ringsInk(wx, wy, owners.get(owner[i] ?? -1), t));
       }
     }
   }
@@ -374,8 +375,7 @@ export function dottedCircle(buf: PixBuf, x: number, y: number, r: number, phase
  * both ways; as it grows (`order` 0 to 1) they settle into even bands of long
  * blocks drifting one way.
  */
-export function drawUniverse(buf: PixBuf, x: number, y: number, built: number, order: number, t: number): void {
-  const R = N.UNIVERSE_R;
+export function drawUniverse(buf: PixBuf, x: number, y: number, built: number, order: number, t: number, R: number = N.UNIVERSE_R): void {
   const outer = R + 2;
   const grow = Math.max(0.15, built);
   const r = R * grow;
@@ -442,9 +442,13 @@ function paintMachines(p: Painter, sim: Sim, t: number, selected: number | null)
     const built = Math.min(1, m.got / Math.max(1, m.need));
     if (m.kind === 'gen') drawGenerator(p.buf, x, y, built, t + m.id);
     else if (m.kind === 'cond') drawCondenser(p.buf, x, y, built, reach(m), t + m.id);
-    else drawUniverse(p.buf, x, y, built, m.order, t);
+    else {
+      // a garden a quarter grown: a faint rim where generators throw faster
+      if (m.glow) dottedCircle(p.buf, x, y, N.GLOW_R, t * 0.05, [92, 84, 40], 5);
+      drawUniverse(p.buf, x, y, built, m.order, t, machineR(m.kind));
+    }
     if (m.id === selected && isBuilt(m)) {
-      const r = m.kind === 'gen' ? N.GEN_R + 1 : m.kind === 'cond' ? N.COND_R : N.UNIVERSE_R + 4;
+      const r = m.kind === 'gen' ? N.GEN_R + 1 : m.kind === 'cond' ? N.COND_R : machineR(m.kind) + 4;
       dottedCircle(p.buf, x, y, r, t * 0.4, INK.white, 3);
     }
   }
@@ -501,7 +505,17 @@ export function paintGarden(p: Painter, g: Garden, opts: GardenPaint): GardenLay
   for (let gy = 0; gy < g.n; gy++)
     for (let gx = 0; gx < g.n; gx++) {
       const age = g.cells[gy * g.n + gx] ?? 0;
-      if (!age) continue;
+      if (!age) {
+        // fertile ground: a faint dither, so the player sees where life can spread
+        if (g.fertile[gy * g.n + gx])
+          for (let sy = 0; sy < L.cell; sy++)
+            for (let sx = 0; sx < L.cell; sx++) {
+              const px = L.x + gx * L.cell + sx;
+              const py = L.y + gy * L.cell + sy;
+              if (bayer(px, py) < 0.5) blend(buf, px, py, [58, 46, 92], 0.55);
+            }
+        continue;
+      }
       // sliding saturated bands; newborn cells flash pale
       const idx = (Math.floor((gx + gy * 2) / 6) + slide + Math.floor(age / 24)) % BLOCKS.length;
       let c: Rgb = BLOCKS[idx] ?? INK.white;

@@ -4,7 +4,8 @@
 // keeps a screenshot every few seconds and a timeline in reports/out/watch,
 // so the whole flow can be looked over from CI's report. A run started by
 // hand also keeps a video of the whole thing (watch.webm).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { watchErrors } from './helpers.ts';
 
@@ -13,7 +14,7 @@ const EVERY = 7_000;
 const MOST = 13 * 60_000;
 const VIDEO = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || process.env.WATCH_VIDEO === '1';
 
-test.use({ video: VIDEO ? { mode: 'on', size: { width: 1280, height: 800 } } : 'off' });
+test.use({ video: VIDEO ? { mode: 'on', size: { width: 960, height: 600 } } : 'off' });
 
 type Step = { t: number; mode: string; stage: string };
 
@@ -64,6 +65,7 @@ test('the opening plays itself from the room to the garden and back out', async 
   if (video) {
     await page.close();
     await video.saveAs(`${OUT}/watch.webm`);
+    shrinkVideo(`${OUT}/watch.webm`);
   }
   writeFileSync(`${OUT}/timeline.json`, JSON.stringify({ seconds: Math.round((Date.now() - t0) / 1000), timeline, shots, errors }, null, 2));
 
@@ -71,3 +73,12 @@ test('the opening plays itself from the room to the garden and back out', async 
   for (const want of ['field', 'universe', 'away', 'garden', 'free']) expect(stages).toContain(want);
   expect(errors).toEqual([]);
 });
+
+/** The report is pushed to a branch, where no file may pass 100 MB: an mp4
+ * if ffmpeg is on hand, otherwise the webm only if it is small enough. */
+function shrinkVideo(webm: string): void {
+  const mp4 = webm.replace(/\.webm$/, '.mp4');
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', webm, '-c:v', 'libx264', '-preset', 'medium', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4]);
+  if (r.status === 0) rmSync(webm);
+  else if (statSync(webm).size > 80_000_000) rmSync(webm);
+}

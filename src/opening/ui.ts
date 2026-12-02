@@ -60,6 +60,8 @@ export interface UiState {
 }
 
 export const NAMES: Record<MachineKind, string> = { gen: 'GENERATOR', cond: 'CONDENSER', universe: 'UNIVERSE', large: 'LARGE UNIVERSE' };
+/** Recipe names on a window too narrow for the full ones. */
+const SHORT: Record<MachineKind, string> = { ...NAMES, large: 'LARGE' };
 const CAP = 7;
 const ROW = 10;
 
@@ -137,8 +139,14 @@ function countersRight(sim: Sim, view: View): number {
   return 5 + counterScale(view) * Math.max(...rows.map(([label, n]) => measure(`${label} ${Math.max(n, 9999)}`)));
 }
 
-function recipeRows(sim: Sim): { k: MachineKind; name: string; price: string }[] {
-  return recipes(sim).map((k) => ({ k, name: NAMES[k], price: priceLabel(sim, k) }));
+function recipeRows(sim: Sim, view: View): { k: MachineKind; name: string; price: string }[] {
+  const rows = (names: Record<MachineKind, string>) => recipes(sim).map((k) => ({ k, name: names[k], price: priceLabel(sim, k) }));
+  const full = rows(NAMES);
+  return full.length && recipeWidth(full) > view.bw - 8 ? rows(SHORT) : full;
+}
+
+function recipeWidth(rows: readonly { name: string; price: string }[]): number {
+  return Math.max(measure('RECIPES'), ...rows.map((r) => measure(r.name) + 8 + measure(r.price))) + 12;
 }
 
 /**
@@ -146,10 +154,9 @@ function recipeRows(sim: Sim): { k: MachineKind; name: string; price: string }[]
  * bottom on a window too narrow for it beside the counters.
  */
 export function recipeRect(sim: Sim, view: View): Rect | null {
-  const rows = recipeRows(sim);
+  const rows = recipeRows(sim, view);
   if (!rows.length) return null;
-  const inner = Math.max(measure('RECIPES'), ...rows.map((r) => measure(r.name) + 8 + measure(r.price)));
-  const w = inner + 12;
+  const w = recipeWidth(rows);
   const h = 6 + 8 + rows.length * ROW + 3;
   const x = view.bw - w - 4;
   const y = x < countersRight(sim, view) + 6 ? view.bh - h - 4 : 4;
@@ -159,7 +166,7 @@ export function recipeRect(sim: Sim, view: View): Rect | null {
 function recipePanel(buf: PixBuf, sim: Sim, view: View, ui: UiState, hits: Hit[]): void {
   const box = recipeRect(sim, view);
   if (!box) return;
-  const rows = recipeRows(sim);
+  const rows = recipeRows(sim, view);
   const { x, y, w, h } = box;
   panel(buf, x, y, w, h, 3);
   hits.push({ x, y, w, h, action: { type: 'none' } });
@@ -316,7 +323,8 @@ export function gardenHud(buf: PixBuf, view: View, held: number, seed: number | 
   const w = inner + 12;
   const h = 5 + rows.length * ROW + 8;
   const x = view.bw - w - 4;
-  const y = 4;
+  // On a narrow window the panel would sit on the BACK key, so it drops below it.
+  const y = x < 4 + measure('< BACK') + 12 + 4 ? 4 + 17 + 4 : 4;
   panel(buf, x, y, w, h, 17);
   rows.forEach(([l, v, c], k) => {
     const ry = y + 5 + k * ROW;

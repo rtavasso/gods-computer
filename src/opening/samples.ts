@@ -50,6 +50,8 @@ const AT = {
   gen3: { x: CX + 48, y: CY + 52 },
   universe: { x: CX, y: CY - 52 },
 };
+/** The same spots, for the watched opening's player (demo.ts). */
+export const SAMPLE_SPOTS: Readonly<typeof AT> = AT;
 /** Garden seeds: three spots a player might pick. */
 export const GARDEN_SEEDS: readonly [number, number][] = [
   [22, 30],

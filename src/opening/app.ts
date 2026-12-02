@@ -5,6 +5,7 @@
 import { createBuf, type PixBuf } from '../room/pixbuf.ts';
 import { measure, text, wrap } from '../room/font.ts';
 import { createFieldAudio } from './audio.ts';
+import { createDemo, type Demo, type DemoHost } from './demo.ts';
 import { advance, createGarden, inside, order, plant, stepGarden, type Garden } from './garden.ts';
 import * as N from './numbers.ts';
 import {
@@ -52,6 +53,8 @@ export interface OpeningOptions {
   noise: boolean;
   /** The room's house walk (scene 6). Resolves when God is back at the desk. */
   house(): Promise<void>;
+  /** Play itself (demo.ts) until the player presses something. */
+  watch?: boolean;
 }
 
 export interface Opening {
@@ -313,6 +316,7 @@ export function createOpening(opts: OpeningOptions): Opening {
 
   function onDown(e: PointerEvent): void {
     if (opts.freeze || mode === 'noise' || stage === 'away' || transition) return;
+    stopWatching();
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
     canvas.focus({ preventScroll: true });
@@ -369,7 +373,7 @@ export function createOpening(opts: OpeningOptions): Opening {
   }
 
   function onMove(e: PointerEvent): void {
-    if (opts.freeze) return;
+    if (opts.freeze || demo) return;
     const p = toBuf(e);
     ui.cursor.x = p.x;
     ui.cursor.y = p.y;
@@ -394,6 +398,7 @@ export function createOpening(opts: OpeningOptions): Opening {
 
   function onKey(e: KeyboardEvent): void {
     if (opts.freeze) return;
+    if (mode !== 'noise' && stage !== 'away') stopWatching();
     audio.unlock();
     if (e.key !== 'Escape') return;
     if (ui.placing) ui.placing = null;
@@ -425,6 +430,76 @@ export function createOpening(opts: OpeningOptions): Opening {
   canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('contextmenu', onContext);
   window.addEventListener('keydown', onKey);
+
+  // ---- watching (?watch=1): the opening plays itself ----
+  let demo: Demo | null = opts.watch && !opts.freeze ? createDemo(demoHost()) : null;
+
+  function demoHost(): DemoHost {
+    return {
+      sim,
+      mode: () => mode,
+      stage: () => stage,
+      plants: () => garden?.plants ?? 0,
+      cursor(x, y, down) {
+        if (mode === 'field') {
+          ui.cursor = { x: Math.round(x) - view.ox, y: Math.round(y) - view.oy, visible: true, down };
+          if (down && !sim.hand.down) {
+            pressed = true;
+            idle = 0;
+            press(sim, Math.round(x), Math.round(y));
+          }
+          if (down) {
+            sim.hand.x = Math.round(x);
+            sim.hand.y = Math.round(y);
+          } else if (sim.hand.down) release(sim);
+        } else if (mode === 'inside' && garden) {
+          const L = gardenLayout(view, garden.n);
+          ui.cursor = { x: Math.round(L.x + (x + 0.5) * L.cell), y: Math.round(L.y + (y + 0.5) * L.cell), visible: true, down: false };
+        }
+      },
+      hideCursor() {
+        ui.cursor.visible = false;
+      },
+      recipe(kind) {
+        ui.placing = kind;
+        ui.menu = null;
+      },
+      place(kind, wx, wy) {
+        const m = buy(sim, kind, wx, wy);
+        if (m) {
+          ui.placing = null;
+          if (kind === 'universe') {
+            audio.funnel();
+            say('universe', 'The universe draws everything in.');
+          }
+        }
+        return m;
+      },
+      menu(id) {
+        ui.menu = id;
+      },
+      upgrade(id) {
+        const ok = upgrade(sim, id);
+        if (ok) audio.built();
+        return ok;
+      },
+      enter: enterUniverse,
+      plant(gx, gy) {
+        if (!garden) return;
+        const L = gardenLayout(view, garden.n);
+        plantAt(L.x + gx * L.cell + (L.cell >> 1), L.y + gy * L.cell + (L.cell >> 1));
+      },
+      back: goBack,
+    };
+  }
+
+  /** Any press or key of the player's own ends the watching; they play on from there. */
+  function stopWatching(): void {
+    if (!demo) return;
+    demo = null;
+    release(sim);
+    ui.placing = null;
+  }
 
   // ---- drawing ----
   function fieldFrame(): Uint8ClampedArray {
@@ -543,13 +618,16 @@ export function createOpening(opts: OpeningOptions): Opening {
     last = now;
     clock += dt;
     if (mode !== 'noise') {
-      acc += dt;
+      const speed = demo ? demo.tick(dt) : 1;
+      if (demo?.done) demo = null;
+      const most = Math.max(6, Math.ceil(speed * 3));
+      acc += dt * speed;
       let n = 0;
-      while (acc >= N.DT && n++ < 6) {
+      while (acc >= N.DT && n++ < most) {
         step(sim);
         acc -= N.DT;
       }
-      if (n >= 6) acc = 0;
+      if (n >= most) acc = 0;
       if (mode === 'field' && !pointer) idle += dt;
     }
     if (garden && (stage === 'away' || stage === 'garden' || stage === 'free')) {

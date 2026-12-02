@@ -1,7 +1,7 @@
 // room.html: God's room and house on their own, with a placeholder field on
 // God's monitor. It plays scene 1, shows the field for a moment, then plays
 // scenes 5 to 7 (the house) while the placeholder grows into a universe.
-// ?house=1 starts at the house. ?shot=<name> freezes a named moment of either
+// ?house=1 starts at the house; ?auto=1 plays it all by itself. ?shot=<name> freezes a named moment of either
 // (no animation, no sound) and sets document.body.dataset.ready = '1' once it
 // has rendered, for screenshots.
 import { SHOTS } from './director.ts';
@@ -12,6 +12,8 @@ import { mountRoom, type Room } from './room.ts';
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const houseFirst = params.get('house') === '1';
+/** ?auto=1: the room plays itself (lines move on, God walks the route). */
+const auto = params.get('auto') === '1';
 
 document.documentElement.style.cssText = 'margin:0;height:100%;background:#07060d;overflow:hidden';
 document.body.style.cssText = 'margin:0;height:100%;overflow:hidden;background:#07060d';
@@ -80,10 +82,10 @@ if (noWebgl()) {
   void (async () => {
     if (houseFirst) {
       showField();
-      await house(mountRoom(host, { monitor: c }));
+      await house(mountRoom(host, { monitor: c, auto }));
       return;
     }
-    const room = mountRoom(host, { monitor: c });
+    const room = mountRoom(host, { monitor: c, auto });
     await room.playOpening();
     // the hand-off: the 3D view goes and the field fills the window in the same place
     room.element.remove();

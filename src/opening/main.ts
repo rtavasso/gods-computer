@@ -8,6 +8,8 @@
 // ?scene=field|universe|garden starts at that scene, ?sample=<id> at a named
 // state built by playing (samples.ts), &freeze=1 draws one deterministic
 // frame. Any of these leaves the browser save alone. ?reset=1 clears it.
+// ?watch=1 plays the whole opening by itself (room lines, the field, the
+// garden, the house walk) and saves nothing; a press takes over in the field.
 // body[data-ready] is set once the first frame is drawn.
 import type { Room, RoomOptions } from '../room/room.ts';
 import { createOpening } from './app.ts';
@@ -26,6 +28,8 @@ const params = new URLSearchParams(location.search);
 const scene = params.get('scene');
 const sampleId = params.get('sample');
 const freeze = params.get('freeze') === '1';
+/** ?watch=1: the whole opening plays itself, from a fresh start, and saves nothing. */
+const watch = params.get('watch') === '1';
 if (params.get('reset') === '1') clearSave();
 
 document.documentElement.style.cssText = 'margin:0;height:100%;background:#07060d;overflow:hidden';
@@ -41,8 +45,8 @@ const wanted = sampleId ?? (scene ? (sceneSample[scene] ?? null) : null);
 const sample = findSample(wanted);
 if (wanted && !sample) console.warn(`[opening] unknown sample "${wanted}"; known: ${OPENING_SAMPLES.map((s) => s.id).join(', ')}`);
 const testing = scene !== null || sampleId !== null || freeze;
-const save = testing ? null : readSave();
-const playRoom = !testing && (!save || save.stage === 'room');
+const save = testing || watch ? null : readSave();
+const playRoom = watch || (!testing && (!save || save.stage === 'room'));
 
 /** Scene 6: the room's house walk with the garden on the monitor, or a short wait without it. */
 async function house(): Promise<void> {
@@ -50,7 +54,7 @@ async function house(): Promise<void> {
   roomHost.style.display = 'block';
   let room: HouseRoom | null = null;
   try {
-    room = await mountRoom(roomHost, { monitor: opening.canvas });
+    room = await mountRoom(roomHost, { monitor: opening.canvas, auto: watch });
   } catch (e: unknown) {
     console.warn('[opening] the room could not play the house; waiting in the field instead', e);
   }
@@ -73,12 +77,13 @@ async function house(): Promise<void> {
 const opening = createOpening({
   host,
   freeze,
-  persist: !testing,
-  seed: testing ? 20261202 : (Date.now() & 0x7fffffff) || 1,
+  persist: !testing && !watch,
+  seed: testing || watch ? 20261202 : (Date.now() & 0x7fffffff) || 1,
   built: sample ? sample.build() : null,
   save,
   noise: playRoom,
   house,
+  watch,
 });
 
 declare global {
@@ -100,7 +105,7 @@ if (playRoom) {
   opening.lockSize(true);
   opening.start();
   roomHost.style.display = 'block';
-  void mountRoom(roomHost, { monitor: opening.canvas })
+  void mountRoom(roomHost, { monitor: opening.canvas, auto: watch })
     .then(async (room) => {
       await room.playOpening();
       room.dispose();

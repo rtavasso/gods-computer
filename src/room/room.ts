@@ -64,6 +64,12 @@ export interface RoomOptions {
   monitor: HTMLCanvasElement;
   /** A named frozen moment: one of SHOTS (scene 1) or HOUSE_SHOTS (scenes 5 to 7). */
   shot?: string | null;
+  /**
+   * Plays itself, for watching: each line moves on once it has had time to be
+   * read, and in the house God walks to each wrong door in turn, then to the
+   * kitchen, then back to his chair. Input still works on top of it.
+   */
+  auto?: boolean;
 }
 
 export interface Room {
@@ -272,6 +278,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const openingShot = shotName ? (SHOTS[shotName] ?? null) : null;
   const houseShot = shotName ? (HOUSE_SHOTS[shotName] ?? null) : null;
   const frozen = shotName !== null;
+  const auto = !frozen && opts.auto === true;
 
   const renderer = new THREE.WebGLRenderer({
     antialias: false,
@@ -579,6 +586,13 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     }
   }
 
+  /** Watching: a line moves on by itself once it has been on screen long enough to read. */
+  function autoRead(line: Line): void {
+    if (!auto || advanced) return;
+    const n = [...line.text].length;
+    if (lineChars >= n && lineDoneAt >= 0 && clock - lineDoneAt >= 1.1 + n * 0.035) advanced = true;
+  }
+
   function nextLine(): void {
     lineChars = 0;
     lineDoneAt = -1;
@@ -606,7 +620,10 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     for (const s of b.sounds ?? []) if (s.t > prevT && s.t <= beatT) sfx.play(s.s);
     if (b.line !== undefined) {
       const line = LINES[b.line];
-      if (line) typeLine(line, beatT, typeStart(), b.line === 0);
+      if (line) {
+        typeLine(line, beatT, typeStart(), b.line === 0);
+        autoRead(line);
+      }
     }
     const done = beatT >= b.dur && (b.line === undefined || advanced);
     if (done) {
@@ -670,6 +687,9 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     const keys = new Set<string>();
     let inputYaw: number | null = null;
     let done = false;
+    /** Watching: where God goes next, in order; a wrong door is ticked off once it opens. */
+    const route: (DoorId | 'eat' | 'sit')[] = ['mom', 'closet', 'bath', 'eat', 'sit'];
+    let routeWait = 0;
 
     const walking = (): boolean => seq === null && !done;
 
@@ -728,7 +748,10 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       if (b.line !== undefined) {
         const line = HOUSE_LINES[b.line];
         const prev = r.k > 0 ? houseBeat(SEQUENCES[r.name][r.k - 1] ?? '') : undefined;
-        if (line) typeLine(line, r.t, prev?.line !== undefined ? 0.12 : 0.3, false);
+        if (line) {
+          typeLine(line, r.t, prev?.line !== undefined ? 0.12 : 0.3, false);
+          autoRead(line);
+        }
       }
       if (r.t >= b.dur && (b.line === undefined || advanced)) {
         r.k++;
@@ -748,11 +771,37 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
 
     function openDoor(id: DoorId): void {
       armed[id] = false;
+      if (route[0] === id) route.shift();
       start(id, walker);
+    }
+
+    /** Watching: once God has stood a moment, set him walking to the next stop on the route. */
+    function autoWalk(dt: number): void {
+      if (!auto || path || keys.size) return;
+      routeWait += dt;
+      if (routeWait < 0.9) return;
+      routeWait = 0;
+      while (route[0] === 'eat' && st.fed) route.shift();
+      const next = route[0];
+      if (!next) return;
+      const from: [number, number] = [walker.x, walker.z];
+      hasMoved = true;
+      if (next === 'eat') path = findPath(from, EAT_SPOT);
+      else if (next === 'sit') {
+        // on the way back nothing in the hall stops him
+        for (const id of Object.keys(armed) as DoorId[]) armed[id] = false;
+        path = findPath(from, CHAIR_AWAY);
+      } else {
+        path = findPath(from, DOORS[next].spot);
+        if (path) pendingDoor = next;
+      }
+      // a stop he cannot reach is skipped
+      if (!path && next !== 'sit') route.shift();
     }
 
     function walkStep(dt: number): void {
       walkTime += dt;
+      autoWalk(dt);
       if (camFrom) {
         camFrom.t += dt;
         if (camFrom.t >= CAM_HANDOFF) camFrom = null;
@@ -803,6 +852,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       if (doorOpening) st.roomDoor = Math.min(DOOR_OPEN, st.roomDoor + 2.8 * dt);
       // the wrong doors: on contact, and again only once he has stepped a metre away
       for (const d of Object.values(DOORS)) {
+        if (auto && route[0] === 'sit') break;
         if (!armed[d.id] && Math.hypot(walker.x - d.at[0], walker.z - d.at[1]) > 1.0) armed[d.id] = true;
       }
       const touching = doorContact(walker);

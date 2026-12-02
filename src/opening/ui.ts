@@ -98,14 +98,24 @@ function textRight(buf: PixBuf, right: number, y: number, s: string, c: Rgb, sca
   text(buf, right - measure(s) * scale, y, s, c, scale);
 }
 
-/** The counters, top left. HELD comes first once there is any. */
-function counters(buf: PixBuf, sim: Sim, view: View): void {
-  const scale = view.bw >= 400 ? 2 : 1;
-  let y = 4;
+type Rect = { x: number; y: number; w: number; h: number };
+
+function counterRows(sim: Sim): [string, number, Rgb][] {
   const rows: [string, number, Rgb][] = [];
   if (sim.seen.held) rows.push(['HELD', sim.held, INK.white]);
   if (sim.seen.loose) rows.push(['LOOSE', sim.free, INK.loose]);
-  for (const [label, n, c] of rows) {
+  return rows;
+}
+
+function counterScale(view: View): number {
+  return view.bw >= 400 ? 2 : 1;
+}
+
+/** The counters, top left. HELD comes first once there is any. */
+function counters(buf: PixBuf, sim: Sim, view: View): void {
+  const scale = counterScale(view);
+  let y = 4;
+  for (const [label, n, c] of counterRows(sim)) {
     const x = text(buf, 5 + scale, y + scale, `${label} `, INK.dark, scale);
     text(buf, x, y + scale, String(n), INK.dark, scale);
     const x2 = text(buf, 5, y, `${label} `, c, scale);
@@ -114,15 +124,37 @@ function counters(buf: PixBuf, sim: Sim, view: View): void {
   }
 }
 
-function recipePanel(buf: PixBuf, sim: Sim, view: View, ui: UiState, hits: Hit[]): void {
-  const kinds = recipes(sim);
-  if (!kinds.length) return;
-  const rows = kinds.map((k) => ({ k, name: NAMES[k], price: k === 'universe' ? 'ALL' : String(cost(sim, k)) }));
+/** Where the counters end on the right, with room for their numbers to grow. */
+function countersRight(sim: Sim, view: View): number {
+  const rows = counterRows(sim);
+  if (!rows.length) return 0;
+  return 5 + counterScale(view) * Math.max(...rows.map(([label, n]) => measure(`${label} ${Math.max(n, 9999)}`)));
+}
+
+function recipeRows(sim: Sim): { k: MachineKind; name: string; price: string }[] {
+  return recipes(sim).map((k) => ({ k, name: NAMES[k], price: k === 'universe' ? 'ALL' : String(cost(sim, k)) }));
+}
+
+/**
+ * The recipes panel's box: top right, as in the prototype, or along the
+ * bottom on a window too narrow for it beside the counters.
+ */
+export function recipeRect(sim: Sim, view: View): Rect | null {
+  const rows = recipeRows(sim);
+  if (!rows.length) return null;
   const inner = Math.max(measure('RECIPES'), ...rows.map((r) => measure(r.name) + 8 + measure(r.price)));
   const w = inner + 12;
   const h = 6 + 8 + rows.length * ROW + 3;
   const x = view.bw - w - 4;
-  const y = 4;
+  const y = x < countersRight(sim, view) + 6 ? view.bh - h - 4 : 4;
+  return { x, y, w, h };
+}
+
+function recipePanel(buf: PixBuf, sim: Sim, view: View, ui: UiState, hits: Hit[]): void {
+  const box = recipeRect(sim, view);
+  if (!box) return;
+  const rows = recipeRows(sim);
+  const { x, y, w, h } = box;
   panel(buf, x, y, w, h, 3);
   hits.push({ x, y, w, h, action: { type: 'none' } });
   text(buf, x + 6, y + 5, 'RECIPES', INK.dim);
@@ -143,7 +175,7 @@ function machineMenu(buf: PixBuf, sim: Sim, view: View, m: Machine, hits: Hit[])
   // clear of what the machine covers: a condenser's patch, the universe's disc
   const r = m.kind === 'gen' ? N.GEN_R : m.kind === 'cond' ? reach(m) + 2 : N.UNIVERSE_R + 3;
   const title = m.kind === 'universe' ? 'UNIVERSE' : `${NAMES[m.kind]} L${m.level + 1}`;
-  const rows: { label: string; price: string; action: Action; ok: boolean }[] = [];
+  const rows: MenuRow[] = [];
   if (m.kind === 'universe') {
     rows.push({ label: 'ENTER', price: '', action: { type: 'enter', id: m.id }, ok: true });
     rows.push({ label: 'UPGRADE', price: '--', action: { type: 'none' }, ok: false });
@@ -159,11 +191,28 @@ function machineMenu(buf: PixBuf, sim: Sim, view: View, m: Machine, hits: Hit[])
   const h = 6 + 9 + rows.length * ROW + 2;
   let bx = mx + r + 10;
   if (bx + w > view.bw - 2) bx = mx - r - 10 - w;
-  bx = Math.max(2, bx);
-  const by = Math.max(2, Math.min(view.bh - h - 2, my - Math.floor(h / 2)));
-  const ex = bx > mx ? bx : bx + w - 1;
-  dottedLine(buf, mx + (bx > mx ? r + 2 : -r - 2), my, ex, Math.max(by + 2, Math.min(by + h - 3, my)), INK.white);
-  panel(buf, bx, by, w, h, m.id);
+  if (bx >= 2) {
+    const by = Math.max(2, Math.min(view.bh - h - 2, my - Math.floor(h / 2)));
+    const ex = bx > mx ? bx : bx + w - 1;
+    dottedLine(buf, mx + (bx > mx ? r + 2 : -r - 2), my, ex, Math.max(by + 2, Math.min(by + h - 3, my)), INK.white);
+    menuBox(buf, bx, by, w, h, title, rows, m.id, hits);
+    return;
+  }
+  // too narrow for either side (a phone): above the machine, or below it near the top
+  bx = Math.max(2, Math.min(view.bw - w - 2, mx - Math.floor(w / 2)));
+  let by = my - r - 8 - h;
+  const above = by >= 32;
+  if (!above) by = Math.min(view.bh - h - 2, my + r + 8);
+  const lx = Math.max(bx + 2, Math.min(bx + w - 3, mx));
+  if (above) dottedLine(buf, mx, my - r - 2, lx, by + h - 1, INK.white);
+  else dottedLine(buf, mx, my + r + 2, lx, by, INK.white);
+  menuBox(buf, bx, by, w, h, title, rows, m.id, hits);
+}
+
+type MenuRow = { label: string; price: string; action: Action; ok: boolean };
+
+function menuBox(buf: PixBuf, bx: number, by: number, w: number, h: number, title: string, rows: MenuRow[], seed: number, hits: Hit[]): void {
+  panel(buf, bx, by, w, h, seed);
   hits.push({ x: bx, y: by, w, h, action: { type: 'none' } });
   text(buf, bx + 6, by + 5, title, INK.white);
   rows.forEach((q, k) => {
@@ -176,7 +225,7 @@ function machineMenu(buf: PixBuf, sim: Sim, view: View, m: Machine, hits: Hit[])
 }
 
 /** A tooltip: wrapped text in a panel, on a dotted line to what it points at. */
-export function tooltip(buf: PixBuf, view: View, tip: Tip, hits: Hit[] | null = null): { x: number; y: number; w: number; h: number } {
+export function tooltip(buf: PixBuf, view: View, tip: Tip, hits: Hit[] | null = null, avoid: Rect | null = null): Rect {
   const maxW = Math.min(150, view.bw - 20);
   const lines = wrap(tip.text, maxW);
   const w = Math.max(...lines.map((l) => measure(l))) + 12;
@@ -194,6 +243,9 @@ export function tooltip(buf: PixBuf, view: View, tip: Tip, hits: Hit[] | null = 
   } else {
     x = Math.round((view.bw - w) / 2);
     y = tip.place === 'top' ? 26 : view.bh - h - 14;
+  }
+  if (avoid && x < avoid.x + avoid.w && x + w > avoid.x && y < avoid.y + avoid.h && y + h > avoid.y) {
+    y = avoid.y > view.bh / 2 ? avoid.y - h - 6 : avoid.y + avoid.h + 6;
   }
   panel(buf, x, y, w, h, 9);
   lines.forEach((l, k) => text(buf, x + Math.round((w - measure(l)) / 2), y + 5 + k * ROW, l, INK.white));
@@ -220,7 +272,8 @@ export function drawHud(buf: PixBuf, sim: Sim, view: View, ui: UiState, t: numbe
   placingGhost(buf, sim, view, ui, t);
   const m = ui.menu === null ? null : (sim.machines.find((q) => q.id === ui.menu) ?? null);
   if (m && isBuilt(m)) machineMenu(buf, sim, view, m, hits);
-  for (const tip of ui.tips) tooltip(buf, view, tip);
+  const box = recipeRect(sim, view);
+  for (const tip of ui.tips) tooltip(buf, view, tip, null, box);
   recipePanel(buf, sim, view, ui, hits);
   return hits;
 }

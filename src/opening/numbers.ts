@@ -9,10 +9,17 @@ export const WORLD_H = 384;
 export const STEP_HZ = 20;
 export const DT = 1 / STEP_HZ;
 
-/** CSS pixels per field pixel: phones and desktops (gap 24). */
-export const PX_PHONE = 2;
-export const PX_DESKTOP = 3;
+/**
+ * CSS pixels per field pixel, at least: phones and desktops (gap 24). Wider
+ * windows get bigger pixels, so about the same number of cells fit across and
+ * structure stays the size it is in the prototype's screenshots.
+ */
+export const PX_PHONE = 3;
+export const PX_DESKTOP = 4;
 export const PHONE_MAX_W = 700;
+/** About how many cells fit across the window. */
+export const VIEW_CELLS_PHONE = 130;
+export const VIEW_CELLS_DESKTOP = 340;
 
 // Erosion (gap 5): every free cell with an empty side is lost at this rate,
 // per second. Calibrated so an 800-cell blob lasts about 17 s and a speck 2 s.

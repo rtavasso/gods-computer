@@ -26,8 +26,10 @@ export interface View {
 export function createView(cssW: number, cssH: number): View {
   const w = Math.max(1, Math.round(cssW));
   const h = Math.max(1, Math.round(cssH));
-  const base = w < N.PHONE_MAX_W ? N.PX_PHONE : N.PX_DESKTOP;
-  const scale = Math.max(base, Math.ceil(w / N.WORLD_W), Math.ceil(h / N.WORLD_H));
+  const phone = w < N.PHONE_MAX_W;
+  const base = phone ? N.PX_PHONE : N.PX_DESKTOP;
+  const across = Math.round(w / (phone ? N.VIEW_CELLS_PHONE : N.VIEW_CELLS_DESKTOP));
+  const scale = Math.max(base, across, Math.ceil(w / N.WORLD_W), Math.ceil(h / N.WORLD_H));
   const bw = Math.min(N.WORLD_W, Math.ceil(w / scale));
   const bh = Math.min(N.WORLD_H, Math.ceil(h / scale));
   return { cssW: w, cssH: h, scale, bw, bh, ox: Math.floor((N.WORLD_W - bw) / 2), oy: Math.floor((N.WORLD_H - bh) / 2) };
@@ -366,16 +368,48 @@ export function dottedCircle(buf: PixBuf, x: number, y: number, r: number, phase
 }
 
 /**
- * The universe on the field: a churning Blocks blob in a dark disc. As the
- * game inside grows, the churn settles into ordered bands.
+ * The universe on the field, in Blocks: thin bands of saturated colour sliding
+ * past each other, printed rough, in a dark disc. While the game inside is
+ * young the bands are thin and uneven, broken into short blocks and rushing
+ * both ways; as it grows (`order` 0 to 1) they settle into even bands of long
+ * blocks drifting one way.
  */
 export function drawUniverse(buf: PixBuf, x: number, y: number, built: number, order: number, t: number): void {
   const R = N.UNIVERSE_R;
   const outer = R + 2;
   const grow = Math.max(0.15, built);
   const r = R * grow;
+  const o = Math.max(0, Math.min(1, order));
   const frame = Math.floor(t * 9);
-  for (let dy = -outer; dy <= outer; dy++)
+  const churn = Math.floor(t * 2.5);
+
+  // which band each row belongs to; a band settles once the order passes its own threshold
+  const rows: number[] = [];
+  const settled = (b: number): boolean => hash2(b, 3, 71) < o;
+  let band = 0;
+  let left = 0;
+  for (let k = 0; k <= outer * 2; k++) {
+    if (left <= 0) {
+      band++;
+      left = settled(band) ? 3 + Math.floor(hash2(band, 6, 72) * 2) : 2 + Math.floor(hash2(band, churn, 72) * 3);
+    }
+    rows.push(band);
+    left--;
+  }
+
+  const blockAt = (b: number, dx: number): { idx: number; edge: boolean; prev: number } => {
+    const calm = settled(b);
+    const speed = calm ? 3.5 : (hash2(b, 1, 73) - 0.5) * 2 * (10 + hash2(b, churn, 74) * 14);
+    const len = calm ? 10 + Math.floor(hash2(b, 2, 75) * 12) : 3 + Math.floor(hash2(b, churn, 76) * 7);
+    const u = dx + 200 + t * speed + hash2(b, 4, 77) * 60;
+    const seg = Math.floor(u / len);
+    const pick = (s: number): number => Math.floor(hash2(b * 7 + s, 5, calm ? 78 : 79 + churn) * BLOCKS.length);
+    return { idx: pick(seg), edge: u - seg * len < 1, prev: pick(seg - 1) };
+  };
+
+  for (let dy = -outer; dy <= outer; dy++) {
+    const b = rows[dy + outer] ?? 0;
+    const above = rows[dy + outer - 1] ?? b;
     for (let dx = -outer; dx <= outer; dx++) {
       const d = Math.hypot(dx, dy);
       const bx = x + dx;
@@ -386,17 +420,17 @@ export function drawUniverse(buf: PixBuf, x: number, y: number, built: number, o
         if (d <= outer - 1 || bayer(bx, by) < 0.5) put(buf, bx, by, INK.dark);
         continue;
       }
-      // chaos: noisy blocks re-rolled every frame; order: wide bands sliding sideways
-      const size = 1 + Math.round(order * 2);
-      const cx = Math.floor((dx + 64) / size);
-      const cy = Math.floor((dy + 64) / size);
-      let idx: number;
-      if (hash2(bx, by, 91) < order) idx = Math.floor((dy + 64) / 3 + Math.floor(t * 2 + (dx + 64) / 9)) % BLOCKS.length;
-      else idx = Math.floor(hash2(cx, cy, frame * 13 + 1) * BLOCKS.length);
+      const blk = blockAt(b, dx);
+      let idx = blk.idx;
+      // printed rough: block ends and band tops bleed into their neighbours
+      if (blk.edge && bayer(bx, by) < 0.5) idx = blk.prev;
+      else if (above !== b && bayer(bx, by) < 0.3) idx = blockAt(above, dx).idx;
       const c = BLOCKS[idx] ?? BLOCKS[0] ?? INK.white;
-      const shade = d > r - 1.2 ? 0.6 : 1;
+      let shade = d > r - 1.2 ? 0.6 : 1;
+      if (hash2(bx, by, frame * 13 + 1) < 0.03 + (1 - o) * 0.04) shade *= 0.62;
       put(buf, bx, by, c, shade);
     }
+  }
   if (built < 1) dottedCircle(buf, x, y, outer + 2, t * 0.3, INK.dim, 3);
 }
 

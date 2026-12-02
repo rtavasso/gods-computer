@@ -244,8 +244,9 @@ describe('samples and the view', () => {
   });
 
   it('draws 2 CSS pixels a field pixel on phones and 3 on desktops, never past the world', () => {
-    expect(createView(360, 760).scale).toBe(2);
-    expect(createView(1366, 820).scale).toBe(3);
+    expect(createView(360, 760).scale).toBe(3);
+    expect(createView(1366, 820).scale).toBe(4);
+    expect(createView(1920, 1080).scale).toBe(6);
     const big = createView(2560, 1440);
     expect(big.bw).toBeLessThanOrEqual(N.WORLD_W);
     expect(big.bh).toBeLessThanOrEqual(N.WORLD_H);

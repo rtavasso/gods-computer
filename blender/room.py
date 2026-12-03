@@ -980,14 +980,16 @@ def build() -> None:
     r = rng(1)
 
     # ---------------------------------------------------------- materials
+    # Dense, close-valued dashes read as painted plaster; a few warm and cool
+    # accents keep it alive without turning to confetti.
     plaster = mat("soft_plaster", (1, 1, 1), tex=tex_stipple(
-        5, "plaster", 128, "#6a62a4",
-        [("#7a72b4", 30), ("#544c88", 26), ("#8a76b8", 14), ("#b884b0", 5), ("#6f86c8", 10), ("#5a9ab0", 4),
-         ("#c8a868", 2), ("#a29cd4", 9)], 0.42))
+        5, "plaster", 256, "#6a62a4",
+        [("#7a72b4", 34), ("#5c548f", 30), ("#8278b8", 16), ("#a07cb4", 4), ("#6f82c0", 10), ("#6094ac", 2),
+         ("#968fcc", 8)], 0.5))
     vaultm = mat("soft_vault", (1, 1, 1), tex=tex_stipple(
-        6, "vault", 128, "#5a5a98",
-        [("#6f7fc8", 22), ("#7e78c0", 20), ("#4a4884", 22), ("#9a78b8", 8), ("#5aa8c0", 5), ("#e8d070", 2),
-         ("#d8d4ec", 2), ("#7a5aa8", 10)], 0.55, flow=1.4))
+        6, "vault", 256, "#5a5a98",
+        [("#6a78c0", 26), ("#7672b8", 22), ("#4e4c88", 24), ("#8a72b0", 8), ("#5c9cb8", 4), ("#d8cc88", 1),
+         ("#7058a0", 10)], 0.6, flow=1.4))
     trim = mat("trim", hexrgb("#d8d0c4"))
     soft_trim = mat("soft_trim", hexrgb("#d8d0c4"))
     floor = mat("floor", (1, 1, 1), tex=tex_planks(11))

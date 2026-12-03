@@ -1,4 +1,4 @@
-// The cutscene's palette: 32 colours, sRGB. Everything in the room ends up
+// The cutscene's palette: 64 colours, sRGB. Everything in the room ends up
 // in these after the ordered dither, and the web page, dialogue box and title
 // are drawn in them directly. Night purples for the room, monitor teals,
 // skin and wood browns, flannel reds and neon magentas, and Mom's golds.
@@ -10,6 +10,16 @@ export const PALETTE: readonly string[] = [
   '#2e1a14', '#54301f', '#82502e', '#b8794a', '#e0a878', '#f6d6a8',
   '#4a1424', '#8c2030', '#d03a3a', '#e0408f', '#ff8ad0',
   '#7a5a12', '#c8961e', '#f2d04a', '#fff6c2',
+  // the art pass (Riley, 3 Dec): finer steps for a finer picture. Dusk sky
+  // blues and cloud greys, warm dusk roses and peaches, pastels, and the
+  // in-between greens, woods, teals and violets the room was missing.
+  '#0c1430', '#16203f', '#1a237a', '#2a3cb8', '#3f5fe0', '#6f86f0', '#a3b4f7', '#d6dcfb',
+  '#4b4e5e', '#7a7d8c', '#a9abb6', '#d4d4da',
+  '#5a2d55', '#9c4a6e', '#e0718a', '#f4a48a', '#ffc9a0', '#ff9a5a',
+  '#c7a3e8', '#f3c6e8', '#bfe8d8', '#fff0d8',
+  '#2c5a3c', '#5aa05a', '#b6e08c',
+  '#6a3e26', '#9a6a45', '#1f5f6a', '#3c8f9a',
+  '#57467a', '#7a6aa0', '#9e93c0',
 ];
 
 /** Named entries, for drawing. */

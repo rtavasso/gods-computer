@@ -57,8 +57,10 @@ import {
   type Walker,
 } from './house.ts';
 import { createBuf, type PixBuf } from './pixbuf.ts';
-import { createPost, type Post } from './post.ts';
+import { createCleanKit, type CleanKit } from './clean.ts';
+import { CLEAN_LAYER, createPost, type Post } from './post.ts';
 import { DOOR_OPEN, HEMI, LIGHTS, SCREEN, type Ambient, type V3 } from './rig.ts';
+import { createSkyMaterial } from './sky.ts';
 import { HOUSE_LINES, LINES, NEW_SIZE_LINES, TYPE_SPEED, WALK_HINT, type Line, type NewSize } from './script.ts';
 import { createSfx, syllableStarts, type Sfx } from './voice.ts';
 import { drawPage } from './webpage.ts';
@@ -167,8 +169,19 @@ function flush(c: { ctx: CanvasRenderingContext2D | null; buf: PixBuf }): void {
   c.ctx.putImageData(img, 0, 0);
 }
 
-/** Swap glTF's PBR materials for the 90s look: flat-shaded Lambert, and unlit for anything named glow_. */
-function restyle(root: THREE.Object3D): void {
+/** What restyle() needs besides the model: the clean-layer kit, the sky, and a list it fills with clean meshes. */
+interface Styler {
+  kit: CleanKit;
+  sky: THREE.Material;
+  clean: THREE.Mesh[];
+}
+
+/**
+ * Swap glTF's PBR materials for the 90s look: flat-shaded Lambert, smooth
+ * for soft_*, unlit for glow_*, the sky shader for glow_sky, and the clean
+ * layer's own materials (on CLEAN_LAYER) for clean_*.
+ */
+function restyle(root: THREE.Object3D, st: Styler): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -180,21 +193,52 @@ function restyle(root: THREE.Object3D): void {
       src.map.generateMipmaps = false;
       src.map.needsUpdate = true;
     }
-    const common = {
-      color: src.color.clone(),
-      map: src.map,
-      transparent: src.transparent,
-      opacity: src.opacity,
-      side: src.transparent ? THREE.DoubleSide : THREE.FrontSide,
-      depthWrite: !src.transparent,
-    };
-    const glow = src.name.startsWith('glow_');
-    const next = glow ? new THREE.MeshBasicMaterial(common) : new THREE.MeshLambertMaterial({ ...common, flatShading: true });
-    next.name = src.name;
+    const name = src.name;
+    let next: THREE.Material;
+    if (name === 'glow_sky') {
+      next = st.sky;
+      if (src.map) src.map.dispose();
+    } else if (name.startsWith('clean_')) {
+      next = st.kit.material(name, { color: src.color.clone(), map: src.map });
+      mesh.layers.set(CLEAN_LAYER);
+      st.clean.push(mesh);
+    } else {
+      const common = {
+        color: src.color.clone(),
+        map: src.map,
+        transparent: src.transparent,
+        opacity: src.opacity,
+        side: src.transparent ? THREE.DoubleSide : THREE.FrontSide,
+        depthWrite: !src.transparent,
+      };
+      const glow = name.startsWith('glow_');
+      next = glow
+        ? new THREE.MeshBasicMaterial(common)
+        : new THREE.MeshLambertMaterial({ ...common, flatShading: !name.startsWith('soft_') });
+      next.name = name;
+    }
     mesh.material = next;
     src.dispose();
   });
 }
+
+/** Is any of these meshes shown (it and its ancestors) and inside the camera's view? */
+function anyInView(meshes: readonly THREE.Mesh[], camera: THREE.Camera): boolean {
+  if (meshes.length === 0) return false;
+  camera.updateMatrixWorld();
+  viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(viewProj);
+  for (const m of meshes) {
+    if (!shown(m)) continue;
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
+    if (frustum.intersectsSphere(sphere)) return true;
+  }
+  return false;
+}
+const frustum = new THREE.Frustum();
+const viewProj = new THREE.Matrix4();
+const sphere = new THREE.Sphere();
 
 function findRig(scene: THREE.Object3D): Rig {
   const get = (n: string): THREE.Object3D | null => scene.getObjectByName(n) ?? null;
@@ -318,6 +362,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
 
   // lights
   const hemi = new THREE.HemisphereLight(HEMI.sky, HEMI.ground, HEMI.intensity);
+  hemi.layers.enableAll();
   scene.add(hemi);
   const lights = new Map<string, { light: THREE.PointLight | THREE.DirectionalLight; base: number; home: V3 }>();
   for (const def of LIGHTS) {
@@ -331,6 +376,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       light = d;
     }
     light.position.set(def.pos[0], def.pos[1], def.pos[2]);
+    light.layers.enableAll();
     scene.add(light);
     lights.set(def.name, { light, base: def.intensity, home: def.pos });
   }
@@ -374,11 +420,11 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     post.resize(devW, devH);
     aspect = post.low.w / post.low.h;
     camera.aspect = aspect;
-    if (pageLayer.buf.w !== post.low.w || pageLayer.buf.h !== post.low.h) {
+    if (pageLayer.buf.w !== post.ui.w || pageLayer.buf.h !== post.ui.h) {
       pageTex.dispose();
       uiTex.dispose();
-      pageLayer = canvasFor(post.low.w, post.low.h);
-      uiLayer = canvasFor(post.low.w, post.low.h);
+      pageLayer = canvasFor(post.ui.w, post.ui.h);
+      uiLayer = canvasFor(post.ui.w, post.ui.h);
       pageTex = pixelTexture(pageLayer.canvas, false);
       uiTex = pixelTexture(uiLayer.canvas, false);
     }
@@ -480,6 +526,8 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   }
 
   function apply(f: FrameState, ambient: number, ui: UiState): void {
+    skyMat.uniforms.uTime!.value = ambient;
+    kit.tick(ambient);
     setCamera(f.cam);
     setLights(f.lights, null, HEMI);
     const mon = lights.get('monitor');
@@ -508,6 +556,8 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   }
 
   function applyHouse(f: HouseFrame, ambient: number, ui: UiState, hint: Hint | null): void {
+    skyMat.uniforms.uTime!.value = ambient;
+    kit.tick(ambient);
     setCamera(f.cam);
     setLights(f.lights, f.momLight, f.ambient);
     const mon = lights.get('monitor');
@@ -521,8 +571,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   function draw(o: { pageMix: number; endMix: number; shake?: readonly [number, number]; hold?: number }): void {
     const covered = o.pageMix >= 1 || o.endMix >= 1 || !rig;
     if (!covered) {
-      renderer.setRenderTarget(post.sceneTarget);
-      renderer.render(scene, camera);
+      post.renderScene(scene, camera, anyInView(cleanMeshes, camera));
     }
     post.render({
       pageMix: o.pageMix,
@@ -540,12 +589,15 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
 
   const loader = new GLTFLoader();
   const base = new URL('./models/', document.baseURI).href;
-  const loaded: Promise<void> = Promise.all(
+  const kit = createCleanKit(renderer, new URL('./worlds/', document.baseURI).href);
+  const skyMat = createSkyMaterial();
+  const cleanMeshes: THREE.Mesh[] = [];
+  const models: Promise<void> = Promise.all(
     ['room', 'door', 'god', 'mom', 'house'].map((n) => loader.loadAsync(`${base}${n}.glb`).then((g) => g.scene)),
   ).then((roots) => {
     if (disposed) return;
     for (const r of roots) {
-      restyle(r);
+      restyle(r, { kit, sky: skyMat, clean: cleanMeshes });
       scene.add(r);
     }
     scene.updateMatrixWorld(true);
@@ -555,6 +607,8 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       rig.screen.material = screenMat;
     }
   });
+  // a frozen shot waits for the worlds behind the doors too; live play doesn't need them until the house
+  const loaded: Promise<void> = frozen ? models.then(() => kit.ready()) : models;
 
   // ------------------------------------------------------------ the clock and the dialogue
 
@@ -1171,6 +1225,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       unlisten();
       sfx.dispose();
       post.dispose();
+      kit.dispose();
       pageTex.dispose();
       uiTex.dispose();
       monitorPageTex.dispose();

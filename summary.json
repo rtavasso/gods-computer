@@ -1,0 +1,29 @@
+{
+  "build": "77bb6dd",
+  "generatedAt": "2026-12-03T22:14:51.541Z",
+  "unit": {
+    "total": 956,
+    "passed": 956,
+    "failed": 0,
+    "failures": []
+  },
+  "e2e": {
+    "startTime": "2026-12-03T22:00:14.350Z",
+    "duration": 793308.025,
+    "expected": 91,
+    "skipped": 12,
+    "unexpected": 1,
+    "flaky": 0,
+    "failures": [
+      "phone: number-line.spec.ts › the densest track holds 60 fps on a phone under a 4× CPU throttle: Error: 3504 frames, mean 17.13 ms, p99 33.3 ms, worst 50.0 ms, 95 dropped; song 1.1→61.2 s, 446 notes judged\n\nexpect(received).toBeLessThan(expected)\n\nExpected: < 20\nReceived:   33.30000000000291"
+    ]
+  },
+  "balance": {
+    "ok": true,
+    "failed": []
+  },
+  "screenshots": {
+    "count": 516,
+    "problems": []
+  }
+}

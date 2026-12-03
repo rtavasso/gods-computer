@@ -12,11 +12,12 @@
 // garden, the house walk) and saves nothing; a press takes over in the field.
 // body[data-ready] is set once the first frame is drawn.
 import type { Room, RoomOptions } from '../room/room.ts';
+import type { NewSize } from '../room/script.ts';
 import { createOpening } from './app.ts';
 import { OPENING_SAMPLES, findSample } from './samples.ts';
 import { clearSave, readSave } from './save.ts';
 
-type HouseRoom = Room & { playHouse?: () => Promise<void> };
+type HouseRoom = Room & { playHouse?: () => Promise<void>; playNewSize?: (size: NewSize) => Promise<void> };
 
 /** The room (three.js and its models) loads only when a scene needs it, so the field and its frames start fast. */
 async function mountRoom(host: HTMLElement, opts: RoomOptions): Promise<HouseRoom> {
@@ -38,6 +39,7 @@ const host = document.getElementById('app') ?? document.body;
 host.style.cssText = 'position:fixed;inset:0;overflow:hidden';
 const roomHost = document.createElement('div');
 roomHost.style.cssText = 'position:fixed;inset:0;overflow:hidden;z-index:2;display:none;background:#07060d';
+roomHost.dataset.testid = 'room';
 document.body.appendChild(roomHost);
 
 const sceneSample: Record<string, string> = { universe: 'empty-universe', garden: 'garden' };
@@ -74,6 +76,37 @@ async function house(): Promise<void> {
   }
 }
 
+/**
+ * The room again, the first time a universe of a new size is made (D-053).
+ * The room (three.js and its models) loads before it is shown, so the field
+ * stays in view meanwhile; then the scene opens on the field filling the
+ * screen, as the room draws it, and ends the same way. Without the room
+ * (no WebGL, or it fails to load) the field simply carries on.
+ */
+async function newSize(size: NewSize): Promise<void> {
+  opening.lockSize(true);
+  let room: HouseRoom | null = null;
+  try {
+    room = await mountRoom(roomHost, { monitor: opening.canvas, auto: watch });
+  } catch (e: unknown) {
+    console.warn('[opening] the room could not play the new size; staying in the field', e);
+  }
+  if (!room || typeof room.playNewSize !== 'function') {
+    room?.dispose();
+    opening.lockSize(false);
+    return;
+  }
+  const played = room.playNewSize(size);
+  roomHost.style.display = 'block';
+  try {
+    await played;
+  } finally {
+    room.dispose();
+    roomHost.style.display = 'none';
+    opening.lockSize(false);
+  }
+}
+
 const opening = createOpening({
   host,
   freeze,
@@ -83,6 +116,7 @@ const opening = createOpening({
   save,
   noise: playRoom,
   house,
+  newSize,
   watch,
 });
 

@@ -10,11 +10,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   BEATS,
   MONITOR_FIELD,
+  NEW_SIZE_BEATS,
+  NEW_SIZE_SHOTS,
   SHOTS,
   beatIndex,
   frameAt,
   nodeStates,
   smooth,
+  type Beat,
   type CamState,
   type FrameState,
   type NodeState,
@@ -56,13 +59,13 @@ import {
 import { createBuf, type PixBuf } from './pixbuf.ts';
 import { createPost, type Post } from './post.ts';
 import { DOOR_OPEN, HEMI, LIGHTS, SCREEN, type Ambient, type V3 } from './rig.ts';
-import { HOUSE_LINES, LINES, TYPE_SPEED, WALK_HINT, type Line } from './script.ts';
+import { HOUSE_LINES, LINES, NEW_SIZE_LINES, TYPE_SPEED, WALK_HINT, type Line, type NewSize } from './script.ts';
 import { createSfx, syllableStarts, type Sfx } from './voice.ts';
 import { drawPage } from './webpage.ts';
 
 export interface RoomOptions {
   monitor: HTMLCanvasElement;
-  /** A named frozen moment: one of SHOTS (scene 1) or HOUSE_SHOTS (scenes 5 to 7). */
+  /** A named frozen moment: one of SHOTS (scene 1), HOUSE_SHOTS (scenes 5 to 7) or NEW_SIZE_SHOTS. */
   shot?: string | null;
   /**
    * Plays itself, for watching: each line moves on once it has had time to be
@@ -85,6 +88,15 @@ export interface Room {
    * that frame. With a shot, renders that frozen moment and resolves.
    */
   playHouse(): Promise<void>;
+  /**
+   * The room again, the first time a new size of universe is made (D-053).
+   * Like playHouse it opens on the live field filling the screen, also while
+   * the models are still loading; the camera backs out of the monitor to God
+   * at his desk, a few lines play, and it goes back in until the field fills
+   * the screen; then it resolves, holding that frame. If the models can't
+   * load it resolves at once. With a shot, renders that frozen moment.
+   */
+  playNewSize(size: NewSize): Promise<void>;
   /** The canvas the room draws into. */
   readonly element: HTMLCanvasElement;
   dispose(): void;
@@ -277,6 +289,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const shotName = opts.shot ?? null;
   const openingShot = shotName ? (SHOTS[shotName] ?? null) : null;
   const houseShot = shotName ? (HOUSE_SHOTS[shotName] ?? null) : null;
+  const sizeShot = shotName ? (NEW_SIZE_SHOTS[shotName] ?? null) : null;
   const frozen = shotName !== null;
   const auto = !frozen && opts.auto === true;
 
@@ -340,6 +353,16 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   let disposed = false;
   let aspect = 1;
   let mode: 'opening' | 'house' = houseShot ? 'house' : 'opening';
+  /** The cutscene the director plays outside the house: scene 1, or a new size's scene. */
+  interface Cut {
+    beats: readonly Beat[];
+    lines: readonly Line[];
+    /** Whose line is heard through the door (scene 1's first). */
+    muffledLine: number | null;
+  }
+  const SCENE_1: Cut = { beats: BEATS, lines: LINES, muffledLine: 0 };
+  const sizeCut = (size: NewSize): Cut => ({ beats: NEW_SIZE_BEATS[size], lines: NEW_SIZE_LINES[size], muffledLine: null });
+  let cut: Cut = sizeShot ? sizeCut(sizeShot.size) : SCENE_1;
 
   function resize(): void {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -471,7 +494,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
         screenMat.color.setScalar(1);
       } else {
         // a CRT reads brighter in a dark room; ease back to the field's own levels as we zoom in
-        showField(1 + 0.9 * (1 - f.endMix) * (f.name === 'zoom' ? Math.max(0, 1 - f.t / 4.3) : 1));
+        showField(1 + 0.9 * (1 - f.endMix) * f.glow);
       }
     }
     if (f.pageMix > 0) {
@@ -479,7 +502,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       flush(pageLayer);
       pageTex.needsUpdate = true;
     }
-    const line = f.box.line === null ? null : (LINES[f.box.line] ?? null);
+    const line = f.box.line === null ? null : (cut.lines[f.box.line] ?? null);
     drawUiLayer({ rise: f.box.rise, line }, ui, f.title, null);
     if (f.endMix > 0) fieldTex.needsUpdate = true;
   }
@@ -551,9 +574,9 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   /** The line on screen now, in either scene. */
   function currentLine(): Line | null {
     if (mode === 'house') return house.line();
-    const b = BEATS[beat];
+    const b = cut.beats[beat];
     if (!b || b.line === undefined) return null;
-    return LINES[b.line] ?? null;
+    return cut.lines[b.line] ?? null;
   }
 
   /** A click, tap, Space or Enter: finish typing the line, or move past it. Returns whether a line took it. */
@@ -607,21 +630,23 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   // ------------------------------------------------------------ scene 1
 
   function typeStart(): number {
-    const prev = BEATS[beat - 1];
+    const prev = cut.beats[beat - 1];
     return prev?.line !== undefined ? 0.12 : 0.35;
   }
 
   function step(dt: number): boolean {
-    const b = BEATS[beat];
+    const b = cut.beats[beat];
     if (!b) return false;
+    // a scene that starts before the models are in holds its first frame (the field) until they are
+    if (!rig) return true;
     const prevT = beatT;
     beatT += dt;
     clock += dt;
     for (const s of b.sounds ?? []) if (s.t > prevT && s.t <= beatT) sfx.play(s.s);
     if (b.line !== undefined) {
-      const line = LINES[b.line];
+      const line = cut.lines[b.line];
       if (line) {
-        typeLine(line, beatT, typeStart(), b.line === 0);
+        typeLine(line, beatT, typeStart(), line.muffled === true || b.line === cut.muffledLine);
         autoRead(line);
       }
     }
@@ -631,7 +656,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       beatT = 0;
       nextLine();
     }
-    return beat < BEATS.length;
+    return beat < cut.beats.length;
   }
 
   function tick(prev: number, now: number): void {
@@ -640,16 +665,16 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     const running = step(dt);
     if (!running) {
       // hold the last frame: the field fills the screen
-      const last = BEATS.length - 1;
-      const lb = BEATS[last];
-      const f = frameAt(last, lb ? lb.dur : 0, aspect);
+      const last = cut.beats.length - 1;
+      const lb = cut.beats[last];
+      const f = frameAt(last, lb ? lb.dur : 0, aspect, cut.beats);
       apply(f, clock, { chars: 0, waiting: false, time: clock });
       draw(f);
       finish?.();
       finish = null;
       return;
     }
-    const f = frameAt(beat, beatT, aspect);
+    const f = frameAt(beat, beatT, aspect, cut.beats);
     apply(f, clock, uiState(currentLine()));
     draw(f);
     raf = requestAnimationFrame((t) => tick(now, t));
@@ -1060,19 +1085,21 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       draw({ pageMix: 0, endMix: f.endMix, shake: shakeOf(f) });
       return;
     }
-    if (!openingShot) return;
-    const i = beatIndex(openingShot.beat);
-    const f = frameAt(i, openingShot.t, aspect);
-    const line = f.box.line === null ? null : LINES[f.box.line];
-    apply(f, 1.0 + openingShot.t, { chars: line ? [...line.text].length : 0, waiting: false, time: 0 });
+    const shot = openingShot ?? sizeShot;
+    if (!shot) return;
+    const i = beatIndex(shot.beat, cut.beats);
+    const f = frameAt(i, shot.t, aspect, cut.beats);
+    const line = f.box.line === null ? null : cut.lines[f.box.line];
+    apply(f, 1.0 + shot.t, { chars: line ? [...line.text].length : 0, waiting: false, time: 0 });
     draw(f);
   }
 
   async function playFrozen(): Promise<void> {
     await loaded;
     if (disposed) return;
-    if (!openingShot && !houseShot) {
-      console.warn(`[room] unknown shot "${shotName}"; known: ${[...Object.keys(SHOTS), ...Object.keys(HOUSE_SHOTS)].join(', ')}`);
+    if (!openingShot && !houseShot && !sizeShot) {
+      const known = [...Object.keys(SHOTS), ...Object.keys(HOUSE_SHOTS), ...Object.keys(NEW_SIZE_SHOTS)];
+      console.warn(`[room] unknown shot "${shotName}"; known: ${known.join(', ')}`);
     }
     renderShot();
     await new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -1085,6 +1112,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       await loaded;
       if (disposed) return;
       mode = 'opening';
+      cut = SCENE_1;
       beat = 0;
       beatT = 0;
       nextLine();
@@ -1111,6 +1139,29 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
         const t0 = performance.now();
         raf = requestAnimationFrame((t) => houseTick(t0, t));
       });
+      unlisten();
+    },
+    async playNewSize(size) {
+      if (frozen) return playFrozen();
+      if (disposed) return;
+      mode = 'opening';
+      cut = sizeCut(size);
+      cancelAnimationFrame(raf);
+      beat = 0;
+      beatT = 0;
+      nextLine();
+      listen();
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+        // without the models there is no room to show: end at once, on the field
+        loaded.catch(() => {
+          finish?.();
+          finish = null;
+        });
+        const t0 = performance.now();
+        raf = requestAnimationFrame((t) => tick(t0, t));
+      });
+      cancelAnimationFrame(raf);
       unlisten();
     },
     dispose() {

@@ -1,10 +1,11 @@
 // room.html: God's room and house on their own, with a placeholder field on
 // God's monitor. It plays scene 1, shows the field for a moment, then plays
 // scenes 5 to 7 (the house) while the placeholder grows into a universe.
-// ?house=1 starts at the house; ?auto=1 plays it all by itself. ?shot=<name> freezes a named moment of either
+// ?house=1 starts at the house; ?auto=1 plays it all by itself; ?size=large plays the scene for a
+// new size of universe (D-053). ?shot=<name> freezes a named moment of any of them
 // (no animation, no sound) and sets document.body.dataset.ready = '1' once it
 // has rendered, for screenshots.
-import { SHOTS } from './director.ts';
+import { NEW_SIZE_SHOTS, SHOTS } from './director.ts';
 import { HOUSE_SHOTS } from './house.ts';
 import { createPlaceholderField, type PlaceholderField } from './placeholder.ts';
 import { mountRoom, type Room } from './room.ts';
@@ -12,6 +13,8 @@ import { mountRoom, type Room } from './room.ts';
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const houseFirst = params.get('house') === '1';
+/** ?size=large: only the scene for the first universe of a new size. */
+const sizeOnly = params.get('size') === 'large' ? 'large' : null;
 /** ?auto=1: the room plays itself (lines move on, God walks the route). */
 const auto = params.get('auto') === '1';
 
@@ -42,14 +45,16 @@ if (noWebgl()) {
   // nothing else to do
 } else if (shot) {
   const isHouse = shot in HOUSE_SHOTS;
-  if (!isHouse && !(shot in SHOTS)) {
-    console.warn(`[room] unknown shot "${shot}"; known: ${[...Object.keys(SHOTS), ...Object.keys(HOUSE_SHOTS)].join(', ')}`);
+  const size = NEW_SIZE_SHOTS[shot]?.size ?? null;
+  if (!isHouse && !size && !(shot in SHOTS)) {
+    const known = [...Object.keys(SHOTS), ...Object.keys(HOUSE_SHOTS), ...Object.keys(NEW_SIZE_SHOTS)];
+    console.warn(`[room] unknown shot "${shot}"; known: ${known.join(', ')}`);
   }
-  // in the house the universe is partway grown, back at the desk it is full
-  field.setComplexity(isHouse ? (GROWN.includes(shot) ? 1 : 0.35) : 0);
+  // in the house the universe is partway grown, back at the desk it is full; a new size comes later still
+  field.setComplexity(size ? 1 : isHouse ? (GROWN.includes(shot) ? 1 : 0.35) : 0);
   field.draw(0);
   const room = mountRoom(host, { monitor: field.canvas, shot });
-  void (isHouse ? room.playHouse() : room.playOpening()).then(() => {
+  void (size ? room.playNewSize(size) : isHouse ? room.playHouse() : room.playOpening()).then(() => {
     document.body.dataset.ready = '1';
   });
 } else {
@@ -80,6 +85,16 @@ if (noWebgl()) {
   };
 
   void (async () => {
+    if (sizeOnly) {
+      field.setComplexity(1);
+      const room = mountRoom(host, { monitor: c, auto });
+      await room.playNewSize(sizeOnly);
+      room.element.remove();
+      room.dispose();
+      showField();
+      document.body.dataset.done = '1';
+      return;
+    }
     if (houseFirst) {
       showField();
       await house(mountRoom(host, { monitor: c, auto }));

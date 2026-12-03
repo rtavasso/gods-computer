@@ -242,8 +242,8 @@ function twoUniverses(): ReturnType<typeof afterOpening> & { u2: Machine } {
   return { ...a, u2 };
 }
 
-/** The first garden fully grown, and a large universe bought with what pressing kept. */
-function withLarge(): ReturnType<typeof twoUniverses> & { L: Machine } {
+/** The first garden fully grown, and enough kept by pressing to make a large universe. */
+function readyForLarge(): ReturnType<typeof twoUniverses> {
   const a = twoUniverses();
   const { sim, u, g } = a;
   for (let k = 0; k < 20 && !upgrade(sim, u.id); k++) catchUp(sim, 60);
@@ -251,6 +251,14 @@ function withLarge(): ReturnType<typeof twoUniverses> & { L: Machine } {
   if (!sim.unlocked.large) throw new Error('sample: the garden never got fully grown');
   for (const c of conds(sim)) for (let k = 0; k < 3; k++) upgrade(sim, c.id);
   for (let k = 0; k < 40 && !canAfford(sim, 'large'); k++) catchUp(sim, 300);
+  if (!canAfford(sim, 'large')) throw new Error('sample: never afforded a large universe');
+  return a;
+}
+
+/** ...and the large universe bought. */
+function withLarge(): ReturnType<typeof twoUniverses> & { L: Machine } {
+  const a = readyForLarge();
+  const { sim } = a;
   const L = must(buy(sim, 'large', AT.large.x, AT.large.y), 'buy a large universe');
   run(sim, 6);
   return { ...a, L };
@@ -375,6 +383,15 @@ export const OPENING_SAMPLES: readonly Sample[] = [
       const { sim, gardens } = twoUniverses();
       sim.news.length = 0;
       return field(sim, { gardens, stage: 'free', cursor: { x: CX + 70, y: CY - 40, down: false } });
+    },
+  },
+  {
+    id: 'large-placing',
+    label: 'after the opening: placing the first large universe',
+    build: () => {
+      const { sim, gardens } = readyForLarge();
+      sim.news.length = 0;
+      return field(sim, { gardens, stage: 'free', placing: 'large', cursor: { x: AT.large.x, y: AT.large.y, down: false } });
     },
   },
   {

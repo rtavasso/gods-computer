@@ -15,7 +15,7 @@ import {
   HOUSE_LIGHTS_OFF,
   type V3,
 } from './rig.ts';
-import { LINES } from './script.ts';
+import { LINES, type Line, type NewSize } from './script.ts';
 
 export type Ease = 'linear' | 'inOut' | 'in' | 'out' | 'whip' | 'cut';
 
@@ -76,6 +76,8 @@ export interface FrameState {
   pageMix: number;
   /** 1 = the live field fills the screen, untouched (the hand-off). */
   endMix: number;
+  /** How much of the CRT's extra brightness in the dark room shows (eased out as the camera nears the glass). */
+  glow: number;
   /** Time on the web page's own little script (cursor, clicks, scroll). */
   pageT: number;
   /** 0..1, God's cursor going for the tab's close box. */
@@ -476,6 +478,7 @@ export const BEATS: readonly Beat[] = [
       f.pose = { ...POSES.mouse };
       f.title = span(t, 1.0, 1.8, 'linear') * (1 - span(t, 3.0, 3.8, 'linear'));
       f.endMix = span(t, 4.3, 5.1, 'linear');
+      f.glow = Math.max(0, 1 - t / 4.3);
       f.lights.monitor = 1 + 0.6 * span(t, 2.0, 4.3);
     },
   },
@@ -524,20 +527,155 @@ function godLine(line: number, dur: number, pose: PoseName): Beat {
   };
 }
 
-// ------------------------------------------------------------------ evaluation
+// ------------------------------------------------------------------ a new size of universe
 
-export function beatIndex(name: string): number {
-  return BEATS.findIndex((b) => b.name === name);
+// The room comes back the first time a new size of universe is made (D-053).
+// It is short: out of the screen to God at his desk, his line, Mom calling
+// from downstairs, his answer, and back in through the screen as scene 1
+// ends. Every camera here is one scene 1 already uses, so the scene shows
+// nothing the opening hasn't.
+
+/** Behind God at the desk, where scene 1's zoom starts. */
+const DESK_WIDE = { pos: [-0.36, 1.47, -0.62] as V3, look: [0.22, 1.02, -1.85] as V3, fov: 48, fit: 0.5 };
+/** On God's right, his face and the monitor (scene 1's panic). */
+const DESK_SIDE = { pos: [1.0, 1.42, -0.55] as V3, look: [0.25, 1.05, -1.6] as V3, fov: 50, fit: 0.45 };
+const DESK_SIDE_END = { pos: [0.95, 1.4, -0.6] as V3, look: [0.25, 1.05, -1.6] as V3, fov: 50, fit: 0.45 };
+/** Round God's left side and in front of his face, as scene 1's zoom goes in, so the camera never passes through him. */
+const ROUND_GOD: V3 = [-0.3, 1.3, -1.75];
+
+function atDesk(f: FrameState): void {
+  f.monitor = 'field';
+  f.lock = Math.PI / 2;
+  f.pose = { ...POSES.mouse };
 }
 
-function baseFrame(i: number, t: number): FrameState {
+/** Out of the screen: the field fills the view, then the camera backs out round God to his desk. */
+function outOfScreen(dur: number): Beat {
+  return {
+    name: 'out',
+    dur,
+    cams: [
+      { t: 0, cover: 1, fov: 30, roll: 0 },
+      { t: 0.7, cover: 1, fov: 30, roll: 0 },
+      { t: dur, ...DESK_WIDE, roll: 0, ease: 'out', via: ROUND_GOD },
+    ],
+    sounds: [{ t: 0.7, s: 'whoosh' }],
+    build(t, f) {
+      atDesk(f);
+      f.endMix = 1 - span(t, 0, 0.7, 'linear');
+      f.glow = span(t, 0.7, dur);
+      f.lights.monitor = 1 + 0.6 * (1 - span(t, 0.7, dur));
+    },
+  };
+}
+
+/** Back in through the screen, as scene 1 ends, but with no title. */
+function intoScreen(dur: number): Beat {
+  const at = dur - 0.9;
+  return {
+    name: 'zoom',
+    dur,
+    cams: [
+      { t: 0, ...DESK_WIDE },
+      { t: 0.4, ...DESK_WIDE },
+      { t: at, cover: 1, fov: 30, roll: 0, ease: 'in', via: ROUND_GOD },
+    ],
+    sounds: [{ t: 0.4, s: 'swell' }],
+    build(t, f) {
+      atDesk(f);
+      f.endMix = span(t, at, at + 0.8, 'linear');
+      f.glow = Math.max(0, 1 - t / at);
+      f.lights.monitor = 1 + 0.6 * span(t, 1.4, at);
+    },
+  };
+}
+
+export const NEW_SIZE_BEATS: Record<NewSize, readonly Beat[]> = {
+  large: [
+    outOfScreen(3.2),
+    {
+      // He sits back from it.
+      name: 'whoa',
+      dur: 1.8,
+      line: 0,
+      cams: [
+        { t: 0, ...DESK_SIDE },
+        { t: 1.8, ...DESK_SIDE_END, ease: 'linear' },
+      ],
+      build(t, f) {
+        atDesk(f);
+        f.pose = blendPose(POSES.mouse, POSES.upright, span(t, 0, 0.5, 'out'));
+        addTo(f.pose, 'Head', [0.1 * span(t, 0.1, 0.6), 0, 0]);
+      },
+    },
+    {
+      // Mom, from downstairs. The hall light comes on under the door, and he turns toward it.
+      name: 'downstairs',
+      dur: 2.2,
+      line: 1,
+      cams: [
+        { t: 0, ...AT_DOOR },
+        { t: 2.2, pos: [-0.46, 1.5, -0.3], look: D, fov: 44, fit: 0.7, ease: 'linear' },
+      ],
+      build(t, f) {
+        atDesk(f);
+        f.pose = { ...POSES.upright };
+        f.lights.gap = span(t, 0, 0.4, 'linear');
+        addTo(f.pose, 'Head', [0.1, -0.35 * span(t, 0.3, 1.0), 0]);
+      },
+    },
+    {
+      // He calls back over his shoulder.
+      name: 'yell',
+      dur: 1.5,
+      line: 2,
+      cams: [
+        { t: 0, ...OVER_SHOULDER },
+        { t: 1.5, pos: [-0.5, 1.53, -0.36], look: [0.22, 1.0, -1.85], fov: 50, fit: 0.55, ease: 'linear' },
+      ],
+      build(t, f) {
+        atDesk(f);
+        f.pose = { ...POSES.upright };
+        f.lights.gap = 1;
+        addTo(f.pose, 'Head', [0.14, -0.35, 0]);
+        addTo(f.pose, 'Torso', [0.04 * Math.sin(clamp01(t / 0.4) * Math.PI), 0, 0]);
+      },
+    },
+    {
+      // And, to himself, back at the screen.
+      name: 'kindof',
+      dur: 1.6,
+      line: 3,
+      cams: [
+        { t: 0, pos: [-0.4, 1.49, -0.55], look: [0.22, 1.01, -1.85], fov: 49, fit: 0.52 },
+        { t: 1.6, ...DESK_WIDE, ease: 'linear' },
+      ],
+      build(t, f) {
+        atDesk(f);
+        f.lights.gap = 1 - span(t, 0.2, 0.8, 'linear');
+        f.pose = blendPose(POSES.upright, POSES.mouse, span(t, 0, 0.6));
+        addTo(f.pose, 'Head', [-0.05 * span(t, 0, 0.6), 0, 0]);
+      },
+    },
+    intoScreen(4.6),
+  ],
+};
+
+// ------------------------------------------------------------------ evaluation
+
+export function beatIndex(name: string, beats: readonly Beat[] = BEATS): number {
+  return beats.findIndex((b) => b.name === name);
+}
+
+function baseFrame(i: number, t: number, beats: readonly Beat[]): FrameState {
   return {
     beat: i,
-    name: BEATS[i]?.name ?? '',
+    name: beats[i]?.name ?? '',
     t,
     cam: { pos: [0, 1, 0], look: [0, 1, -1], fov: 50, roll: 0 },
     pageMix: 0,
     endMix: 0,
+    glow: 1,
     pageT: 10,
     pageClose: 0,
     monitor: 'page',
@@ -627,24 +765,24 @@ export function cameraAt(keys: readonly CamKey[], t: number, aspect: number, dri
   return { pos, look: out.look, fov, roll: out.roll };
 }
 
-/** The whole state of the scene at time t into beat i, for a screen of the given aspect. */
-export function frameAt(i: number, t: number, aspect: number): FrameState {
-  const beat = BEATS[i];
-  const f = baseFrame(i, t);
+/** The whole state of the scene at time t into beat i (of scene 1, or of another cutscene's beats), for a screen of the given aspect. */
+export function frameAt(i: number, t: number, aspect: number, beats: readonly Beat[] = BEATS): FrameState {
+  const beat = beats[i];
+  const f = baseFrame(i, t, beats);
   if (!beat) return f;
   beat.build(t, f);
   f.pose = { ...f.pose };
   breathe(f.pose, t + i * 3.1);
   f.cam = cameraAt(beat.cams, t, aspect, t + i * 2.3);
-  f.box = boxFor(BEATS, i, t);
+  f.box = boxFor(beats, i, t);
   f.monitorTint = f.monitor === 'page' ? MONITOR_PAGE : MONITOR_FIELD;
   if (f.monitor === 'field' && f.lights.monitor === 1) f.lights.monitor = 0.75;
   return f;
 }
 
 /** Line index -> its line, for convenience. */
-export function lineOf(f: FrameState): (typeof LINES)[number] | null {
-  return f.box.line === null ? null : (LINES[f.box.line] ?? null);
+export function lineOf(f: FrameState, lines: readonly Line[] = LINES): Line | null {
+  return f.box.line === null ? null : (lines[f.box.line] ?? null);
 }
 
 // ------------------------------------------------------------------ named shots
@@ -670,6 +808,19 @@ export const SHOTS: Record<string, Shot> = {
   harumph: { beat: 'harumph', t: 1.2 },
   zoom: { beat: 'zoom', t: 2.4 },
   end: { beat: 'zoom', t: 5.2 },
+};
+
+/** A frozen moment of a new size's scene: room.html?shot=<name>. */
+export interface NewSizeShot extends Shot {
+  readonly size: NewSize;
+}
+
+export const NEW_SIZE_SHOTS: Record<string, NewSizeShot> = {
+  'big-out': { size: 'large', beat: 'out', t: 2.0 },
+  'big-whoa': { size: 'large', beat: 'whoa', t: 1.6 },
+  'big-mom': { size: 'large', beat: 'downstairs', t: 2.0 },
+  'big-yell': { size: 'large', beat: 'yell', t: 1.3 },
+  'big-zoom': { size: 'large', beat: 'zoom', t: 2.2 },
 };
 
 // ------------------------------------------------------------------ node states

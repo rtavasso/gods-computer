@@ -68,8 +68,12 @@ The script's gaps table numbers what a builder would still have to guess. Each d
 - None of these reads or writes the save.
 - The gallery's opening frames are `opening-field-<width>-<id>` for each sample.
 
+## After the opening
+
+- The idle loop after the opening and its tiers (gaps 13 and 15) are built as D-053 (`docs/decisions.md`); the proposal it came from is `docs/after-the-opening.md`. Samples of the loop: `pressed`, `garden-paid`, `two-universes`, `large-placing`, `large` and `large-inside`.
+- The room comes back once, for a short scene, when the first large universe is placed (D-053; `room.html?size=large`).
+
 ## Not built yet
 
 - Keyboard play beyond Escape.
-- The universe's upgrade (it shows greyed).
-- Later returns to the room. The idle loop after the opening and its tiers (gaps 13 and 15) are built as D-053 (`docs/decisions.md`); the proposal it came from is `docs/after-the-opening.md`. Samples of the loop: `pressed`, `garden-paid`, `two-universes`, `large` and `large-inside`.
+- The universe's upgrade during the opening (it shows greyed; after the opening a small universe offers SEEDS+, D-053).

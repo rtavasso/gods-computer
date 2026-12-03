@@ -118,10 +118,15 @@ export const ROOM_SHOTS: readonly { id: string; label: string }[] = [
   { id: 'bath', label: 'a wrong door: the bathroom' },
   { id: 'kitchen', label: 'the kitchen' },
   { id: 'sit', label: 'back at the desk (scene 7)' },
+  { id: 'big-out', label: 'the first large universe: out of the screen' },
+  { id: 'big-whoa', label: "the first large universe: God's line" },
+  { id: 'big-mom', label: 'the first large universe: Mom from downstairs' },
+  { id: 'big-yell', label: 'the first large universe: his answer' },
+  { id: 'big-zoom', label: 'the first large universe: back into the monitor' },
 ];
 const ROOM = {
   sample: 'opening-room',
-  title: "The opening: God's room and house (scenes 1, 5 to 7)",
+  title: "The opening: God's room and house (scenes 1, 5 to 7), and the room again for a new size",
   checks: '90s low-poly CG rendered down to dithered pixels; God reads plainly adult; Mom is an angel of wheels and eyes; the web page is a tame joke with no human figures; the dialogue box is drawn in pixels.',
 };
 

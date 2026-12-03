@@ -11,6 +11,8 @@ export interface Line {
   readonly text: string;
   /** Spoken in a voice too big for the house (Mom in her full form). */
   readonly big?: boolean;
+  /** Heard through a wall or a floor. */
+  readonly muffled?: boolean;
 }
 
 export const LINES: readonly Line[] = [
@@ -54,3 +56,19 @@ export const HOUSE_LINES: readonly Line[] = [
 
 /** The controls, shown small until God first moves. */
 export const WALK_HINT = { keys: 'WASD or arrows to walk', touch: 'Tap the floor to walk' } as const;
+
+/** Universe sizes that bring God's room back the first time one is made (D-053). The first small universe is the opening's own. */
+export type NewSize = 'large';
+
+// The room comes back (D-053, Riley's "prob" to call 4): a short scene at the
+// desk the first time a new size of universe is made. The script has no words
+// for it, so these are the builder's, in the house scenes' manner: God talks
+// to himself, and Mom calls from somewhere.
+export const NEW_SIZE_LINES: Record<NewSize, readonly Line[]> = {
+  large: [
+    { speaker: 'GOD', text: "Oh. That's a big one." },
+    { speaker: 'MOM', aside: '(from downstairs)', text: 'Are you still on that computer?', muffled: true },
+    { speaker: 'GOD', text: "It's homework!" },
+    { speaker: 'GOD', text: '…Kind of.' },
+  ],
+};

@@ -5,6 +5,7 @@
 // (large.ts, over the canvas). Owns the clock, input, sound and saving; the
 // room's scenes are handed in as a hook (main.ts).
 import { createBuf, type PixBuf } from '../room/pixbuf.ts';
+import type { NewSize } from '../room/script.ts';
 import { measure, text, wrap } from '../room/font.ts';
 import { createFieldAudio } from './audio.ts';
 import { createDemo, type Demo, type DemoHost } from './demo.ts';
@@ -43,6 +44,7 @@ import {
   universe,
   upgrade,
   type Machine,
+  type MachineKind,
   type News,
   type Sim,
 } from './sim.ts';
@@ -65,6 +67,8 @@ export interface OpeningOptions {
   noise: boolean;
   /** The room's house walk (scene 6). Resolves when God is back at the desk. */
   house(): Promise<void>;
+  /** The room again, the first time a universe of a new size is made (D-053). Resolves when the field fills the window again. */
+  newSize?(size: NewSize): Promise<void>;
   /** Play itself (demo.ts) until the player presses something. */
   watch?: boolean;
 }
@@ -184,6 +188,8 @@ export function createOpening(opts: OpeningOptions): Opening {
   const flashes: { text: string; id: number | null; key: string; since: number | null }[] = [];
   let pulses: { x: number; y: number; born: number }[] = [];
   let transition: { kind: 'enter' | 'back'; start: number; from: Uint8ClampedArray; cx: number; cy: number } | null = null;
+  /** God's room is up over the field (a new size's scene): the field takes no input. */
+  let inRoom = false;
   let curtain: { start: number; text: string; hold: number } | null = null;
   let pointer: { id: number; does: 'grow' | 'ui' | 'plant' | 'none' } | null = null;
   let raf = 0;
@@ -332,6 +338,31 @@ export function createOpening(opts: OpeningOptions): Opening {
     say('garden', 'It grew while you were gone. This is a game you can play: tap to add life.');
   }
 
+  /**
+   * The room comes back the first time a universe of a new size is made
+   * (D-053): God at his desk, a few lines, and back in through the monitor.
+   * The first small universe is the opening's own, so only the first large
+   * one does this. The field keeps running underneath, on God's monitor.
+   */
+  async function newSize(kind: MachineKind): Promise<void> {
+    if (kind !== 'large' || sim.bought.large !== 1 || !opts.newSize || opts.freeze || inRoom) return;
+    inRoom = true;
+    ui.menu = null;
+    ui.placing = null;
+    ui.cursor.visible = false;
+    release(sim);
+    pointer = null;
+    document.body.dataset.room = 'large';
+    say('room', "God's room. He sees the large universe.");
+    try {
+      await opts.newSize('large');
+    } catch (e) {
+      console.warn('[opening] the room could not play; carrying on', e);
+    }
+    inRoom = false;
+    delete document.body.dataset.room;
+  }
+
   /** Go into a universe: a small one's garden on this canvas, a large one's Burn-In over it. */
   function enterUniverse(id?: number): void {
     const u = id === undefined ? universe(sim) : byId(id);
@@ -429,7 +460,7 @@ export function createOpening(opts: OpeningOptions): Opening {
   }
 
   function onDown(e: PointerEvent): void {
-    if (opts.freeze || mode === 'noise' || stage === 'away' || transition || large) return;
+    if (opts.freeze || mode === 'noise' || stage === 'away' || transition || large || inRoom) return;
     stopWatching();
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
@@ -466,6 +497,7 @@ export function createOpening(opts: OpeningOptions): Opening {
           audio.funnel();
           say('universe', 'The universe draws everything in.');
         }
+        void newSize(kind);
       }
       return;
     }
@@ -511,7 +543,7 @@ export function createOpening(opts: OpeningOptions): Opening {
   }
 
   function onKey(e: KeyboardEvent): void {
-    if (opts.freeze || large) return;
+    if (opts.freeze || large || inRoom) return;
     if (mode !== 'noise' && stage !== 'away') stopWatching();
     audio.unlock();
     if (e.key !== 'Escape') return;
@@ -596,6 +628,7 @@ export function createOpening(opts: OpeningOptions): Opening {
             audio.funnel();
             say('universe', 'The universe draws everything in.');
           }
+          void newSize(kind);
         }
         return m;
       },
@@ -739,6 +772,9 @@ export function createOpening(opts: OpeningOptions): Opening {
     if (document.body.dataset.seeds !== seeds) document.body.dataset.seeds = seeds;
     document.body.dataset.mode = mode;
     document.body.dataset.stage = stage;
+    // where the drawn cursor is, in CSS pixels on the canvas, so a test can press where a sample points
+    const at = ui.cursor.visible ? `${Math.round((ui.cursor.x + 0.5) * view.scale)},${Math.round((ui.cursor.y + 0.5) * view.scale)}` : '';
+    if (canvas.dataset.cursor !== at) canvas.dataset.cursor = at;
     if (s.loose) say('loose', `Loose structure: ${sim.free}. It wears away.`);
     if (s.recipes) say('recipes', 'A recipe: generator, 120.');
     if (s.condenser) say('condenser', 'A recipe: condenser, 160.');

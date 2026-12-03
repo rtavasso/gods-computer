@@ -422,6 +422,29 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const sizeCut = (size: NewSize): Cut => ({ beats: NEW_SIZE_BEATS[size], lines: NEW_SIZE_LINES[size], muffledLine: null });
   let cut: Cut = sizeShot ? sizeCut(sizeShot.size) : SCENE_1;
 
+  /**
+   * Detail drops a step at a time while frames run slow (above about 18 a
+   * second), so a slow machine still plays the scene at its pace. A frozen
+   * shot draws once at full detail. ?quality=1..3 starts lower, for testing.
+   */
+  let quality = Math.max(0, Math.min(3, Number(new URLSearchParams(location.search).get('quality')) || 0));
+  let frameEma = 0;
+  let framesAtQuality = 0;
+  const MAX_QUALITY = 3;
+  function govern(prev: number, now: number): void {
+    if (frozen || quality >= MAX_QUALITY) return;
+    const raw = now - prev;
+    if (!(raw > 0) || raw > 1000) return; // a hidden tab, not a slow frame
+    frameEma = framesAtQuality === 0 ? raw : frameEma * 0.9 + raw * 0.1;
+    framesAtQuality++;
+    if (framesAtQuality > 24 && frameEma > 55) {
+      quality++;
+      framesAtQuality = 0;
+      document.body.dataset.quality = String(quality);
+      resize();
+    }
+  }
+
   function resize(): void {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const cssW = Math.max(1, host.clientWidth || window.innerWidth);
@@ -429,7 +452,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     const devW = Math.round(cssW * dpr);
     const devH = Math.round(cssH * dpr);
     renderer.setSize(devW, devH, false);
-    post.resize(devW, devH);
+    post.resize(devW, devH, quality);
     aspect = post.low.w / post.low.h;
     camera.aspect = aspect;
     if (pageLayer.buf.w !== post.ui.w || pageLayer.buf.h !== post.ui.h) {
@@ -736,7 +759,8 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
 
   function tick(prev: number, now: number): void {
     if (disposed) return;
-    const dt = Math.min(0.05, Math.max(0, (now - prev) / 1000));
+    govern(prev, now);
+    const dt = Math.min(0.1, Math.max(0, (now - prev) / 1000));
     const running = step(dt);
     if (!running) {
       // hold the last frame: the field fills the screen
@@ -1073,7 +1097,8 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
 
   function houseTick(prev: number, now: number): void {
     if (disposed) return;
-    const dt = Math.min(0.05, Math.max(0, (now - prev) / 1000));
+    govern(prev, now);
+    const dt = Math.min(0.1, Math.max(0, (now - prev) / 1000));
     clock += dt;
     if (!rig) {
       // the models are still loading: the field, as it is

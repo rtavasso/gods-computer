@@ -16,7 +16,7 @@
 //
 // The page and dialogue layers keep their pixel grid, so text reads the same.
 import * as THREE from 'three';
-import { COMMON, VERT, cleanSize, depthOnlyMaterial, renderCleanLayer, uiPixelSize, type Grid, type Post } from './post.ts';
+import { COMMON, VERT, cleanSize, depthOnlyMaterial, dropSamples, renderCleanLayer, uiPixelSize, type Grid, type Post } from './post.ts';
 import { SKY_NOISE } from './sky.ts';
 
 /** About how many painted pixels along the window's long side. */
@@ -199,8 +199,8 @@ export function createPaintPost(renderer: THREE.WebGLRenderer): Post {
   return {
     low,
     ui,
-    resize(devW, devH) {
-      low.pix = paintPixelSize(devW, devH);
+    resize(devW, devH, quality = 0) {
+      low.pix = paintPixelSize(devW, devH) * (1 + 0.4 * quality);
       low.w = Math.max(1, Math.round(devW / low.pix));
       low.h = Math.max(1, Math.round(devH / low.pix));
       ui.pix = uiPixelSize(devW, devH);
@@ -211,8 +211,10 @@ export function createPaintPost(renderer: THREE.WebGLRenderer): Post {
       sceneTarget.setSize(low.w, low.h);
       paintTarget.setSize(low.w, low.h);
       holdTarget.setSize(low.w, low.h);
-      const cs = cleanSize(devW, devH);
+      const cs = cleanSize(devW, devH, quality);
       cleanTarget.setSize(cs.w, cs.h);
+      dropSamples(cleanTarget, quality);
+      dropSamples(sceneTarget, quality);
       paintMat.uniforms.uRes!.value.set(low.w, low.h);
       paintMat.uniforms.uUiPix!.value.set(ui.pix / low.pix, ui.pix / low.pix);
       // the brush keeps its size on screen whatever the window: about 1.2 painted pixels per step at 1100 wide

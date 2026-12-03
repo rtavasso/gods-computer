@@ -145,7 +145,12 @@ export interface Post {
   readonly low: Grid;
   /** The grid of the page and dialogue layers (coarser, so text keeps its size). */
   readonly ui: Grid;
-  resize(devW: number, devH: number): void;
+  /**
+   * Size the targets for a window of devW x devH device pixels. `quality`
+   * 0 is full detail; each step up draws fewer pixels, for machines that
+   * can't keep up (the room steps it up when frames run slow).
+   */
+  resize(devW: number, devH: number, quality?: number): void;
   /** Draw the 3D scene into the post's own targets (call before render, unless reusing). */
   renderScene(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cleanVisible: boolean): void;
   render(opts: PostRenderOptions): void;
@@ -169,9 +174,9 @@ export function uiPixelSize(devW: number, devH: number): number {
   return gridPix(devW, devH, 360);
 }
 
-/** The clean layer's size: the window's, capped so a phone's 3x screen doesn't cost a 7-megapixel pass. */
-export function cleanSize(devW: number, devH: number): { w: number; h: number } {
-  const k = Math.min(1, 1920 / Math.max(devW, devH));
+/** The clean layer's size: the window's, capped so a phone's 3x screen doesn't cost a 7-megapixel pass (and lower at a coarser quality). */
+export function cleanSize(devW: number, devH: number, quality = 0): { w: number; h: number } {
+  const k = Math.min(1, 1920 / (1 + quality) / Math.max(devW, devH));
   return { w: Math.max(1, Math.round(devW * k)), h: Math.max(1, Math.round(devH * k)) };
 }
 
@@ -211,6 +216,14 @@ export function renderCleanLayer(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   renderer.autoClear = auto;
   scene.background = bg;
   renderer.setClearColor(clearColor, alpha);
+}
+
+/** From quality 2 the clean layer goes without multisampling (the target is remade on its next use). */
+export function dropSamples(target: THREE.WebGLRenderTarget, quality: number): void {
+  const want = quality >= 2 ? 0 : 4;
+  if (target.samples === want) return;
+  target.samples = want;
+  target.dispose();
 }
 
 export function createPost(renderer: THREE.WebGLRenderer): Post {
@@ -293,11 +306,12 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
   return {
     low,
     ui,
-    resize(devW, devH) {
-      low.pix = pixelSize(devW, devH);
+    resize(devW, devH, quality = 0) {
+      low.pix = pixelSize(devW, devH) + quality;
       low.w = Math.ceil(devW / low.pix);
       low.h = Math.ceil(devH / low.pix);
-      ui.pix = Math.max(low.pix, uiPixelSize(devW, devH));
+      // the text keeps its size whatever the quality
+      ui.pix = Math.max(pixelSize(devW, devH), uiPixelSize(devW, devH));
       ui.w = Math.ceil(devW / ui.pix);
       ui.h = Math.ceil(devH / ui.pix);
       screen.w = devW;
@@ -305,8 +319,9 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
       sceneTarget.setSize(low.w, low.h);
       lowTarget.setSize(low.w, low.h);
       holdTarget.setSize(low.w, low.h);
-      const cs = cleanSize(devW, devH);
+      const cs = cleanSize(devW, devH, quality);
       cleanTarget.setSize(cs.w, cs.h);
+      dropSamples(cleanTarget, quality);
       ditherMat.uniforms.uUiPix!.value.set(ui.pix / low.pix, ui.pix / low.pix);
       upMat.uniforms.uLow!.value.set(low.w, low.h);
       upMat.uniforms.uUi!.value.set(ui.w, ui.h);

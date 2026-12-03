@@ -28,7 +28,7 @@ export const WORLD_FORWARD: Readonly<Record<string, readonly [number, number, nu
   closet: [0, 0, 1],
 };
 
-/** The texture coordinate of a direction in a world's panorama (v measured from the top), or null outside it. */
+/** The texture coordinate of a direction in a world's panorama (v measured from the top; outside 0..1 beyond its edges). */
 export function worldUv(dir: readonly [number, number, number], forward: readonly [number, number, number]): [number, number] {
   const [fx, , fz] = forward;
   // right = forward x up

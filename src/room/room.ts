@@ -58,10 +58,12 @@ import {
 } from './house.ts';
 import { createBuf, type PixBuf } from './pixbuf.ts';
 import { createCleanKit, type CleanKit } from './clean.ts';
+import { createPaintPost, lightCone, lineWallMaterial, pendantLamp, toonRamp } from './paint.ts';
 import { CLEAN_LAYER, createPost, type Post } from './post.ts';
 import { DOOR_OPEN, HEMI, LIGHTS, SCREEN, type Ambient, type V3 } from './rig.ts';
 import { createSkyMaterial } from './sky.ts';
 import { HOUSE_LINES, LINES, NEW_SIZE_LINES, TYPE_SPEED, WALK_HINT, type Line, type NewSize } from './script.ts';
+import { pageStyle, type CutsceneStyle } from './style.ts';
 import { createSfx, syllableStarts, type Sfx } from './voice.ts';
 import { drawPage } from './webpage.ts';
 
@@ -75,6 +77,8 @@ export interface RoomOptions {
    * kitchen, then back to his chair. Input still works on top of it.
    */
   auto?: boolean;
+  /** The look to draw in (style.ts); without it, the page's ?style= or the one last picked. */
+  style?: CutsceneStyle;
 }
 
 export interface Room {
@@ -174,12 +178,16 @@ interface Styler {
   kit: CleanKit;
   sky: THREE.Material;
   clean: THREE.Mesh[];
+  /** The painted style's toon ramp, or null for the pixel style. */
+  paint: THREE.Texture | null;
 }
 
 /**
  * Swap glTF's PBR materials for the 90s look: flat-shaded Lambert, smooth
  * for soft_*, unlit for glow_*, the sky shader for glow_sky, and the clean
- * layer's own materials (on CLEAN_LAYER) for clean_*.
+ * layer's own materials (on CLEAN_LAYER) for clean_*. In the painted style
+ * the lit surfaces are toon-shaded instead, textures are smoothed, and the
+ * plaster walls become an engraving of fine lines (paint.ts).
  */
 function restyle(root: THREE.Object3D, st: Styler): void {
   root.traverse((o) => {
@@ -188,9 +196,9 @@ function restyle(root: THREE.Object3D, st: Styler): void {
     const src = mesh.material as THREE.MeshStandardMaterial;
     if (Array.isArray(src)) return;
     if (src.map) {
-      src.map.minFilter = THREE.NearestFilter;
-      src.map.magFilter = THREE.NearestFilter;
-      src.map.generateMipmaps = false;
+      src.map.minFilter = st.paint ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
+      src.map.magFilter = st.paint ? THREE.LinearFilter : THREE.NearestFilter;
+      src.map.generateMipmaps = st.paint !== null;
       src.map.needsUpdate = true;
     }
     const name = src.name;
@@ -212,9 +220,12 @@ function restyle(root: THREE.Object3D, st: Styler): void {
         depthWrite: !src.transparent,
       };
       const glow = name.startsWith('glow_');
-      next = glow
-        ? new THREE.MeshBasicMaterial(common)
-        : new THREE.MeshLambertMaterial({ ...common, flatShading: !name.startsWith('soft_') });
+      if (glow) next = new THREE.MeshBasicMaterial(common);
+      else if (st.paint && (name === 'soft_plaster' || name === 'soft_vault')) {
+        next = lineWallMaterial(st.paint, name === 'soft_vault' ? '#1c2678' : '#26318e', name === 'soft_vault');
+        if (src.map) src.map.dispose();
+      } else if (st.paint) next = new THREE.MeshToonMaterial({ ...common, gradientMap: st.paint });
+      else next = new THREE.MeshLambertMaterial({ ...common, flatShading: !name.startsWith('soft_') });
       next.name = name;
     }
     mesh.material = next;
@@ -336,6 +347,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const sizeShot = shotName ? (NEW_SIZE_SHOTS[shotName] ?? null) : null;
   const frozen = shotName !== null;
   const auto = !frozen && opts.auto === true;
+  const style: CutsceneStyle = opts.style ?? pageStyle();
 
   const renderer = new THREE.WebGLRenderer({
     antialias: false,
@@ -349,13 +361,13 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   el.style.display = 'block';
   el.style.width = '100%';
   el.style.height = '100%';
-  el.style.imageRendering = 'pixelated';
+  el.style.imageRendering = style === 'paint' ? 'auto' : 'pixelated';
   el.style.touchAction = 'none';
   el.style.cursor = 'default';
   el.style.userSelect = 'none';
   host.appendChild(el);
 
-  const post: Post = createPost(renderer);
+  const post: Post = style === 'paint' ? createPaintPost(renderer) : createPost(renderer);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#07060d');
   const camera = new THREE.PerspectiveCamera(50, 1, 0.03, 40);
@@ -590,15 +602,24 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const loader = new GLTFLoader();
   const base = new URL('./models/', document.baseURI).href;
   const kit = createCleanKit(renderer, new URL('./worlds/', document.baseURI).href);
-  const skyMat = createSkyMaterial();
+  const skyMat = createSkyMaterial(style === 'paint');
   const cleanMeshes: THREE.Mesh[] = [];
+  const ramp = style === 'paint' ? toonRamp() : null;
   const models: Promise<void> = Promise.all(
     ['room', 'door', 'god', 'mom', 'house'].map((n) => loader.loadAsync(`${base}${n}.glb`).then((g) => g.scene)),
   ).then((roots) => {
     if (disposed) return;
     for (const r of roots) {
-      restyle(r, { kit, sky: skyMat, clean: cleanMeshes });
+      restyle(r, { kit, sky: skyMat, clean: cleanMeshes, paint: ramp });
       scene.add(r);
+    }
+    if (ramp) {
+      // the painted room's lamps throw cones of rainbow light: the nightstand lamp, and a pendant over the desk
+      const lamp = LIGHTS.find((l) => l.name === 'lamp');
+      if (lamp) scene.add(lightCone([lamp.pos[0], lamp.pos[1] - 0.02, lamp.pos[2]], lamp.pos[1] - 0.02, 0.08, 0.46, 0.5, 2.2));
+      const pend: V3 = [-0.95, 2.2, -2.15];
+      scene.add(pendantLamp(pend, 5.4, ramp));
+      scene.add(lightCone([pend[0], pend[1] - 0.02, pend[2]], pend[1] - 0.02, 0.17, 0.62, 0.42, 0.4));
     }
     scene.updateMatrixWorld(true);
     rig = findRig(scene);
@@ -1226,6 +1247,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       sfx.dispose();
       post.dispose();
       kit.dispose();
+      ramp?.dispose();
       pageTex.dispose();
       uiTex.dispose();
       monitorPageTex.dispose();

@@ -124,6 +124,22 @@ export const ROOM_SHOTS: readonly { id: string; label: string }[] = [
   { id: 'big-yell', label: 'the first large universe: his answer' },
   { id: 'big-zoom', label: 'the first large universe: back into the monitor' },
 ];
+/** The painted style of the same frozen moments (Riley, 3 Dec: a second look to compare with the pixel art). */
+export const PAINT_SHOTS: readonly { id: string; label: string }[] = [
+  { id: 'room', label: 'the room, first frame' },
+  { id: 'look', label: 'God looks round at the door' },
+  { id: 'mom', label: 'Mom in the doorway' },
+  { id: 'hall', label: 'the hall (scene 6)' },
+  { id: 'wrong-door', label: "a wrong door: Mom's room" },
+  { id: 'bath', label: 'a wrong door: the bathroom' },
+  { id: 'sit', label: 'back at the desk (scene 7)' },
+];
+const PAINT = {
+  sample: 'opening-paint',
+  title: "The opening, painted: the same frozen moments of God's room and house in the second style (?style=paint)",
+  checks: 'Brushwork with flat colour fields; walls drawn in fine wavy lines over deep blue; rainbow cones under the lamps; a painted dusk with a red sun through the windows; the worlds behind the wrong doors and the nightstand curios stay photographic; the dialogue box is drawn in pixels.',
+};
+
 const ROOM = {
   sample: 'opening-room',
   title: "The opening: God's room and house (scenes 1, 5 to 7), and the room again for a new size",
@@ -214,6 +230,14 @@ export function allShots(filter: { only?: string | null; width?: string | null }
       if (filter.width && String(size.w) !== filter.width) continue;
       for (const f of ROOM_SHOTS) {
         shots.push({ ...ROOM, name: `${ROOM.sample}-${size.id}-${f.id}`, label: `${size.id} · ${f.label}`, w: size.w, h: size.h, url: `room.html?shot=${f.id}`, ready: true });
+      }
+    }
+  }
+  if (!filter.only || filter.only === PAINT.sample) {
+    for (const size of WIDTHS) {
+      if (filter.width && String(size.w) !== filter.width) continue;
+      for (const f of PAINT_SHOTS) {
+        shots.push({ ...PAINT, name: `${PAINT.sample}-${size.id}-${f.id}`, label: `${size.id} · ${f.label}`, w: size.w, h: size.h, url: `room.html?shot=${f.id}&style=paint`, ready: true });
       }
     }
   }

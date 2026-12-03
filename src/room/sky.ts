@@ -45,10 +45,59 @@ uniform float uPaint;
 varying vec3 vWorld;
 ${SKY_NOISE}
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+// The painted style's sky (paint.ts): ultramarine dusk, a big flat red sun
+// over a cream cloud bank, a forest of towering deep-blue trunks with pale
+// crowns standing in mist, a still lake below.
+vec3 paintSky(vec3 d, float e, float az) {
+  vec3 col;
+  float t = clamp(e, -0.2, 1.0);
+  vec3 h0 = vec3(0.96, 0.62, 0.42);
+  vec3 h1 = vec3(0.17, 0.24, 0.72);
+  vec3 h2 = vec3(0.08, 0.10, 0.42);
+  vec3 h3 = vec3(0.04, 0.05, 0.19);
+  if (t < 0.09) col = mix(h0, h1, smoothstep(0.0, 0.09, t));
+  else if (t < 0.45) col = mix(h1, h2, smoothstep(0.09, 0.45, t));
+  else col = mix(h2, h3, smoothstep(0.45, 0.95, t));
+  // the sun
+  vec3 S = normalize(vec3(-0.42, 0.2, -0.86));
+  float sunAz = atan(S.x, -S.z);
+  if (dot(d, S) > cos(0.105)) col = vec3(0.93, 0.25, 0.09);
+  // the cloud bank, cream with a pale blue band under it
+  float top = 0.15 + 0.035 * fbm(vec2(az * 5.0, 3.0)) + 0.012 * sin(az * 23.0);
+  float bot = 0.105 + 0.008 * vnoise(vec2(az * 11.0, 1.0));
+  if (e < top && e > bot) col = mix(vec3(0.95, 0.92, 0.85), vec3(0.84, 0.86, 0.9), smoothstep(top - 0.02, bot, e));
+  if (e <= bot && e > bot - 0.018) col = vec3(0.36, 0.62, 0.84);
+  // the forest: tall trunks with pale crowns, kept low around the sun
+  float cell = floor(az * 34.0);
+  float cx = fract(az * 34.0);
+  float hgt = 0.06 + 0.36 * sh(vec2(cell, 4.0)) * smoothstep(0.12, 0.4, abs(az - sunAz));
+  float trunkW = 0.22 + 0.2 * sh(vec2(cell, 9.0));
+  float inTrunk = step(abs(cx - 0.5), trunkW);
+  float crown = length(vec2((cx - 0.5) * 0.9, (e - hgt) * 34.0 * 0.55));
+  vec3 trunkCol = mix(vec3(0.10, 0.14, 0.48), vec3(0.18, 0.26, 0.74), sh(vec2(cell, 2.0)));
+  trunkCol *= 0.85 + 0.3 * vnoise(vec2(cx * 6.0, e * 90.0));
+  float forestLine = 0.05 + 0.02 * vnoise(vec2(az * 20.0, 5.0));
+  if (e < forestLine) col = mix(vec3(0.05, 0.07, 0.24), vec3(0.12, 0.16, 0.50), vnoise(vec2(az * 60.0, e * 40.0)));
+  if (inTrunk > 0.0 && e < hgt && e > -0.02) col = trunkCol;
+  if (crown < 0.42 && hgt > 0.1) col = mix(vec3(0.82, 0.86, 0.95), vec3(0.45, 0.55, 0.85), smoothstep(0.1, 0.42, crown) * (0.6 + 0.4 * vnoise(vec2(cx * 9.0, e * 120.0))));
+  // mist along the foot of the trees
+  col = mix(col, vec3(0.40, 0.50, 0.86), 0.65 * smoothstep(0.06, -0.01, e) * step(-0.03, e));
+  // the lake, then a lawn far below
+  if (e < -0.03) {
+    float r = vnoise(vec2(az * 3.0, e * 260.0));
+    col = mix(vec3(0.07, 0.10, 0.40), vec3(0.20, 0.30, 0.78), r * smoothstep(-0.2, -0.03, e));
+    if (e < -0.22) col = mix(vec3(0.20, 0.38, 0.18), vec3(0.36, 0.56, 0.22), vnoise(vec2(az * 30.0, e * 30.0)));
+  }
+  return col;
+}
 void main() {
   vec3 d = normalize(vWorld - cameraPosition);
   float e = d.y;
   float az = atan(d.x, -d.z);
+  if (uPaint > 0.5) {
+    gl_FragColor = vec4(lin(paintSky(d, e, az)), 1.0);
+    return;
+  }
   // the gradient, in sRGB, horizon to zenith
   vec3 col;
   float t = clamp(e, -0.2, 1.0);
@@ -119,11 +168,12 @@ void main() {
   gl_FragColor = vec4(lin(col), 1.0);
 }`;
 
-export function createSkyMaterial(): THREE.ShaderMaterial {
+/** The sky shader; `paint` draws the painted style's sky in place of the pixel style's. */
+export function createSkyMaterial(paint = false): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
-    uniforms: { uTime: { value: 0 }, uPaint: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uPaint: { value: paint ? 1 : 0 } },
     side: THREE.DoubleSide,
     depthWrite: true,
   });

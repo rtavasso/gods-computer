@@ -247,6 +247,153 @@ def tri(p0, p1, p2) -> Part:
     return [Vector(p0), Vector(p1), Vector(p2)], [(0, 1, 2)], None
 
 
+def rounded_box(x0, y0, z0, x1, y1, z1, r: float, seg: int = 2) -> Part:
+    """A box with every edge and corner rounded to radius r, `seg` steps per
+    45 degrees of each rounding. Vertices are shared, so it shades smooth."""
+    h = ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
+    c = ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+    r = max(1e-4, min(r, *h))
+    inner = tuple(max(0.0, a - r) for a in h)
+
+    def samples(hh: float, ii: float) -> list[float]:
+        pos = [ii + r * math.tan(math.pi / 4 * k / seg) for k in range(seg + 1)]
+        pos[-1] = hh
+        neg = [-p for p in reversed(pos)]
+        return neg + pos[1:] if ii < 1e-6 else neg + pos
+
+    S = [samples(h[a], inner[a]) for a in range(3)]
+    n = [len(S[a]) for a in range(3)]
+    index: dict[tuple[int, int, int], int] = {}
+    verts: list[Vector] = []
+
+    def vid(i: int, j: int, k: int) -> int:
+        key = (i, j, k)
+        if key not in index:
+            q = (S[0][i], S[1][j], S[2][k])
+            cl = tuple(max(-inner[a], min(inner[a], q[a])) for a in range(3))
+            d = Vector(tuple(q[a] - cl[a] for a in range(3)))
+            p = Vector(cl) + d.normalized() * r if d.length > 1e-9 else Vector(q)
+            index[key] = len(verts)
+            verts.append(p + Vector(c))
+        return index[key]
+
+    faces: list[tuple[int, ...]] = []
+    nx, ny, nz = n
+    for j in range(ny - 1):
+        for k in range(nz - 1):
+            faces.append((vid(0, j, k), vid(0, j, k + 1), vid(0, j + 1, k + 1), vid(0, j + 1, k)))
+            faces.append((vid(nx - 1, j, k), vid(nx - 1, j + 1, k), vid(nx - 1, j + 1, k + 1), vid(nx - 1, j, k + 1)))
+    for i in range(nx - 1):
+        for k in range(nz - 1):
+            faces.append((vid(i, 0, k), vid(i + 1, 0, k), vid(i + 1, 0, k + 1), vid(i, 0, k + 1)))
+            faces.append((vid(i, ny - 1, k), vid(i, ny - 1, k + 1), vid(i + 1, ny - 1, k + 1), vid(i + 1, ny - 1, k)))
+    for i in range(nx - 1):
+        for j in range(ny - 1):
+            faces.append((vid(i, j, 0), vid(i, j + 1, 0), vid(i + 1, j + 1, 0), vid(i + 1, j, 0)))
+            faces.append((vid(i, j, nz - 1), vid(i + 1, j, nz - 1), vid(i + 1, j + 1, nz - 1), vid(i, j + 1, nz - 1)))
+    return verts, faces, None
+
+
+def superellipsoid(nu: int, nv: int, s=(1.0, 1.0, 1.0), e1: float = 1.0, e2: float = 1.0,
+                   c=(0.0, 0.0, 0.0)) -> Part:
+    """A rounded blob: a sphere with exponents. e1 (along Z) and e2 (around Z)
+    of 1 give an ellipsoid; smaller values square it off (pillows, cushions)."""
+
+    def sp(x: float, e: float) -> float:
+        return math.copysign(abs(x) ** e, x)
+
+    v: list[Vector] = [Vector((c[0], c[1], c[2] - s[2]))]
+    for j in range(1, nv):
+        lat = -math.pi / 2 + math.pi * j / nv
+        for i in range(nu):
+            lon = 2 * math.pi * i / nu
+            v.append(Vector((c[0] + s[0] * sp(math.cos(lat), e1) * sp(math.cos(lon), e2),
+                             c[1] + s[1] * sp(math.cos(lat), e1) * sp(math.sin(lon), e2),
+                             c[2] + s[2] * sp(math.sin(lat), e1))))
+    v.append(Vector((c[0], c[1], c[2] + s[2])))
+    top = len(v) - 1
+    f: list[tuple[int, ...]] = []
+    for i in range(nu):
+        f.append((0, 1 + (i + 1) % nu, 1 + i))
+    for j in range(nv - 2):
+        a, b = 1 + j * nu, 1 + (j + 1) * nu
+        for i in range(nu):
+            i1 = (i + 1) % nu
+            f.append((a + i, a + i1, b + i1, b + i))
+    last = 1 + (nv - 2) * nu
+    for i in range(nu):
+        f.append((last + i, last + (i + 1) % nu, top))
+    return v, f, None
+
+
+def surface(nu: int, nv: int, fn, closed_u: bool = False, uv: bool = False) -> Part:
+    """A grid surface: fn(i, j) gives the point for i in 0..nu, j in 0..nv
+    (with closed_u, i = nu wraps to 0). Faces face along d/di x d/dj.
+    With uv, faces get (i / nu, j / nv) texture coordinates."""
+    cols = nu if closed_u else nu + 1
+    v = [Vector(fn(i, j)) for j in range(nv + 1) for i in range(cols)]
+    f: list[tuple[int, ...]] = []
+    uvs: list[tuple[tuple[float, float], ...]] = []
+    for j in range(nv):
+        for i in range(nu):
+            i1 = (i + 1) % cols
+            f.append((j * cols + i, j * cols + i1, (j + 1) * cols + i1, (j + 1) * cols + i))
+            if uv:
+                uvs.append(((i / nu, j / nv), ((i + 1) / nu, j / nv), ((i + 1) / nu, (j + 1) / nv), (i / nu, (j + 1) / nv)))
+    return v, f, (uvs if uv else None)
+
+
+def tube(points, radii, n: int = 6, caps: bool = True) -> Part:
+    """A round tube along a polyline (one radius per point), with shared
+    vertices so it can shade smooth: stems, vines, rods, cords."""
+    pts = [Vector(p) for p in points]
+    if isinstance(radii, (int, float)):
+        radii = [float(radii)] * len(pts)
+    v: list[Vector] = []
+    f: list[tuple[int, ...]] = []
+    prev_x = None
+    for k, p in enumerate(pts):
+        if k == 0:
+            t = (pts[1] - pts[0]).normalized()
+        elif k == len(pts) - 1:
+            t = (pts[-1] - pts[-2]).normalized()
+        else:
+            t = ((pts[k + 1] - pts[k]).normalized() + (pts[k] - pts[k - 1]).normalized()).normalized()
+        ref = prev_x if prev_x is not None else (Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0)))
+        x = (ref - t * ref.dot(t)).normalized()
+        y = t.cross(x)
+        prev_x = x
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            v.append(p + (x * math.cos(a) + y * math.sin(a)) * radii[k])
+    for k in range(len(pts) - 1):
+        for i in range(n):
+            i1 = (i + 1) % n
+            f.append((k * n + i, k * n + i1, (k + 1) * n + i1, (k + 1) * n + i))
+    if caps:
+        if radii[0] > 1e-6:
+            f.append(tuple(reversed(range(n))))
+        if radii[-1] > 1e-6:
+            last = (len(pts) - 1) * n
+            f.append(tuple(range(last, last + n)))
+    return v, f, None
+
+
+def merge(*parts: Part) -> Part:
+    """Several parts as one (no shared vertices between them)."""
+    v: list[Vector] = []
+    f: list[tuple[int, ...]] = []
+    uvs: list = []
+    has_uv = any(p[2] is not None for p in parts)
+    for pv, pf, puv in parts:
+        base = len(v)
+        v.extend(pv)
+        f.extend(tuple(base + i for i in face) for face in pf)
+        if has_uv:
+            uvs.extend(puv if puv is not None else [tuple((0.0, 0.0) for _ in face) for face in pf])
+    return v, f, (uvs if has_uv else None)
+
+
 def xform(part: Part, loc=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0)) -> Part:
     """Scale, then rotate (XYZ Euler, radians), then translate."""
     v, f, uv = part
@@ -270,11 +417,17 @@ class MeshBuilder:
         self.faces: list[tuple[int, ...]] = []
         self.face_mat: list[int] = []
         self.face_uv: list[tuple[tuple[float, float], ...] | None] = []
+        self.face_smooth: list[bool] = []
         self.mats: list[bpy.types.Material] = []
 
-    def add(self, part: Part, material: bpy.types.Material, uv_scale: float | None = None) -> "MeshBuilder":
+    def add(self, part: Part, material: bpy.types.Material, uv_scale: float | None = None,
+            smooth: bool | None = None) -> "MeshBuilder":
         """Add a part. With uv_scale, faces get box-projected UVs
-        (uv_scale texture repeats per metre)."""
+        (uv_scale texture repeats per metre). Faces are flat-shaded unless
+        `smooth` is True; left as None, a material named soft_* or clean_*
+        makes them smooth (the game shades those smooth too)."""
+        if smooth is None:
+            smooth = is_smooth_material(material)
         v, f, uv = part
         if material not in self.mats:
             self.mats.append(material)
@@ -290,6 +443,7 @@ class MeshBuilder:
                 self.face_uv.append(_box_uv([v[i] for i in face], uv_scale))
             else:
                 self.face_uv.append(None)
+            self.face_smooth.append(bool(smooth))
         return self
 
     def build(self, name: str, parent: bpy.types.Object | None = None,
@@ -306,8 +460,8 @@ class MeshBuilder:
         for m in self.mats:
             me.materials.append(m)
         me.polygons.foreach_set("material_index", self.face_mat)
-        for p in me.polygons:
-            p.use_smooth = False
+        for p, sm in zip(me.polygons, self.face_smooth):
+            p.use_smooth = sm
         me.validate()
         me.update()
         ob = bpy.data.objects.new(name, me)
@@ -334,8 +488,13 @@ def _box_uv(pts: list[Vector], s: float) -> tuple[tuple[float, float], ...]:
 
 
 def solid(name: str, part: Part, material: bpy.types.Material, parent=None, loc=(0.0, 0.0, 0.0),
-          uv_scale: float | None = None) -> bpy.types.Object:
-    return MeshBuilder().add(part, material, uv_scale).build(name, parent, loc)
+          uv_scale: float | None = None, smooth: bool | None = None) -> bpy.types.Object:
+    return MeshBuilder().add(part, material, uv_scale, smooth).build(name, parent, loc)
+
+
+def is_smooth_material(material: bpy.types.Material) -> bool:
+    """soft_* and clean_* materials are shaded smooth in the game (see MeshBuilder.add)."""
+    return material.name.startswith(("soft_", "clean_"))
 
 
 def empty(name: str, parent=None, loc=(0.0, 0.0, 0.0)) -> bpy.types.Object:

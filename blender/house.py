@@ -6,11 +6,16 @@ it, the kitchen at the end. It is an ordinary family house with a few
 cosmic oddities: star-print wallpaper, a bowl of tiny planets on the hall
 table, a window onto a ringed planet, a clock whose hands race, a galaxy
 simmering in a pot, a glass of milk that is the Milky Way, meatballs that
-are planets. Behind the wrong doors (gap 21):
-  - Mom's room: a plain bedroom, where Mom waits in her full form;
-  - the linen closet: one shelf of towels, then a neon grid void with a
-    wireframe cube (God lives in a hyperdimensional space; reference 17);
-  - the bathroom: a giant rubber duck with a halo, in the bath.
+are planets. Behind the wrong doors (gap 21) are other worlds, drawn in a
+style that is not pixel art (blender/worlds.py paints them as panoramas):
+  - Mom's room: a golden-hour peak over a lake, where Mom waits in her full form;
+  - the linen closet: one shelf of towels, then a misty forest running to a
+    light tunnel, where the lost towels float;
+  - the bathroom: a pastel sunlit grove, and in it a clawfoot bath with a
+    giant rubber duck with a halo.
+Each of those rooms is a "world box": its floor, walls and ceiling face in
+and wear clean_world_<name>, which the game fills with public/worlds/<name>.webp
+sampled by view direction, so the room reads as a window onto that world.
 
 Named nodes the game moves: DoorMom, DoorCloset, DoorBath (hinges), Food,
 Meatball0..2, Milk, PotSwirl, ClockHand, Duck, DuckHead, VoidCube,
@@ -24,7 +29,7 @@ import math
 from mathutils import Vector
 
 from common import (MeshBuilder, box_minmax, disc, empty, frustum, hexrgb, image, mat, prism, quad, rng,
-                    segment, solid, sphere, torus, xform)
+                    segment, solid, sphere, surface, torus, xform)
 from door import slab as door_slab
 from door import T as DOOR_T
 from layout import (BATH_X0, BATH_X1, BATH_Y1, BATHDOOR_W, BATHDOOR_X, CLOSET_W, CLOSET_X, DOOR_HEIGHT, DOOR_Y0,
@@ -103,17 +108,6 @@ def tex_checker(name: str, a: str, b: str, n: int = 2):
         for x in range(w):
             px.append(hexrgb(a) if ((x // n) + (y // n)) % 2 == 0 else hexrgb(b))
     return image(name, w, h, px)
-
-
-def tex_tiles():
-    """Small bathroom tiles with grout lines."""
-    w = h = 8
-    tile, grout = hexrgb("#a6ecf0"), hexrgb("#ece8f4")
-    px = []
-    for y in range(h):
-        for x in range(w):
-            px.append(grout if x % 4 == 3 or y % 4 == 3 else tile)
-    return image("tiles", w, h, px)
 
 
 def tex_family():
@@ -355,69 +349,92 @@ def build() -> None:
     make_door("DoorCloset", (closet_gap[0] + 0.005, hy0 - 0.01, 0.0), -math.pi / 2, CLOSET_W - 0.01, paint, panel,
               brass)
 
-    build_mom_room(wood, wood_dark, brass, trim, white)
-    build_bathroom(trim, white, brass)
+    build_mom_room()
+    build_bathroom(brass)
     build_void()
     build_kitchen(trim, wood, wood_dark, brass, white, black, glow_warm)
     _ = r
 
 
-def build_mom_room(wood, wood_dark, brass, trim, white) -> None:
-    """A plain bedroom: a made bed, a vanity, a wardrobe. Mom fills it."""
-    x0, x1, y0, y1 = MOMROOM_X0, MOMROOM_X1, HALL_Y1 + W, MOMROOM_Y1
-    rose = mat("rose_wall", hexrgb("#b8794a"))
-    carpet = mat("carpet", hexrgb("#65558a"))
-    quilt = mat("quilt", (1, 1, 1), tex=tex_checker("quilt", "#e0408f", "#f6d6a8", 1))
+def world_box(mb: MeshBuilder, x0, x1, y0, y1, z0, z1, m, door: tuple[float, float], door_wall: str) -> None:
+    """The inward-facing faces of a box (floor, ceiling, four walls) in material m.
+    The wall at y0 ('south') or y1 ('north') leaves the doorway (door = x from, x to;
+    from the hall's floor, z = 0, up to the door's height) open."""
+    mb.add(quad((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)), m)          # floor, facing up
+    mb.add(quad((x0, y0, z1), (x0, y1, z1), (x1, y1, z1), (x1, y0, z1)), m)          # ceiling, facing down
+    mb.add(quad((x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)), m)          # west wall, facing east
+    mb.add(quad((x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)), m)          # east wall, facing west
+    g0, g1 = door
+    spans = [(x0, g0, z0, z1), (g1, x1, z0, z1), (g0, g1, DH, z1)]
+    if z0 < 0:
+        spans.append((g0, g1, z0, 0.0))
+    for (a0, a1, b0, b1) in spans:
+        if door_wall == "south":   # at y0, facing north (+Y)
+            mb.add(quad((a0, y0, b0), (a0, y0, b1), (a1, y0, b1), (a1, y0, b0)), m)
+        else:                      # at y1, facing south (-Y)
+            mb.add(quad((a0, y1, b0), (a1, y1, b0), (a1, y1, b1), (a0, y1, b1)), m)
+    if door_wall == "south":
+        mb.add(quad((x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)), m)      # far wall, facing south
+    else:
+        mb.add(quad((x0, y0, z0), (x0, y0, z1), (x1, y0, z1), (x1, y0, z0)), m)      # far wall, facing north
+
+
+def build_mom_room() -> None:
+    """Mom's room is only its world box: Mom (another model) fills it."""
+    x0, x1, y0, y1 = MOMROOM_X0, MOMROOM_X1, HALL_Y1 + W + 0.003, MOMROOM_Y1
     mb = MeshBuilder()
-    floor_quad(mb, x0, y0, x1, y1, carpet, 1.0)
-    mb.add(box_minmax(x0 - W, y0, H, x1 + W, y1 + W, H + W), mat("ceiling_rose", hexrgb("#e0a878")))
-    mb.add(box_minmax(x0 - W, y0, 0, x0, y1 + W, H), rose)
-    mb.add(box_minmax(x1, y0, 0, x1 + W, y1 + W, H), rose)
-    mb.add(box_minmax(x0, y1, 0, x1, y1 + W, H), rose)
-    # the bed against the north wall, a little to the west
-    bx0, bx1 = x0 + 0.25, x0 + 1.75
-    mb.add(box_minmax(bx0, y1 - 2.0, 0.1, bx1, y1, 0.42), wood)
-    mb.add(box_minmax(bx0 + 0.03, y1 - 1.97, 0.42, bx1 - 0.03, y1 - 0.05, 0.56), quilt, 4.0)
-    mb.add(box_minmax(bx0, y1 - 0.08, 0, bx1, y1, 1.1), wood_dark)
-    for k in range(2):
-        mb.add(xform(sphere(8, 4, 0.28, s=(1, 0.5, 0.25)), loc=(bx0 + 0.4 + k * 0.7, y1 - 0.3, 0.62)), white)
-    # vanity with a round mirror on the east wall
-    vx = x1 - 0.45
-    mb.add(box_minmax(vx, 0.6, 0, x1, 1.6, 0.75), wood)
-    mb.add(xform(prism(12, 0.34, 0.34, 0.02), loc=(x1 - 0.02, 1.1, 1.35), rot=(0, math.pi / 2, 0)), brass)
-    mb.add(xform(prism(12, 0.3, 0.3, 0.025), loc=(x1 - 0.03, 1.1, 1.35), rot=(0, math.pi / 2, 0)),
-           mat("mirror_rose", hexrgb("#ece8f4")))
-    # door trim on the room side
-    casing_x(mb, MOMDOOR_X, MOMDOOR_W, y0, 1, trim)
+    world_box(mb, x0, x1, y0, y1, 0.0, H, mat("clean_world_mom", hexrgb("#1d4fa8")),
+              (MOMDOOR_X - MOMDOOR_W / 2, MOMDOOR_X + MOMDOOR_W / 2), "south")
     mb.build("MomRoom")
 
 
-def build_bathroom(trim, white, brass) -> None:
-    """Tiles, a toilet, a sink, a bath, and the duck."""
-    x0, x1, y0, y1 = BATH_X0, BATH_X1, HALL_Y1 + W, BATH_Y1
-    tiles = mat("tiles", (1, 1, 1), tex=tex_tiles())
-    floor_m = mat("bath_floor", (1, 1, 1), tex=tex_checker("bath_check", "#ece8f4", "#4a3b6b", 1))
+def clawfoot_tub(mb: MeshBuilder, cx: float, cy: float, a: float, b: float, paint, porcelain, brass,
+                 water) -> None:
+    """A freestanding clawfoot bath, its plan a rounded rectangle (half-length a
+    along x, half-width b), painted outside, porcelain inside, on brass ball-and-claw
+    feet, with a spout, filled to z = 0.5."""
+    n = 40
+
+    def plan(i: int, s: float) -> tuple[float, float]:
+        t = 2 * math.pi * i / n
+        c, sn = math.cos(t), math.sin(t)
+        return (cx + a * s * math.copysign(abs(c) ** 0.5, c), cy + b * s * math.copysign(abs(sn) ** 0.5, sn))
+
+    # profile from the outside bottom, up, over the rolled rim, and down the inside
+    outer = [(0.84, 0.15), (0.9, 0.24), (0.95, 0.38), (0.98, 0.52), (1.0, 0.6)]
+    rim = [(1.0, 0.6), (1.025, 0.615), (1.03, 0.64), (1.015, 0.66), (0.985, 0.66), (0.965, 0.645)]
+    inner = [(0.965, 0.645), (0.95, 0.58), (0.92, 0.42), (0.86, 0.26), (0.8, 0.18)]
+
+    def wall(profile, m) -> None:
+        mb.add(surface(n, len(profile) - 1, lambda i, j: (*plan(i, profile[j][0]), profile[j][1]), closed_u=True), m)
+
+    wall(outer, paint)
+    wall(rim, porcelain)
+    wall(inner, porcelain)
+    mb.add(([Vector((*plan(i, 0.8), 0.18)) for i in range(n)], [tuple(range(n))], None), porcelain)   # inside floor
+    mb.add(([Vector((*plan(i, 0.84), 0.15)) for i in range(n)], [tuple(reversed(range(n)))], None), paint)  # underside
+    mb.add(([Vector((*plan(i, 0.93), 0.5)) for i in range(n)], [tuple(range(n))], None), water)  # the water
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            fx, fy = cx + sx * a * 0.72, cy + sy * b * 0.66
+            mb.add(sphere(8, 4, 0.055, c=(fx + sx * 0.03, fy + sy * 0.02, 0.055)), brass)
+            mb.add(segment((fx + sx * 0.03, fy + sy * 0.02, 0.07), (fx, fy, 0.2), 0.045, 0.03, n=6), brass)
+    # the spout at the east end, over the rim
+    sx0 = cx + a * 0.92
+    mb.add(segment((sx0 + 0.06, cy, 0.62), (sx0 + 0.06, cy, 0.86), 0.022, 0.02, n=6), brass)
+    mb.add(segment((sx0 + 0.06, cy, 0.86), (sx0 - 0.1, cy, 0.8), 0.02, 0.016, n=6), brass)
+
+
+def build_bathroom(brass) -> None:
+    """The bathroom's world box, a clawfoot bath in it, and the duck in the bath."""
+    x0, x1, y0, y1 = BATH_X0, BATH_X1, HALL_Y1 + W + 0.003, BATH_Y1
     porcelain = mat("porcelain", hexrgb("#ece8f4"))
+    paint = mat("tub_paint", hexrgb("#2f74a0"))
     water = mat("glow_water", hexrgb("#4fb3c8"), emit=1.0)
     mb = MeshBuilder()
-    floor_quad(mb, x0, y0, x1, y1, floor_m, 4.0)
-    mb.add(box_minmax(x0 - W, y0, H, x1 + W, y1 + W, H + W), mat("ceiling_bath", hexrgb("#ece8f4")))
-    for part in (box_minmax(x0 - W, y0, 0, x0, y1 + W, H), box_minmax(x1, y0, 0, x1 + W, y1 + W, H),
-                 box_minmax(x0, y1, 0, x1, y1 + W, H)):
-        mb.add(part, tiles, 6.0)
-    # the bath along the north wall
-    tb0 = y1 - 0.78
-    mb.add(box_minmax(x0, tb0, 0, x1, y1, 0.55), porcelain)
-    mb.add(box_minmax(x0 + 0.08, tb0 + 0.08, 0.4, x1 - 0.08, y1 - 0.08, 0.5), water)
-    mb.add(segment((x1 - 0.2, y1 - 0.04, 0.9), (x1 - 0.2, y1 - 0.2, 0.85), 0.02, 0.015, n=4), brass)  # tap
-    # toilet in the south-west corner, sink on the east wall
-    tx, ty = x0 + 0.32, y0 + 0.75
-    mb.add(prism(8, 0.18, 0.2, 0.4, c=(tx, ty, 0), sy=1.25), porcelain)
-    mb.add(box_minmax(x0, ty - 0.22, 0.4, x0 + 0.2, ty + 0.22, 0.8), porcelain)
-    mb.add(box_minmax(x1 - 0.45, 0.25, 0.8, x1, 0.75, 0.9), porcelain)
-    mb.add(box_minmax(x1 - 0.35, 0.4, 0, x1 - 0.1, 0.6, 0.8), porcelain)
-    mb.add(box_minmax(x1 - 0.02, 0.2, 1.1, x1, 0.8, 1.8), mat("mirror_bath", hexrgb("#b8afd0")))
-    casing_x(mb, BATHDOOR_X, BATHDOOR_W, y0, 1, trim)
+    world_box(mb, x0, x1, y0, y1, 0.0, H, mat("clean_world_bath", hexrgb("#9ccc84")),
+              (BATHDOOR_X - BATHDOOR_W / 2, BATHDOOR_X + BATHDOOR_W / 2), "south")
+    clawfoot_tub(mb, (x0 + x1) / 2 - 0.05, y1 - 0.52, 0.92, 0.49, paint, porcelain, brass, water)
     mb.build("Bathroom")
 
     # the duck: sitting in the bath side-on, facing east; its head turns to the door
@@ -445,71 +462,14 @@ def build_bathroom(trim, white, brass) -> None:
 
 
 def build_void() -> None:
-    """Behind the linen closet: one shelf of towels, then a neon grid void
-    going on further than the house does, with a wireframe cube in it."""
+    """Behind the linen closet: one shelf of towels just inside the door, then
+    the world box, going on further than the house does, where the lost towels float."""
     gx0, gx1 = CLOSET_X - 3.2, CLOSET_X + 3.2
     gy0, gy1 = -11.0, HALL_Y0 - W - 0.002
     fz, cz = -1.4, 4.6
-    black = mat("glow_void", hexrgb("#07060d"), emit=1.0)
-    grid = [mat("glow_grid0", hexrgb("#ff8ad0"), emit=1.0), mat("glow_grid1", hexrgb("#e0408f"), emit=1.0),
-            mat("glow_grid2", hexrgb("#8c2030"), emit=1.0)]
-    wallgrid = [mat("glow_wgrid0", hexrgb("#4fb3c8"), emit=1.0), mat("glow_wgrid1", hexrgb("#2f74a0"), emit=1.0),
-                mat("glow_wgrid2", hexrgb("#1d4470"), emit=1.0)]
-    road = mat("glow_road", hexrgb("#ff8ad0"), emit=1.0)
     mb = MeshBuilder()
-    # the black box itself, inside faces
-    mb.add(box_minmax(gx0, gy0, fz - 0.1, gx1, gy1, fz), black)
-    mb.add(box_minmax(gx0, gy0, cz, gx1, gy1, cz + 0.1), black)
-    mb.add(box_minmax(gx0 - 0.1, gy0, fz, gx0, gy1, cz), black)
-    mb.add(box_minmax(gx1, gy0, fz, gx1 + 0.1, gy1, cz), black)
-    mb.add(box_minmax(gx0, gy0 - 0.1, fz, gx1, gy0, cz), black)
-
-    def tier(d: float) -> int:
-        return 0 if d < 3.0 else (1 if d < 6.0 else 2)
-
-    def floor_line(xa, ya, xb, yb, m) -> None:  # a flat strip on the floor, facing up
-        z = fz + 0.003
-        mb.add(quad((xa, ya, z), (xb, ya, z), (xb, yb, z), (xa, yb, z)), m)
-
-    def back_line(xa, za, xb, zb, m) -> None:  # on the back wall, facing the door (+Y)
-        y = gy0 + 0.003
-        mb.add(quad((xb, y, za), (xa, y, za), (xa, y, zb), (xb, y, zb)), m)
-
-    def side_line(x, ya, za, yb, zb, m, face: int) -> None:  # on a side wall, facing in
-        pts = [(x, ya, za), (x, yb, za), (x, yb, zb), (x, ya, zb)]
-        mb.add(quad(*(pts if face > 0 else list(reversed(pts)))), m)
-
-    lw = 0.035
-    step = 0.6
-    # floor grid: lines along y (receding), in three tiers that dim with distance, and across x
-    x = gx0
-    while x <= gx1 + 1e-6:
-        for (ya, yb) in ((gy1 - 3.0, gy1), (gy1 - 6.0, gy1 - 3.0), (gy0, gy1 - 6.0)):
-            floor_line(x - lw / 2, ya, x + lw / 2, yb, grid[tier(gy1 - yb + 0.01)])
-        x += step
-    y = gy1 - 0.3
-    while y >= gy0:
-        floor_line(gx0, y - lw / 2, gx1, y + lw / 2, grid[tier(gy1 - y)])
-        y -= step
-    # the pink road down the middle, toward the back
-    mb.add(quad((CLOSET_X - 0.35, gy1, fz + 0.006), (CLOSET_X - 0.08, gy0, fz + 0.006),
-                (CLOSET_X + 0.08, gy0, fz + 0.006), (CLOSET_X + 0.35, gy1, fz + 0.006)), road)
-    # the back wall and the side walls: a blue grid
-    z = fz
-    while z <= cz + 1e-6:
-        back_line(gx0, z - lw / 2, gx1, z + lw / 2, wallgrid[2])
-        side_line(gx0 + 0.003, gy0, z - lw / 2, gy1, z + lw / 2, wallgrid[1], 1)
-        side_line(gx1 - 0.003, gy0, z - lw / 2, gy1, z + lw / 2, wallgrid[1], -1)
-        z += step
-    x = gx0
-    while x <= gx1 + 1e-6:
-        back_line(x - lw / 2, fz, x + lw / 2, cz, wallgrid[2])
-        x += step
-    y = gy1
-    while y >= gy0:
-        side_line(gx0 + 0.003, y - lw / 2, fz, y + lw / 2, cz, wallgrid[tier(gy1 - y)], 1)
-        side_line(gx1 - 0.003, y - lw / 2, fz, y + lw / 2, cz, wallgrid[tier(gy1 - y)], -1)
-        y -= step
+    world_box(mb, gx0, gx1, gy0, gy1, fz, cz, mat("clean_world_closet", hexrgb("#141c34")),
+              (CLOSET_X - CLOSET_W / 2, CLOSET_X + CLOSET_W / 2), "north")
     mb.build("Void")
 
     # the closet's one shelf of towels, just inside the door, high up
@@ -524,25 +484,8 @@ def build_void() -> None:
                mat(f"towel{k}", hexrgb(cols[k])))
     sh.build("ClosetShelf")
 
-    # the wireframe cube, standing on a corner, and three towels drifting
-    cube = empty("VoidCube", loc=(CLOSET_X + 0.15, -6.0, 0.85))
-    cm = MeshBuilder()
-    e = 0.5
-    edge = mat("glow_cube", hexrgb("#a6ecf0"), emit=1.0)
-    corners = [Vector((sx * e, sy * e, sz * e)) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
-    # tip the cube onto a corner: turn so (1,1,1) points up
-    q = Vector((1, 1, 1)).normalized().rotation_difference(Vector((0, 0, 1)))
-    corners = [q @ c for c in corners]
-    for i in range(8):
-        for j in range(i + 1, 8):
-            diff = sum(1 for a, b in zip((i >> 2, (i >> 1) & 1, i & 1), (j >> 2, (j >> 1) & 1, j & 1)) if a != b)
-            if diff == 1:
-                cm.add(segment(corners[i], corners[j], 0.03, 0.03, n=4), edge)
-    glassy = mat("glow_cubeglass", hexrgb("#2f74a0"), emit=1.0, alpha=0.35)
-    faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
-    for f in faces:
-        cm.add((list(corners), [f], None), glassy)
-    cm.build("VoidCubeMesh", parent=cube)
+    # an empty the game still turns (the cube it carried is gone), and three towels drifting
+    empty("VoidCube", loc=(CLOSET_X + 0.15, -6.0, 0.85))
     for k, (tx, ty, tz, col) in enumerate(((CLOSET_X - 1.3, -4.2, 0.6, "#ff8ad0"), (CLOSET_X + 1.5, -5.0, 1.9, "#a6ecf0"),
                                            (CLOSET_X - 0.6, -8.0, 2.4, "#f6d6a8"))):
         towel = empty(f"Towel{k}", loc=(tx, ty, tz))

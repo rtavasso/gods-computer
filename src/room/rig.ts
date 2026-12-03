@@ -68,7 +68,7 @@ export const LIGHTS: readonly PointLightDef[] = [
   // the monitor's glow on God and the desk; its colour follows what is on screen
   { name: 'monitor', type: 'point', pos: [0.2, 1.08, -1.72], color: '#c8e4ff', intensity: 0.85 },
   // the nightstand lamp's warm pool by the bed
-  { name: 'lamp', type: 'point', pos: [-1.73, 0.82, -0.62], color: '#f6d6a8', intensity: 0.55 },
+  { name: 'lamp', type: 'point', pos: [-0.45, 0.76, -1.27], color: '#f6d6a8', intensity: 0.55 },
   // the nebula lava lamp on the desk
   { name: 'lava', type: 'point', pos: [-0.43, 1.0, -2.1], color: '#e0408f', intensity: 0.12 },
   // starlight through the window, a cool fill from the north

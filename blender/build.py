@@ -5,7 +5,8 @@
 
 Each asset is built in a fresh empty scene from seeded, hand-written vertex
 lists, so a rebuild gives the same files. Add --preview to also render a few
-low-resolution stills to /tmp/gods-room-stills (see preview.py).
+low-resolution stills to /tmp/gods-room-stills (see preview.py). Add
+--only=room,house (names from ASSETS) to rebuild just those files.
 """
 
 from __future__ import annotations
@@ -38,7 +39,10 @@ ASSETS = {
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     total = 0
+    only = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")), None)
     for name, build in ASSETS.items():
+        if only is not None and name not in only:
+            continue
         common.reset()
         build()
         path = os.path.join(OUT, f"{name}.glb")

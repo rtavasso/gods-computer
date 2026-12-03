@@ -4,11 +4,20 @@ three.js sees these as (x, z, -y). src/room/rig.ts repeats the ones the
 cutscene needs; tests/unit/room-script.test.ts checks the two agree.
 """
 
-# The room's inside faces.
+# The room's inside faces at the floor.
 ROOM_X0, ROOM_X1 = -2.0, 2.0
 ROOM_Y0, ROOM_Y1 = -2.4, 2.4
+# The ceiling of the rest of the house (hall, Mom's room, bath, kitchen: house.py).
 ROOM_H = 2.6
 WALL = 0.1
+
+# God's room is taller than the house round it. Its walls stand straight to
+# ROOM_FLARE_Z; the west and south walls then lean out by ROOM_FLARE until
+# ROOM_COVE_Z, where all four turn over into a vault that closes round an
+# oculus at ROOM_TOP. The north wall (desk) and the east wall (door) stay
+# straight. The corners are rounded, more so as the walls lean out.
+ROOM_FLARE_Z, ROOM_COVE_Z, ROOM_TOP = 2.3, 3.7, 5.4
+ROOM_FLARE = 0.8
 
 # Desk against the north wall (+Y), God faces it.
 DESK_X0, DESK_X1 = -0.55, 0.95
@@ -32,9 +41,10 @@ DOOR_WIDTH = 0.82
 # from the hallway as the door opens.
 MOM_POS = (1.78, -1.475, 1.12)
 
-# Window in the north wall, to the left of the desk.
-WIN_X0, WIN_X1 = -1.75, -0.85
-WIN_Z0, WIN_Z1 = 1.0, 1.95
+# The tall arched window in the north wall, to the left of the desk: its
+# opening from side to side, and from the sill to the top of the arch.
+WIN_X0, WIN_X1 = -1.7, -0.8
+WIN_Z0, WIN_Z1 = 0.72, 3.4
 
 # ------------------------------------------------------------------ the house (scenes 6 and 7)
 # A short hall runs east from God's door to the kitchen. Three other doors open

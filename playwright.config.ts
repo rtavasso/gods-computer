@@ -8,7 +8,9 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: false,
   retries: 0,
-  reporter: [['list'], ['json', { outputFile: 'reports/out/e2e-results.json' }]],
+  // CI runs the frame-rate tests in a second pass, on their own, so a heavy
+  // 3D test in another worker can't take their CPU; that pass writes its own file.
+  reporter: [['list'], ['json', { outputFile: process.env.PW_JSON ?? 'reports/out/e2e-results.json' }]],
   use: {
     baseURL: 'http://127.0.0.1:4173/',
     trace: 'off',

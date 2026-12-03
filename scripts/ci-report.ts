@@ -65,7 +65,22 @@ interface ShotEntry {
 }
 
 const unit = readJson<VitestJson>(`${OUT}/unit-results.json`);
-const e2e = readJson<PwJson>(`${OUT}/e2e-results.json`);
+/** The main pass and the frame-rate pass (run alone, after it), as one result. */
+function mergePw(a: PwJson | null, b: PwJson | null): PwJson | null {
+  if (!a || !b) return a ?? b;
+  return {
+    ...a,
+    stats: {
+      ...a.stats,
+      expected: a.stats.expected + b.stats.expected,
+      unexpected: a.stats.unexpected + b.stats.unexpected,
+      skipped: a.stats.skipped + b.stats.skipped,
+      flaky: a.stats.flaky + b.stats.flaky,
+    },
+    suites: [...a.suites, ...b.suites],
+  };
+}
+const e2e = mergePw(readJson<PwJson>(`${OUT}/e2e-results.json`), readJson<PwJson>(`${OUT}/e2e-timed.json`));
 const balance = readJson<Balance>(`${OUT}/balance.json`);
 const shots = readJson<ShotEntry[]>(`${OUT}/screenshots/manifest.json`);
 

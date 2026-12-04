@@ -36,13 +36,13 @@ from mathutils import Matrix
 
 import sdf
 from common import MeshBuilder, empty, frustum, hexrgb, image, mat, prism, segment, sphere as low_sphere
-from godrig import ANKLE, HIP_X, HIP_Z, KNEE, STAND_LIFT, Seg, Skeleton, seg_weights, smoothstep, top4  # noqa: F401
+from godrig import ANKLE, ANKLE_UP, HIP_X, HIP_Z, KNEE, LEG_BEND, STAND_LIFT, Seg, Skeleton, seg_weights, smoothstep, top4  # noqa: F401
 from layout import GOD_ROOT
 from sdf import (box, chain, cone, cut, displace, ellipsoid, inter, mirror_x, offset, plane, rot, sphere, union,
                  vnoise)
 
 S = Skeleton()
-SEAT_TOP = 0.49   # the chair cushion (build_chair)
+SEAT_TOP = 0.45   # the chair cushion (build_chair)
 FAST = os.environ.get("GOD_FAST") == "1"   # coarser grids while sculpting
 
 
@@ -61,10 +61,10 @@ def build_chair(chair_m, chair_metal) -> None:
         tip = (math.cos(a) * 0.3, math.sin(a) * 0.3, 0.05)
         ch.add(segment((0, 0, 0.08), tip, 0.022, 0.016, n=4), chair_metal)
         ch.add(low_sphere(6, 3, 0.028, c=(tip[0], tip[1], 0.028)), chair_m)
-    ch.add(prism(6, 0.03, 0.025, 0.36, c=(0, 0, 0.07)), chair_metal)
-    ch.add(frustum(0.5, 0.48, 0.48, 0.46, 0.07, c=(0, -0.01, 0.42)), chair_m)
-    ch.add(segment((0, -0.22, 0.47), (0, -0.28, 0.62), 0.02, 0.02, n=4), chair_metal)
-    back = frustum(0.42, 0.06, 0.4, 0.05, 0.42, c=(0, -0.29, 0.58), dy1=-0.05)
+    ch.add(prism(6, 0.03, 0.025, SEAT_TOP - 0.13, c=(0, 0, 0.07)), chair_metal)
+    ch.add(frustum(0.5, 0.48, 0.48, 0.46, 0.07, c=(0, -0.01, SEAT_TOP - 0.07)), chair_m)
+    ch.add(segment((0, -0.22, SEAT_TOP - 0.02), (0, -0.3, SEAT_TOP + 0.13), 0.02, 0.02, n=4), chair_metal)
+    back = frustum(0.42, 0.06, 0.4, 0.05, 0.42, c=(0, -0.31, SEAT_TOP + 0.09), dy1=-0.05)
     ch.add(back, chair_m)
     ch.build("ChairMesh", parent=root)
 
@@ -155,10 +155,12 @@ def head_fields() -> dict[str, sdf.Field]:
                       ellipsoid(at(0, 0.097, -0.054), (0.024, 0.0095, 0.0066)),
                       mirror_x(ellipsoid(at(0.006, 0.0995, -0.0525), (0.008, 0.007, 0.005))))
     lower_lip = ellipsoid(at(0, 0.0938, -0.0662), (0.0212, 0.0103, 0.0078))
+    # the neck leans a little forward from its base to the skull; the two strap muscles run from
+    # behind the ears to the notch between the collarbones, and the nape thickens into the shoulders
     neck = union(0.02,
-                 cone(at(0, -0.014, -0.19), at(0, -0.004, -0.03), 0.06, 0.05),
-                 mirror_x(cone(at(0.05, -0.016, -0.03), at(0.014, 0.045, -0.16), 0.012, 0.012)),
-                 cone(at(0, -0.045, -0.04), at(0, -0.06, -0.17), 0.032, 0.04))
+                 cone(at(0, -0.03, -0.25), at(0, -0.004, -0.03), 0.066, 0.058),
+                 mirror_x(cone(at(0.05, -0.016, -0.03), at(0.016, 0.036, -0.2), 0.012, 0.013)),
+                 cone(at(0, -0.042, -0.05), at(0, -0.05, -0.2), 0.03, 0.029))
     ears = mirror_x(ear(at(0.074, -0.013, 0.012)))
 
     face = union(0.024, skull, cheek, maxilla, jaw, chin, lowerface, masseter, neck)
@@ -215,7 +217,8 @@ def head_fields() -> dict[str, sdf.Field]:
         clumps = 0.003 * vnoise(p * F32([1.0, 0.45, 1.0]), 120.0, 7)
         return t + clumps + 0.001 * vnoise(p, 380.0, 8)
 
-    cap = displace(union(0.035, skull, brow), hair_thick)
+    # over the skull and down the back of the neck to a nape line level with the mouth
+    cap = displace(union(0.035, skull, brow, sdf.offset(neck, 0.005)), hair_thick)
     ear_room = mirror_x(ellipsoid(at(0.074, -0.012, 0.014), (0.03, 0.026, 0.036)))
 
     def hair_region(p):
@@ -262,30 +265,34 @@ def head_fields() -> dict[str, sdf.Field]:
 
 
 def body_core(drape: float = 0.0) -> sdf.Field:
-    """The torso under the shirt (the t-shirt is this, a little in). With drape > 0 the hollows are bridged,
-    as cloth hangs across them: from the chest straight down onto the belly, with no waist."""
-    ribs = ellipsoid((0, -0.035, 0.905), (0.151, 0.118, 0.165))
-    belly = ellipsoid((0, 0.012, 0.73), (0.155, 0.128, 0.124))
-    waist = ellipsoid((0, -0.045, 0.72), (0.163, 0.118, 0.12))
-    hips = ellipsoid((0, -0.035, 0.635), (0.168, 0.125, 0.07))
-    pecs = mirror_x(ellipsoid((0.066, 0.052, 0.962), (0.07, 0.032, 0.05), rot(0, 0.0, 0.25)))
-    blades = mirror_x(ellipsoid((0.07, -0.118, 0.955), (0.065, 0.034, 0.075), rot(0, 0.2, 0)))
-    traps = mirror_x(cone((0.04, -0.046, 1.085), (0.15, -0.042, 1.04), 0.042, 0.036))
-    neckbase = cone((0, -0.032, 1.04), (0, -0.022, 1.1), 0.062, 0.056)
-    t = union(0.06 + drape, ribs, belly, waist, hips)
+    """The torso under the shirt (the t-shirt is this, a little in): a ribcage wider than the waist,
+    with lats that widen the back under the arms, pecs, shoulder blades and the trapezius sloping
+    from the neck to the shoulders. With drape > 0 the hollows are bridged, as cloth hangs across
+    them: from the chest straight down onto the belly, with no waist."""
+    ribs = ellipsoid((0, -0.035, 0.868), (0.152, 0.118, 0.17))
+    lats = mirror_x(ellipsoid((0.098, -0.055, 0.885), (0.078, 0.095, 0.115)))
+    belly = ellipsoid((0, -0.012, 0.7), (0.132, 0.088, 0.115))
+    waist = ellipsoid((0, -0.035, 0.69), (0.14, 0.093, 0.115))
+    hips = ellipsoid((0, -0.035, 0.605), (0.155, 0.104, 0.08))
+    pecs = mirror_x(ellipsoid((0.066, 0.05, 0.925), (0.072, 0.033, 0.052), rot(0, 0.0, 0.25)))
+    blades = mirror_x(ellipsoid((0.07, -0.118, 0.918), (0.066, 0.034, 0.076), rot(0, 0.2, 0)))
+    traps = mirror_x(cone((0.04, -0.05, 1.07), (0.15, -0.047, 1.022), 0.042, 0.036))
+    neckbase = cone((0, -0.035, 1.0), (0, -0.03, 1.08), 0.062, 0.058)
+    t = union(0.06 + drape, ribs, lats, belly, waist, hips)
     t = union(0.035 + drape * 0.6, t, pecs, blades)
     return union(0.03, t, traps, neckbase)
 
 
 def sleeve_field(side: str) -> sdf.Field:
+    """A loose flannel sleeve over the shoulder and upper arm, rolled to just below the elbow."""
     s = 1 if side == "R" else -1
     A, E = S.P(f"Arm{side}"), S.P(f"Forearm{side}")
     f = S.axis(f"Forearm{side}")
     top, bot = E + f * 0.052, E + f * 0.118
-    deltoid = ellipsoid(S.at(f"Arm{side}", (s * 0.006, 0.002, -0.04)), (0.047, 0.054, 0.058), F32(S.R[f"Arm{side}"]))
-    upper = cone(A, E, 0.051, 0.045)
-    fore = cone(E, top, 0.045, 0.046)
-    roll = union(0.004, cone(top, top + f * 0.032, 0.054, 0.054), cone(top + f * 0.036, bot, 0.054, 0.053))
+    deltoid = ellipsoid(S.at(f"Arm{side}", (s * 0.008, 0.002, -0.04)), (0.054, 0.06, 0.064), F32(S.R[f"Arm{side}"]))
+    upper = cone(A, E, 0.058, 0.051)
+    fore = cone(E, top, 0.05, 0.051)
+    roll = union(0.004, cone(top, top + f * 0.032, 0.059, 0.059), cone(top + f * 0.036, bot, 0.059, 0.058))
     sl = union(0.022, deltoid, upper)
     sl = union(0.008, sl, fore)
     E32, f32 = F32(E), F32(f)
@@ -299,7 +306,7 @@ def sleeve_field(side: str) -> sdf.Field:
     return inter(0.002, sl, plane(f, float(f @ bot)))
 
 
-VEE_Z, VEE_SLOPE = 0.975, 0.6
+VEE_Z, VEE_SLOPE = 0.938, 0.6
 
 
 def vee(p):
@@ -308,16 +315,78 @@ def vee(p):
     return np.maximum.reduce([(x - VEE_SLOPE * (z - VEE_Z)) * n, (-x - VEE_SLOPE * (z - VEE_Z)) * n, 0.0 - y])
 
 
+def local(joint: str, p: np.ndarray) -> np.ndarray:
+    """Points in a joint's own modelled-pose frame."""
+    return (p - F32(S.P(joint))) @ F32(S.R[joint])
+
+
+def hips_core() -> sdf.Field:
+    """The pelvis, the glutes and the tops of the thighs, under the jeans (and, further out, the shirt's skirt).
+    The legs are modelled half bent, so the seat is round, neither sat on nor stood."""
+    pelvis = ellipsoid((0, -0.03, HIP_Z + 0.035), (0.158, 0.116, 0.1))
+    glutes = mirror_x(ellipsoid((0.072, -0.082, HIP_Z - 0.03), (0.084, 0.076, 0.088), rot(-0.35, 0, 0)))
+    return union(0.045, pelvis, glutes)
+
+
+def thigh_parts(side: str) -> list[sdf.Field]:
+    """The thigh in its own frame (x out, y along the thigh to the knee, z its top): tapering from the hip,
+    the quads on top, the outer thigh, the hamstrings under it."""
+    s = 1 if side == "R" else -1
+    H, K = S.P(f"Thigh{side}"), S.P(f"Shin{side}")
+    Rt = F32(S.R[f"Thigh{side}"])
+    thigh = cone(H, K, 0.086, 0.06)
+    quad = ellipsoid(S.at(f"Thigh{side}", (s * 0.004, 0.21, 0.026)), (0.066, 0.2, 0.05), Rt)
+    outer = ellipsoid(S.at(f"Thigh{side}", (s * 0.03, 0.12, 0.0)), (0.06, 0.15, 0.064), Rt)
+    ham = ellipsoid(S.at(f"Thigh{side}", (0.0, 0.22, -0.03)), (0.06, 0.18, 0.05), Rt)
+    return [union(0.03, thigh, quad, outer, ham)]
+
+
+def jeans_field() -> sdf.Field:
+    legs = []
+    for side in ("L", "R"):
+        K, A = S.P(f"Shin{side}"), S.P(f"Foot{side}")
+        Rs = F32(S.R[f"Shin{side}"])
+        up = S.axis(f"Shin{side}", (0, 0, 1))
+        knee = ellipsoid(S.at(f"Shin{side}", (0, 0.016, 0.0)), (0.058, 0.054, 0.06), Rs)
+        calf = ellipsoid(S.at(f"Shin{side}", (0, -0.016, -0.14)), (0.054, 0.052, 0.11), Rs)
+        shin = cone(K, A + up * 0.03, 0.057, 0.051)
+        hem = cone(A + up * 0.03, A - up * 0.03 + S.axis(f"Shin{side}", (0, 1, 0)) * 0.003, 0.051, 0.055)
+        legs += [union(0.04, *thigh_parts(side), knee), union(0.03, shin, calf, hem)]
+    j = union(0.045, hips_core(), *legs)
+
+    def folds(p):
+        out = 0.0006 * vnoise(p, 80.0, 12)
+        for side in ("L", "R"):
+            s = 1 if side == "R" else -1
+            on = smoothstep(-0.02, 0.02, s * p[:, 0])
+            t = local(f"Thigh{side}", p)
+            # creases radiating from the hip across the top of the thigh, bunching behind the knee
+            lap = 0.003 * np.sin((t[:, 1] * 0.8 + (s * t[:, 0] - 0.01) * 1.6) * (2 * np.pi / 0.035)) \
+                * smoothstep(0.03, 0.08, t[:, 1]) * smoothstep(0.24, 0.14, t[:, 1]) * smoothstep(0.02, 0.05, t[:, 2])
+            back = 0.0026 * np.sin(t[:, 1] * (2 * np.pi / 0.026)) * smoothstep(0.34, 0.39, t[:, 1]) * smoothstep(0.46, 0.42, t[:, 1]) \
+                * smoothstep(0.0, -0.03, t[:, 2])
+            # stacking at the hem
+            q = local(f"Shin{side}", p)
+            stack = 0.0032 * np.sin(q[:, 2] * (2 * np.pi / 0.02)) * smoothstep(-0.33, -0.38, q[:, 2]) * smoothstep(-0.45, -0.43, q[:, 2])
+            out = out + on * (lap + back + stack)
+        return out
+
+    j = displace(j, folds)
+    hem_z = float(S.P("FootR")[2]) - 0.025
+    return inter(0.003, j, plane((0, 0, 1), HIP_Z + 0.115), plane((0, 0, -1), -hem_z))
+
+
 def shirt_fields() -> dict[str, sdf.Field]:
     core = body_core()
     hung = body_core(0.05)
+    SZ = float(S.P("ArmR")[2])
 
     def folds(p):
         x, y, z = p[:, 0], p[:, 1], p[:, 2]
         front = smoothstep(0.0, 0.06, y)
-        belly = 0.0032 * np.sin(z * (2 * np.pi / 0.042) + 6 * np.sin(x * 9)) * front * smoothstep(0.62, 0.66, z) * smoothstep(0.82, 0.74, z)
-        back = 0.0026 * np.sin(x * (2 * np.pi / 0.055) + 2 * np.sin(z * 12)) * smoothstep(-0.06, -0.1, y) * smoothstep(0.86, 0.7, z)
-        side = 0.002 * np.sin((z + 0.6 * y) * (2 * np.pi / 0.03)) * smoothstep(0.12, 0.15, np.abs(x)) * smoothstep(0.98, 0.9, z)
+        belly = 0.0032 * np.sin(z * (2 * np.pi / 0.042) + 6 * np.sin(x * 9)) * front * smoothstep(0.585, 0.625, z) * smoothstep(0.785, 0.705, z)
+        back = 0.0026 * np.sin(x * (2 * np.pi / 0.055) + 2 * np.sin(z * 12)) * smoothstep(-0.06, -0.1, y) * smoothstep(0.825, 0.665, z)
+        side = 0.002 * np.sin((z + 0.6 * y) * (2 * np.pi / 0.03)) * smoothstep(0.12, 0.15, np.abs(x)) * smoothstep(0.945, 0.865, z)
         return 0.006 + belly + back + side + 0.0007 * vnoise(p, 90.0, 11)
 
     torso = displace(hung, folds)
@@ -326,19 +395,46 @@ def shirt_fields() -> dict[str, sdf.Field]:
     def details(p):
         x, y, z = p[:, 0], p[:, 1], p[:, 2]
         front = smoothstep(0.02, 0.06, y)
-        placket = 0.0028 * smoothstep(0.0175, 0.0145, np.abs(x)) * smoothstep(0.99, 0.975, z) * front
+        placket = 0.0028 * smoothstep(0.0175, 0.0145, np.abs(x)) * smoothstep(0.953, 0.938, z) * front
         ax = np.abs(x)
-        pocket = 0.0016 * smoothstep(0.046, 0.042, np.abs(ax - 0.088)) * smoothstep(0.865, 0.869, z) * smoothstep(0.952, 0.948, z)
-        flap = 0.0048 * smoothstep(0.047, 0.043, np.abs(ax - 0.088)) * smoothstep(0.924, 0.928, z) * smoothstep(0.952, 0.948, z)
+        pocket = 0.0016 * smoothstep(0.046, 0.042, np.abs(ax - 0.088)) * smoothstep(0.828, 0.832, z) * smoothstep(0.915, 0.911, z)
+        flap = 0.0048 * smoothstep(0.047, 0.043, np.abs(ax - 0.088)) * smoothstep(0.887, 0.891, z) * smoothstep(0.915, 0.911, z)
         return placket + (pocket + flap) * front
 
     torso = displace(torso, details)
+
+    # below the belt the shirt hangs loose over the hips and the tops of the thighs; the cloth bridges
+    # the hollows (between the thighs, under the seat) as cloth does
+    tops = []
+    for side in ("L", "R"):
+        H = S.P(f"Thigh{side}")
+        tops.append(cone(H, H + S.axis(f"Thigh{side}", (0, 1, 0)) * 0.17, 0.088, 0.083))
+    skirt_core = union(0.07, hips_core(), *tops)
+
+    def skirt_folds(p):
+        q = local("Lap", p)
+        hang = 0.004 * np.sin(p[:, 0] * (2 * np.pi / 0.07) + 3 * np.sin(q[:, 1] * 20)) * smoothstep(0.02, 0.1, q[:, 1])
+        return 0.013 + hang + 0.0007 * vnoise(p, 90.0, 13)
+
+    skirt = displace(skirt_core, skirt_folds)
+    body = union(0.05, torso, skirt)
+
+    # the hem: at the back and sides a hand below the hips; at the front it lies along the tops of the
+    # thighs (it follows them, through the Lap joint, as he sits or stands)
+    def hem(p):
+        q = local("Lap", p)
+        front = q[:, 1] - 0.15
+        back = (HIP_Z - 0.1) - p[:, 2]
+        w = smoothstep(-0.04, 0.05, p[:, 1])
+        return front * w + back * (1 - w)
+
+    body = inter(0.004, body, hem)
     sleeves = [sleeve_field("L"), sleeve_field("R")]
 
     def joined(p):
         # sleeves blend into the shoulders, but stay apart from the sides below the armpit
-        d = torso(p)
-        k = 0.04 * smoothstep(0.985, 1.04, p[:, 2])
+        d = body(p)
+        k = 0.04 * smoothstep(SZ - 0.057, SZ - 0.002, p[:, 2])
         for sl in sleeves:
             a = sl(p)
             h = np.maximum(k - np.abs(d - a), 0) / np.maximum(k, 1e-6)
@@ -346,24 +442,23 @@ def shirt_fields() -> dict[str, sdf.Field]:
         return d
 
     shirt = cut(joined, 0.004, vee)
-    shirt = inter(0.004, shirt, plane((0, 0, -1), -0.612))
 
     # the collar: a stand round the neck, open at the front, and two points lying on the chest
     Mc = rot(-0.38, 0, 0)
-    cc = F32([0, -0.016, 1.093])
+    cc = F32([0, -0.018, 1.056])
 
     def stand(p):
         q = (p - cc) @ Mc
         rad = np.sqrt(q[:, 0] ** 2 + (q[:, 1] / 0.92) ** 2)
-        a = np.abs(rad - 0.071) - 0.005
+        a = np.abs(rad - 0.073) - 0.005
         b = np.abs(q[:, 2] - 0.004) - 0.016
         return np.minimum(np.maximum(a, b), 0) + np.sqrt(np.maximum(a, 0) ** 2 + np.maximum(b, 0) ** 2) - 0.002
 
     def lapel_region(p):
         x, z = np.abs(p[:, 0]), p[:, 2]
-        top = (z - 1.105) + (x - 0.05) * 0.25
-        outer = ((x - 0.074) * 2.6 - (z - 0.97)) * 0.36
-        inner = ((z - 1.0) - (x - 0.02) * 1.6) * 0.53
+        top = (z - 1.068) + (x - 0.05) * 0.25
+        outer = ((x - 0.074) * 2.6 - (z - 0.933)) * 0.36
+        inner = ((z - 0.963) - (x - 0.02) * 1.6) * 0.53
         return np.maximum.reduce([top, outer, inner])
 
     lapels = inter(0.003, lambda p: np.abs(hung(p) - 0.0105) - 0.0045, lapel_region, lambda p: 0.012 - p[:, 1])
@@ -371,44 +466,10 @@ def shirt_fields() -> dict[str, sdf.Field]:
     shirt = union(0.003, shirt, collar)
 
     # the t-shirt, seen inside the V: the torso a little in, with a crew neck
-    neck_hole = cone((0, -0.022, 1.0), (0, -0.016, 1.2), 0.061, 0.061)
+    neck_hole = cone((0, -0.024, 0.963), (0, -0.018, 1.163), 0.061, 0.061)
     tee = cut(offset(core, 0.0025), 0.004, neck_hole)
-    tee = inter(0.004, tee, box((0, 0.085, 1.03), (0.1, 0.075, 0.08), 0.01))
-    return {"shirt": shirt, "tee": tee, "torso": torso, "sleeveL": sleeves[0], "sleeveR": sleeves[1], "collar": collar}
-
-
-def jeans_field() -> sdf.Field:
-    pelvis = ellipsoid((0, -0.035, 0.6), (0.168, 0.124, 0.1))
-    glutes = mirror_x(ellipsoid((0.074, -0.08, 0.566), (0.088, 0.083, 0.074)))
-    legs = []
-    for side in ("L", "R"):
-        H, K, A = S.P(f"Thigh{side}"), S.P(f"Shin{side}"), S.P(f"Foot{side}")
-        thigh = cone(H, K, 0.084, 0.057)
-        quad = ellipsoid(H + (K - H) * 0.45 + np.array([0, 0, 0.022]), (0.066, 0.2, 0.05))
-        knee = ellipsoid(K + np.array([0, 0.018, 0.0]), (0.056, 0.05, 0.058))
-        shin = cone(K, A + np.array([0, 0, 0.03]), 0.055, 0.049)
-        hem = cone(A + np.array([0, 0.0, 0.03]), A + np.array([0, 0.003, -0.03]), 0.049, 0.053)
-        legs += [union(0.03, thigh, quad), knee, union(0.02, shin, hem)]
-    j = union(0.045, pelvis, glutes, *legs)
-
-    def seat(p):
-        # the cushion presses the seat and the backs of the thighs flat
-        on = smoothstep(0.26, 0.2, p[:, 1]) * smoothstep(0.27, 0.23, np.abs(p[:, 0]))
-        return (SEAT_TOP + 0.002 - p[:, 2]) * on - 0.05 * (1 - on)
-
-    j = inter(0.02, j, seat)
-
-    def folds(p):
-        x, y, z = p[:, 0], p[:, 1], p[:, 2]
-        ax = np.abs(x)
-        # creases radiating from the hip across the lap, bunching behind the knee, stacking at the hem
-        lap = 0.003 * np.sin((y * 0.8 + (ax - 0.1) * 1.6) * (2 * np.pi / 0.035)) * smoothstep(0.03, 0.08, y) * smoothstep(0.24, 0.14, y) * smoothstep(0.6, 0.63, z)
-        knee = 0.0026 * np.sin(z * (2 * np.pi / 0.026)) * smoothstep(0.36, 0.4, y) * smoothstep(0.42, 0.4, y) * smoothstep(0.42, 0.5, z)
-        stack = 0.0032 * np.sin(z * (2 * np.pi / 0.02)) * smoothstep(0.2, 0.15, z) * smoothstep(0.075, 0.09, z)
-        return lap + knee + stack + 0.0006 * vnoise(p, 80.0, 12)
-
-    j = displace(j, folds)
-    return inter(0.003, j, plane((0, 0, 1), 0.69), plane((0, 0, -1), -0.072))
+    tee = inter(0.004, tee, box((0, 0.085, 0.993), (0.1, 0.075, 0.08), 0.01))
+    return {"shirt": shirt, "tee": tee, "torso": body, "sleeveL": sleeves[0], "sleeveR": sleeves[1], "collar": collar}
 
 
 def shoe_fields() -> tuple[sdf.Field, sdf.Field]:
@@ -438,7 +499,8 @@ def shoe_fields() -> tuple[sdf.Field, sdf.Field]:
     upper = displace(upper, laces)
     opening = cone(at(0, -0.004, -0.03), at(0, -0.004, 0.08), 0.034, 0.036)
     upper = cut(upper, 0.006, inter(0.0, opening, plane((0, 0, -1), -(A[2] - 0.035))))
-    upper = inter(0.003, upper, plane((0, 0, -1), -0.02))
+    SOLE = float(A[2]) - ANKLE_UP                  # the bottom of the sole
+    upper = inter(0.003, upper, plane((0, 0, -1), -(SOLE + 0.02)))
 
     def outline(p):
         q = (p - A32) @ M
@@ -450,7 +512,7 @@ def shoe_fields() -> tuple[sdf.Field, sdf.Field]:
 
     def sole(p):
         a = outline(p) - 0.003
-        b = np.abs(p[:, 2] - 0.0135) - 0.0135
+        b = np.abs(p[:, 2] - (SOLE + 0.0135)) - 0.0135
         return np.minimum(np.maximum(a, b), 0) + np.sqrt(np.maximum(a, 0) ** 2 + np.maximum(b, 0) ** 2) - 0.002
 
     return upper, sole
@@ -471,9 +533,9 @@ def arm_field() -> sdf.Field:
     Rf = F32(S.R["ForearmR"])
     f = S.axis("ForearmR")
     # forearm: the muscle belly near the elbow, flat and narrow at the wrist (deeper front to back, palm in)
-    belly = ellipsoid(E + f * 0.1, (0.036, 0.04, 0.085), Rf)
-    wrist = ellipsoid(W - f * 0.03, (0.021, 0.027, 0.05), Rf)
-    fore = union(0.03, cone(E + f * 0.04, E + f * 0.15, 0.039, 0.034), belly, wrist)
+    belly = ellipsoid(E + f * 0.1, (0.04, 0.045, 0.09), Rf)
+    wrist = ellipsoid(W - f * 0.03, (0.023, 0.029, 0.05), Rf)
+    fore = union(0.03, cone(E + f * 0.04, E + f * 0.15, 0.044, 0.037), belly, wrist)
 
     def hl(*a):
         return W + Rh @ np.array(a)
@@ -630,7 +692,7 @@ def _flip_side(bone: str) -> str:
 def spine_segs() -> list[Seg]:
     T, Ch, N, H = S.P("Torso"), S.P("Chest"), S.P("Neck"), S.P("Head")
     return [
-        Seg("Body", (0, -0.035, 0.48), T, 0.16),
+        Seg("Body", (0, -0.035, HIP_Z - 0.06), T, 0.16),
         Seg("Torso", T, Ch, 0.16, parent="Body", w=0.07),
         Seg("Chest", Ch, N, 0.15, parent="Torso", w=0.09),
         Seg("Neck", N, H, 0.06, parent="Chest", w=0.035),
@@ -640,8 +702,11 @@ def spine_segs() -> list[Seg]:
 
 def arm_segs(side: str) -> list[Seg]:
     A, E, W = S.P(f"Arm{side}"), S.P(f"Forearm{side}"), S.P(f"Wrist{side}")
+    sgn = 1.0 if side == "R" else -1.0
     return [
-        Seg(f"Arm{side}", A, E, 0.055, parent="Chest", helper=f"HalfArm{side}", w=0.055),
+        # the shoulder splits the shirt on a near-upright plane through the joint, tipped up a little
+        # so the cap rides with the arm; square to the hanging arm it would hand the chest to the arm
+        Seg(f"Arm{side}", A, E, 0.062, parent="Chest", helper=f"HalfArm{side}", w=0.055, normal=(sgn, 0.0, 0.25)),
         Seg(f"Forearm{side}", E, W, 0.045, parent=f"Arm{side}", helper=f"HalfForearm{side}", w=0.04),
     ]
 
@@ -666,6 +731,27 @@ def body_weights(v: np.ndarray, arms: bool, legs: bool) -> dict[str, np.ndarray]
     return top4(seg_weights(v.astype(float), segs))
 
 
+def shirt_weights(v: np.ndarray) -> dict[str, np.ndarray]:
+    """The shirt follows the spine and the arms; below the crease of the hips, its front lies on the
+    thighs and follows their average (Lap), forward onto the lap as he sits, down as he stands."""
+    W = body_weights(v, True, False)
+    y, z = v[:, 1], v[:, 2] - HIP_Z
+    ang = np.arctan2(z, np.maximum(y, 1e-6))
+    lap = smoothstep(0.42, 0.12, ang) * smoothstep(-0.02, 0.05, y)
+    out = {k: w * (1 - lap) for k, w in W.items()}
+    out["Lap"] = lap
+    return top4(out)
+
+
+def transfer_weights(v: np.ndarray, src: np.ndarray, W: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Each vertex takes the weights of the nearest vertex of another part (buttons on the shirt)."""
+    near = np.empty(len(v), dtype=np.int64)
+    for i in range(0, len(v), 256):
+        d = ((v[i:i + 256, None, :] - src[None, :, :]) ** 2).sum(axis=2)
+        near[i:i + 256] = d.argmin(axis=1)
+    return {k: w[near] for k, w in W.items()}
+
+
 def head_weights(v: np.ndarray) -> dict[str, np.ndarray]:
     O = head_origin()
     q = v.astype(float) - O
@@ -673,7 +759,7 @@ def head_weights(v: np.ndarray) -> dict[str, np.ndarray]:
     # the head ends below the jaw: a plane rising from the throat to the nape
     above = (z + 0.115 - 0.55 * (y - 0.03)) / math.sqrt(1 + 0.3)
     head = smoothstep(-0.03, 0.02, above)
-    chest = smoothstep(-0.165, -0.2, z) * (1 - head)
+    chest = smoothstep(-0.17, -0.215, z) * (1 - head)
     neck = 1 - head - chest
     # the jaw: below the mouth, in front of the ear
     jaw = head * smoothstep(-0.0598, -0.0612, z) * smoothstep(-0.004, 0.022, y)
@@ -885,7 +971,7 @@ def build() -> None:
     parts: list[Part] = []
 
     # ---- the head's skin, then the beard, hair and brows as their own layers over it
-    lo, hi = O + np.array([-0.096, -0.13, -0.205]), O + np.array([0.096, 0.145, 0.155])
+    lo, hi = O + np.array([-0.096, -0.13, -0.27]), O + np.array([0.096, 0.145, 0.155])
     skin = HF["skin"]
     v, t = to_tris("HeadSkin", skin, lo, hi, 0.0015, 6400)
     n = normals_of(skin, v)
@@ -940,13 +1026,23 @@ def build() -> None:
 
     # ---- the shirt
     shirt = SF["shirt"]
-    v, t = to_tris("Shirt", shirt, (-0.34, -0.21, 0.6), (0.34, 0.18, 1.14), 0.0034, 5200)
+    v, t = to_tris("Shirt", shirt, (-0.47, -0.25, 0.3), (0.47, 0.36, 1.12), 0.0034, 5900)
     cen = v[t].mean(axis=1)
     kind = np.stack([SF["torso"](cen) + SF["collar"](cen) * 0, SF["sleeveL"](cen), SF["sleeveR"](cen)], axis=1).argmin(axis=1)
+    shirt_w = shirt_weights(v)
+    # the plaid is laid on the shirt as it hangs when he stands: the front of the skirt, modelled lying
+    # on the thighs, is turned down about the hips first, so its checks run straight and not stretched
+    lap = shirt_w.get("Lap", np.zeros(len(v)))[:, None]
+    c, s_ = math.cos(-LEG_BEND), math.sin(-LEG_BEND)
+    L = np.array([0.0, 0.0, HIP_Z])
+    d = v - L
+    hung_v = np.stack([d[:, 0], d[:, 1] * c - d[:, 2] * s_, d[:, 1] * s_ + d[:, 2] * c], axis=1) + L
+    flat = v * (1 - lap) + hung_v * lap
     uv = np.zeros((len(t), 3, 2))
     for k in range(len(t)):
         pts = v[t[k]]
         if kind[k] == 0:
+            pts = flat[t[k]]
             th = np.arctan2(pts[:, 1] + 0.035, pts[:, 0])
             th = np.where(th - th[0] > np.pi, th - 2 * np.pi, np.where(th - th[0] < -np.pi, th + 2 * np.pi, th))
             uv[k, :, 0] = th * 0.16 / FLANNEL_TILE
@@ -967,35 +1063,37 @@ def build() -> None:
             uv[k, :, 1] = -along / FLANNEL_TILE
     n = normals_of(shirt, v)
     col = np.repeat(ao_of(everything, v, n)[:, None], 3, 1)
-    parts.append(Part("Shirt", v, t, [M["flannel"]], np.zeros(len(t), int), col, body_weights(v, True, False), uv.reshape(-1, 2)))
+    shirt_v = v
+    parts.append(Part("Shirt", v, t, [M["flannel"]], np.zeros(len(t), int), col, shirt_w, uv.reshape(-1, 2)))
 
     # ---- buttons down the placket and on the pocket flaps
-    spots = [surface_point(shirt, 0.0, z) for z in (0.948, 0.876, 0.804, 0.732, 0.66)]
-    spots += [surface_point(shirt, x, 0.936) for x in (-0.088, 0.088)]
+    spots = [surface_point(shirt, 0.0, z) for z in (0.913, 0.841, 0.769, 0.697, 0.625, 0.555)]
+    spots += [surface_point(shirt, x, 0.899) for x in (-0.088, 0.088)]
     discs = []
     for p in spots:
         nn = normals_of(shirt, F32([p]))[0]
         discs.append(cone(p - nn * 0.002, p + nn * 0.0018, 0.0058, 0.0052))
     btn = union(0.0, *discs)
-    v, t = to_tris("Buttons", btn, (-0.1, 0.05, 0.63), (0.1, 0.18, 0.97), 0.0011, 420)
-    parts.append(Part("Buttons", v, t, [M["button"]], np.zeros(len(t), int), np.full((len(v), 3), 0.9), body_weights(v, False, False)))
+    v, t = to_tris("Buttons", btn, (-0.1, 0.05, 0.5), (0.1, 0.24, 0.94), 0.0011, 480)
+    parts.append(Part("Buttons", v, t, [M["button"]], np.zeros(len(t), int), np.full((len(v), 3), 0.9),
+                      transfer_weights(v, shirt_v, shirt_w)))
 
     # ---- the t-shirt in the V
-    v, t = to_tris("Tee", SF["tee"], (-0.12, -0.07, 0.94), (0.12, 0.16, 1.13), 0.0024, 420)
+    v, t = to_tris("Tee", SF["tee"], (-0.12, -0.07, 0.9), (0.12, 0.16, 1.1), 0.0024, 420)
     n = normals_of(SF["tee"], v)
     parts.append(Part("Tee", v, t, [M["tee"]], np.zeros(len(t), int), np.repeat(ao_of(everything, v, n)[:, None], 3, 1),
                       body_weights(v, False, False)))
 
     # ---- jeans
-    v, t = to_tris("Jeans", jeans, (-0.25, -0.22, 0.06), (0.25, 0.53, 0.7), 0.0038, 4300)
+    v, t = to_tris("Jeans", jeans, (-0.27, -0.22, -0.26), (0.27, 0.43, 0.67), 0.0038, 4400)
     n = normals_of(jeans, v)
     col = np.repeat(ao_of(everything, v, n)[:, None], 3, 1)
     # worn lighter on top of the thighs and the knees, darker down the outer seams
     fade = np.zeros(len(v))
     for side in ("L", "R"):
-        H, K = S.P(f"Thigh{side}"), S.P(f"Shin{side}")
-        mid = H + (K - H) * 0.55 + np.array([0, 0, 0.07])
-        fade += gauss(v, mid, 0.09) * smoothstep(0.0, 0.6, n[:, 2]) + 0.7 * gauss(v, K + np.array([0, 0.06, 0.01]), 0.045)
+        mid = S.at(f"Thigh{side}", (0, 0.24, 0.07))
+        top = S.axis(f"Thigh{side}", (0, 0, 1))
+        fade += gauss(v, mid, 0.09) * smoothstep(0.0, 0.6, n @ top) + 0.7 * gauss(v, S.at(f"Shin{side}", (0, 0.06, 0.01)), 0.045)
     col *= (0.88 + 0.14 * np.clip(fade, 0, 1))[:, None] * np.array([1.0, 1.0, 1.0])
     col[:, :2] *= (1 + 0.05 * np.clip(fade, 0, 1))[:, None]
     seam = smoothstep(0.006, 0.0, np.abs(np.abs(v[:, 0]) - 0.2 + 0.0 * v[:, 1]) - 0.0) * 0

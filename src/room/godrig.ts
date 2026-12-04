@@ -184,8 +184,8 @@ function halfOf(full: THREE.Object3D, half: THREE.Object3D): void {
 }
 
 /** The director's arm pose for typing: how close is the left arm to it (1 = there). */
-const TYPE_ARM: V3 = [0.85, 0, -0.12];
-const TYPE_FORE: V3 = [0.8, 1.3, 0];
+const TYPE_ARM: V3 = [0.869, 0, -0.122];
+const TYPE_FORE: V3 = [0.897, 1.161, 0];
 
 function closeness(a: V3 | undefined, b: V3, width: number): number {
   if (!a) return 0;
@@ -318,5 +318,16 @@ export function moveGod(r: GodRig, m: GodMotion): void {
     const b = m.rot(`Shin${s}`)?.[0] ?? 0;
     bindTo(`Foot${s}`);
     add(`Foot${s}`, -0.7 * (a + b), 0, 0);
+  }
+  // the shirt's front hem lies on both thighs: it takes their average turn, forward onto the lap
+  // as he sits, down as he stands, and stays still while they swing against each other in a stride
+  const lap = J('Lap');
+  const tl = J('ThighL');
+  const tr = J('ThighR');
+  if (lap && tl && tr) {
+    turnOf(tl, restOf(tl), qa);
+    turnOf(tr, restOf(tr), qb);
+    qa.slerp(qb, 0.5);
+    setTurn(lap, restOf(lap), qa);
   }
 }

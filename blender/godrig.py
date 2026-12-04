@@ -8,10 +8,12 @@ hands, fingers, feet) and half-way helpers that take half of a joint's turn
 so the skin keeps its volume where it bends. Every empty rests unrotated;
 src/room/godrig.ts drives them, and binds the skinned meshes to them.
 
-The body is modelled in BIND, a pose a little off the rest pose (arms away
-from the sides, elbows and fingers softly bent), so that no two parts touch
-that must later move apart. src/room/godrig.ts repeats BIND; a unit test
-checks the two agree.
+The body is modelled in a bind pose a little off the rest pose: arms away
+from the sides, elbows and fingers softly bent, and the legs half-way between
+sitting and standing (thighs 45 degrees down), so that no two parts touch that
+must later move apart and the hips are shaped for both. Each joint's bind turn
+is exported on it (userData "bind"); src/room/godrig.ts poses the joints into
+it, binds the skin, and returns them to rest.
 """
 
 from __future__ import annotations
@@ -20,22 +22,34 @@ import math
 
 import numpy as np
 
+# His proportions are a real man's, 1.775 m barefoot (1.80 m in his shoes), from the usual
+# segment ratios of stature H (Drillis and Contini): hip joint 0.53H, knee 0.285H, ankle 0.039H,
+# shoulder 0.818H, chin 0.87H, eyes 0.936H; sitting height 0.52H, seated eye height 0.45H.
+#
 # Where the leg joints are, relative to Body (rest pose, Blender axes). The
-# rest pose is seated: thighs forward, shins down.
-HIP_X, HIP_Z = 0.1, 0.565
-KNEE = (0.02, 0.42, 0.005)     # knee relative to the hip joint: forward along +Y
-ANKLE = (0.01, 0.04, -0.47)    # ankle relative to the knee: down along -Z
+# rest pose is seated, on a 0.45 m seat: thighs level and forward, shins straight down,
+# feet flat on the floor.
+HIP_X, HIP_Z = 0.09, 0.535
+KNEE = (0.02, 0.43, 0.0)       # knee relative to the hip joint: forward along +Y
+ANKLE = (0.0, 0.0, -0.44)      # ankle relative to the knee: straight down
+ANKLE_UP = 0.095               # the ankle joint above the shoe's sole
 # Raising Body by this much, with the thighs turned straight down, stands him on the floor:
-# hip height standing = thigh + shin + ankle-to-sole = 0.42 + 0.47 + 0.1.
-STAND_LIFT = 0.425
+# hip height standing = thigh + shin + ankle-to-sole = 0.43 + 0.44 + 0.095.
+STAND_LIFT = 0.43
 
-SHOULDER = (0.19, -0.005, 0.192)   # shoulder joint relative to Chest (right side; +x)
-UPPER_ARM = 0.295
-FOREARM = 0.255
+SHOULDER = (0.19, -0.01, 0.15)     # shoulder joint relative to Chest (right side; +x)
+UPPER_ARM = 0.3
+FOREARM = 0.26
 
-# The modelled pose, as three.js Euler XYZ offsets from rest (radians).
-ARM_OUT = 0.13
-ELBOW_BEND = 0.22
+# The modelled pose, as three.js Euler XYZ offsets from rest (radians): halfway between
+# the poses he is seen in most, so no joint bends far from where it was sculpted. The arms
+# are well out from the sides and a little forward (the shirt's sleeves never touch its
+# sides, so they part cleanly however he lifts his arms); the hips and knees are half bent,
+# halfway between sitting and standing.
+ARM_OUT = 0.45
+ARM_FWD = 0.25
+ELBOW_BEND = 0.45
+LEG_BEND = math.pi / 4
 
 # Fingers of the right hand (the left mirrors x): knuckle (MCP) relative to the
 # wrist with the hand hanging, palm facing in (-x), thumb forward (+y); how far
@@ -83,17 +97,18 @@ def joints() -> list[tuple[str, str, tuple[float, float, float], tuple[float, fl
     """(name, parent, offset from the parent at rest in Blender axes, BIND rotation)."""
     J: list = [
         ("Body", "God", Z0, Z0),
-        ("Torso", "Body", (0.0, -0.04, 0.6), Z0),
-        ("Chest", "Torso", (0.0, 0.0, 0.25), Z0),
-        ("Neck", "Chest", (0.0, 0.02, 0.24), Z0),
-        ("Head", "Neck", (0.0, 0.01, 0.095), Z0),
+        ("Torso", "Body", (0.0, -0.04, 0.635), Z0),         # the lower back, a hand above the hips
+        ("Chest", "Torso", (0.0, 0.0, 0.22), Z0),            # mid-back, behind the breastbone
+        ("Neck", "Chest", (0.0, 0.01, 0.24), Z0),            # the base of the neck (C7)
+        ("Head", "Neck", (0.0, 0.025, 0.1165), Z0),          # the top of the neck, under the skull
+        ("Lap", "Body", (0.0, 0.0, HIP_Z), (-LEG_BEND, 0.0, 0.0)),   # the shirt's front hem: the thighs' average
         ("Jaw", "Head", (0.0, 0.017, 0.018), Z0),
     ]
     for side, s in (("L", -1), ("R", 1)):
         eye = (s * 0.032, 0.0835, 0.0445)
         J += [(f"Eye{side}", "Head", eye, Z0), (f"Lid{side}", "Head", eye, Z0)]
         sh = (s * SHOULDER[0], SHOULDER[1], SHOULDER[2])
-        arm = (0.0, 0.0, s * ARM_OUT)
+        arm = (ARM_FWD, 0.0, s * ARM_OUT)
         fore = (ELBOW_BEND, 0.0, 0.0)
         J += [
             (f"Arm{side}", "Chest", sh, arm),
@@ -117,11 +132,12 @@ def joints() -> list[tuple[str, str, tuple[float, float, float], tuple[float, fl
         hip = (s * HIP_X, 0.0, HIP_Z)
         knee = (s * KNEE[0], KNEE[1], KNEE[2])
         ankle = (s * ANKLE[0], ANKLE[1], ANKLE[2])
+        thigh, shin = (-LEG_BEND, 0.0, 0.0), (LEG_BEND, 0.0, 0.0)
         J += [
-            (f"Thigh{side}", "Body", hip, Z0),
-            (f"HalfThigh{side}", "Body", hip, Z0),
-            (f"Shin{side}", f"Thigh{side}", knee, Z0),
-            (f"HalfShin{side}", f"Thigh{side}", knee, Z0),
+            (f"Thigh{side}", "Body", hip, thigh),
+            (f"HalfThigh{side}", "Body", hip, half(thigh)),
+            (f"Shin{side}", f"Thigh{side}", knee, shin),
+            (f"HalfShin{side}", f"Thigh{side}", knee, half(shin)),
             (f"Foot{side}", f"Shin{side}", ankle, Z0),
         ]
     return J
@@ -203,10 +219,12 @@ class Seg:
     coming in and the bone going out, so the skin on the inside of the bend is shared
     evenly when the joint straightens. `into` is the direction of the bone coming in,
     for a joint that branches off the middle of its parent (a hip off the pelvis);
-    otherwise it is the parent's own direction when the parent ends at this joint."""
+    otherwise it is the parent's own direction when the parent ends at this joint.
+    `normal` sets the plane outright, for a joint whose bone hangs back along its parent
+    (a shoulder: a plane square to the hanging arm would cut across the chest)."""
 
     def __init__(self, bone: str, a, b, r: float, parent: str | None = None,
-                 helper: str | None = None, w: float = 0.04, into=None) -> None:
+                 helper: str | None = None, w: float = 0.04, into=None, normal=None) -> None:
         self.bone, self.a, self.b, self.r = bone, np.asarray(a, float), np.asarray(b, float), r
         self.parent, self.helper, self.w = parent, helper, w
         d = self.b - self.a
@@ -214,9 +232,14 @@ class Seg:
         self.axis = d / self.len
         self.into = None if into is None else np.asarray(into, float) / np.linalg.norm(into)
         self.n = self.axis
+        self.fixed = normal is not None
+        if self.fixed:
+            self.n = np.asarray(normal, float) / np.linalg.norm(normal)
 
     def settle(self, segs: list["Seg"]) -> None:
         """Find the blend plane's normal at this joint (see the class note)."""
+        if self.fixed:
+            return
         into = self.into
         if into is None:
             par = next((p for p in segs if p.bone == self.parent), None)

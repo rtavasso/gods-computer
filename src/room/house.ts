@@ -63,7 +63,7 @@ export const BLENDER_HOUSE = {
 } as const;
 
 /** How far Body rises when God stands (blender/god.py STAND_LIFT). */
-export const STAND_LIFT = 0.425;
+export const STAND_LIFT = 0.43;
 
 const BH = BLENDER_HOUSE;
 
@@ -470,14 +470,14 @@ const RECOIL: Pose = {
   ForearmR: [1.3, -0.6, 0],
 };
 /** Reaching for a door knob with his right hand. */
-const REACH: Pose = { ...STANDING, ArmR: [1.05, 0, 0.12], ForearmR: [0.35, 0, 0], Torso: [0.08, 0, 0] };
+const REACH: Pose = { ...STANDING, ArmR: [1.007, 0, 0.132], ForearmR: [0.547, -0.413, 0], Torso: [0.08, 0, 0] };
 /** Fork to mouth. */
-const BITE: Pose = { ...STANDING, Torso: [0.18, 0, 0], Head: [0.12, 0, 0], ArmR: [0.55, 0, 0.25], ForearmR: [2.0, -0.4, 0], ArmL: [0.3, 0, -0.1], ForearmL: [0.6, 0.3, 0] };
-const FORK_DOWN: Pose = { ...STANDING, Torso: [0.25, 0, 0], Head: [0.25, 0, 0], ArmR: [0.75, 0, 0.12], ForearmR: [0.6, 0, 0], ArmL: [0.3, 0, -0.1], ForearmL: [0.6, 0.3, 0] };
+const BITE: Pose = { ...STANDING, Torso: [0.18, 0, 0], Head: [0.12, 0, 0], ArmR: [0.769, 0, 0.251], ForearmR: [1.97, -0.959, 0], ArmL: [0.182, 0, -0.122], ForearmL: [0.904, 0.718, 0] };
+const FORK_DOWN: Pose = { ...STANDING, Torso: [0.25, 0, 0], Head: [0.25, 0, 0], ArmR: [0.694, 0, 0.134], ForearmR: [0.8, -0.156, 0], ArmL: [0.176, 0, -0.122], ForearmL: [0.907, 0.52, 0] };
 /** Patting his belly. */
-const PAT: Pose = { ...STANDING, Torso: [-0.08, 0, 0], Head: [-0.12, 0, 0.06], ArmR: [0.35, 0, 0.3], ForearmR: [1.7, -0.9, 0], ArmL: [0.1, 0, -0.1] };
+const PAT: Pose = { ...STANDING, Torso: [-0.08, 0, 0], Head: [-0.12, 0, 0.06], ArmR: [0.368, 0, 0.34], ForearmR: [1.811, -1.244, 0], ArmL: [0.1, 0, -0.1] };
 /** Hands on the desk, about to push the chair back. */
-const PUSH: Pose = { ...POSES.upright, ...SEATED_LEGS, ArmR: [0.95, 0, 0.15], ForearmR: [0.35, 0, 0], ArmL: [0.95, 0, -0.15], ForearmL: [0.35, 0, 0] };
+const PUSH: Pose = { ...POSES.upright, ...SEATED_LEGS, ArmR: [0.888, 0, 0.17], ForearmR: [0.588, -0.357, 0], ArmL: [0.877, 0, -0.177], ForearmL: [0.622, 0.706, 0] };
 
 export function blend(a: Pose, b: Pose, k: number): Pose {
   const out: Pose = {};

@@ -1,0 +1,27 @@
+{
+  "build": "5509b91",
+  "generatedAt": "2026-12-04T02:46:19.394Z",
+  "unit": {
+    "total": 961,
+    "passed": 961,
+    "failed": 0,
+    "failures": []
+  },
+  "e2e": {
+    "startTime": "2026-12-04T02:28:48.151Z",
+    "duration": 872894.522,
+    "expected": 92,
+    "skipped": 12,
+    "unexpected": 0,
+    "flaky": 0,
+    "failures": []
+  },
+  "balance": {
+    "ok": true,
+    "failed": []
+  },
+  "screenshots": {
+    "count": 516,
+    "problems": []
+  }
+}

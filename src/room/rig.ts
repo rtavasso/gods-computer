@@ -30,7 +30,7 @@ export const SCREEN = {
   normal: [0, 0, 1] as V3,
 };
 export const GOD_ROOT = b(L.GOD_ROOT[0], L.GOD_ROOT[1], L.GOD_ROOT[2]);
-export const GOD_HEAD: V3 = [GOD_ROOT[0], 1.29, GOD_ROOT[2] + 0.02];
+export const GOD_HEAD: V3 = [GOD_ROOT[0], 1.235, GOD_ROOT[2] + 0.02];
 export const DOOR_HINGE = b(L.DOOR_HINGE[0], L.DOOR_HINGE[1], L.DOOR_HINGE[2]);
 export const DOOR_CENTER: V3 = [2.02, 1.02, 1.475];
 export const MOM_POS = b(L.MOM_POS[0], L.MOM_POS[1], L.MOM_POS[2]);

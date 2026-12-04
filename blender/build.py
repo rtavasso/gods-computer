@@ -22,6 +22,7 @@ import common  # noqa: E402
 import door  # noqa: E402
 import god  # noqa: E402
 import house  # noqa: E402
+import glbpack  # noqa: E402
 import mom  # noqa: E402
 import room  # noqa: E402
 
@@ -47,6 +48,8 @@ def main() -> None:
         build()
         path = os.path.join(OUT, f"{name}.glb")
         common.export_glb(path)
+        if name == "god":
+            glbpack.pack(path)   # bytes for weights, colours and normals: the only skinned, vertex-coloured model
         size = os.path.getsize(path)
         total += size
         print(f"[build] {name}.glb  {size / 1024:.1f} KB")

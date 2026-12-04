@@ -523,9 +523,10 @@ def export_glb(path: str) -> None:
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
+        export_vertex_color="ACTIVE",
         export_cameras=False,
         export_lights=False,
         export_animations=False,
-        export_extras=False,
+        export_extras=True,
         export_image_format="AUTO",
     )

@@ -61,6 +61,7 @@ import { createCleanKit, type CleanKit } from './clean.ts';
 import { createPaintPost, lightCone, lineWallMaterial, pendantLamp, toonRamp } from './paint.ts';
 import { CLEAN_LAYER, createPost, type Post } from './post.ts';
 import { DOOR_OPEN, HEMI, LIGHTS, SCREEN, type Ambient, type V3 } from './rig.ts';
+import { bindGod, moveGod, type GodRig } from './godrig.ts';
 import { createSkyMaterial } from './sky.ts';
 import { HOUSE_LINES, LINES, NEW_SIZE_LINES, TYPE_SPEED, WALK_HINT, type Line, type NewSize } from './script.ts';
 import { pageStyle, type CutsceneStyle } from './style.ts';
@@ -216,8 +217,11 @@ function restyle(root: THREE.Object3D, st: Styler): void {
         map: src.map,
         transparent: src.transparent,
         opacity: src.opacity,
-        side: src.transparent ? THREE.DoubleSide : THREE.FrontSide,
+        // God's hair, beard and brows are thin layers over his skin: both sides drawn, so no fold in one shows the skin
+        side: src.transparent || name === 'soft_hair' || name === 'soft_beard' ? THREE.DoubleSide : THREE.FrontSide,
         depthWrite: !src.transparent,
+        // God's skin and clothes carry their shading and tints per vertex
+        vertexColors: mesh.geometry.getAttribute('color') !== undefined,
       };
       const glow = name.startsWith('glow_');
       if (glow) next = new THREE.MeshBasicMaterial(common);
@@ -408,6 +412,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
   const screenMat = new THREE.MeshBasicMaterial({ map: monitorPageTex });
 
   let rig: Rig | null = null;
+  let godRig: GodRig | null = null;
   let disposed = false;
   let aspect = 1;
   let mode: 'opening' | 'house' = houseShot ? 'house' : 'opening';
@@ -545,6 +550,13 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     }
   }
 
+  /** God's breath, eyes, hands, jaw and the joints the director leaves alone (godrig.ts). */
+  function moveBody(states: Record<string, NodeState>, t: number, line: Line | null, ui: UiState): void {
+    if (!godRig) return;
+    const talking = line !== null && line.speaker === 'GOD' && ui.chars < [...line.text].length;
+    moveGod(godRig, { t, live: !frozen, talk: talking ? 1 : 0, rot: (n) => states[n]?.rot });
+  }
+
   /** The monitor shows the live field, at this brightness. */
   function showField(gain: number): void {
     if (!rig?.screen) return;
@@ -567,7 +579,9 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     setLights(f.lights, null, HEMI);
     const mon = lights.get('monitor');
     if (mon) mon.light.color.set(f.monitorTint);
-    applyNodes(nodeStates(f, ambient), ambient, f.lights.gap ?? 0);
+    const states = nodeStates(f, ambient);
+    applyNodes(states, ambient, f.lights.gap ?? 0);
+    moveBody(states, ambient, f.box.line === null ? null : (cut.lines[f.box.line] ?? null), ui);
     if (rig?.screen) {
       if (f.monitor === 'page') {
         drawPage(monitorLayer.buf, f.pageT, f.pageClose);
@@ -597,7 +611,9 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
     setLights(f.lights, f.momLight, f.ambient);
     const mon = lights.get('monitor');
     if (mon) mon.light.color.set(MONITOR_FIELD);
-    applyNodes(houseNodeStates(f, ambient), ambient, 0);
+    const states = houseNodeStates(f, ambient);
+    applyNodes(states, ambient, 0);
+    moveBody(states, ambient, f.box.line, ui);
     showField(f.monitorGain);
     drawUiLayer(f.box, ui, 0, hint);
     if (f.endMix > 0) fieldTex.needsUpdate = true;
@@ -645,6 +661,7 @@ export function mountRoom(host: HTMLElement, opts: RoomOptions): Room {
       scene.add(lightCone([pend[0], pend[1] - 0.02, pend[2]], pend[1] - 0.02, 0.17, 0.62, 0.42, 0.4));
     }
     scene.updateMatrixWorld(true);
+    godRig = bindGod(scene);
     rig = findRig(scene);
     if (rig.screen) {
       screenUvs(rig.screen);

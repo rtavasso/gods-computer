@@ -210,28 +210,28 @@ The sanctuary is the empty lot beside your house. It lives on its own spread in 
 
 | Building | Kind | Price | Days | Bird people + | $ a night | Needs | Also |
 |---|---|---|---|---|---|---|---|
-| Public feeder cam | education | 4,000 | 1 | 6,000 | 60 | a yard feeder | your yard becomes a Perchance cam (you can't bet on it) |
+| Public feeder cam | education | 4,000 | 1 | 6,000 | 60, plus 4 per 1,000 followers | a yard feeder | your yard becomes a Perchance cam (you can't bet on it) |
 | Wildflower meadow | habitat | 12,000 | 2 | 15,000 | 0 | | a new place to stand |
-| Hall of Birds | exhibit | 22,000 | 3 | 25,000 | 300 | | your best photos on its walls |
-| Pond and reeds | habitat | 30,000 | 3 | 25,000 | 0 | | a new place to stand |
-| Gift shop | exhibit | 18,000 | 2 | 8,000 | 450 | the Hall | plush of your named birds |
-| Woods trail | habitat | 55,000 | 4 | 35,000 | 0 | | a new place to stand |
-| Nature center | education | 90,000 | 5 | 100,000 | 700 | a habitat | school groups |
-| Banding station | education | 140,000 | 5 | 60,000 | 250 | the nature center | leg bands |
+| Hall of Birds | exhibit | 25,000 | 3 | 25,000 | 300 | | your best photos on its walls |
+| Pond and reeds | habitat | 40,000 | 3 | 25,000 | 0 | | a new place to stand |
+| Gift shop | exhibit | 30,000 | 2 | 8,000 | 450 | the Hall | plush of your named birds |
+| Woods trail | habitat | 110,000 | 4 | 35,000 | 0 | | a new place to stand |
+| Nature center | education | 250,000 | 5 | 100,000 | 700 | a habitat | school groups |
+| Banding station | education | 500,000 | 5 | 60,000 | 250 | the nature center | leg bands |
 
-All built: 371,000 dollars; the TAM tops out at 289,000.
+All built: 971,000 dollars; the TAM tops out at 289,000. (The late prices are steep because deals pay by followers, and followers grow with the TAM: an average builder has the money for the cam around day 22 and everything open around day 115.) A building that finishes on an office day opens that night, with the night's work.
 
 ### Where today: places and office days
 
 - The morning page asks **where today**: the yard, any open habitat, or (once anything is built or building) **the office**.
 - A **habitat** is its own first-person place (`place-<id>.glb`, perches in `place-perches.ts`) with its own birds. Feeders, the bath, the house and the motion camera stay in the yard; seeds and deals come with you (a deal's can and bag stand at the place's own spots).
-- An **office day** skips the yard: the evening page comes at once and says what the day did. It takes a day off the build in progress and earns 60% of a night's building income plus 150 dollars (grant writing). It counts as a day without feeding (mood target −0.06) and a further −0.03, and every bird goes a day unseen. A run of office days brings the low mood back, with a cause you can see.
+- An **office day** skips the yard: the evening page comes at once and says what the day did. It takes a day off the build in progress and earns 60% of a night's building income plus 150 dollars (grant writing). It counts as a day without feeding (mood target −0.06) and a further −0.03, and every bird goes a day unseen (nobody plans a visit). A run of office days brings the low mood back, with a cause you can see. Perchance's cams wait at dawn through an office day; its bets settle that night.
 
 ### Birds of the habitats
 
 Each species has the places it lives, with a weight. The yard keeps its twelve. New: Song Sparrow (common: meadow, pond), Indigo Bunting (rare, seasonal: meadow), Red-winged Blackbird (common, bold: pond), Common Yellowthroat (rare, seasonal: pond), Downy Woodpecker (uncommon: woods), Canada Jay (epic: woods; the bold one that takes the lot). Habitats share some yard birds: the meadow goldfinches, house finches and painted buntings; the pond song sparrows and yellow warblers; the woods chickadees, nuthatches, titmice and cardinals.
 
-When a habitat opens, each bird you know whose kind lives there moves in with chance 0.35, and from then on visits there, not the yard. The morning page's choice says who lives where; the journal gives each bird's home.
+When a habitat opens, each bird you know whose kind lives there moves in with chance 0.35, and from then on plans its visits there, not the yard. New birds of a kind are born where you meet them. Habitats get 1.3 times the yard's base arrival rate (the yard's items help only in the yard; a game's scripted first visitor is the yard's). The morning page's choice says who lives where; the journal gives each bird's home.
 
 ### Banding station
 
@@ -242,18 +242,18 @@ When it opens, every bird you know gets a leg band (a colour band and a number, 
 - Installs itself on the phone's home screen the morning after you first have 500 dollars, or on day 6, whichever is first. The phone gets a home screen (swipe up or tap the bar at the bottom to go home).
 - Four public feeder cams, each with a feeder, a seed it's stocked with today (it changes about one day in four), a setting and the birds it really gets: **Millbrook Library** (nyjer tube by the reading-room window), **Harbor Park** (millet platform by the water), **Elm Street Diner** (sunflower hopper behind the kitchen), **Ridge Trail** (mealworm dish at the trailhead). Your own yard joins once you build the cam: you can't bet on it; it earns you a share.
 - Each cam has two markets a day: **First visitor** (the first bird on the feeder after it opens; the five likeliest birds as the crowd sees them, plus Any other) and **Will a <bird> show by dusk?** (yes or no, for an uncommon or rarer bird).
-- **The edge:** the odds come from the crowd, which prices birds by how common they are in general. What really comes depends on the seed it's stocked with today, the setting and the season (a migrant that's away never shows). Knowing which bird eats what, and who's away, beats the odds; betting on names doesn't. Odds = 1 / (crowd probability × 1.12), between 1.05 and 50.
+- **The edge:** the odds come from the crowd, which prices birds by how common they are around that kind of place and reads only part of what the feeder is stocked with (it weighs a bird by 0.4 + 0.6 × the seed's draw, where the truth is the draw itself); it never reads the season or the weather. What really comes depends on the seed it's stocked with today, the setting and the season (a migrant that's away never shows; the weather sets how many birds come). Knowing which bird eats what, and who's away, beats the odds; betting on names doesn't. Odds = 1 / (crowd probability × 1.12), between 1.05 and 50. Will-it-show prices the crowd's chance over 14 visits. Each cam's day is drawn at dawn from Perchance's own random stream (so it never changes the yard) and shown as the yard's clock reaches it: the first bird between 60 and 260, then one every 35 s on average (× the weather), each staying 14 s.
 - **Times** (yard seconds): markets open at dawn; First visitor closes at 60, and the first bird comes between 60 and 260; Will-it-show closes at 300 and settles as soon as the bird shows (yes) or at dusk (no).
 - **Stakes:** 10, 25, 100, 500 dollars, or all you have. No debt. Winnings land at once.
 - It costs attention: reading it is reading the phone, exactly like Avian.
-- **The humiliating deal:** when you're down to under 20 dollars after losing at least 200 on Perchance in the last three days, Perchance writes that night with an advance (a deal paid up front) for wearing its cap in every shot and putting its line on every post for three days. Decline it if you like.
+- **The humiliating deal:** when you're down to under 20 dollars after losing at least 200 on Perchance in the last three days, Perchance writes that night with an advance (a deal paid up front: 150 + 4 × followers^0.55 dollars) for wearing its cap in every shot and putting its line on every post for three days. It asks no posts, so it ends done. Decline it if you like. At most once a week.
 
 ### Balance targets (step 6)
 
 - Never build: followers at day 40 between 11,000 and 15,000.
 - First building affordable around day 18 to 26 for an average player.
 - An average builder has everything open by day 100 to 140 (about 25 to 30 hours).
-- An informed bettor makes +10% to +40% over 20 days; a bettor who picks at random loses 5% to 20%.
+- An informed bettor makes +10% to +40% over 20 days; a bettor who picks at random loses 5% to 20%. (Return on what was staked, pooled over seeds; the bettors bet every market every morning, the informed one on the best edge from the true odds when it's above even.)
 - A player who spends every day at the office once building starts drops below mood 0.3 within 10 days.
 
 ## Look: a colored sketchbook

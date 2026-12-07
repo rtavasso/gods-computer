@@ -84,6 +84,9 @@ describe('sizing', () => {
     expect(cappedDpr(0.5, 1280, 800)).toBe(1);
     expect(cappedDpr(Number.NaN, 1280, 800)).toBe(1);
     expect(cappedDpr(3, 1280, 800, 1)).toBe(1);
+    // a cap under 1 is a test's rough draw: honoured
+    expect(cappedDpr(1, 1280, 800, 0.5, 0.5)).toBe(0.5);
+    expect(cappedDpr(2.6, 412, 839, 0.5, 0.5)).toBe(0.5);
   });
 
   it('device pixels, stroke and paper scales', () => {

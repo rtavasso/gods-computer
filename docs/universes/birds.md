@@ -217,8 +217,8 @@ Riley asked for "hyperrealism sketch" and a "colored sketchbook", completely unl
 ### Testing and screenshots
 
 - `npm run check` runs the bird unit, property and component tests (`tests/universes/birds*.test.ts`) and the balance targets (`balance/birds-targets.json`).
-- `tests/e2e/birds.spec.ts` (CI; locally it uses `/tmp/chromium` when that file exists): per screen size, one page load shows every sample in place (`__birds.showSample`) and checks each draws a real picture, the handwriting face has loaded, and no console errors; then a play flow by mouse and keys (desktop) and by touch keys (phone) takes a photo into Avian's roll. The flows run the game's own clock (`loop.advance`) between the frames they draw: a software-rendered frame costs a CI machine seconds.
-- Dev URLs: `birds.html?sample=<id>&still=1` (samples in `src/birds/scene/samples.ts`), `&light=` and `&mood=` (0…1) to see a sample at another hour or mood, `?seed=<n>&save=0` for a fresh game.
+- `tests/e2e/birds.spec.ts` (CI; locally it uses `/tmp/chromium` when that file exists): per screen size, one page load shows every sample in place (`__birds.showSample`) and checks each draws a real picture, the handwriting face has loaded, and no console errors; then a play flow by mouse and keys (desktop) and by touch keys (phone) takes a photo into Avian's roll. The flows run the game's own clock (`loop.advance`) between the frames they draw, and draw at half the pixels (`&dpr=0.5`, three times the frames): a software-rendered frame costs a CI machine seconds. The samples are the pictures to judge; the flows check rules and controls.
+- Dev URLs: `birds.html?sample=<id>&still=1` (samples in `src/birds/scene/samples.ts`), `&light=` and `&mood=` (0…1) to see a sample at another hour or mood, `?seed=<n>&save=0` for a fresh game, `&dpr=0.5` for a rough, quick draw.
 
 ### Private preview
 

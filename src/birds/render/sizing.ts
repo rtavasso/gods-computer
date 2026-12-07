@@ -8,12 +8,13 @@ export function isPhoneSized(cssW: number, cssH: number): boolean {
 /**
  * The device pixel ratio the renderer draws at: the window's own, capped at
  * about 2 on desktop and 1.5 on phones (a phone's 3x screen would cost four
- * times the fill for strokes nobody can see), and never below 1.
+ * times the fill for strokes nobody can see), and never below 1 unless the
+ * cap itself is (a test's quick, rough draw).
  */
 export function cappedDpr(dpr: number, cssW: number, cssH: number, maxDesktop = 2, maxPhone = 1.5): number {
   const cap = isPhoneSized(cssW, cssH) ? maxPhone : maxDesktop;
   if (!Number.isFinite(dpr) || dpr <= 0) return 1;
-  return Math.max(1, Math.min(cap, dpr));
+  return Math.min(cap, Math.max(1, dpr));
 }
 
 /** Device pixels for a CSS size at a ratio, at least 1 each way. */

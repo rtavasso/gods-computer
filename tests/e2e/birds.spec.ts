@@ -35,8 +35,10 @@ const SAMPLES: Record<string, readonly string[]> = {
 };
 const PAGES = new Set(['morning', 'evening', 'journal']);
 
-// A software-rendered 3D page loads slowly on a CI machine.
+// A software-rendered 3D page loads slowly on a CI machine, and a step that
+// waits for the game to see an input waits on a frame or two.
 const LOAD = 120_000;
+const STEP = 60_000;
 
 async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => (window as any).__birds?.ready === true, null, { timeout: LOAD });
@@ -75,6 +77,10 @@ async function perf(page: Page, info: TestInfo, label: string): Promise<void> {
 const raise = (page: Page): Promise<number> => page.evaluate(() => (window as any).__birds.loop.state.phone.raise as number);
 const rollSize = (page: Page): Promise<number> => page.evaluate(() => (window as any).__birds.loop.state.roll.length as number);
 
+// The play flows check the rules and the controls, not the drawing (the
+// samples above are the pictures to judge), so they draw at half the pixels
+// (&dpr=0.5): three times the frames on a software renderer.
+
 /**
  * Give the game a clock that moves a fixed fifth of a second per frame. A
  * software renderer on a busy machine can take seconds a frame, and the game
@@ -95,9 +101,10 @@ async function birdLands(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
       const b = (window as any).__birds;
-      if (b.loop.state.birds.some((x: any) => x.phase === 'onHand')) return true;
-      b.loop.advance(1.5);
-      return false;
+      const on = (): boolean => b.loop.state.birds.some((x: any) => x.phase === 'onHand');
+      // up to ten seconds of the yard per look, stopping the moment one lands
+      for (let i = 0; i < 40 && !on(); i++) b.loop.advance(0.25);
+      return on();
     },
     null,
     { timeout: 90_000, polling: 200 },
@@ -149,9 +156,9 @@ test('birds scene: every sample draws', async ({ page }, info) => {
 
 test('birds: hand out, raise the phone, shutter, and the photo lands in the roll', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'mouse and keys; the phone project taps below');
-  test.setTimeout(LOAD + 150_000);
+  test.setTimeout(LOAD + 240_000);
   const errors = watchErrors(page);
-  await page.goto('./birds.html?seed=11&save=0');
+  await page.goto('./birds.html?seed=11&save=0&dpr=0.5');
   await ready(page);
   await expect(page.getByTestId('birds-canvas')).toBeVisible();
 
@@ -159,8 +166,8 @@ test('birds: hand out, raise the phone, shutter, and the photo lands in the roll
   if ((await page.evaluate(() => (window as any).__birds.loop.state.day.phase)) === 'morning') {
     await page.evaluate(() => (window as any).__birds.paperAct({ kind: 'startDay' }));
   }
-  await page.waitForFunction(() => (window as any).__birds.loop.state.day.phase === 'yard', null, { timeout: 30_000 });
-  await page.waitForFunction(() => !(window as any).__birds.paper.blocking(), null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as any).__birds.loop.state.day.phase === 'yard', null, { timeout: STEP });
+  await page.waitForFunction(() => !(window as any).__birds.paper.blocking(), null, { timeout: STEP });
   await frameClock(page);
 
   // the seed hand out: Space, as the game's own clock runs on
@@ -174,7 +181,7 @@ test('birds: hand out, raise the phone, shutter, and the photo lands in the roll
       return false;
     },
     null,
-    { timeout: 30_000, polling: 100 },
+    { timeout: STEP, polling: 100 },
   );
 
   // a bird comes to the hand
@@ -192,12 +199,11 @@ test('birds: hand out, raise the phone, shutter, and the photo lands in the roll
       return false;
     },
     null,
-    { timeout: 30_000, polling: 100 },
+    { timeout: STEP, polling: 100 },
   );
   await page.keyboard.up('KeyW');
   const before = await probe(page);
   expect(before.std, 'the viewfinder shows the yard').toBeGreaterThan(6);
-  await shoot(page, 'play-raised', info);
 
   // shutter: a left click (held until the game has seen it)
   const shots0 = await rollSize(page);
@@ -210,7 +216,7 @@ test('birds: hand out, raise the phone, shutter, and the photo lands in the roll
       return false;
     },
     shots0,
-    { timeout: 30_000, polling: 100 },
+    { timeout: STEP, polling: 100 },
   );
   await page.mouse.up({ button: 'left' });
   const photo = await page.evaluate(() => {
@@ -232,19 +238,19 @@ test('birds: hand out, raise the phone, shutter, and the photo lands in the roll
 
 test('birds: on a touch screen the camera key raises the phone and the shutter key takes a photo', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'touch keys');
-  test.setTimeout(LOAD + 150_000);
+  test.setTimeout(LOAD + 240_000);
   const errors = watchErrors(page);
-  await page.goto('./birds.html?seed=11&save=0');
+  await page.goto('./birds.html?seed=11&save=0&dpr=0.5');
   await ready(page);
   if ((await page.evaluate(() => (window as any).__birds.loop.state.day.phase)) === 'morning') {
     await page.evaluate(() => (window as any).__birds.paperAct({ kind: 'startDay' }));
   }
-  await page.waitForFunction(() => (window as any).__birds.loop.state.day.phase === 'yard', null, { timeout: 30_000 });
-  await page.waitForFunction(() => !(window as any).__birds.paper.blocking(), null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as any).__birds.loop.state.day.phase === 'yard', null, { timeout: STEP });
+  await page.waitForFunction(() => !(window as any).__birds.paper.blocking(), null, { timeout: STEP });
   await frameClock(page);
 
   const key = async (action: string): Promise<{ x: number; y: number; w: number; h: number }> => {
-    await page.waitForFunction((a) => (window as any).__birds.keys().some((k: any) => k.action === a), action, { timeout: 30_000 });
+    await page.waitForFunction((a) => (window as any).__birds.keys().some((k: any) => k.action === a), action, { timeout: STEP });
     return page.evaluate((a) => (window as any).__birds.keys().find((k: any) => k.action === a), action);
   };
   const cdp = await page.context().newCDPSession(page);
@@ -262,7 +268,7 @@ test('birds: on a touch screen the camera key raises the phone and the shutter k
         return false;
       },
       [to, up] as const,
-      { timeout: 30_000, polling: 100 },
+      { timeout: STEP, polling: 100 },
     );
 
   await shoot(page, 'touch-lowered', info);
@@ -285,7 +291,7 @@ test('birds: on a touch screen the camera key raises the phone and the shutter k
       return false;
     },
     shots0,
-    { timeout: 30_000, polling: 100 },
+    { timeout: STEP, polling: 100 },
   );
   await touch('touchEnd');
   const tapped = await page.evaluate(() => {

@@ -11,7 +11,8 @@
 //
 // Dev and test: birds.html?seed=<n>&save=0, ?sample=<id> (scene/samples.ts,
 // held still; &light=, &mood= 0…1 override its hour and mood), &still=1 (freeze idle motion for screenshots), ?perf=1 (log
-// frame times). window.__birds holds hooks for the e2e tests.
+// frame times), &dpr=0.5 (draw at half the pixels: a quick, rough frame for the play
+// tests on a software renderer). window.__birds holds hooks for the e2e tests.
 import * as THREE from 'three';
 import { EYE, PHONE_EYE, PHOTO } from './numbers.ts';
 import { speciesById } from './species.ts';
@@ -161,7 +162,8 @@ async function start(root: HTMLElement): Promise<void> {
   });
   const fontsP = loadSceneFonts().catch(() => undefined);
 
-  const sk = createSketchRenderer(glCanvas);
+  const dprQ = Number(q.get('dpr'));
+  const sk = createSketchRenderer(glCanvas, dprQ > 0 ? { maxDpr: dprQ, maxDprPhone: dprQ } : {});
   const renderer = sk.renderer;
   const scene = new THREE.Scene();
   const lights = createSketchLights(scene, { shadowSize: Math.min(window.innerWidth, window.innerHeight) < 700 ? 1024 : 2048 });

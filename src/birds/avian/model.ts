@@ -67,6 +67,8 @@ export interface DealView {
   state: 'offer' | 'active' | 'done' | 'missed';
   /** Sim seconds left (offer: until it lapses; active: to fulfil). */
   timeLeft: number;
+  /** Optional (added by Avian): sim seconds this state runs in total, for the countdown bar. Without it the app uses the longest timeLeft it has seen. */
+  duration?: number;
 }
 
 export interface ShopItemView {
@@ -122,6 +124,10 @@ export interface AvianModel {
   notes: NoteView[];
   /** Unread counts for tab badges. */
   unread: { home: number; deals: number; profile: number };
+  /** Optional (added by Avian): seconds since local midnight for the status-bar clock. Without it the clock reads 7:30 AM + now. */
+  timeOfDay?: number;
+  /** Optional (added by Avian): followers needed before brand deals arrive, for the Deals empty state (default 25). */
+  dealsFrom?: number;
 }
 
 /** What a tap in Avian asks the game to do. */

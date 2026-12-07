@@ -1,0 +1,134 @@
+// The twelve bird models, as built by blender/birds/build_birds.py: one GLB per
+// species in src/birds/species.ts. Each is under budget (300 KB, 6,000 triangles),
+// plain glTF the scene can load (WebP textures, quantized meshes), and carries the
+// rig the game drives: the named bones, the spread / flap / grip clips and the
+// eye_L / eye_R nodes.
+
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SPECIES } from '../../src/birds/species.ts';
+
+const MODELS = resolve(import.meta.dirname, '../../public/birds/models');
+const KB = 1024;
+const MAX_BYTES = 300 * KB;
+const MAX_TRIS = 6000;
+
+const BONES = [
+  'root', 'body', 'neck', 'head', 'jaw', 'tail',
+  'wing_L1', 'wing_L2', 'wing_L3', 'wing_R1', 'wing_R2', 'wing_R3',
+  'leg_L', 'foot_L', 'leg_R', 'foot_R',
+];
+const EYES = ['eye_L', 'eye_R'];
+const CLIPS = ['spread', 'flap', 'grip'];
+
+interface GltfNode {
+  name?: string;
+  mesh?: number;
+  skin?: number;
+  children?: number[];
+  extras?: Record<string, unknown>;
+}
+
+interface Gltf {
+  scene?: number;
+  scenes: { nodes: number[] }[];
+  nodes: GltfNode[];
+  meshes: { primitives: { indices?: number; mode?: number; attributes: Record<string, number> }[] }[];
+  accessors: { count: number }[];
+  skins?: { joints: number[] }[];
+  animations?: { name?: string; channels: { target: { node: number; path: string } }[] }[];
+  images?: { mimeType?: string; uri?: string }[];
+  extensionsRequired?: string[];
+}
+
+function readGlb(file: string): { json: Gltf; bytes: number } {
+  const buf = readFileSync(file);
+  expect(buf.readUInt32LE(0)).toBe(0x46546c67); // 'glTF'
+  expect(buf.readUInt32LE(4)).toBe(2);
+  expect(buf.readUInt32LE(8)).toBe(buf.length);
+  const len = buf.readUInt32LE(12);
+  expect(buf.readUInt32LE(16)).toBe(0x4e4f534a); // 'JSON'
+  return { json: JSON.parse(buf.subarray(20, 20 + len).toString('utf8')) as Gltf, bytes: buf.length };
+}
+
+function triangles(g: Gltf): number {
+  let n = 0;
+  for (const m of g.meshes) {
+    for (const p of m.primitives) {
+      expect(p.mode ?? 4, 'triangle lists only').toBe(4);
+      const count = p.indices !== undefined ? g.accessors[p.indices].count : g.accessors[p.attributes.POSITION].count;
+      n += count / 3;
+    }
+  }
+  return n;
+}
+
+describe('bird models', () => {
+  for (const sp of SPECIES) {
+    describe(sp.id, () => {
+      const file = resolve(MODELS, `bird-${sp.id}.glb`);
+
+      it('exists and is under budget', () => {
+        expect(existsSync(file), file).toBe(true);
+        const { json, bytes } = readGlb(file);
+        expect(bytes).toBeLessThanOrEqual(MAX_BYTES);
+        const tris = triangles(json);
+        expect(tris).toBeGreaterThan(1000);
+        expect(tris).toBeLessThanOrEqual(MAX_TRIS);
+      });
+
+      it('is plain glTF with embedded WebP textures', () => {
+        const { json } = readGlb(file);
+        for (const ext of json.extensionsRequired ?? []) {
+          expect(['EXT_texture_webp', 'KHR_mesh_quantization']).toContain(ext);
+        }
+        expect(json.images?.length ?? 0).toBeGreaterThan(0);
+        for (const im of json.images ?? []) {
+          expect(im.uri, 'embedded, not an external file').toBeUndefined();
+          expect(im.mimeType).toBe('image/webp');
+        }
+      });
+
+      it('has the bones, eye nodes and clips the game drives', () => {
+        const { json } = readGlb(file);
+        const names = new Map(json.nodes.map((n, i) => [n.name, i]));
+        for (const b of [...BONES, ...EYES]) expect(names.has(b), `node ${b}`).toBe(true);
+
+        // the bones are joints of the bird's one skin
+        expect(json.skins?.length).toBe(1);
+        const joints = new Set(json.skins![0].joints);
+        for (const b of BONES) expect(joints.has(names.get(b)!), `${b} is a joint`).toBe(true);
+        const skinned = json.nodes.filter((n) => n.mesh !== undefined);
+        expect(skinned.length).toBeGreaterThan(0);
+        for (const n of skinned) expect(n.skin).toBe(0);
+
+        // the eyes hang off the head
+        const head = json.nodes[names.get('head')!];
+        for (const e of EYES) expect(head.children ?? []).toContain(names.get(e));
+
+        const clips = new Map((json.animations ?? []).map((a) => [a.name, a]));
+        for (const c of CLIPS) {
+          expect(clips.has(c), `clip ${c}`).toBe(true);
+          expect(clips.get(c)!.channels.length).toBeGreaterThan(0);
+        }
+        // spread and flap move the wings; grip closes the toes and nothing else
+        const targets = (c: string) => clips.get(c)!.channels.map((ch) => json.nodes[ch.target.node].name ?? '');
+        for (const c of ['spread', 'flap']) {
+          expect(targets(c).some((n) => n.startsWith('wing_L'))).toBe(true);
+          expect(targets(c).some((n) => n.startsWith('wing_R'))).toBe(true);
+        }
+        expect(targets('grip').length).toBeGreaterThan(0);
+        for (const n of targets('grip')) expect(n.startsWith('toe_'), `grip keys ${n}`).toBe(true);
+      });
+
+      it('says which bird it is', () => {
+        const { json } = readGlb(file);
+        const top = json.scenes[json.scene ?? 0].nodes.map((i) => json.nodes[i]);
+        const tagged = top.find((n) => n.extras?.species !== undefined);
+        expect(tagged?.extras?.species).toBe(sp.id);
+        expect(tagged?.extras?.lengthCm).toBe(sp.lengthCm);
+      });
+    });
+  }
+});

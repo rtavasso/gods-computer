@@ -8,7 +8,7 @@ import type { ImageSource } from './model.ts';
 
 type C2 = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-interface Look {
+export interface Look {
   body: string;
   belly: string;
   head: string;
@@ -25,6 +25,36 @@ interface Look {
   bill?: number;
   /** Body length factor. */
   len?: number;
+  // Field marks added by Avian for the habitats' birds (step 6).
+  /** A dark moustache stripe from the bill down the throat's side (song sparrow, downy woodpecker). */
+  malar?: string;
+  /** A pale stripe over the eye. */
+  brow?: string;
+  /** A dark line through the eye, back from it. */
+  eyeLine?: string;
+  /** A patch on the back of the head (the downy's red spot; the Canada jay's dark hood), and its size factor. */
+  nape?: string;
+  napeSize?: number;
+  /** A shoulder patch on the folded wing and the band along its lower edge (red-winged blackbird). */
+  epaulet?: string;
+  epauletEdge?: string;
+  /** Rows of pale spots on the folded wing (downy woodpecker). */
+  wingSpots?: string;
+  /** A pale stripe down the middle of the back (downy woodpecker). */
+  backStripe?: string;
+  /** A dark band from the bill through the eye to the ear, and the pale edge above it (common yellowthroat). */
+  faceMask?: string;
+  maskEdge?: string;
+  /** A dark spot where the breast streaks meet (song sparrow). */
+  breastSpot?: string;
+  /** How many breast streaks (default 7). */
+  streakN?: number;
+  /** Short dark streaks on the folded wing and back. */
+  wingStreak?: string;
+  /** Pale lower belly under a coloured breast. */
+  vent?: string;
+  /** Tail length factor. */
+  tailLen?: number;
 }
 
 const LOOKS: Record<string, Look> = {
@@ -40,7 +70,27 @@ const LOOKS: Record<string, Look> = {
   'yellow-warbler': { body: '#d9bd2a', belly: '#f0cf2a', head: '#efd23c', wing: '#a8962a', beak: '#3a3328', streak: '#b8582c', len: 0.9 },
   'painted-bunting': { body: '#5f9a3c', belly: '#d8342c', head: '#3a5fc8', wing: '#4f8a34', beak: '#6a6660', bib: '#d8342c' },
   'great-tit': { body: '#6f8a5a', belly: '#d9c23a', head: '#1f1e1c', wing: '#5e7a8c', beak: '#22211f', cap: '#1f1e1c', cheek: '#f4f1e8', streak: '#1f1e1c', bar: '#ecebe2' },
+  // The habitats' birds (step 6). Field marks from field-guide plates and photos: the song sparrow's heavy
+  // streaks meeting in a central spot, rusty crown, grey brow and dark malar; the male indigo bunting all
+  // indigo with a silver conical bill; the red-winged blackbird's red epaulet edged in yellow; the
+  // yellowthroat's black mask with its pale upper edge over a yellow throat; the downy's white back
+  // stripe, spotted black wings, black-and-white face and red nape spot; the Canada jay's white face,
+  // dark grey hood at the back of the head, short black bill and long tail.
+  'song-sparrow': { body: '#8a6446', belly: '#ece5d6', head: '#8c7058', cap: '#7c4c2e', wing: '#7b5538', beak: '#8c7966', streak: '#5a3822', streakN: 15, breastSpot: '#4c2f1c', brow: '#b8b3a7', eyeLine: '#6c4a30', malar: '#553520', wingStreak: '#3b281a', tailLen: 1.15 },
+  'indigo-bunting': { body: '#2b4aa9', belly: '#3a5cbd', head: '#22409e', wing: '#1f2f68', beak: '#aab2bb', bill: 0.85, wingStreak: '#3d66cf', len: 0.92 },
+  'red-winged-blackbird': { body: '#1b1b1d', belly: '#202023', head: '#18181a', wing: '#131315', beak: '#1d1d1f', epaulet: '#d92b1c', epauletEdge: '#ebc74c', bill: 1.3, len: 1.15, tailLen: 1.1 },
+  'common-yellowthroat': { body: '#7d7b3e', belly: '#f1d43c', head: '#7a7840', wing: '#6a6935', beak: '#2b2a26', bib: '#f4d834', faceMask: '#161512', maskEdge: '#dcdacb', vent: '#efe8cf', len: 0.88 },
+  'downy-woodpecker': { body: '#1d1c1b', belly: '#f2efe7', head: '#f2efe7', cap: '#1d1c1b', wing: '#1d1c1b', beak: '#3b3734', eyeLine: '#1d1c1b', malar: '#1d1c1b', nape: '#cc2629', napeSize: 0.45, wingSpots: '#f5f3ed', backStripe: '#f5f3ed', bill: 1.15 },
+  'canada-jay': { body: '#7e8286', belly: '#d8d6d0', head: '#edece7', wing: '#707478', beak: '#1b1b1c', nape: '#3b3e42', napeSize: 1.15, bill: 0.8, len: 1.25, tailLen: 1.35 },
 };
+
+/** The drawing's look for a species (null for one it doesn't know). */
+export function lookOf(speciesId: string): Look | null {
+  return LOOKS[speciesId] ?? null;
+}
+
+/** Ids of every species these drawings know (the yard's twelve and the habitats' six). */
+export const LOOK_IDS: readonly string[] = Object.keys(LOOKS);
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
   if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w, h);
@@ -51,7 +101,7 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
 }
 
 /** Hatch inside the current clip with parallel pencil strokes. */
-function hatch(c: C2, r: () => number, x: number, y: number, w: number, h: number, color: string, angle: number, gap: number, alpha: number, width = 1.4): void {
+export function hatch(c: C2, r: () => number, x: number, y: number, w: number, h: number, color: string, angle: number, gap: number, alpha: number, width = 1.4): void {
   c.save();
   c.strokeStyle = color;
   c.lineCap = 'round';
@@ -77,7 +127,7 @@ function hatch(c: C2, r: () => number, x: number, y: number, w: number, h: numbe
 }
 
 /** Fill a path the way a coloured pencil would: a base wash and two hatch layers, then a graphite edge. */
-function pencilShape(c: C2, r: () => number, path: () => void, color: string, opts: { edge?: number; angle?: number; base?: number } = {}): void {
+export function pencilShape(c: C2, r: () => number, path: () => void, color: string, opts: { edge?: number; angle?: number; base?: number } = {}): void {
   c.save();
   c.beginPath();
   path();
@@ -102,7 +152,7 @@ function pencilShape(c: C2, r: () => number, path: () => void, color: string, op
   }
 }
 
-function paper(c: C2, r: () => number, w: number, h: number, warm: number): void {
+export function paper(c: C2, r: () => number, w: number, h: number, warm: number): void {
   const g = c.createLinearGradient(0, 0, w, h);
   g.addColorStop(0, warm > 0.5 ? '#f3ead6' : '#eef0e6');
   g.addColorStop(1, warm > 0.5 ? '#e9dcc2' : '#e1e6d8');
@@ -116,7 +166,7 @@ function paper(c: C2, r: () => number, w: number, h: number, warm: number): void
   c.restore();
 }
 
-function foliage(c: C2, r: () => number, w: number, h: number, density: number): void {
+export function foliage(c: C2, r: () => number, w: number, h: number, density: number): void {
   const greens = ['#7d9a5a', '#a6b98a', '#5f7d48', '#c2c98f', '#8ea86c'];
   for (let i = 0; i < 9 * density; i++) {
     const x = r() * w;
@@ -198,10 +248,11 @@ function bird(c: C2, r: () => number, look: Look, x: number, y: number, s: numbe
   const L = look.len ?? 1;
   c.lineWidth = 1 / s;
   // Tail.
+  const T = look.tailLen ?? 1;
   pencilShape(c, r, () => {
     c.moveTo(-0.9 * L, 0.15);
-    c.lineTo(-2.3 * L, 0.75);
-    c.lineTo(-2.2 * L, 1.05);
+    c.lineTo(-0.9 * L - 1.4 * L * T, 0.15 + 0.6 * T);
+    c.lineTo(-0.9 * L - 1.3 * L * T, 0.15 + 0.9 * T);
     c.lineTo(-0.7 * L, 0.55);
     c.closePath();
   }, look.wing, { edge: 0.5 / s });
@@ -235,14 +286,15 @@ function bird(c: C2, r: () => number, look: Look, x: number, y: number, s: numbe
   c.ellipse(-0.1, 0.25, 1.25 * L, 0.78, -0.25, 0, Math.PI * 2);
   c.clip();
   pencilShape(c, r, () => c.ellipse(0.25, 0.7, 1.05 * L, 0.55, -0.2, 0, Math.PI * 2), look.belly, { edge: 0 });
+  if (look.vent) pencilShape(c, r, () => c.ellipse(-0.35, 0.95, 0.8 * L, 0.35, -0.15, 0, Math.PI * 2), look.vent, { edge: 0, base: 0.8 });
   if (look.streak) {
     c.strokeStyle = look.streak;
     c.globalAlpha = 0.6;
-    c.lineWidth = 0.06;
+    c.lineWidth = look.streakN ? 0.075 : 0.06;
     c.lineCap = 'round';
-    for (let i = 0; i < 7; i++) {
-      const sx = -0.2 + r() * 1.1;
-      const sy = 0.4 + r() * 0.5;
+    for (let i = 0; i < (look.streakN ?? 7); i++) {
+      const sx = -0.35 + r() * 1.25;
+      const sy = 0.35 + r() * 0.55;
       c.beginPath();
       c.moveTo(sx, sy);
       c.lineTo(sx - 0.08, sy + 0.22);
@@ -250,6 +302,8 @@ function bird(c: C2, r: () => number, look: Look, x: number, y: number, s: numbe
     }
     c.globalAlpha = 1;
   }
+  if (look.breastSpot) pencilShape(c, r, () => c.ellipse(0.62, 0.42, 0.15, 0.12, 0.2, 0, Math.PI * 2), look.breastSpot, { edge: 0, base: 0.85 });
+  if (look.backStripe) pencilShape(c, r, () => c.ellipse(0.0, -0.36, 0.62 * L, 0.11, -0.22, 0, Math.PI * 2), look.backStripe, { edge: 0, base: 0.95 });
   c.restore();
   // Folded wing.
   if (!wingsOpen) {
@@ -267,6 +321,50 @@ function bird(c: C2, r: () => number, look: Look, x: number, y: number, s: numbe
       c.lineTo(-0.7 * L, 0.32);
       c.stroke();
     }
+    if (look.wingStreak) {
+      c.save();
+      c.strokeStyle = look.wingStreak;
+      c.globalAlpha = 0.7;
+      c.lineWidth = 0.06;
+      c.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const u = (i + 0.5) / 6;
+        const sx = 0.2 - u * 1.3 * L;
+        const sy = 0.02 + u * 0.38 + (r() - 0.5) * 0.08;
+        c.beginPath();
+        c.moveTo(sx, sy);
+        c.lineTo(sx - 0.22, sy + 0.1);
+        c.stroke();
+      }
+      c.restore();
+    }
+    if (look.wingSpots) {
+      c.save();
+      c.fillStyle = look.wingSpots;
+      for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 4; i++) {
+          const sx = 0.05 - i * 0.3 * L - row * 0.12;
+          const sy = 0.06 + row * 0.13 + i * 0.07;
+          c.beginPath();
+          c.arc(sx, sy, 0.045, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      c.restore();
+    }
+    if (look.epaulet) {
+      pencilShape(c, r, () => c.ellipse(0.02, 0.04, 0.34, 0.15, -0.22, 0, Math.PI * 2), look.epaulet, { edge: 0, base: 0.95 });
+      if (look.epauletEdge) {
+        c.save();
+        c.strokeStyle = look.epauletEdge;
+        c.lineWidth = 0.07;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.ellipse(0.02, 0.06, 0.34, 0.15, -0.22, Math.PI * 0.15, Math.PI * 0.85);
+        c.stroke();
+        c.restore();
+      }
+    }
   }
   // Head.
   const hx = 0.95 * L;
@@ -281,9 +379,63 @@ function bird(c: C2, r: () => number, look: Look, x: number, y: number, s: numbe
   }
   pencilShape(c, r, () => c.arc(hx, hy, 0.55, 0, Math.PI * 2), look.head, { edge: 0.6 / s });
   if (look.cap) pencilShape(c, r, () => c.arc(hx, hy - 0.1, 0.5, Math.PI * 1.05, Math.PI * 1.95), look.cap, { edge: 0 });
+  // Marks on the head stay inside it.
+  c.save();
+  c.beginPath();
+  c.arc(hx, hy, 0.55, 0, Math.PI * 2);
+  c.clip();
+  if (look.nape) {
+    const k = look.napeSize ?? 1;
+    pencilShape(c, r, () => c.ellipse(hx - 0.42 + 0.1 * (1 - k), hy - 0.18, 0.42 * k, 0.5 * k, 0.4, 0, Math.PI * 2), look.nape, { edge: 0, base: 0.9 });
+  }
+  c.restore();
   if (look.cheek) pencilShape(c, r, () => c.ellipse(hx + 0.05, hy + 0.12, 0.33, 0.2, -0.2, 0, Math.PI * 2), look.cheek, { edge: 0, base: 0.9 });
   if (look.bib) pencilShape(c, r, () => c.ellipse(hx + 0.05, hy + 0.55, 0.3, 0.25, 0.3, 0, Math.PI * 2), look.bib, { edge: 0 });
   if (look.mask) pencilShape(c, r, () => c.ellipse(hx + 0.32, hy + 0.06, 0.26, 0.2, 0, 0, Math.PI * 2), look.mask, { edge: 0, base: 0.9 });
+  c.save();
+  c.lineCap = 'round';
+  if (look.faceMask) {
+    pencilShape(c, r, () => {
+      c.moveTo(hx + 0.5, hy - 0.12);
+      c.quadraticCurveTo(hx + 0.15, hy - 0.26, hx - 0.38, hy - 0.08);
+      c.quadraticCurveTo(hx - 0.42, hy + 0.2, hx - 0.2, hy + 0.32);
+      c.quadraticCurveTo(hx + 0.2, hy + 0.3, hx + 0.5, hy + 0.16);
+      c.closePath();
+    }, look.faceMask, { edge: 0, base: 0.95 });
+    if (look.maskEdge) {
+      c.strokeStyle = look.maskEdge;
+      c.lineWidth = 0.08;
+      c.beginPath();
+      c.moveTo(hx + 0.4, hy - 0.2);
+      c.quadraticCurveTo(hx + 0.1, hy - 0.34, hx - 0.4, hy - 0.16);
+      c.stroke();
+    }
+  }
+  if (look.brow) {
+    c.strokeStyle = look.brow;
+    c.lineWidth = 0.09;
+    c.beginPath();
+    c.moveTo(hx + 0.42, hy - 0.2);
+    c.quadraticCurveTo(hx + 0.1, hy - 0.32, hx - 0.38, hy - 0.16);
+    c.stroke();
+  }
+  if (look.eyeLine) {
+    c.strokeStyle = look.eyeLine;
+    c.lineWidth = 0.08;
+    c.beginPath();
+    c.moveTo(hx + 0.2, hy - 0.04);
+    c.lineTo(hx - 0.42, hy + 0.0);
+    c.stroke();
+  }
+  if (look.malar) {
+    c.strokeStyle = look.malar;
+    c.lineWidth = 0.08;
+    c.beginPath();
+    c.moveTo(hx + 0.4, hy + 0.2);
+    c.quadraticCurveTo(hx + 0.15, hy + 0.34, hx - 0.05, hy + 0.46);
+    c.stroke();
+  }
+  c.restore();
   // Beak.
   const bl = 0.38 * (look.bill ?? 1);
   pencilShape(c, r, () => {
@@ -302,6 +454,16 @@ function bird(c: C2, r: () => number, look: Look, x: number, y: number, s: numbe
   c.arc(hx + 0.23, hy - 0.08, 0.03, 0, Math.PI * 2);
   c.fill();
   c.restore();
+}
+
+/**
+ * Draw a species' bird centred at (x, y), facing right unless flipped, `s` px per unit (the body is about
+ * three units long; the feet are about 1.45 units below y). Same seed, same strokes. For other drawings
+ * of birds in the phone (Perchance's cam views).
+ */
+export function drawBird(c: C2, speciesId: string, x: number, y: number, s: number, opts: { seed?: number; wingsOpen?: boolean; flip?: boolean } = {}): void {
+  const look = LOOKS[speciesId] ?? (LOOKS['house-sparrow'] as Look);
+  bird(c, rng(opts.seed ?? hashString(speciesId)), look, x, y, s, !!opts.wingsOpen, !!opts.flip);
 }
 
 interface Scene {
@@ -420,7 +582,7 @@ export function createFakeImages(lookup: (photoId: string) => PhotoInfo | undefi
     species(id) {
       const hit = species.get(id);
       if (hit) return hit;
-      if (!SPECIES.some((s) => s.id === id)) return null;
+      if (!SPECIES.some((s) => s.id === id) && !LOOKS[id]) return null;
       const img = drawSpecies(id);
       species.set(id, img);
       return img;

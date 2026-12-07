@@ -4,7 +4,7 @@
 import { SEED_IDS, SPECIES, speciesById } from '../species.ts';
 import { PLAYER_AVATAR, bioFor, seedName } from './content.ts';
 import { avatar, bar, brandBadge, chip, dot, fillRR, photo, rrectPath, starRow, text, type G } from './draw.ts';
-import { compact, money, signed } from './format.ts';
+import { compact, grouped, money, signed } from './format.ts';
 import { lastNight } from './home.ts';
 import { brandOf } from './sponsor.ts';
 import { icon, type IconName } from './icons.ts';
@@ -61,6 +61,8 @@ export function buildProfile(env: Env): Screen {
     },
   });
   y += headH;
+  // Reach: followers against the bird people Avian thinks you can reach (step 6).
+  if (m.reach && m.reach.tam > 0) y = reachRow(env, nodes, y, m.followers, m.reach.tam);
   // Chips: balance and seed in hand.
   const cy = y;
   nodes.push({
@@ -110,6 +112,43 @@ export function buildProfile(env: Env): Screen {
   if (seg === 'posts') y = postsGrid(env, nodes, y);
   else y = lifelist(env, nodes, y);
   return { key: 'profile', height: y + 10, nodes, title: m.handle };
+}
+
+/** Past this share of the market, Avian says growth is slowing. */
+export const REACH_SLOW = 0.8;
+
+/** The dry line under the reach bar once most bird people around here already follow you (null below REACH_SLOW). */
+export function reachLine(followers: number, tam: number): string | null {
+  if (tam <= 0 || followers / tam < REACH_SLOW) return null;
+  if (followers >= tam) return "You've reached every bird person around here. There are no more, yet.";
+  return 'Growth is slowing. Most bird people around here already follow you.';
+}
+
+function reachRow(env: Env, nodes: Node[], y: number, followers: number, tam: number): number {
+  const W = env.width;
+  const x = PAD + 6;
+  const w = W - x * 2;
+  const share = Math.max(0, Math.min(1, followers / tam));
+  const line = reachLine(followers, tam);
+  const lines = line ? env.text.wrap(line, tf(500, 13), w, 2) : [];
+  const h = 40 + lines.length * 17 + (lines.length ? 4 : 0);
+  const y0 = y;
+  nodes.push({
+    x: 0, y: y0, w: W, h,
+    draw: (g) => {
+      const { ctx } = g;
+      const font = tf(700, 13);
+      const label = 'Reach';
+      text(ctx, label, x, y0 + 14, tf(800, 12), C.ink3);
+      const lw = env.text.width(label, tf(800, 12)) + 10;
+      const value = `${grouped(Math.round(env.anim.num('followers', followers)))} of ${grouped(tam)} bird people`;
+      text(ctx, env.text.ellipsize(value, font, w - lw), x + w, y0 + 14, font, C.ink2, 'right');
+      const slow = share >= REACH_SLOW;
+      bar(ctx, x, y0 + 23, w, 5, share, slow ? C.gold : C.moss, C.bgDeep);
+      lines.forEach((l, i) => text(ctx, l, x, y0 + 48 + i * 17, tf(500, 13), C.ink2));
+    },
+  });
+  return y + h + 6;
 }
 
 function postsGrid(env: Env, nodes: Node[], y: number): number {

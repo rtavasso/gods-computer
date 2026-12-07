@@ -215,7 +215,7 @@ export function sample(name: SampleName): AvianModel {
       ];
       return {
         rev: 1, now, day: c.day, timeOfDay: c.timeOfDay, dealsFrom: 120, overnight: { day: 2, followers: 131, likes: 402, posts: 2 }, adFatigue: 0,
-        handle: HANDLE, displayName: NAME, followers: 131, followersRecent: 0, money: 22, seedInHand: 'millet',
+        handle: HANDLE, displayName: NAME, followers: 131, reach: { tam: 15000, base: 15000 }, followersRecent: 0, money: 22, seedInHand: 'millet',
         posts, feed: feed(now, 8, 300, [...FIRST_FEW, 'nuthatch']), roll: r,
         lifelist: lifelist({ 'house-sparrow': [true, true, true, 4], junco: [true, true, false, 2], chickadee: [true, true, false, 4], 'house-finch': [true, false, false, 0] }),
         deals: [
@@ -269,7 +269,7 @@ export function sample(name: SampleName): AvianModel {
       ];
       return {
         rev: 1, now, day: c.day, timeOfDay: c.timeOfDay, dealsFrom: 120, overnight: { day: 5, followers: 640, likes: 5120, posts: 2 }, adFatigue: 0.12,
-        handle: HANDLE, displayName: NAME, followers: 2140, followersRecent: 0, money: 1265, seedInHand: 'nyjer',
+        handle: HANDLE, displayName: NAME, followers: 2140, reach: { tam: 15000, base: 15000 }, followersRecent: 0, money: 1265, seedInHand: 'nyjer',
         posts, feed: feed(now, 12, 900), roll: r,
         lifelist: lifelist({
           'house-sparrow': [true, true, true, 4], junco: [true, true, true, 3], 'house-finch': [true, true, true, 3], chickadee: [true, true, true, 5],
@@ -334,7 +334,7 @@ export function sample(name: SampleName): AvianModel {
       ];
       return {
         rev: 1, now, day: c.day, timeOfDay: c.timeOfDay, dealsFrom: 120, overnight: { day: 7, followers: 3012, likes: 14860, posts: 4 }, adFatigue: 0.22,
-        handle: HANDLE, displayName: NAME, followers: 5284, followersRecent: 0, money: 1840, seedInHand: 'sunflower',
+        handle: HANDLE, displayName: NAME, followers: 5284, reach: { tam: 15000, base: 15000 }, followersRecent: 0, money: 1840, seedInHand: 'sunflower',
         posts, feed: feed(now, 10, 1400), roll: r,
         lifelist: lifelist({
           'house-sparrow': [true, true, true, 4], junco: [true, true, true, 4], chickadee: [true, true, true, 5], goldfinch: [true, true, true, 4],
@@ -395,7 +395,7 @@ export function sample(name: SampleName): AvianModel {
       ];
       return {
         rev: 1, now, day: c.day, timeOfDay: c.timeOfDay, dealsFrom: 120, overnight: { day: 12, followers: 1240, likes: 31800, posts: 3 }, adFatigue: 0.48,
-        handle: HANDLE, displayName: NAME, followers: 24600, followersRecent: 0, money: 9240, seedInHand: 'sunflower',
+        handle: HANDLE, displayName: NAME, followers: 24600, reach: { tam: 30000, base: 15000 }, followersRecent: 0, money: 9240, seedInHand: 'sunflower',
         posts, feed: f, roll: r,
         lifelist: lifelist({
           'house-sparrow': [true, true, true, 4], junco: [true, true, true, 3], chickadee: [true, true, true, 5], goldfinch: [true, true, true, 4],
@@ -455,7 +455,7 @@ export function sample(name: SampleName): AvianModel {
       for (const d of SHOP_DEFS) owned[d.id] = d.bagPrice !== undefined ? { bags: 6, portions: 140 } : true;
       return {
         rev: 1, now, day: c.day, timeOfDay: c.timeOfDay, dealsFrom: 120, overnight: { day: 41, followers: 4120, likes: 212400, posts: 9 }, adFatigue: 0.74,
-        handle: HANDLE, displayName: NAME, followers: 182400, followersRecent: 0, money: 48210, seedInHand: 'golden',
+        handle: HANDLE, displayName: NAME, followers: 182400, reach: { tam: 289000, base: 15000 }, followersRecent: 0, money: 48210, seedInHand: 'golden',
         posts, feed: feed(now, 10, 4000), roll: r,
         lifelist: lifelist(Object.fromEntries(SPECIES.map((s, i) => [s.id, [true, true, true, (i % 3 === 0 ? 5 : 4) as Stars]]))),
         deals: [

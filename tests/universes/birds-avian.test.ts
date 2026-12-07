@@ -17,6 +17,8 @@ import {
 } from '../../src/birds/avian/sponsor.ts';
 import { SAMPLE_NAMES, sample } from '../../src/birds/avian/samples.ts';
 import { welcomeNext } from '../../src/birds/avian/home.ts';
+import { REACH_SLOW, reachLine } from '../../src/birds/avian/profile.ts';
+import { LOOK_IDS, drawBird, lookOf } from '../../src/birds/avian/fakeImages.ts';
 import { Scroller, rubber, unrubber } from '../../src/birds/avian/scroll.ts';
 import { TextKit } from '../../src/birds/avian/text.ts';
 import { CONTENT_BOTTOM, H, STATUS_H, W } from '../../src/birds/avian/theme.ts';
@@ -903,3 +905,54 @@ function hashOf(s: string): number {
   }
   return h >>> 0;
 }
+
+describe('Avian step 6', () => {
+  it('says when growth slows against the market you can reach, and when it has none left', () => {
+    expect(reachLine(5000, 15000)).toBeNull();
+    expect(reachLine(12000, 15000)).toMatch(/slowing/);
+    expect(reachLine(15000, 15000)).toMatch(/every bird person/);
+    expect(reachLine(100, 0)).toBeNull();
+    expect(REACH_SLOW).toBeGreaterThan(0.5);
+  });
+
+  it('shows Reach on the profile: followers of the bird people around here', async () => {
+    const r = await rig('sponsored');
+    const text = scrollText(r, 'profile', 1);
+    expect(text).toContain('Reach');
+    expect(text).toMatch(/of [\d,]+ bird people/);
+    expect(text.replace(/\n/g, ' ')).toContain('Growth is slowing. Most bird people around here already follow you.');
+    const early = await rig('early');
+    const t2 = scrollText(early, 'profile', 1);
+    expect(t2).toContain('Reach');
+    expect(t2).not.toMatch(/Growth is slowing/);
+  });
+
+  it('leaves the Reach line off without a market size', async () => {
+    const m = sample('mid');
+    delete m.reach;
+    const clock = { t: 1000 };
+    const drawn: string[] = [];
+    const app = createAvianApp({ images: readyImages, canvas: stubCanvas(drawn), clock: () => clock.t });
+    await new Promise((res) => setTimeout(res, 0));
+    app.open('profile');
+    for (let i = 0; i < 4; i++) app.update(m, 1 / 60);
+    expect(drawn.join('\n')).not.toContain('bird people');
+  });
+
+  it("draws the habitats' six new birds with their own field marks", () => {
+    const six = ['song-sparrow', 'indigo-bunting', 'red-winged-blackbird', 'common-yellowthroat', 'downy-woodpecker', 'canada-jay'];
+    for (const id of six) expect(LOOK_IDS, id).toContain(id);
+    const looks = six.map((id) => lookOf(id));
+    for (const l of looks) expect(l).not.toBeNull();
+    // Each reads differently from the others (no two share a head, body and wing).
+    const keys = new Set(looks.map((l) => `${l?.head}|${l?.body}|${l?.wing}`));
+    expect(keys.size).toBe(six.length);
+    expect(lookOf('red-winged-blackbird')?.epaulet).toBeDefined();
+    expect(lookOf('common-yellowthroat')?.faceMask).toBeDefined();
+    expect(lookOf('downy-woodpecker')?.wingSpots).toBeDefined();
+    expect(lookOf('song-sparrow')?.breastSpot).toBeDefined();
+    // They draw (into the stub context) without throwing.
+    const ctx = stubCanvas().getContext('2d') as CanvasRenderingContext2D;
+    for (const id of six) expect(() => drawBird(ctx, id, 100, 100, 20, { wingsOpen: true })).not.toThrow();
+  });
+});

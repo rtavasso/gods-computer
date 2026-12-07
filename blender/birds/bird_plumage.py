@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from bird_marks import Marked
 from bird_paint import Coverts, Feather, Plumage, sm
 
 PLUMAGE: dict[str, Plumage] = {}
@@ -598,4 +599,293 @@ PLUMAGE["great-tit"] = Plumage(
     claws="#33373e",
     iris="#0e0907",
     shadow=0.08,
+)
+
+
+# ---------------------------------------------------------------- song sparrow
+
+
+def _song_sparrow_body(c):
+    zx = lambda x: c.px((x, 0))[0]
+    zy = lambda y: c.px((0, y))[1]
+    c.fill("#ebe8e1", vary=0.02)
+    # buff-brown flanks, washed paler toward the vent
+    fl = c.band(0.42, 0.86, soft=0.12) * sm(zx(640), zx(560), c.z)
+    c.fill("#c9b7a0", fl * 0.9, vary=0.05, seed=2)
+    # warm brown upperparts, streaked dark and grey-buff; the rump plainer
+    back = c.band(-1, 0.46, soft=0.08) * sm(1.0, 1.3, c.hd)
+    c.fill("#78624f", back, vary=0.06, seed=4)
+    c.fill("#86593a", back * c.band(0.14, 0.42, soft=0.06) * 0.6)
+    mant = back * (1 - sm(zx(420), zx(385), c.z))
+    c.long_streaks("#2e2119", mant, cover=0.36, amount=0.9)
+    c.streaks("#2b1f17", mant, width=0.28, length=0.9, amount=0.85)
+    c.long_streaks("#aa9b86", mant, cover=0.15, seed=17, amount=0.6)
+    # breast and flanks heavily streaked dark brown, gathered into a spot mid-breast
+    st = c.band(0.4, 1.12, soft=0.1) * c.poly([(655, 330), (640, 345), (620, 380), (580, 420), (520, 460),
+                                               (470, 490), (520, 525), (600, 500), (650, 440), (662, 380)],
+                                              soft=0.12, warp=0.1) * sm(zx(470), zx(520), c.z)
+    c.long_streaks("#5a3624", st, scale=0.24, cover=0.24, sharp=0.07, seed=31, amount=0.85)
+    c.streaks("#4a2c1d", st, width=0.17, length=0.95, amount=0.9)
+    spot = c.mid(0.3, soft=0.1) * c.poly([(660, 368), (645, 372), (636, 388), (642, 404), (660, 408)],
+                                          soft=0.06, warp=0.1)
+    c.fill("#4a2d1e", spot * 0.9)
+    # grey face and supercilium, rufous-brown crown with a grey median stripe
+    face = c.poly([(678, 284), (662, 282), (640, 282), (618, 284), (598, 290), (588, 300), (592, 318), (606, 330),
+                   (630, 336), (652, 334), (670, 326), (680, 312)], soft=0.05, facing=0.05)
+    c.fill("#948f87", face * (1 - c.mid(0.3)), vary=0.04, seed=6)
+    cheek = c.poly([(634, 302), (614, 302), (598, 308), (600, 318), (620, 322), (646, 320), (660, 314), (650, 304)],
+                   soft=0.04, ragged=0.05)
+    c.fill("#7f6a59", cheek * 0.85, vary=0.05, seed=8)
+    crown = c.poly([(680, 286), (672, 276), (655, 268), (630, 262), (605, 264), (585, 272), (572, 284), (575, 294),
+                    (592, 292), (608, 288), (626, 286), (645, 285), (664, 286)], soft=0.035, warp=0.04)
+    c.fill("#6d4530", crown, vary=0.06, seed=7)
+    c.streaks("#2f1f16", crown, width=0.3, length=0.9, amount=0.8)
+    c.fill("#8e8b85", crown * c.band(-1, 0.1, soft=0.04) * 0.9)
+    # brown stripe back from the eye, and the cheek's dark lower border
+    eyel = c.poly([(633, 295), (616, 296), (598, 300), (588, 306), (596, 309), (614, 304), (632, 301)], soft=0.03)
+    c.fill("#5f4030", eyel)
+    cheekb = c.poly([(598, 314), (612, 322), (632, 325), (650, 323), (662, 320), (660, 326), (640, 330),
+                     (616, 330), (598, 322)], soft=0.03, ragged=0.04)
+    c.fill("#5f4232", cheekb * 0.9)
+    # whitish stripe from the gape, the dark malar under it, the white throat
+    subm = c.poly([(672, 320), (655, 326), (632, 331), (612, 334), (614, 340), (634, 338), (656, 333), (672, 328)],
+                  soft=0.03)
+    c.fill("#ece9e2", subm)
+    mal = c.poly([(672, 330), (656, 336), (640, 343), (628, 354), (634, 360), (646, 351), (660, 343), (674, 338)],
+                 soft=0.03, ragged=0.05)
+    c.fill("#4a3022", mal * (1 - c.mid(0.2)))
+    throat = c.mid(0.24, soft=0.08) * c.poly([(676, 318), (660, 330), (655, 360), (690, 362), (690, 318)], soft=0.06)
+    c.fill("#efede7", throat)
+
+
+PLUMAGE["song-sparrow"] = Plumage(
+    body=_song_sparrow_body,
+    primaries=lambda i: Feather("#5a4535", edge="#94603a", edge_w=0.4, dark=0.12),
+    secondaries=lambda i: Feather("#553f30", edge="#9a6640", edge_w=0.55, inner_edge="#6a5140", inner_edge_w=0.2),
+    tertials=lambda i: Feather("#2f2219", edge="#a8774c", edge_w=0.55, inner_edge="#9c7251", inner_edge_w=0.3,
+                               tip="#c2a582", tip_w=0.05),
+    tail=lambda i: Feather("#6b4b37", edge="#93603d", edge_w=0.45, inner="#5d4536", dark=0.08),
+    coverts=Coverts(lesser="#8a5c3c", median="#3f2d21", greater="#5a3f2e", median_tip="#c9b9a2", median_tip_w=0.08,
+                    greater_edge="#9c6640", greater_edge_w=0.5, greater_tip="#b59472", greater_tip_w=0.05,
+                    alula="#3e2e24"),
+    bill=("#6d5e56", "#57493f", "#b3a296"),
+    legs="#c9a08a",
+    claws="#6e584c",
+    iris="#140c08",
+    shadow=0.1,
+    lattice=1.15,
+)
+
+
+# ---------------------------------------------------------------- indigo bunting (breeding male)
+
+
+def _indigo_bunting_body(c):
+    c.fill("#2357b4", vary=0.07, seed=1)
+    # deeper, more violet head; brighter, greener-blue back and breast in the light
+    head = sm(1.45, 1.0, c.hd)
+    c.fill("#2846a6", head * 0.7, vary=0.05, seed=2)
+    c.fill("#2f63c8", c.band(-1, 0.3) * sm(1.0, 1.5, c.hd) * 0.5)
+    c.fill("#2d61c4", c.band(0.55, 1.2) * sm(1.2, 1.6, c.hd) * 0.4)
+    c.fringes("#1c3a85", c.band(-1, 0.45) * sm(1.0, 1.4, c.hd), width=0.24, amount=0.35)
+    c.fringes("#3a74d6", c.band(0.4, 1.3), width=0.22, amount=0.2)
+    # blackish lores in front of the eye
+    lores = c.poly([(392, 141), (386, 140), (381, 144), (383, 151), (389, 156), (393, 157)], soft=0.025)
+    c.fill("#151b3e", lores * 0.8)
+
+
+PLUMAGE["indigo-bunting"] = Plumage(
+    body=_indigo_bunting_body,
+    primaries=lambda i: Feather("#202331", edge="#2f5bbd", edge_w=0.4, dark=0.15),
+    secondaries=lambda i: Feather("#222638", edge="#3060c2", edge_w=0.55),
+    tertials=lambda i: Feather("#1f2332", edge="#2d5ab9", edge_w=0.45, inner_edge="#283e7a", inner_edge_w=0.25),
+    tail=lambda i: Feather("#1e2234", edge="#2d5ab9", edge_w=0.45, dark=0.1),
+    coverts=Coverts(lesser="#2856ba", median="#2a52b0", greater="#232a45", greater_edge="#3262c4",
+                    greater_edge_w=0.55, alula="#1d2131"),
+    bill=("#6a7078", "#4c5158", "#b4bac0"),
+    legs="#3a3434",
+    claws="#1e1b1b",
+    iris="#0d0907",
+    shadow=0.09,
+)
+
+
+# ---------------------------------------------------------------- red-winged blackbird (male)
+
+
+def _red_winged_body(c):
+    c.fill("#141416", vary=0.04, seed=1)
+    # a faint blue-green gloss where the light catches the back and breast
+    c.fill("#1d2228", c.band(-1, 0.35) * 0.5, vary=0.05, seed=3)
+    c.fringes("#262b33", c.band(-1, 1.3), width=0.25, amount=0.25)
+
+
+PLUMAGE["red-winged-blackbird"] = Plumage(
+    body=_red_winged_body,
+    primaries=lambda i: Feather("#121214", edge="#1f2328", edge_w=0.3),
+    secondaries=lambda i: Feather("#131315", edge="#22262b", edge_w=0.35),
+    tertials=lambda i: Feather("#141416", edge="#24282e", edge_w=0.35),
+    tail=lambda i: Feather("#121214", edge="#1e2227", edge_w=0.3),
+    # the epaulet: scarlet lesser coverts over a buff-yellow border on the medians
+    coverts=Coverts(lesser="#d8231b", median="#d8231b", greater="#131315", median_tip="#e8c65e",
+                    median_tip_w=0.3, greater_edge="#1e2126", greater_edge_w=0.3, alula="#111113"),
+    bill=("#121214", "#0d0d0f", "#1b1b1e"),
+    legs="#1e1e21",
+    claws="#121214",
+    iris="#0a0807",
+    shadow=0.07,
+)
+
+
+# ---------------------------------------------------------------- common yellowthroat (male)
+
+
+def _yellowthroat_body(c):
+    zx = lambda x: c.px((x, 0))[0]
+    c.fill("#dcd5bd", vary=0.03)
+    # buff-olive flanks, olive-brown upperparts and crown
+    fl = c.band(0.42, 0.85, soft=0.12)
+    c.fill("#c1b48b", fl * 0.85, vary=0.05, seed=2)
+    back = c.band(-1, 0.47, soft=0.08)
+    c.fill("#88844a", back, vary=0.05, seed=3)
+    c.fill("#7d7a4a", back * sm(1.5, 1.0, c.hd) * 0.6)
+    # bright yellow throat and breast, and yellow undertail coverts
+    yel = c.poly([(170, 130), (178, 142), (190, 150), (205, 156), (214, 166), (210, 180), (198, 196), (184, 200),
+                  (168, 190), (162, 160)], soft=0.06, warp=0.08, ragged=0.08)
+    c.fill("#f1d22c", yel, vary=0.04, seed=4)
+    ut = c.band(0.55, 1.4) * sm(zx(325), zx(345), c.z)
+    c.fill("#ead66a", ut)
+    # the black mask from the forehead through the eye to the cheek, bordered above in pale grey
+    border = c.poly([(176, 113), (182, 109.5), (198, 107.5), (213, 111), (226, 120), (233, 130), (231, 137),
+                     (224, 134), (212, 124), (198, 118), (184, 117)], soft=0.025, warp=0.02)
+    c.fill("#c9c8bd", border, vary=0.02)
+    mask = c.poly([(172, 120), (178, 113), (190, 115), (200, 118), (213, 124), (224, 132), (226, 142), (220, 152),
+                   (209, 158), (198, 153), (188, 146), (180, 140), (174, 134)], soft=0.025, warp=0.03, ragged=0.04)
+    c.fill("#131313", mask)
+
+
+PLUMAGE["common-yellowthroat"] = Plumage(
+    body=_yellowthroat_body,
+    primaries=lambda i: Feather("#5d5a3c", edge="#94904f", edge_w=0.4, dark=0.12),
+    secondaries=lambda i: Feather("#615e3e", edge="#9a9552", edge_w=0.55),
+    tertials=lambda i: Feather("#66633f", edge="#9c9755", edge_w=0.5, inner_edge="#8a864e", inner_edge_w=0.3),
+    tail=lambda i: Feather("#6b6840", edge="#8f8a4c", edge_w=0.45, dark=0.1),
+    coverts=Coverts(lesser="#8b8749", median="#848047", greater="#76723f", greater_edge="#9a9552",
+                    greater_edge_w=0.5, alula="#5a573a"),
+    bill=("#2a2724", "#1e1c1a", "#5a514a"),
+    legs="#c7a58d",
+    claws="#76604f",
+    iris="#120b07",
+    shadow=0.08,
+)
+
+
+# ---------------------------------------------------------------- downy woodpecker (male)
+
+
+def _downy_body(c):
+    c.fill("#eae8e2", vary=0.02)
+    # black upperparts with a white stripe down the middle of the back
+    back = c.band(-1, 0.44, soft=0.06)
+    c.fill("#161618", back, vary=0.04, seed=3)
+    stripe = c.band(-1, 0.13, soft=0.05) * sm(1.5, 2.0, c.hd)
+    c.fill("#efeee9", stripe, vary=0.02)
+    # head: black crown, red nape patch, white stripe behind the eye, black ear stripe,
+    # white cheek, and a black stripe from the bill down the side of the neck
+    crown = c.poly([(345, 140), (332, 100), (300, 80), (250, 70), (200, 70), (150, 78), (110, 98), (85, 130),
+                    (85, 160), (120, 156), (166, 152), (200, 146), (243, 142), (282, 146), (300, 146), (322, 144)],
+                   soft=0.03, warp=0.03)
+    c.fill("#151517", crown)
+    nasal = c.poly([(340, 108), (348, 132), (348, 160), (328, 168), (306, 162), (302, 138), (314, 116)], soft=0.04)
+    c.fill("#e6e0cf", nasal)
+    sup = c.poly([(292, 158), (282, 147), (243, 143), (199, 147), (166, 154), (154, 170), (166, 182), (193, 181),
+                  (232, 178), (271, 174), (294, 168)], soft=0.025, ragged=0.04)
+    c.fill("#f0efea", sup)
+    ear = c.poly([(296, 174), (284, 192), (266, 210), (227, 222), (182, 230), (143, 228), (106, 218), (92, 196),
+                  (99, 182), (166, 184), (227, 180)], soft=0.025, ragged=0.04)
+    c.fill("#141416", ear)
+    neck = c.poly([(292, 214), (272, 230), (240, 252), (200, 276), (160, 300), (128, 322), (100, 348), (84, 385),
+                   (95, 425), (124, 392), (152, 352), (186, 322), (222, 292), (257, 264), (282, 242), (300, 226)],
+                  soft=0.03, ragged=0.05)
+    c.fill("#141416", neck * (1 - c.mid(0.3)))
+    red = c.poly([(84, 134), (98, 104), (130, 90), (152, 96), (162, 122), (166, 158), (150, 177), (112, 180),
+                  (86, 162)], soft=0.035, ragged=0.05)
+    c.fill("#d8302a", red, vary=0.05, seed=6)
+
+
+def _downy_flight(i: int, kind: str) -> Feather:
+    w = "#f1f0eb"
+    if kind == "primary":
+        marks = tuple((0.2 + 0.17 * k, 0.05, s, w) for k in range(4) for s in ("o", "i"))
+        return Marked("#161618", inner="#161618", dark=0.05, marks=marks)
+    if kind == "secondary":
+        marks = tuple((0.18 + 0.2 * k, 0.06, s, w) for k in range(4) for s in ("o", "i"))
+        return Marked("#18181a", marks=marks)
+    return Marked("#18181a", marks=((0.35, 0.07, "i", w), (0.62, 0.07, "i", w), (0.5, 0.06, "o", w)))
+
+
+def _downy_tail(i: int) -> Feather:
+    if i < 3:
+        return Feather("#151517", edge="#202024", edge_w=0.25)
+    if i == 3:
+        return Marked("#151517", marks=((0.88, 0.12, "b", "#eeede8"),))
+    return Marked("#efeee9", inner="#efeee9", marks=((0.42, 0.05, "b", "#18181a"), (0.66, 0.05, "b", "#18181a")))
+
+
+PLUMAGE["downy-woodpecker"] = Plumage(
+    body=_downy_body,
+    primaries=lambda i: _downy_flight(i, "primary"),
+    secondaries=lambda i: _downy_flight(i, "secondary"),
+    tertials=lambda i: _downy_flight(i, "tertial"),
+    tail=_downy_tail,
+    coverts=Coverts(lesser="#161618", median="#161618", greater="#18181a", median_tip="#f0efea",
+                    median_tip_w=0.12, greater_tip="#f0efea", greater_tip_w=0.2, alula="#141416"),
+    bill=("#3a3c40", "#2a2b2e", "#55585e"),
+    legs="#5d6068",
+    claws="#2e2f33",
+    iris="#140b07",
+    shadow=0.08,
+    lattice=0.95,
+)
+
+
+# ---------------------------------------------------------------- canada jay
+
+
+def _canada_jay_body(c):
+    zx = lambda x: c.px((x, 0))[0]
+    c.fill("#9b9b97", vary=0.04, seed=1)
+    # darker grey back, paler buffy-grey underparts, whitish throat and face
+    back = c.band(-1, 0.48, soft=0.12)
+    c.fill("#686b6f", back, vary=0.05, seed=2)
+    under = c.band(0.58, 1.3, soft=0.15)
+    c.fill("#c0bcb4", under * 0.9, vary=0.04, seed=3)
+    throat = c.poly([(700, 196), (690, 215), (672, 248), (656, 280), (690, 280), (720, 250), (720, 196)],
+                    soft=0.1, warp=0.1)
+    c.fill("#dcdad4", throat * c.band(0.45, 1.3, soft=0.1))
+    # pale face and forehead; the dark grey hood from behind the eye over the nape
+    face = c.poly([(704, 182), (700, 168), (688, 152), (668, 142), (652, 146), (646, 162), (640, 186), (636, 205),
+                   (646, 224), (666, 230), (690, 222), (702, 205)], soft=0.05, warp=0.05)
+    c.fill("#ebeae5", face, vary=0.02)
+    hood = c.poly([(652, 146), (628, 150), (596, 164), (572, 184), (552, 212), (536, 232), (564, 238), (596, 228),
+                   (620, 208), (636, 196), (642, 182), (650, 168), (658, 154)], soft=0.04, warp=0.05, ragged=0.06)
+    c.fill("#2c2d30", hood, vary=0.05, seed=5)
+    c.fill("#55585c", hood * sm(zx(590), zx(560), c.z) * 0.6)
+    c.fringes("#8a8c8f", back * c.band(-1, 0.4), width=0.26, amount=0.2)
+
+
+PLUMAGE["canada-jay"] = Plumage(
+    body=_canada_jay_body,
+    primaries=lambda i: Feather("#55585c", edge="#7a7d80", edge_w=0.35, tip="#a7a8a6", tip_w=0.03, dark=0.12),
+    secondaries=lambda i: Feather("#5c5f63", edge="#7f8285", edge_w=0.45, tip="#d6d5d0", tip_w=0.06),
+    tertials=lambda i: Feather("#64676b", edge="#878a8c", edge_w=0.4, tip="#d6d5d0", tip_w=0.07),
+    tail=lambda i: Feather("#5f6266", edge="#7d8084", edge_w=0.4, tip="#d9d8d3", tip_w=0.08),
+    coverts=Coverts(lesser="#6d7074", median="#666a6e", greater="#5f6266", greater_tip="#d3d2cd",
+                    greater_tip_w=0.08, median_tip="#9a9c9c", median_tip_w=0.05, alula="#4c4f53"),
+    bill=("#1b1b1d", "#121214", "#232326"),
+    legs="#25252a",
+    claws="#151518",
+    iris="#0e0a08",
+    shadow=0.1,
+    lattice=1.25,
 )

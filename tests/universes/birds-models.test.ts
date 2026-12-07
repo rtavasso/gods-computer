@@ -1,8 +1,9 @@
-// The twelve bird models, as built by blender/birds/build_birds.py: one GLB per
+// The eighteen bird models, as built by blender/birds/build_birds.py: one GLB per
 // species in src/birds/species.ts. Each is under budget (300 KB, 6,000 triangles),
 // plain glTF the scene can load (WebP textures, quantized meshes), and carries the
 // rig the game drives: the named bones, the spread / flap / grip clips and the
-// eye_L / eye_R nodes.
+// eye_L / eye_R nodes. Songbirds perch with three toes forward and one back; the
+// woodpecker with two each way.
 
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -24,9 +25,14 @@ const EYES = ['eye_L', 'eye_R'];
 // local +x: positive raises the crest forward to upright, negative lays it back flat
 const CRESTED = new Set(['cardinal', 'titmouse']);
 const CLIPS = ['spread', 'flap', 'grip'];
+// zygodactyl: the outer front toe (IV) turned back beside the hallux
+const ZYGODACTYL = new Set(['downy-woodpecker']);
 
 interface GltfNode {
   name?: string;
+  translation?: number[];
+  rotation?: number[];
+  scale?: number[];
   mesh?: number;
   skin?: number;
   children?: number[];
@@ -53,6 +59,35 @@ function readGlb(file: string): { json: Gltf; bytes: number } {
   const len = buf.readUInt32LE(12);
   expect(buf.readUInt32LE(16)).toBe(0x4e4f534a); // 'JSON'
   return { json: JSON.parse(buf.subarray(20, 20 + len).toString('utf8')) as Gltf, bytes: buf.length };
+}
+
+type Mat = number[]; // 4x4, column-major like glTF
+
+function trs(n: GltfNode): Mat {
+  const [tx = 0, ty = 0, tz = 0] = n.translation ?? [];
+  const [x = 0, y = 0, z = 0, w = 1] = n.rotation ?? [];
+  const [sx = 1, sy = 1, sz = 1] = n.scale ?? [];
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0,
+    (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0,
+    (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+    tx, ty, tz, 1,
+  ];
+}
+
+function mul(a: Mat, b: Mat): Mat {
+  const out: Mat = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) out[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!;
+  return out;
+}
+
+/** A node's position in the model's space (the bird faces +Z). */
+function worldPos(g: Gltf, i: number): [number, number, number] {
+  const parent = new Map<number, number>();
+  g.nodes.forEach((n, p) => (n.children ?? []).forEach((c) => parent.set(c, p)));
+  let m = trs(g.nodes[i]!);
+  for (let p = parent.get(i); p !== undefined; p = parent.get(p)) m = mul(trs(g.nodes[p]!), m);
+  return [m[12]!, m[13]!, m[14]!];
 }
 
 function triangles(g: Gltf): number {
@@ -139,6 +174,19 @@ describe('bird models', () => {
         // no clip moves it: the scene owns the crest
         for (const a of json.animations ?? []) {
           for (const ch of a.channels) expect(ch.target.node, `${a.name} keys crest`).not.toBe(crest);
+        }
+      });
+
+      it(ZYGODACTYL.has(sp.id) ? 'has two toes forward and two back' : 'has three toes forward and one back', () => {
+        const { json } = readGlb(file);
+        const names = new Map(json.nodes.map((n, i) => [n.name, i]));
+        for (const side of ['L', 'R']) {
+          const back = ['1', '2', '3', '4'].filter((t) => {
+            const a = worldPos(json, names.get(`toe_${side}${t}_1`)!);
+            const b = worldPos(json, names.get(`toe_${side}${t}_2`)!);
+            return b[2] < a[2];
+          });
+          expect(back, `toes pointing back on the ${side}`).toEqual(ZYGODACTYL.has(sp.id) ? ['1', '4'] : ['1']);
         }
       });
 

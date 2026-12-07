@@ -335,6 +335,22 @@ describe('the game loop', () => {
     expect(loop.state.t).toBeCloseTo(10, 6);
   });
 
+  it('slow frames on a slow device play slower and keep the hand out', () => {
+    const c = clock();
+    const input = new InputMapper(layout());
+    const loop = new GameLoop({ seed: 8, storage: null, now: c.now, input });
+    loop.paperAct({ kind: 'startDay' });
+    loop.frame();
+    input.keyDown('Space');
+    for (let i = 0; i < 6; i++) {
+      c.add(1.2);
+      loop.frame();
+    }
+    expect(loop.state.hand.out).toBe(true);
+    expect(loop.state.t).toBeGreaterThan(1.4);
+    expect(loop.state.t).toBeLessThan(1.6);
+  });
+
   it('a hidden tab catches up when frames resume, with the hand put down', () => {
     const c = clock();
     const input = new InputMapper(layout());

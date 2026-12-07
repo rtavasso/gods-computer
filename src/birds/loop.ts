@@ -38,6 +38,8 @@ export interface LoopOptions {
 
 /** A frame longer than this is a hitch or a hidden tab, not play. */
 const MAX_FRAME = 0.25;
+/** A frame gap longer than this (a stalled tab, a debugger) counts as time away; a shorter slow frame just plays slower, hands still held. */
+const AWAY_GAP = 5;
 
 function defaultStorage(): SaveStore | null {
   try {
@@ -107,8 +109,8 @@ export class GameLoop {
     const wall = this.now();
     const dt = this.lastWall === null ? 0 : (wall - this.lastWall) / 1000;
     this.lastWall = wall;
-    if (dt > MAX_FRAME) this.awayFor(dt);
-    else this.advance(dt);
+    if (dt > AWAY_GAP) this.awayFor(dt);
+    else this.advance(Math.min(dt, MAX_FRAME));
     this.sinceSave += Math.min(dt, MAX_FRAME);
     if (this.sinceSave >= this.autosaveEvery) this.save();
     const ev = this.pending;

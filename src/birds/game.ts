@@ -10,7 +10,7 @@
 // the yard.
 //
 // Dev and test: birds.html?seed=<n>&save=0, ?sample=<id> (scene/samples.ts,
-// held still), &still=1 (freeze idle motion for screenshots), ?perf=1 (log
+// held still; &light=, &mood= 0…1 override its hour and mood), &still=1 (freeze idle motion for screenshots), ?perf=1 (log
 // frame times). window.__birds holds hooks for the e2e tests.
 import * as THREE from 'three';
 import { EYE, PHONE_EYE, PHOTO } from './numbers.ts';
@@ -72,6 +72,9 @@ const VIEWFINDER_AT = 0.3;
 const FILTER_NAMES = ['', 'Golden Hour Pro', 'Vivid+', 'Throwback'];
 
 type Hooks = {
+  /** The three.js scene and the eye's camera, for looking into a frame from tests. */
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
   ready: boolean;
   frames: number;
   fps: number;
@@ -96,6 +99,11 @@ type Hooks = {
   freeze(): Promise<void>;
   thaw(): void;
   stop(): void;
+  /**
+   * Show another sample in place, resolving once it has drawn. One page load
+   * for every sample: a software-rendered load costs a CI machine a minute.
+   */
+  showSample(id: string): Promise<boolean>;
 };
 
 declare global {
@@ -166,6 +174,7 @@ async function start(root: HTMLElement): Promise<void> {
   let screenShowsApp = true;
   let phoneHand: PhoneHand | null = null;
   const eyeCam = new THREE.PerspectiveCamera(REST_VFOV, 1, 0.03, 90);
+  hooks.camera = eyeCam;
 
   const layout: InputLayout = {
     get width() {
@@ -197,12 +206,18 @@ async function start(root: HTMLElement): Promise<void> {
     storage: q.get('save') === '0' || sample ? null : undefined,
   });
   hooks.loop = loop;
+  hooks.scene = scene;
   hooks.input = input;
   let extras: SampleExtras | null = null;
   let paused = false;
   if (sample) {
     loop.newGame(Number.isFinite(seedQ) && seedQ > 0 ? seedQ : 7);
     extras = applySceneSample(loop.state, sample);
+    // dev: &light=0…1 and &mood=0…1 to look at a sample at another hour or mood
+    const lightQ = Number(q.get('light') ?? NaN);
+    const moodQ = Number(q.get('mood') ?? NaN);
+    if (Number.isFinite(lightQ)) extras.daylight = Math.max(0, Math.min(1, lightQ));
+    if (Number.isFinite(moodQ)) loop.state.mood.level = Math.max(0, Math.min(1, moodQ));
     paused = true;
   }
 
@@ -267,6 +282,8 @@ async function start(root: HTMLElement): Promise<void> {
   if (assets.missing.length) console.warn(`[birds] models missing: ${assets.missing.join(', ')}`);
 
   const seedHand = assets.hand ? new SeedHand(assets.hand, assets.handClips, assets.seeds) : null;
+  // a sample is a still picture: the hand starts where it is, not easing out
+  if (sample) seedHand?.snap(loop.state);
   const yard = new Yard(assets, seedHand?.wrist ?? null);
   scene.add(yard.group);
   sk.prepare(yard.group, 'yard');
@@ -645,6 +662,11 @@ async function start(root: HTMLElement): Promise<void> {
     g.clearRect(0, 0, W, H);
     const raise = s.phone.raise;
     const scale = Math.max(0.7, Math.min(1.25, Math.min(W, H) / 820));
+    // the paper pages word their hints and place their notes by these
+    const phoneAttr = raise > 0.5 ? 'up' : 'down';
+    if (root.dataset.phone !== phoneAttr) root.dataset.phone = phoneAttr;
+    const inputAttr = touchUi ? 'touch' : 'mouse';
+    if (root.dataset.input !== inputAttr) root.dataset.input = inputAttr;
 
     // clues while you look out at the yard
     if (raise < 0.9) {
@@ -945,6 +967,32 @@ async function start(root: HTMLElement): Promise<void> {
     frozen = false;
     last = performance.now();
     if (!raf) raf = requestAnimationFrame(tick);
+  };
+  let samplesShown = 0;
+  hooks.showSample = (id: string): Promise<boolean> => {
+    if (!isSceneSample(id)) return Promise.resolve(false);
+    samplesShown++;
+    loop.newGame(Number.isFinite(seedQ) && seedQ > 0 ? seedQ : 7);
+    // photo ids stay unique across samples, so no picture cached for the last one is reused
+    loop.state.ids.photo = samplesShown * 1000;
+    extras = applySceneSample(loop.state, id);
+    paused = true;
+    hooks.sample = id;
+    for (const v of views.values()) {
+      scene.remove(v.root);
+      v.dispose();
+    }
+    views.clear();
+    clues.clear();
+    for (const c of extras.clues) clues.add(c, placePos(loop.state, c.place, loop.env), 0.35);
+    seedHand?.snap(loop.state);
+    if (extras.journal) paper.openJournal();
+    else paper.closeJournal();
+    return new Promise((res) => {
+      // resolves just after the next tick has drawn the sample (the tick was asked for first, so it runs first)
+      if (!raf) raf = requestAnimationFrame(tick);
+      requestAnimationFrame(() => res(true));
+    });
   };
   hooks.stats = () => ({ sceneCalls: sk.stats.sceneCalls, triangles: sk.stats.triangles, dpr: sk.dpr, birds: views.size });
   hooks.stop = () => {

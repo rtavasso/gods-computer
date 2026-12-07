@@ -2,6 +2,7 @@
 // pencilled notes at the top edge, the journal's corner tab, and a small note
 // when a bird is ready for a name or the light is going.
 import type { PaperModel } from '../contract.ts';
+import { touchHint } from '../sim/words.ts';
 import { hintTokens, inSentence } from './copy.ts';
 import { choice, decorate, el, markLater, tornClip } from './dom.ts';
 import { rng, signed } from './rand.ts';
@@ -27,9 +28,24 @@ export class Hud {
   private dismissed = new Set<string>();
 
   private on: HudActions;
+  /** The last input seen was a touch (or the screen's main pointer is coarse), when the page around doesn't say. */
+  private touchSeen = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  private unlisten: () => void;
 
   constructor(host: HTMLElement, on: HudActions) {
     this.on = on;
+    const pointer = (e: PointerEvent): void => {
+      this.touchSeen = e.pointerType !== 'mouse';
+    };
+    const key = (): void => {
+      this.touchSeen = false;
+    };
+    window.addEventListener('pointerdown', pointer, true);
+    window.addEventListener('keydown', key, true);
+    this.unlisten = () => {
+      window.removeEventListener('pointerdown', pointer, true);
+      window.removeEventListener('keydown', key, true);
+    };
     this.el = el('div', 'bp-hud');
     this.hints = el('div', 'bp-hints');
     this.hints.setAttribute('aria-live', 'polite');
@@ -93,7 +109,9 @@ export class Hud {
   update(m: PaperModel, visible: boolean): void {
     const yard = visible && m.day.phase === 'yard';
     this.tab.classList.toggle('is-hidden', !yard);
-    this.updateHints(yard ? m.hints.slice(0, MAX_HINTS) : []);
+    const touch = this.touch();
+    const hints = yard ? m.hints.map((h) => (touch ? touchHint(h) : h)).filter((h): h is string => !!h) : [];
+    this.updateHints(hints.slice(0, MAX_HINTS));
     this.updateNote(m, yard);
   }
 
@@ -169,6 +187,20 @@ export class Hud {
     build();
     this.note.classList.remove('is-out');
     decorate(this.note);
+  }
+
+  /**
+   * Whether to word hints for touch: the game marks its root with
+   * data-input="touch" or "mouse" (the same switch that draws its touch
+   * keys); without that, the last input this page saw.
+   */
+  touch(): boolean {
+    const tagged = this.el.closest('[data-input]')?.getAttribute('data-input');
+    return tagged ? tagged === 'touch' : this.touchSeen;
+  }
+
+  dispose(): void {
+    this.unlisten();
   }
 
   /** The tab, for focus and tests. */

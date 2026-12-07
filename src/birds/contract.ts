@@ -227,5 +227,7 @@ export interface PaperUi {
   blocking(): boolean;
   /** Open the journal (the scene binds a key and a corner tab for it). */
   openJournal(): void;
+  /** Close the journal if it's open (back to whatever page or the yard was under it). */
+  closeJournal(): void;
   dispose(): void;
 }

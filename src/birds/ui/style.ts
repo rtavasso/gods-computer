@@ -35,6 +35,12 @@ ${fontFaceCss()}
 .bp-hint.is-in{opacity:1;transform:translateY(0) rotate(var(--rot,0deg))}
 .bp-hint::before{content:"";position:absolute;inset:0;background:url(${paper}) repeat;background-size:320px;opacity:.92;clip-path:var(--clip);box-shadow:0 1px 2px rgba(0,0,0,.2);z-index:-1;filter:drop-shadow(0 2px 3px rgba(40,30,15,.25))}
 .bp-hint .bp-tape{position:absolute;top:-6px;left:-10px;width:40px;height:13px;background:rgba(235,226,196,.78);transform:rotate(-34deg);box-shadow:0 0 1px rgba(0,0,0,.15)}
+/* a narrow upright screen with the phone up: the phone fills it, so one smaller note sits under it */
+@media (orientation: portrait) and (max-width: 720px){
+[data-phone="up"] .bp-hints{top:auto;bottom:max(10px,env(safe-area-inset-bottom));width:min(94vw,440px)}
+[data-phone="up"] .bp-hint{font-size:17px;padding:5px 12px 6px 14px}
+[data-phone="up"] .bp-hint.is-in ~ .bp-hint{display:none}
+}
 .bp-key{display:inline-block;position:relative;min-width:1.25em;padding:0 .3em;margin:0 .12em;font-weight:700;font-size:.86em;line-height:1.15;text-align:center;vertical-align:.06em}
 .bp-key svg{position:absolute;inset:-2px -3px;width:calc(100% + 6px);height:calc(100% + 4px);overflow:visible;pointer-events:none}
 

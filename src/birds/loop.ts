@@ -75,7 +75,12 @@ export class GameLoop {
     this.now = opts.now ?? (() => Date.now());
     this.autosaveEvery = opts.autosaveEvery ?? 5;
 
-    const raw = this.storage?.getItem(SAVE_KEY) ?? null;
+    let raw: string | null = null;
+    try {
+      raw = this.storage?.getItem(SAVE_KEY) ?? null;
+    } catch {
+      this.storage = null; // storage blocked (a sandboxed page): play without saving
+    }
     const file = parse(raw);
     if (file) {
       this.state = file.state;

@@ -528,10 +528,12 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
     openJournal: () => {
       if (!blocking() || currentView() === 'morning' || currentView() === 'evening') openJournal();
     },
+    closeJournal: () => closeJournal(),
     dispose() {
       disposed = true;
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
+      hud.dispose();
       host.remove();
     },
     view: () => ({ view: currentView(), spread, spreads: spreadCount }),

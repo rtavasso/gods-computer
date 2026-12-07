@@ -10,6 +10,7 @@ import type { JournalBird, MorningPage, NamingPrompt, PaperAction, PaperModel } 
 import { mountPaper } from '../../src/birds/ui/index.ts';
 import { morningSketchBird } from '../../src/birds/ui/pages.ts';
 import * as S from '../../src/birds/ui/samples.ts';
+import { HINTS, touchHint } from '../../src/birds/sim/words.ts';
 import {
   NAME_MAX,
   birdHeading,
@@ -206,6 +207,18 @@ const key = (k: string, code = k, extra: KeyboardEventInit = {}): void => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code, bubbles: true, ...extra }));
 };
 
+describe('hints for a touch screen', () => {
+  it('name the touch controls, never the mouse or a key', () => {
+    for (const h of Object.values(HINTS)) {
+      if (h.touch === null) continue;
+      expect(h.touch).not.toMatch(/mouse|click|\[|\bSpace\b|\bShift\b|\bTab\b|\bW\b/i);
+      expect(touchHint(h.keys)).toBe(h.touch);
+    }
+    expect(touchHint(HINTS.breath.keys)).toBeNull();
+    expect(touchHint('A quiet morning')).toBe('A quiet morning');
+  });
+});
+
 describe('the paper pages, mounted', () => {
   let mounted: ReturnType<typeof mount>[] = [];
   const open = (m: PaperModel): ReturnType<typeof mount> => {
@@ -331,6 +344,26 @@ describe('the paper pages, mounted', () => {
     const hints = Array.from(p.root.querySelectorAll('.bp-hint'));
     expect(hints.map((h) => h.textContent)).toEqual(['Move the mouse against the drift to keep your hand still', 'Hold Space to raise the phone. Slowly.']);
     expect(hints[1]!.querySelector('.bp-key')?.textContent).toBe('Space');
+  });
+
+  it('words the hints for a touch screen when the game says the input is touch', async () => {
+    document.body.dataset.input = 'touch';
+    try {
+      const p = open({ ...S.yardHints(), hints: [HINTS.steer.keys, HINTS.raise.keys] });
+      await frame(p.ui);
+      const hints = Array.from(p.root.querySelectorAll('.bp-hint')).map((h) => h.textContent);
+      expect(hints).toEqual([HINTS.steer.touch, HINTS.raise.touch]);
+      expect(p.root.querySelectorAll('.bp-hint .bp-key')).toHaveLength(0);
+      // no breath key on touch: that hint isn't shown
+      const q = open({ ...S.yardHints(), hints: [HINTS.breath.keys] });
+      await frame(q.ui);
+      expect(q.root.querySelectorAll('.bp-hint')).toHaveLength(0);
+    } finally {
+      delete document.body.dataset.input;
+    }
+    const m = open({ ...S.yardHints(), hints: [HINTS.steer.keys] });
+    await frame(m.ui);
+    expect(Array.from(m.root.querySelectorAll('.bp-hint')).map((h) => h.textContent)).toEqual([HINTS.steer.keys]);
   });
 
   it('hides the tab and hints while a page is up', async () => {

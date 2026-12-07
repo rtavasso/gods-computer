@@ -5,6 +5,8 @@
 // is one in-game second, so day and time of day follow from the timestamps.
 
 import { SPECIES, type SeedId } from '../species.ts';
+import { SEEDS } from '../seeds.ts';
+import { ITEMS } from '../shop.ts';
 import { BRANDS, captionSuggestions, commentsFor, composeCaption, dealAsk, hashString, makeFeedPost } from './content.ts';
 import type { AvianModel, DealView, LifeEntry, NoteView, PhotoView, PostView, ShopItemView, Stars } from './model.ts';
 
@@ -19,24 +21,10 @@ interface ItemDef {
   bagPrice?: number;
 }
 
-/** The shop as the design doc lists it (prices PROVISIONAL). */
+/** The shop, from the game's own catalogue (src/birds/seeds.ts, src/birds/shop.ts), so the samples show the real prices. */
 export const SHOP_DEFS: readonly ItemDef[] = [
-  { id: 'sunflower', name: 'Sunflower hearts', blurb: 'Chickadees, titmice, nuthatches and cardinals love it.', kind: 'seed', price: 35, bagPrice: 12 },
-  { id: 'nyjer', name: 'Nyjer', blurb: "Tiny black seed. Goldfinches can't resist it.", kind: 'seed', price: 220, bagPrice: 35 },
-  { id: 'mealworm', name: 'Mealworms', blurb: 'Bluebirds and warblers come for these.', kind: 'seed', price: 1100, bagPrice: 140 },
-  { id: 'golden', name: 'Golden blend', blurb: 'Fruit, nuts and white millet. Something rare might come.', kind: 'seed', price: 5500, bagPrice: 550 },
-  { id: 'gloves', name: 'Fingerless gloves', blurb: 'Warm hands drift 20% less.', kind: 'gear', price: 60 },
-  { id: 'brace', name: 'Wrist brace', blurb: 'Another 20% steadier, and slower to tire.', kind: 'gear', price: 450 },
-  { id: 'stabilizer', name: 'Phone grip stabilizer', blurb: 'Raised shots shake half as much and settle twice as fast.', kind: 'camera', price: 140 },
-  { id: 'silent-shutter', name: 'Silent shutter', blurb: 'The click no longer startles birds.', kind: 'camera', price: 180 },
-  { id: 'burst', name: 'Burst mode', blurb: 'Hold the shutter: six photos a second.', kind: 'camera', price: 600 },
-  { id: 'lens', name: 'Clip-on zoom lens', blurb: 'Zoom to 5x and stay sharp.', kind: 'camera', price: 900 },
-  { id: 'motion-cam', name: 'Motion capture camera', blurb: "Photographs visitors at the feeders while you're away.", kind: 'camera', price: 2500 },
-  { id: 'fast-shutter', name: 'Fast shutter', blurb: 'Birds in flight come out sharp.', kind: 'camera', price: 4000 },
-  { id: 'feeder-tube', name: 'Tube feeder', blurb: 'More visitors, and a perch the finches love.', kind: 'yard', price: 260 },
-  { id: 'feeder-pinecone', name: 'Pinecone feeder', blurb: 'Peanut butter and seed. Chickadees, titmice and nuthatches.', kind: 'yard', price: 1000 },
-  { id: 'bath', name: 'Bird bath', blurb: 'Bluebirds and warblers stop to drink.', kind: 'yard', price: 1600 },
-  { id: 'birdhouse', name: 'Platform bird house', blurb: 'A big perch. Rarer birds a little more often.', kind: 'yard', price: 3500 },
+  ...SEEDS.filter((d) => d.id !== 'millet').map((d): ItemDef => ({ id: d.id, name: d.name, blurb: d.blurb, kind: 'seed', price: d.unlock, bagPrice: d.bag })),
+  ...ITEMS.map((d): ItemDef => ({ id: d.id, name: d.name, blurb: d.blurb, kind: d.kind, price: d.price })),
 ];
 
 function shop(money: number, owned: Record<string, { bags?: number; portions?: number } | true>, locked: Record<string, string> = {}): ShopItemView[] {
@@ -236,7 +224,7 @@ export function sample(name: SampleName): AvianModel {
             mods: [{ kind: 'sponsor-seed', text: 'Feed only Thimblewood Value Mix while it runs' }],
           }),
         ],
-        shop: shop(22, { gloves: true }, { golden: 'Needs Mealworms first', 'fast-shutter': 'Needs Burst mode first' }),
+        shop: shop(22, { gloves: true }, { golden: 'Needs Mealworms first', fastshutter: 'Needs Burst mode first' }),
         notes, unread: { home: 2, deals: 1, profile: 0 },
       };
     }
@@ -306,8 +294,8 @@ export function sample(name: SampleName): AvianModel {
           deal('d4', 'mossgate', 'species', 410, 'done', 0, 0, { speciesId: 'titmouse', sponsorRound: 1 }),
         ],
         shop: shop(1265, {
-          sunflower: { bags: 2, portions: 41 }, nyjer: { bags: 1, portions: 18 }, gloves: true, stabilizer: true, 'silent-shutter': true, 'feeder-tube': true,
-        }, { golden: 'Needs Mealworms first', 'fast-shutter': 'Needs Burst mode first' }),
+          sunflower: { bags: 2, portions: 41 }, nyjer: { bags: 1, portions: 18 }, gloves: true, stabilizer: true, silent: true, tube: true,
+        }, { golden: 'Needs Mealworms first', fastshutter: 'Needs Burst mode first' }),
         notes, unread: { home: 3, deals: 1, profile: 1 },
       };
     }
@@ -365,7 +353,7 @@ export function sample(name: SampleName): AvianModel {
           sponsorDeal('o5', 'wristpal', 'stars3', 480, 'done', 1, 2, [{ kind: 'watch', text: 'Wear the WristPal Pro on your seed hand' }]),
           deal('o4', 'thimblewood', 'handfed', 38, 'done', 0, 0, { sponsorRound: 1 }),
         ],
-        shop: shop(1840, { sunflower: { bags: 2, portions: 30 }, nyjer: { bags: 1, portions: 12 }, gloves: true, stabilizer: true }, { golden: 'Needs Mealworms first', 'fast-shutter': 'Needs Burst mode first' }),
+        shop: shop(1840, { sunflower: { bags: 2, portions: 30 }, nyjer: { bags: 1, portions: 12 }, gloves: true, stabilizer: true }, { golden: 'Needs Mealworms first', fastshutter: 'Needs Burst mode first' }),
         notes, unread: { home: 2, deals: 2, profile: 0 },
       };
     }
@@ -433,8 +421,8 @@ export function sample(name: SampleName): AvianModel {
         ],
         shop: shop(9240, {
           sunflower: { bags: 3, portions: 52 }, nyjer: { bags: 2, portions: 30 }, mealworm: { bags: 1, portions: 14 }, gloves: true, brace: true, stabilizer: true,
-          'silent-shutter': true, 'feeder-tube': true, burst: true,
-        }, { 'fast-shutter': 'Needs Burst mode first' }),
+          silent: true, tube: true, burst: true,
+        }, { fastshutter: 'Needs Burst mode first' }),
         notes, unread: { home: 1, deals: 1, profile: 0 },
       };
     }

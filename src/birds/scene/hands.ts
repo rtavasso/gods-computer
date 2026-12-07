@@ -15,6 +15,23 @@ const smooth = (x: number): number => {
 
 // ------------------------------------------------------------ the seed hand
 
+/**
+ * These parts catch shadows but cast none: the arms are a metre over the lawn,
+ * so their shadows fell far below the hands as loose hatched streaks that read
+ * as stray marks, not as an arm's (the seed hand and its sleeve, and the phone
+ * with the hand holding it). The seed hand's self-shadow went with it, which
+ * also took the shadow-acne stripes off the palm. The seeds and the bird still
+ * cast onto the palm.
+ */
+function noArmShadow(root: THREE.Object3D, parts = /sleeve/i): void {
+  root.traverse((o) => {
+    if (!(o as THREE.Mesh).isMesh || !parts.test(o.name)) return;
+    o.userData.shadow = false;
+    o.castShadow = false;
+    o.receiveShadow = true;
+  });
+}
+
 export class SeedHand {
   readonly root: THREE.Object3D;
   private close: ClipSampler | null;
@@ -33,6 +50,7 @@ export class SeedHand {
     // the authored hand stands at the palm's rest point; we move its top node
     this.root = hand.getObjectByName('HandLeft') ?? hand;
     hand.userData.sketchKind = 'subject';
+    noArmShadow(hand, /sleeve|handskin/i);
     this.rest = new RestPose(hand);
     const c = clips.find((x) => x.name === 'close');
     this.close = c ? new ClipSampler(c, hand) : null;
@@ -51,6 +69,11 @@ export class SeedHand {
     hand.traverse((o) => {
       o.frustumCulled = false;
     });
+  }
+
+  /** Jump to where the state says the hand is, with no easing (a still picture, a sample shown in place). */
+  snap(s: BirdsState): void {
+    this.out = s.hand.out ? 1 : 0;
   }
 
   update(s: BirdsState, time: number, dt: number): void {
@@ -88,7 +111,11 @@ export class SeedHand {
     if (pile) {
       pile.visible = h.open > 0.55;
       const left = want === 'millet' ? 1 : Math.min(1, 0.55 + 0.15 * (s.portions[want] ?? 0));
-      pile.scale.setScalar(0.7 + 0.3 * left);
+      // set down into the cupped palm, a little flatter, so its rim meets the
+      // skin instead of sitting on it like a cut-out
+      const k = 0.7 + 0.3 * left;
+      pile.scale.set(k, k * 0.8, k);
+      pile.position.y = -0.0025 * k;
     }
   }
 }
@@ -256,10 +283,28 @@ export class PhoneHand {
   constructor(phone: THREE.Group) {
     this.root = phone.getObjectByName('PhoneHand') ?? phone;
     phone.userData.sketchKind = 'subject';
+    noArmShadow(phone, /./);
+    // the hand holding the phone faces you and the sky, and its knuckles caught
+    // the highlight and went back to bare paper. A matte skin keeps its colour
+    // where the light falls.
+    phone.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const sm = m as THREE.MeshStandardMaterial;
+        if (!sm.isMeshStandardMaterial || !/^skin/i.test(sm.name)) continue;
+        sm.roughness = 1;
+        sm.color.setRGB(0.86, 0.8, 0.78);
+      }
+    });
     this.screen = (phone.getObjectByName('Screen') as THREE.Mesh | undefined) ?? null;
     if (this.screen) this.screen.userData.screen = true;
     this.root.updateWorldMatrix(true, true);
     this.low = { pos: this.root.position.clone(), quat: this.root.quaternion.clone() };
+    // At rest the hand holding the phone sat just under the bottom of the frame,
+    // so only its fingertips showed and the phone seemed to float. Held a few
+    // centimetres higher, the fingers wrapped round it come into view.
+    this.low.pos.y += 0.035;
     this.frame = this.screen ? screenFrame(this.screen, this.root) : null;
     if (this.frame) {
       this.reading = poseFacing(this.frame, fromEye(READING_AT.yaw, READING_AT.pitch, this.readingDist), this.eye, 0.05, 0.1);

@@ -131,10 +131,58 @@ export function eveningLines(s: BirdsState): string[] {
 // ------------------------------------------------------------ hints
 
 /**
- * Control hints while they're still news ([Key] draws as a key cap). They
- * follow what's happening now as well as what you've done: nothing about
- * holding the hand out while it's out, the raise once a bird is on it, the
- * shutter once the phone is up, putting the phone away while you read.
+ * Every control hint, in its keyboard-and-mouse words ([Key] draws as a key
+ * cap) and its touch words (src/birds/input.ts "Touch"). Touch has no breath
+ * key, so the breath hint has no touch words and isn't shown there.
+ */
+export const HINTS = {
+  putDown: {
+    keys: 'Press [Tab] again to put the phone down. Your seed hand drifts while you read',
+    touch: 'Let go of the phone to put it down. Your seed hand drifts while you read',
+  },
+  handOut: {
+    keys: 'Press [Space] to hold your seed hand out',
+    touch: 'Keep a thumb on the left of the screen to hold your seed hand out',
+  },
+  steer: {
+    keys: 'Move the mouse gently against the drift. Birds hate sudden corrections',
+    touch: 'Ease that thumb against the drift. Birds hate sudden corrections',
+  },
+  raise: {
+    keys: 'Hold [W] to raise the phone, slowly. A fast raise scares them',
+    touch: 'Hold the camera key to raise the phone, slowly. A fast raise scares them',
+  },
+  shoot: {
+    keys: '[Click] to take the photo. Hold [Shift] first to steady your breath',
+    touch: 'Drag on the right to frame, then tap the shutter',
+  },
+  breath: {
+    keys: 'Hold [Shift] to hold your breath: steadier for a few seconds, shakier after',
+    touch: null,
+  },
+  post: {
+    keys: 'Press [Tab] to bring the phone close and post on Avian',
+    touch: 'Touch the phone’s screen to bring it close and post on Avian',
+  },
+} as const satisfies Record<string, { keys: string; touch: string | null }>;
+
+const TOUCH_WORDS = new Map<string, string | null>(Object.values(HINTS).map((h) => [h.keys, h.touch]));
+
+/**
+ * A hint in touch words, for a player on a touch screen: null when the hint
+ * has no touch control (it isn't shown), the hint itself when it names no
+ * keys or mouse.
+ */
+export function touchHint(hint: string): string | null {
+  return TOUCH_WORDS.has(hint) ? (TOUCH_WORDS.get(hint) ?? null) : hint;
+}
+
+/**
+ * Control hints while they're still news, in keyboard-and-mouse words (the
+ * page swaps in touchHint() on a touch screen). They follow what's happening
+ * now as well as what you've done: nothing about holding the hand out while
+ * it's out, the raise once a bird is on it, the shutter once the phone is up,
+ * putting the phone away while you read.
  */
 export function hints(s: BirdsState): string[] {
   if (s.day.phase !== 'yard') return [];
@@ -145,20 +193,20 @@ export function hints(s: BirdsState): string[] {
   const onHand = s.birds.some((b) => b.phase === 'onHand');
   const out: string[] = [];
   if (p.look > 0.5) {
-    if (early && L.look <= 2) out.push('Press [Tab] again to put the phone down. Your seed hand drifts while you read');
+    if (early && L.look <= 2) out.push(HINTS.putDown.keys);
     return out;
   }
   if (!h.out) {
-    if (L.out === 0 || (early && onHand)) out.push('Press [Space] to hold your seed hand out');
+    if (L.out === 0 || (early && onHand)) out.push(HINTS.handOut.keys);
     return out;
   }
-  if (L.steer < 40) out.push('Move the mouse gently against the drift. Birds hate sudden corrections');
+  if (L.steer < 40) out.push(HINTS.steer.keys);
   const up = p.raise >= 0.9;
   if (!up && L.shot === 0 && (onHand || (L.raise === 0 && (s.stats.landings > 0 || s.day.t > 90)))) {
-    out.push('Hold [W] to raise the phone, slowly. A fast raise scares them');
+    out.push(HINTS.raise.keys);
   }
-  if (up && L.shot === 0) out.push('[Click] to take the photo. Hold [Shift] first to steady your breath');
-  if (up && L.shot > 0 && L.breath === 0 && early) out.push('Hold [Shift] to hold your breath: steadier for a few seconds, shakier after');
-  if (!up && p.raise < 0.1 && L.shot > 0 && L.look === 0 && early) out.push('Press [Tab] to bring the phone close and post on Avian');
+  if (up && L.shot === 0) out.push(HINTS.shoot.keys);
+  if (up && L.shot > 0 && L.breath === 0 && early) out.push(HINTS.breath.keys);
+  if (!up && p.raise < 0.1 && L.shot > 0 && L.look === 0 && early) out.push(HINTS.post.keys);
   return out.slice(0, 2);
 }

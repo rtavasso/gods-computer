@@ -16,6 +16,7 @@ import {
   fatigueCopy, fatigueLevel, fitsDeal, isBirdName, mandatedCaption, mandatedLines, modInfo, roundChip, roundLine,
 } from '../../src/birds/avian/sponsor.ts';
 import { SAMPLE_NAMES, sample } from '../../src/birds/avian/samples.ts';
+import { welcomeNext } from '../../src/birds/avian/home.ts';
 import { Scroller, rubber, unrubber } from '../../src/birds/avian/scroll.ts';
 import { TextKit } from '../../src/birds/avian/text.ts';
 import { CONTENT_BOTTOM, H, STATUS_H, W } from '../../src/birds/avian/theme.ts';
@@ -259,6 +260,16 @@ describe('Avian content', () => {
 
 // ---------------------------------------------------------------- scrolling
 
+describe('Avian welcome card', () => {
+  const photo = { posted: false } as PhotoView;
+  const seen = { speciesId: 'chickadee', seen: true, photographed: false, posted: false, bestStars: 1 } as AvianModel['lifelist'][number];
+  it('names the next step from where the player is, before the first post', () => {
+    expect(welcomeNext({ roll: [], lifelist: [] })).toBe('Your first bird is on its way');
+    expect(welcomeNext({ roll: [], lifelist: [seen] })).toBe('Take a photo to make your first post');
+    expect(welcomeNext({ roll: [photo], lifelist: [seen] })).toBe('Your first photo is ready to share');
+  });
+});
+
 describe('Avian scroll physics', () => {
   function scroller(content = 3000, view = 600): Scroller {
     const s = new Scroller();
@@ -493,9 +504,9 @@ describe('Avian app', () => {
     r.tap('buy:burst');
     expect(r.app.takeActions()).toEqual([{ kind: 'buy', itemId: 'burst' }]);
     // Too dear: nothing.
-    scrollTo(r, 'buy:birdhouse');
-    r.tap('buy:birdhouse');
-    r.tap('buy:birdhouse');
+    scrollTo(r, 'buy:house');
+    r.tap('buy:house');
+    r.tap('buy:house');
     expect(r.app.takeActions()).toEqual([]);
   });
 

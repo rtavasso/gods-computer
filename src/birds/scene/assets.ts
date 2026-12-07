@@ -43,6 +43,17 @@ export function siteRoot(): string {
   return new URL('./', location.href).href;
 }
 
+/**
+ * Where a model file is served. A host page may keep the models somewhere else
+ * (the private preview stores them as uploaded assets): it sets
+ * window.__BIRDS_MODEL_URLS to map a file name to its address.
+ */
+export function modelUrl(base: string, file: string): string {
+  const map = (globalThis as { __BIRDS_MODEL_URLS?: Record<string, string> }).__BIRDS_MODEL_URLS;
+  const url = map?.[file];
+  return typeof url === 'string' ? url : base + file;
+}
+
 interface Loaded {
   scene: THREE.Group;
   animations: THREE.AnimationClip[];
@@ -75,7 +86,7 @@ export async function loadAssets(progress: (f: number) => void, base = new URL('
   const missing: string[] = [];
   const results = await Promise.all(
     files.map(async (f) => {
-      const r = await fetchGlb(loader, base + f, () => {});
+      const r = await fetchGlb(loader, modelUrl(base, f), () => {});
       done++;
       progress(done / files.length);
       if (!r && f !== 'sponsor-props.glb') missing.push(f);

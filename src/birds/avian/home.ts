@@ -9,7 +9,7 @@ import { fatigueCard } from './deals.ts';
 import { avatar, brandBadge, button, card, chip, chipWidth, dot, fillRR, photo, rrectPath, starRow, text, wordmark, type G } from './draw.ts';
 import { ago, compact, dayLabel, gameAgo, grouped, money, plural, signed } from './format.ts';
 import { icon, tagIcon, type IconName } from './icons.ts';
-import type { NoteView, PhotoView, PostView } from './model.ts';
+import type { AvianModel, NoteView, PhotoView, PostView } from './model.ts';
 import { brandOf, fatigueLevel } from './sponsor.ts';
 import type { Run } from './text.ts';
 import { C, PAD, df, tf } from './theme.ts';
@@ -100,6 +100,13 @@ export function buildHome(env: Env): Screen {
   return { key: 'home', height: y + 10, nodes, title: null };
 }
 
+/** The welcome card's next step, true to where the player is before their first post. */
+export function welcomeNext(m: Pick<AvianModel, 'roll' | 'lifelist'>): string {
+  if (m.roll.some((p) => !p.posted)) return 'Your first photo is ready to share';
+  if (m.lifelist.some((e) => e.seen)) return 'Take a photo to make your first post';
+  return 'Your first bird is on its way';
+}
+
 function welcomeCard(env: Env, nodes: Node[], y: number): number {
   const w = env.width - CARD_X * 2;
   const body =
@@ -130,7 +137,7 @@ function welcomeCard(env: Env, nodes: Node[], y: number): number {
         text(ctx, l, CARD_X + 20, ly, tf(500, 14.5), C.ink);
         ly += 21;
       }
-      chip(g, 'Your first bird is on its way', CARD_X + 20, ly + 2, { bg: C.goldSoft, fg: '#8a6110', icon: 'sparkle', iconFill: true, h: 28, font: tf(700, 12.5) });
+      chip(g, welcomeNext(env.model), CARD_X + 20, ly + 2, { bg: C.goldSoft, fg: '#8a6110', icon: 'sparkle', iconFill: true, h: 28, font: tf(700, 12.5) });
     },
   });
   return h;

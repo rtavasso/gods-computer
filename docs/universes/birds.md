@@ -22,6 +22,8 @@ Filled in as phase 2 lands; each is a default Riley can overrule.
 - **Away:** under 4 h moves the daylight on; 4 h or more lets one night pass (never more), and nobody's trust fades while you're away.
 - **Seen while on the phone:** a bird that comes while you read Avian isn't seen, so a yard spent on the phone lets the birds you know fade.
 - Betting, habitats, the ending and thirty-hours-in wait for phase 6. The name stays "Birds".
+- **How the depression shows:** the world's colour. The game starts nearly grey (mood 0.18) and colour comes back as you get to know birds; no meter on screen. The scene's colour is `0.18 + mood × 0.95`.
+- **Hints on a touch screen** speak touch (thumbs, the camera key, the shutter key) and move below the phone while it's raised on a narrow screen, so they never cover the camera.
 
 ## Riley's words (2026-12-07)
 
@@ -211,6 +213,16 @@ Riley asked for "hyperrealism sketch" and a "colored sketchbook", completely unl
 | Renderer | `src/birds/render/` | the sketchbook look (three.js) |
 | Scene | `src/birds/scene/` | loads the models, places them, animates birds and hands from the sim |
 | Assets | `blender/birds/*.py` → `public/birds/models/*.glb` | `python3 blender/birds/build.py` |
+
+### Testing and screenshots
+
+- `npm run check` runs the bird unit, property and component tests (`tests/universes/birds*.test.ts`) and the balance targets (`balance/birds-targets.json`).
+- `tests/e2e/birds.spec.ts` (CI; locally it uses `/tmp/chromium` when that file exists): per screen size, one page load shows every sample in place (`__birds.showSample`) and checks each draws a real picture, the handwriting face has loaded, and no console errors; then a play flow by mouse and keys (desktop) and by touch keys (phone) takes a photo into Avian's roll. The flows run the game's own clock (`loop.advance`) between the frames they draw: a software-rendered frame costs a CI machine seconds.
+- Dev URLs: `birds.html?sample=<id>&still=1` (samples in `src/birds/scene/samples.ts`), `&light=` and `&mood=` (0…1) to see a sample at another hour or mood, `?seed=<n>&save=0` for a fresh game.
+
+### Private preview
+
+A private claude.ai page plays the built game. That page can't serve `.glb` files, so the models are uploaded to it as assets and `assets/model-urls.js` (written next to the page, not in the repo) sets `window.__BIRDS_MODEL_URLS`, which `modelUrl()` in `src/birds/scene/assets.ts` reads before falling back to `birds/models/`.
 
 ### Asset conventions (shared by every model)
 

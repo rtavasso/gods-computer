@@ -39,6 +39,11 @@ export class ClueLayer {
     return this.live.length;
   }
 
+  /** Drop every clue (a test showing another sample in place). */
+  clear(): void {
+    this.live.length = 0;
+  }
+
   /** Draw and age every clue. `scale` is CSS px per design px (1 at 900 px tall). */
   draw(g: CanvasRenderingContext2D, project: Project, w: number, h: number, dt: number, scale: number): void {
     for (const c of this.live) c.age += dt;

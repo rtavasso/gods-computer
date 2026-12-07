@@ -9,6 +9,7 @@ import { BAND_COLORS, markLook } from '../../src/birds/scene/birdView.ts';
 import { fromEye, poseFacing, screenFrame, screenUv, uvFlip } from '../../src/birds/scene/hands.ts';
 import { CAMERA_KEYS, FRAME, SCREEN_H, SCREEN_W, cameraTargets, drawCameraApp, mapPoint, screenTransform, steadiness, viewfinderLens, zoomStops } from '../../src/birds/scene/cameraUi.ts';
 import { ClueLayer } from '../../src/birds/scene/clues.ts';
+import { modelUrl } from '../../src/birds/scene/assets.ts';
 import { SCENE_SAMPLES, applySceneSample, isSceneSample } from '../../src/birds/scene/samples.ts';
 import { EYE } from '../../src/birds/numbers.ts';
 import { birdOnHand, newGame } from '../../src/birds/sim/index.ts';
@@ -252,5 +253,19 @@ describe('screenshot samples', () => {
     applySceneSample(s, 'raised');
     expect(s.phone.raise).toBe(1);
     expect(s.roll.length).toBeGreaterThan(0);
+  });
+});
+
+describe('model addresses', () => {
+  it('load from the site by default, and from a host page\'s map when it gives one', () => {
+    const g = globalThis as { __BIRDS_MODEL_URLS?: Record<string, string> };
+    expect(modelUrl('https://x.test/birds/models/', 'yard.glb')).toBe('https://x.test/birds/models/yard.glb');
+    g.__BIRDS_MODEL_URLS = { 'yard.glb': '/_blob/abc' };
+    try {
+      expect(modelUrl('https://x.test/birds/models/', 'yard.glb')).toBe('/_blob/abc');
+      expect(modelUrl('https://x.test/birds/models/', 'phone.glb')).toBe('https://x.test/birds/models/phone.glb');
+    } finally {
+      delete g.__BIRDS_MODEL_URLS;
+    }
   });
 });

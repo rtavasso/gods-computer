@@ -27,7 +27,7 @@ export { FILTERS, SPONSORS, sponsorById, dealPayFor, photoMeets } from './sponso
 export {
   QUIRKS, describe, labelOf, trustWord, namingCandidate, nameBird, suggestNames, ensurePool, tieOf, tieView, knownSpecies, awayToday,
 } from './individuals.ts';
-export { morningLines, eveningLines, medsLine, hints, moodBand } from './words.ts';
+export { morningLines, eveningLines, medsLine, hints, touchHint, HINTS, moodBand } from './words.ts';
 
 /** A new game, with other people's posts already in the feed. */
 export function startGame(seed: number): BirdsState {

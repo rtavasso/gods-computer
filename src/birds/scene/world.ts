@@ -33,6 +33,16 @@ export class Yard {
         const o = yard.getObjectByName(n);
         if (o) o.userData.sketchKind = 'far';
       }
+      // the worn patches where seed lands: their warm earth hatched into loud orange stripes in the sun;
+      // pulled toward the lawn's grey-brown they read as bare ground, not a stray mark
+      yard.getObjectByName('BarePatches')?.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          const c = (m as THREE.MeshStandardMaterial).color;
+          if (c) c.setRGB(0.8, 0.98, 1.45);
+        }
+      });
       this.group.add(yard);
       yard.updateMatrixWorld(true);
       for (const it of ITEM_FILES) {

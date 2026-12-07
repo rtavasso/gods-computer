@@ -54,7 +54,7 @@ export function modelUrl(base: string, file: string): string {
   return typeof url === 'string' ? url : base + file;
 }
 
-interface Loaded {
+export interface Loaded {
   scene: THREE.Group;
   animations: THREE.AnimationClip[];
 }
@@ -67,6 +67,49 @@ async function fetchGlb(loader: GLTFLoader, url: string, onBytes: (n: number) =>
     const buf = await res.arrayBuffer();
     onBytes(buf.byteLength);
     const g = await loader.parseAsync(buf, url.slice(0, url.lastIndexOf('/') + 1));
+    return { scene: g.scene, animations: g.animations };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One model loaded on its own, later than the rest (a habitat's place, the
+ * sanctuary), with its bytes' progress (0 … 1, when the server says the size).
+ * Null when it's missing or unreadable.
+ */
+export async function loadModel(file: string, progress: (f: number) => void = () => {}, base = new URL('birds/models/', siteRoot()).href): Promise<Loaded | null> {
+  const url = modelUrl(base, file);
+  try {
+    const res = await fetch(url);
+    const type = res.headers.get('content-type') ?? '';
+    if (!res.ok || type.includes('text/html')) return null;
+    const size = Number(res.headers.get('content-length')) || 0;
+    let buf: ArrayBuffer;
+    if (size > 0 && res.body) {
+      const reader = res.body.getReader();
+      const parts: Uint8Array[] = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        got += value.byteLength;
+        progress(Math.min(0.95, (got / size) * 0.95));
+      }
+      const all = new Uint8Array(got);
+      let at = 0;
+      for (const p of parts) {
+        all.set(p, at);
+        at += p.byteLength;
+      }
+      buf = all.buffer;
+    } else {
+      buf = await res.arrayBuffer();
+    }
+    progress(0.95);
+    const g = await new GLTFLoader().parseAsync(buf, url.slice(0, url.lastIndexOf('/') + 1));
+    progress(1);
     return { scene: g.scene, animations: g.animations };
   } catch {
     return null;

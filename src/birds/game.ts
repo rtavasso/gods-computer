@@ -9,10 +9,17 @@
 // (src/birds/ui) are mounted over it and stop game input while they cover
 // the yard.
 //
+// Step 6: where today is spent (the yard, or a habitat you built: its own
+// model, loaded on first use behind the loading page; scene/place.ts), the
+// sanctuary's drawings for the book (scene/sanctuary.ts), and the phone's
+// home screen with Perchance beside Avian (scene/phoneScreen.ts). The phone
+// OS is found by scene/phoneFactory.ts; without it the phone is Avian alone.
+//
 // Dev and test: birds.html?seed=<n>&save=0, ?sample=<id> (scene/samples.ts,
 // held still; &light=, &mood= 0…1 override its hour and mood), &still=1 (freeze idle motion for screenshots), ?perf=1 (log
 // frame times), &dpr=0.5 (draw at half the pixels: a quick, rough frame for the play
-// tests on a software renderer). window.__birds holds hooks for the e2e tests.
+// tests on a software renderer), &phone=home|avian|perchance (the phone open at
+// that screen). window.__birds holds hooks for the e2e tests.
 import * as THREE from 'three';
 import { EYE, PHONE_EYE, PHOTO } from './numbers.ts';
 import { speciesById } from './species.ts';
@@ -20,11 +27,11 @@ import { seedById } from './seeds.ts';
 import { GameLoop } from './loop.ts';
 import { InputMapper, bindInput, type InputLayout, type TouchKey } from './input.ts';
 import {
-  activeMods, birdPos, birdYaw, emptyEvents, phoneCamera, placePos, zoomMax,
+  activeMods, bagSpot, birdPos, birdYaw, emptyEvents, phoneCamera, placeOf, placePos, productSpot, zoomMax,
   type Bird, type BirdsState, type Photo, type StepEvents,
 } from './sim/index.ts';
-import type { Clue, Nameplate, PaperModel, PaperUi } from './contract.ts';
-import { createAvianApp } from './avian/app.ts';
+import type { Clue, Nameplate, PaperModel, PaperUi, PhoneAppId } from './contract.ts';
+import type { AvianApp } from './avian/app.ts';
 import { createFakeImages } from './avian/fakeImages.ts';
 import { createSketchLights, createSketchRenderer } from './render/index.ts';
 import { mountPaper } from './ui/index.ts';
@@ -33,7 +40,11 @@ import { createLoadingPage } from './scene/loading.ts';
 import { loadSceneFonts, handFont, GRAPHITE } from './scene/pencil.ts';
 import { BirdView } from './scene/birdView.ts';
 import { PhoneHand, SeedHand, screenUv, uvFlip } from './scene/hands.ts';
-import { PRODUCT_AT, Yard } from './scene/world.ts';
+import { World } from './scene/world.ts';
+import { PlaceModels, placeToShow, type HabitatId, type PlaceLoad } from './scene/place.ts';
+import { createSanctuaryImages, type SanctuaryDrawings } from './scene/sanctuary.ts';
+import { createPhoneScreen, type PhoneScreen } from './scene/phoneScreen.ts';
+import { phoneOsFactory } from './scene/phoneFactory.ts';
 import { PhotoStore, compositeImages } from './scene/photos.ts';
 import { ClueLayer, type Projected } from './scene/clues.ts';
 import {
@@ -83,9 +94,16 @@ type Hooks = {
   sample: string | null;
   loop: GameLoop;
   input: InputMapper;
-  app: ReturnType<typeof createAvianApp>;
+  /** The Avian app (inside the phone once it has a home screen). */
+  app: AvianApp;
+  /** The phone's screen: the home screen and its apps, or Avian alone. */
+  phone: PhoneScreen;
   paper: PaperUi;
   assets: { missing: string[] };
+  /** Step 6: the habitats' models (what's loaded, what's missing) and the place showing now. */
+  places: { state(id: HabitatId): PlaceLoad; failed(): HabitatId[]; showing(): string; load(id: HabitatId): Promise<boolean> };
+  /** Step 6: the sanctuary's drawings for the book. */
+  sanctuary: SanctuaryDrawings;
   pause(): void;
   resume(): void;
   paperAct(a: Parameters<GameLoop['paperAct']>[0]): void;
@@ -223,15 +241,25 @@ async function start(root: HTMLElement): Promise<void> {
     paused = true;
   }
 
+  // the habitats' models: today's, if a saved day is already under way there, loads with everything else
+  const places = new PlaceModels();
+  const firstPlace = placeOf(loop.state);
+  const firstPlaceP = firstPlace !== 'yard' ? places.load(firstPlace) : Promise.resolve(null);
+
   const photos = new PhotoStore(!sample && q.get('save') !== '0');
   const fake = createFakeImages((id) => {
     const p = loop.state.roll.find((x) => x.id === id);
     return p ? { speciesId: p.species, stars: p.stars, tags: p.tags } : undefined;
   });
   const images = compositeImages(photos, fake);
-  const app = createAvianApp({ images, scale: 2 });
+  // the phone: its home screen with Avian (and Perchance, once installed), or Avian alone before the phone lands
+  const phone = createPhoneScreen({ images, scale: 2, factory: phoneOsFactory });
+  const app = phone.avian;
   hooks.app = app;
-  const appCanvas = app.canvas as HTMLCanvasElement;
+  hooks.phone = phone;
+  const phoneQ = q.get('phone');
+  if (phoneQ === 'home' || phoneQ === 'avian' || phoneQ === 'perchance') phone.open(phoneQ as PhoneAppId);
+  const appCanvas = phone.canvas as HTMLCanvasElement;
   const appTex = new THREE.CanvasTexture(appCanvas);
   appTex.flipY = false;
   appTex.colorSpace = THREE.SRGBColorSpace;
@@ -239,21 +267,44 @@ async function start(root: HTMLElement): Promise<void> {
   appTex.generateMipmaps = true;
   appTex.minFilter = THREE.LinearMipmapLinearFilter;
 
+  /** The last paper model a sample changed (see paperModel). */
+  let sampled: { from: PaperModel; extras: SampleExtras; out: PaperModel } | null = null;
+
+  // the sanctuary's drawings for the book: sanctuary.glb drawn with the same pencil, made when the pages first ask
+  const sanctScaleQ = Number(q.get('sanctscale'));
+  const sanctuary = createSanctuaryImages({
+    sk,
+    // dev: &sanctscale= the scale the lot is drawn at (scene/sanctuary.ts DRAWN_SCALE)
+    ...(sanctScaleQ > 0 ? { modelScale: sanctScaleQ } : {}),
+    paper: () => paperModel(),
+    colour: () => Math.max(0, Math.min(1, 0.18 + loop.state.mood.level * 0.95)),
+  });
+  hooks.sanctuary = sanctuary;
+
   // the paper pages over the yard
   const paper = mountPaper(root, {
     paper: () => paperModel(),
     act: (a) => loop.paperAct(a),
     images,
+    sanctuary,
   });
   hooks.paper = paper;
   hooks.paperAct = (a) => loop.paperAct(a);
   if (extras?.journal) paper.openJournal();
+  if (extras?.sanctuaryOpen) paper.openSanctuary?.();
 
-  /** The sim's paper model; a sample can supply the tag the stub sim doesn't make yet. */
+  /** The sim's paper model; a sample can supply the tag (and the sanctuary's states) the sim doesn't make for it. */
   function paperModel(): PaperModel {
     const m = loop.paper();
-    if (!extras?.nameplate || m.nameplate) return m;
-    return { ...m, nameplate: extras.nameplate };
+    const x = extras;
+    if (!x || (!(x.nameplate && !m.nameplate) && !x.sanctuary)) return m;
+    // the same object while the sim's is the same, so the pages see no change
+    if (sampled && sampled.from === m && sampled.extras === x) return sampled.out;
+    const out: PaperModel = { ...m };
+    if (x.nameplate && !m.nameplate) out.nameplate = x.nameplate;
+    if (x.sanctuary) out.sanctuary = x.sanctuary(m.sanctuary);
+    sampled = { from: m, extras: x, out };
+    return out;
   }
 
   // keys go to the paper pages while one is open; J opens the journal
@@ -286,9 +337,39 @@ async function start(root: HTMLElement): Promise<void> {
   const seedHand = assets.hand ? new SeedHand(assets.hand, assets.handClips, assets.seeds) : null;
   // a sample is a still picture: the hand starts where it is, not easing out
   if (sample) seedHand?.snap(loop.state);
-  const yard = new Yard(assets, seedHand?.wrist ?? null);
-  scene.add(yard.group);
-  sk.prepare(yard.group, 'yard');
+  const world = new World(assets, seedHand?.wrist ?? null);
+  scene.add(world.group);
+  sk.prepare(world.group, 'yard');
+  /** A habitat's model into the world (hidden until it's today's place). */
+  function addPlace(id: HabitatId, model: THREE.Group): void {
+    if (world.hasPlace(id)) return;
+    sk.prepare(model, 'yard');
+    world.addPlace(id, model);
+  }
+  const firstModel = await firstPlaceP;
+  if (firstModel && firstPlace !== 'yard') addPlace(firstPlace, firstModel);
+  /** Loading pages waiting for their place's first drawn frame (its first, slowest frame stays behind the page). */
+  const placePages: { id: HabitatId; finish(): void }[] = [];
+  /** A habitat asked for the first time: its model loads behind a loading page while the day waits. */
+  function startPlaceLoad(id: HabitatId): void {
+    const page = createLoadingPage(root);
+    void places.load(id, (f) => page.set(f)).then((m) => {
+      if (!m) return void page.finish();
+      addPlace(id, m);
+      page.set(1);
+      placePages.push({ id, finish: () => void page.finish() });
+    });
+  }
+  hooks.places = {
+    state: (id) => places.state(id),
+    failed: () => places.failed(),
+    showing: () => world.place,
+    load: (id) =>
+      places.load(id).then((m) => {
+        if (m) addPlace(id, m);
+        return !!m;
+      }),
+  };
   if (assets.hand) {
     scene.add(assets.hand);
     sk.prepare(assets.hand, 'subject');
@@ -520,15 +601,22 @@ async function start(root: HTMLElement): Promise<void> {
     cam.updateMatrixWorld();
   }
 
-  /** The sponsor's can is in the photo's frame now (most of it, away from the edge, as the sim judges it). */
+  /** The sponsor's can is in the photo's frame now (most of it, away from the edge, as the sim judges it: from the sim's spot). */
   const frameCam = new THREE.PerspectiveCamera(50, 0.8, 0.02, 200);
   const canMid = new THREE.Vector3();
+  const spotWarned = new Set<string>();
   function productInShot(s: BirdsState): boolean {
     const c = phoneCamera(s);
     aimCamera(frameCam, c.eye, c.yaw, c.pitch, c.fov);
     frameCam.aspect = c.aspect;
     frameCam.updateProjectionMatrix();
-    canMid.copy(PRODUCT_AT).setY(PRODUCT_AT.y + 0.061).project(frameCam);
+    const at = productSpot(s);
+    // the can is drawn at the place's Slot_product; the sim judges from its own table of spots: they should agree
+    if (!spotWarned.has(world.place) && world.productAt.distanceTo(vA.set(at[0], at[1], at[2])) > 0.15) {
+      spotWarned.add(world.place);
+      console.warn(`[birds] the can stands ${world.productAt.distanceTo(vA).toFixed(2)} m from where the sim judges it in the ${world.place}`);
+    }
+    canMid.set(at[0], at[1] + 0.061, at[2]).project(frameCam);
     return canMid.z < 1 && Math.abs(canMid.x) < 0.94 && Math.abs(canMid.y) < 0.94;
   }
 
@@ -555,7 +643,9 @@ async function start(root: HTMLElement): Promise<void> {
     const phoneWas = phoneHand?.root.visible ?? false;
     if (phoneHand) phoneHand.root.visible = false;
     const filter = typeof p.filter === 'number' ? p.filter : filterOf(s);
-    const c = sk.renderPhoto(scene, shotCam, pw, ph, { filter, colour: 1 });
+    // the motion camera watches the yard's feeders, wherever you are today
+    const draw = (): HTMLCanvasElement => sk.renderPhoto(scene, shotCam, pw, ph, { filter, colour: 1 });
+    const c = p.motionCam ? world.withYard(draw) : draw();
     if (phoneHand) phoneHand.root.visible = phoneWas;
     return c;
   }
@@ -689,7 +779,7 @@ async function start(root: HTMLElement): Promise<void> {
         if (head) head.getWorldPosition(vA);
         else vA.copy(v.root.position).add(vB.set(0, 0.08, 0));
         const p = project(vA);
-        if (p.front) drawNameplate(g, p, nameplate.label, nameplate.bond, (1 - raise / 0.6) * Math.min(1, b.onHandTime / 0.6 + (paused ? 1 : 0)), scale, b.id * 31 + 7);
+        if (p.front) drawNameplate(g, p, nameplate.label, nameplate.bond, (1 - raise / 0.6) * Math.min(1, b.onHandTime / 0.6 + (paused ? 1 : 0)), scale, b.id * 31 + 7, nameplate.band);
       }
     }
 
@@ -832,7 +922,15 @@ async function start(root: HTMLElement): Promise<void> {
     }
     lastPaperBlock = blocking;
 
-    const ev = paused ? emptyEvents() : loop.frame();
+    // where you stand today: the yard, or a habitat (its model loaded on first use; the day waits behind the loading page)
+    const pick = placeToShow(placeOf(loop.state), (id) => places.state(id));
+    if (pick.load) startPlaceLoad(pick.load);
+    if (pick.show !== 'yard' && !world.hasPlace(pick.show)) {
+      const m = places.model(pick.show);
+      if (m) addPlace(pick.show, m);
+    }
+
+    const ev = paused || pick.waiting ? emptyEvents() : loop.frame();
     const s = loop.state;
     input.takeMenu();
     onEvents(s, ev);
@@ -842,21 +940,24 @@ async function start(root: HTMLElement): Promise<void> {
     const raise = s.phone.raise;
     camTime = raise > 0.82 ? camTime + dt : 0;
     const appActive = raise <= 0.02 && !blocking;
-    app.setActive(appActive);
+    phone.setActive(appActive);
     screenShowsApp = raise < VIEWFINDER_AT;
     for (const e of input.takeAvian()) {
       if (!appActive) continue;
-      if (e.type === 'wheel') app.wheel(e.dy);
-      else if (e.type === 'down') app.pointerDown(e.x, e.y);
-      else if (e.type === 'move') app.pointerMove(e.x, e.y);
-      else app.pointerUp(e.x, e.y);
+      if (e.type === 'wheel') phone.wheel(e.dy);
+      else if (e.type === 'down') phone.pointerDown(e.x, e.y);
+      else if (e.type === 'move') phone.pointerMove(e.x, e.y);
+      else phone.pointerUp(e.x, e.y);
     }
-    if (app.update(loop.model(), dt)) appTex.needsUpdate = true;
-    for (const a of app.takeActions()) loop.act(a);
+    if (phone.update(loop.model(), () => loop.perchance(), dt)) appTex.needsUpdate = true;
+    const taps = phone.takeActions();
+    for (const a of taps.avian) loop.act(a);
+    for (const a of taps.perchance) loop.perchanceAct(a);
 
-    // the world
+    // the world: today's place, the props where it puts them
+    world.setPlace(pick.show, { product: productSpot(s), bag: bagSpot(s) });
     const mods = activeMods(s);
-    yard.sync(s.owned, mods);
+    world.sync(s.owned, mods);
     seedHand?.update(s, time, dt);
     const alive = new Set<number>();
     for (const b of s.birds) {
@@ -944,6 +1045,11 @@ async function start(root: HTMLElement): Promise<void> {
       hooks.ready = true;
       void loading.finish();
     }
+    // a habitat's page lifts once a frame has drawn it (or today is no longer spent there)
+    for (const w of placePages.splice(0)) {
+      if (world.place === w.id || placeOf(loop.state) !== w.id) w.finish();
+      else placePages.push(w);
+    }
     if (frozen) onFrozen.splice(0).forEach((f) => f());
   }
 
@@ -990,11 +1096,18 @@ async function start(root: HTMLElement): Promise<void> {
     seedHand?.snap(loop.state);
     if (extras.journal) paper.openJournal();
     else paper.closeJournal();
-    return new Promise((res) => {
-      // resolves just after the next tick has drawn the sample (the tick was asked for first, so it runs first)
-      if (!raf) raf = requestAnimationFrame(tick);
-      requestAnimationFrame(() => res(true));
-    });
+    if (extras.sanctuaryOpen) paper.openSanctuary?.();
+    // a sample somewhere else waits for that place's model (or its fallback to the yard)
+    const want = placeOf(loop.state);
+    const placeP: Promise<unknown> = want !== 'yard' ? hooks.places!.load(want) : Promise.resolve();
+    return placeP.then(
+      () =>
+        new Promise<boolean>((res) => {
+          // resolves just after the next tick has drawn the sample (the tick was asked for first, so it runs first)
+          if (!raf) raf = requestAnimationFrame(tick);
+          requestAnimationFrame(() => res(true));
+        }),
+    );
   };
   hooks.stats = () => ({ sceneCalls: sk.stats.sceneCalls, triangles: sk.stats.triangles, dpr: sk.dpr, birds: views.size });
   hooks.stop = () => {

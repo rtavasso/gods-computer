@@ -5,11 +5,14 @@
 // exactly as it would draw play.
 import type { Bird, BirdsState, Photo } from '../sim/index.ts';
 import { aimAt, palmPos } from '../sim/index.ts';
+import * as simAll from '../sim/index.ts';
 import { productSpot } from '../sim/places.ts';
 import { PHONE_EYE } from '../numbers.ts';
-import type { Clue, DayPhase, Individual, Nameplate } from '../contract.ts';
+import {
+  BUILDING_IDS, type BuildingId, type BuildingKind, type BuildingView, type Clue, type DayPhase, type Individual, type Nameplate, type SanctuaryPage,
+} from '../contract.ts';
 
-export const SCENE_SAMPLES = ['morning', 'yard', 'onhand', 'raised', 'reading', 'evening', 'journal', 'items', 'deal', 'dusk'] as const;
+export const SCENE_SAMPLES = ['morning', 'yard', 'onhand', 'raised', 'reading', 'evening', 'journal', 'items', 'deal', 'dusk', 'meadow', 'sanctuary'] as const;
 export type SceneSampleId = (typeof SCENE_SAMPLES)[number];
 
 /** What a sample sets beyond the state itself. */
@@ -22,6 +25,10 @@ export interface SampleExtras {
   clues: Clue[];
   /** 0 dawn … 1 dusk, when the sample fixes the light. */
   daylight: number | null;
+  /** Step 6: open the book at the sanctuary spread. */
+  sanctuaryOpen: boolean;
+  /** Step 6: the sanctuary page the sample shows, made from the sim's (or from a small table of its own before the sim has one). */
+  sanctuary: ((fromSim: SanctuaryPage | undefined) => SanctuaryPage) | null;
 }
 
 export function isSceneSample(id: string | null): id is SceneSampleId {
@@ -191,7 +198,7 @@ function addPhoto(s: BirdsState, species: string, stars: Photo['stars'], tags: s
 
 /** Move a fresh game's state into the sample. */
 export function applySceneSample(s: BirdsState, id: SceneSampleId): SampleExtras {
-  const x: SampleExtras = { nameplate: null, journal: false, clues: [], daylight: null };
+  const x: SampleExtras = { nameplate: null, journal: false, clues: [], daylight: null, sanctuaryOpen: false, sanctuary: null };
   s.t = 400;
   switch (id) {
     case 'morning':
@@ -271,6 +278,40 @@ export function applySceneSample(s: BirdsState, id: SceneSampleId): SampleExtras
       x.journal = true;
       x.daylight = 0.4;
       break;
+    case 'meadow': {
+      // step 6: a day at the wildflower meadow, a banded goldfinch on the hand
+      setDay(s, 21, 'yard', 120);
+      s.day.where = 'meadow';
+      handOut(s, 'nyjer');
+      const ind = individual(s, 'i3', 'goldfinch', {
+        bond: 'familiar',
+        feedings: 3,
+        trust: 0.5,
+        marks: [{ kind: 'warm', v: 0.6, text: 'a warmer yellow than the others' }],
+      });
+      // banded the sim's own way when it can (its code and its colours on the leg), else a band of the sample's own
+      const bandBird = (simAll as unknown as { bandBird?: (st: BirdsState, i: Individual) => boolean }).bandBird;
+      if (typeof bandBird === 'function') bandBird(s, ind);
+      else ind.marks.push({ kind: 'band', v: 2, text: 'a green band over a white one' });
+      s.life['goldfinch']!.seen = true;
+      newBird(s, 'goldfinch', 'hand:0', { indiv: 'i3', phase: 'onHand', act: 'peck', actT: 0.25, actDur: 0.5, onHandTime: 3, calmTime: 3, ate: true, lookYaw: -0.2, lookPitch: -0.25 });
+      newBird(s, 'house-finch', 'perch:near-1', { act: 'look', lookYaw: 0.5 });
+      newBird(s, 'goldfinch', 'perch:ground-1', { act: 'peck', actT: 0.1, actDur: 0.5 });
+      x.nameplate = { indivId: 'i3', speciesId: 'goldfinch', label: 'the warmer goldfinch', bond: 'familiar', band: 'Band 2851-03417, green over white' };
+      x.daylight = 0.38;
+      s.mood.level = 0.75;
+      break;
+    }
+    case 'sanctuary':
+      // step 6: the book open at the sanctuary spread: two open, one going up, the rest planned or locked
+      setDay(s, 24, 'yard', 30);
+      handOut(s, 'millet');
+      yardBirds(s);
+      x.sanctuaryOpen = true;
+      x.sanctuary = sampleSanctuary;
+      x.daylight = 0.4;
+      s.mood.level = 0.6;
+      break;
     case 'items':
       setDay(s, 6, 'yard', 200);
       handOut(s, 'nyjer');
@@ -282,4 +323,55 @@ export function applySceneSample(s: BirdsState, id: SceneSampleId): SampleExtras
   }
   s.rev++;
   return x;
+}
+
+// ------------------------------------------------------------ step 6: the sanctuary sample
+
+/** The sample's states: the cam and the meadow open, the Hall going up, the rest planned or waiting on another. */
+const SAMPLE_STATES: Record<BuildingId, { state: BuildingView['state']; daysLeft?: number; lockedReason?: string }> = {
+  cam: { state: 'open' },
+  meadow: { state: 'open' },
+  hall: { state: 'building', daysLeft: 2 },
+  shop: { state: 'locked', lockedReason: 'Needs the Hall of Birds' },
+  pond: { state: 'plan', lockedReason: 'The crew is on the Hall' },
+  woods: { state: 'plan', lockedReason: 'The crew is on the Hall' },
+  center: { state: 'plan', lockedReason: 'The crew is on the Hall' },
+  banding: { state: 'locked', lockedReason: 'Needs the nature center' },
+};
+
+/** Before the sim has a sanctuary page: the buildings as docs/universes/birds.md lists them (name, kind, price, days, bird people, $ a night). */
+const SAMPLE_TABLE: Record<BuildingId, [string, BuildingKind, number, number, number, number]> = {
+  cam: ['Public feeder cam', 'education', 4000, 1, 6000, 60],
+  meadow: ['Wildflower meadow', 'habitat', 12000, 2, 15000, 0],
+  hall: ['Hall of Birds', 'exhibit', 22000, 3, 25000, 300],
+  shop: ['Gift shop', 'exhibit', 18000, 2, 8000, 450],
+  pond: ['Pond and reeds', 'habitat', 30000, 3, 25000, 0],
+  woods: ['Woods trail', 'habitat', 55000, 4, 35000, 0],
+  center: ['Nature center', 'education', 90000, 5, 100000, 700],
+  banding: ['Banding station', 'education', 140000, 5, 60000, 250],
+};
+
+/** The sanctuary page the sample shows: the sim's own page with the sample's states, or one made from the table. */
+export function sampleSanctuary(fromSim: SanctuaryPage | undefined): SanctuaryPage {
+  const buildings: BuildingView[] = BUILDING_IDS.map((id) => {
+    const st = SAMPLE_STATES[id];
+    const sim = fromSim?.buildings.find((b) => b.id === id);
+    const [name, kind, price, days, tam, income] = SAMPLE_TABLE[id];
+    const base: BuildingView = sim ?? {
+      id, name, kind, blurb: '', effect: `+${tam.toLocaleString('en-US')} bird people`, price, state: 'plan', daysLeft: 0, buildDays: days, lockedReason: null, affordable: false, income, tam,
+    };
+    return { ...base, state: st.state, daysLeft: st.state === 'building' ? (st.daysLeft ?? base.buildDays) : 0, lockedReason: st.lockedReason ?? null };
+  });
+  const open = buildings.filter((b) => b.state === 'open');
+  const baseTam = fromSim?.baseTam ?? 15000;
+  return {
+    money: fromSim?.money ?? 6400,
+    followers: fromSim?.followers ?? 14200,
+    baseTam,
+    tam: baseTam + open.reduce((a, b) => a + b.tam, 0),
+    income: open.reduce((a, b) => a + b.income, 0),
+    buildings,
+    building: 'hall',
+    note: fromSim?.note ?? 'The Hall is going up. Two more days.',
+  };
 }

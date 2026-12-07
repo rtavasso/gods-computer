@@ -1,13 +1,14 @@
 // The pages themselves: morning, evening, naming and the journal, built from
 // the model as sections that the book flows into pages.
-import type { EveningPage, JournalBird, MorningPage, NamingPrompt, PaperModel } from '../contract.ts';
+import type { EveningPage, JournalBird, MorningPage, NamingPrompt, PaperModel, PlaceId, WhereChoice } from '../contract.ts';
 import { Book } from './book.ts';
 import {
-  birdHeading, birdNote, bondWord, capital, indexWhen, speciesShort, countsLine, fedHeading, inSentence, morningTitle, namingLines,
-  offersLine, overnightLine, prefRows, speciesLatin, speciesName, suggestions, NAME_MAX,
+  betsLine, birdHeading, birdNote, bondWord, capital, indexWhen, speciesShort, countsLine, eveningFedHeading, homeLine, incomeLine, inSentence,
+  morningTitle, namingLines, officeLine, offersLine, overnightLine, parseBand, placeWords, prefRows, speciesLatin, speciesName, suggestions, NAME_MAX,
 } from './copy.ts';
 import { choice, dashSvg, el, featherSvg, feederSvg, markLater, ringSvg, scrap, starSvg, tape, tilt, turnLink, wash } from './dom.ts';
 import type { Pictures } from './portrait.ts';
+import { bandSvg, placeGlyph } from './sketches.ts';
 import { RED, WASH } from './style.ts';
 
 export interface PageCtx {
@@ -58,7 +59,7 @@ function featherSection(key: string, h: number): HTMLElement {
 }
 
 /** A pressed feather that fills whatever room a page has left, and isn't drawn when there's little. */
-function roomFeather(key: string): HTMLElement {
+export function roomFeather(key: string): HTMLElement {
   const s = section('bp-room');
   const d = el('div', 'bp-doodle');
   d.style.transform = `translateX(-50%) rotate(${key.length % 2 ? 24 : -20}deg)`;
@@ -102,7 +103,63 @@ function feederSection(key: string, big: boolean, caption = 'the feeder, full'):
   return s;
 }
 
-export function morningSections(ctx: PageCtx, m: MorningPage, onOut: () => void): HTMLElement[] {
+export interface MorningActions {
+  /** Out for the day: a place (sent as startDay with it), or undefined for the plain 'Out to the yard'. */
+  out(where?: PlaceId): void;
+  /** A day at the office instead. */
+  office(): void;
+  /** Open the sanctuary spread (absent when the model has no sanctuary). */
+  sanctuary: (() => void) | null;
+}
+
+/** The morning's choices of where to go, in the page's order: the yard first, the habitats, the office last. */
+export function whereOrder(choices: WhereChoice[]): WhereChoice[] {
+  const rank = (c: WhereChoice): number => (c.where === 'yard' ? 0 : c.where === 'office' ? 2 : 1);
+  return choices.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
+}
+
+/** 'Where today?': one drawn choice per place, the first open one (the yard) preselected; closed ones greyed with why. */
+function whereSection(choices: WhereChoice[], key: string, on: MorningActions): HTMLElement {
+  const s = section('bp-where-sec');
+  s.dataset.primary = '1';
+  s.appendChild(el('div', 'bp-h2', 'Where today?'));
+  const list = el('div', 'bp-wheres');
+  const ordered = whereOrder(choices);
+  const pre = ordered.find((c) => c.open) ?? null;
+  for (const c of ordered) {
+    const row = el('div', `bp-where${c.open ? '' : ' is-closed'}${c.where === 'office' ? ' is-office' : ''}`);
+    row.dataset.where = c.where;
+    row.appendChild(placeGlyph(c.where, key));
+    const t = el('div', 'bp-where-text');
+    const go = (): void => (c.where === 'office' ? on.office() : on.out(c.where));
+    const ch = choice(c.label, go, { key: `${key}-where-${c.where}`, disabled: !c.open, label: c.open ? `${c.label}: ${c.note}` : `${c.label}, closed: ${c.note}` });
+    ch.dataset.key = `${key}-where-${c.where}`;
+    if (c === pre) ch.classList.add('is-pre');
+    t.appendChild(ch);
+    if (c.note) t.appendChild(el('div', 'bp-where-note', c.note));
+    row.appendChild(t);
+    if (c.open) {
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        go();
+      });
+    }
+    list.appendChild(row);
+  }
+  s.appendChild(list);
+  return s;
+}
+
+/** A quiet way from the morning page to the sanctuary spread. */
+function sanctuaryLink(key: string, open: () => void): HTMLElement {
+  const s = section('bp-sanct-link');
+  const c = choice('the sanctuary plans', open, { quiet: true, arrow: true, key: `${key}-sanct` });
+  c.dataset.key = `${key}-sanct`;
+  s.appendChild(c);
+  return s;
+}
+
+export function morningSections(ctx: PageCtx, m: MorningPage, on: MorningActions): HTMLElement[] {
   const key = `morning-${m.day}`;
   const out: HTMLElement[] = [];
   const head = heading(morningTitle(m), key, WASH.ochre);
@@ -122,8 +179,12 @@ export function morningSections(ctx: PageCtx, m: MorningPage, onOut: () => void)
   };
   const night = overnightLine(m);
   const offers = offersLine(m);
+  const income = incomeLine(m);
+  const bets = betsLine(m);
+  const opened = (m.opened ?? []).filter((t) => t.trim());
+  const where = (m.where ?? []).length > 1 ? m.where! : null;
   // the drawing goes where there's room: under the lines, or alone on the facing page on a quiet morning
-  const quiet = !night && !offers && m.visitors.length === 0;
+  const quiet = !night && !offers && !income && !bets && !opened.length && m.visitors.length === 0 && !where;
   const sk = morningSketchBird(m, ctx.model.journal);
   const drawing = sk ? sketchSection(ctx, sk, key) : feederSection(key, quiet);
   // the meds line follows the lines on one page, and sits at the foot of the left page on a spread
@@ -134,12 +195,22 @@ export function morningSections(ctx: PageCtx, m: MorningPage, onOut: () => void)
   out.push(foot, medsLine('wide'));
 
   const right: HTMLElement[] = [];
-  if (night || offers) {
+  // a building that finished overnight is the morning's news
+  opened.forEach((t, i) => {
+    const s = section();
+    const p = el('p', 'bp-line bp-opened');
+    p.append(starSvg(`${key}-op${i}`, RED, 18), document.createTextNode(` ${t}`));
+    s.appendChild(tilt(p, `${key}-op${i}`, 0.5));
+    right.push(s);
+  });
+  if (night || offers || income || bets) {
     const s = section();
     const c = scrap(`${key}-night`, true);
     c.appendChild(tape(`${key}-night`));
     if (night) c.appendChild(el('div', '', night));
     if (offers) c.appendChild(el('div', 'bp-small', offers));
+    if (income) c.appendChild(el('div', night ? 'bp-small bp-scrap-gap' : '', income));
+    if (bets) c.appendChild(el('div', 'bp-small', bets));
     s.appendChild(c);
     right.push(s);
   }
@@ -158,10 +229,15 @@ export function morningSections(ctx: PageCtx, m: MorningPage, onOut: () => void)
   // a quiet morning gets the drawing here; otherwise a pressed feather in whatever room is left
   if (quiet) right.push(spacer(), drawing, spacer());
   else right.push(roomFeather(key));
-  const go = section();
-  go.appendChild(choice('Out to the yard', onOut, { primary: true, arrow: true, key: `${key}-out` }));
-  go.dataset.primary = '1';
-  right.push(go);
+  if (on.sanctuary) right.push(sanctuaryLink(key, on.sanctuary));
+  if (where) {
+    right.push(whereSection(where, key, on));
+  } else {
+    const go = section();
+    go.appendChild(choice('Out to the yard', () => on.out(), { primary: true, arrow: true, key: `${key}-out` }));
+    go.dataset.primary = '1';
+    right.push(go);
+  }
   right[0]!.dataset.break = 'wide';
   return [...out, ...right];
 }
@@ -176,9 +252,10 @@ export function eveningSections(
 ): HTMLElement[] {
   const key = `evening-${e.day}`;
   const out: HTMLElement[] = [];
-  out.push(heading('Evening', key, WASH.blue, `day ${e.day}`));
+  const office = e.where === 'office';
+  out.push(heading('Evening', key, WASH.blue, e.where ? `day ${e.day}, ${placeWords(e.where)}` : `day ${e.day}`));
   const fh = section();
-  fh.appendChild(el('div', 'bp-h2', fedHeading(e)));
+  fh.appendChild(el('div', 'bp-h2', eveningFedHeading(e)));
   out.push(fh);
   // on a spread: prints of each bird, two to a row; on one page: a compact list
   for (let i = 0; i < e.fed.length; i += 2) {
@@ -205,10 +282,21 @@ export function eveningSections(
     s.appendChild(row);
     out.push(s);
   });
-  const counts = section();
-  counts.style.marginBottom = 'calc(var(--s) * 12px)';
-  counts.appendChild(tilt(el('p', 'bp-line bp-small', countsLine(e)), `${key}-c`, 0.3));
-  out.push(counts);
+  if (office && e.office) {
+    // what the day at the office did: the sim's lines, and the money and the build in one line
+    const s = section();
+    const c = scrap(`${key}-office`, true);
+    c.appendChild(tape(`${key}-office`));
+    for (const t of e.office.lines) c.appendChild(el('div', '', t));
+    c.appendChild(el('div', 'bp-small bp-scrap-gap', officeLine(e.office)));
+    s.appendChild(c);
+    out.push(s);
+  } else if (!office || e.fed.length || e.photos) {
+    const counts = section();
+    counts.style.marginBottom = 'calc(var(--s) * 12px)';
+    counts.appendChild(tilt(el('p', 'bp-line bp-small', countsLine(e)), `${key}-c`, 0.3));
+    out.push(counts);
+  }
 
   // a quiet evening (nobody at my hand, nothing to name): the lines stay on the left, the feeder on the facing page
   const quiet = e.fed.length === 0 && !naming;
@@ -485,6 +573,7 @@ export function journalBirdPage(
   const bond = el('div', 'bp-small', bondWord(b));
   bond.style.marginTop = 'calc(var(--s) * 6px)';
   names.appendChild(bond);
+  if (b.home) names.appendChild(el('div', 'bp-small bp-home', homeLine(b.home)));
   row.appendChild(names);
   top.appendChild(row);
   inner.appendChild(top);
@@ -501,6 +590,8 @@ export function journalBirdPage(
     ms.appendChild(list);
     inner.appendChild(ms);
   }
+
+  if (b.band) inner.appendChild(bandSection(b.band, key));
 
   const cs = section();
   const card = tilt(el('div', 'bp-card'), `${key}-card`, 0.8);
@@ -543,6 +634,20 @@ export function journalBirdPage(
   if (back) page.appendChild(turnLink(on.back ? 'all birds' : 'back', -1, `${key}-pv`, back));
   if (on.next) page.appendChild(turnLink('next', 1, `${key}-nx`, on.next));
   return page;
+}
+
+/** A bird's leg band, drawn with its colours, and its number in print. */
+function bandSection(band: string, key: string): HTMLElement {
+  const s = section();
+  const row = tilt(el('div', 'bp-band'), `${key}-band`, 0.8);
+  const { number, colours, text } = parseBand(band);
+  row.appendChild(bandSvg(colours, key));
+  const t = el('div', '');
+  t.appendChild(el('div', 'bp-print', number ? `Band ${number}` : 'Band'));
+  if (text) t.appendChild(el('div', 'bp-band-colours', capital(text)));
+  row.appendChild(t);
+  s.appendChild(row);
+  return s;
 }
 
 /** The page waiting for the first bird: an empty photo corner, a blank name, a card with nothing on it yet. */

@@ -1,16 +1,20 @@
 // The paper pages (contract.ts PaperUi): the morning page, the evening page,
-// naming a bird, the journal, and the first days' hints, drawn as a
-// sketchbook over the yard. The scene calls update() every frame and stops
-// game input while blocking() is true.
+// naming a bird, the journal, the sanctuary (step 6: the book's second
+// section, the lot next door and its buildings), and the first days' hints,
+// drawn as a sketchbook over the yard. The scene calls update() every frame
+// and stops game input while blocking() is true.
 //
 // Keys while a page is open: Enter does the focused choice (or the page's
-// main one), Tab moves between choices, Escape closes the journal or backs
-// out of naming, the arrow keys turn the journal's pages, J opens and closes
-// the journal (in the yard too: the paper pages bind J themselves).
-import type { JournalBird, NamingPrompt, PaperAction, PaperModel, PaperUi, PaperUiOptions } from '../contract.ts';
+// main one), Tab and the up and down arrows move between choices, Escape
+// closes the journal or the sanctuary (or takes back a "Break ground" that
+// is asking), backs out of naming, the left and right arrows turn pages, J
+// opens and closes the journal (in the yard too: the paper pages bind J
+// themselves). Tabs on the book's top edge go between today's page, the
+// journal and the sanctuary.
+import type { BuildingId, JournalBird, NamingPrompt, PaperAction, PaperModel, PaperUi, PaperUiOptions } from '../contract.ts';
 import { Book, type Turn } from './book.ts';
-import { draftName, journalOrder, sanitizeName } from './copy.ts';
-import { activate, decorate, el, turnLink } from './dom.ts';
+import { cantBuild, draftName, journalOrder, sanitizeName } from './copy.ts';
+import { activate, decorate, el, turnLink, wash } from './dom.ts';
 import { fontsReady } from './fonts.ts';
 import { Hud } from './hud.ts';
 import {
@@ -18,7 +22,8 @@ import {
   type NamingHandles, type PageCtx,
 } from './pages.ts';
 import { Pictures } from './portrait.ts';
-import { injectStyle } from './style.ts';
+import { sanctuarySections } from './sanctuary.ts';
+import { WASH, injectStyle } from './style.ts';
 import { sharedDefs } from './textures.ts';
 
 type Base = 'none' | 'morning' | 'evening';
@@ -26,18 +31,24 @@ type Base = 'none' | 'morning' | 'evening';
 type Overlay =
   | { kind: 'journal'; sel: string | null; page: number; showBird: boolean; from: Base }
   | { kind: 'naming'; indivId: string; from: 'evening' | 'journal' | 'yard'; draft: string; prompt: NamingPrompt }
-  | { kind: 'named'; name: string; speciesId: string; photoId: string | null; until: number; back: Overlay | null };
+  | { kind: 'named'; name: string; speciesId: string; photoId: string | null; until: number; back: Overlay | null }
+  | { kind: 'sanctuary'; from: Base; confirm: BuildingId | null };
 
 /** What the controller is showing, for tests and the dev page. */
 export interface PaperView {
-  view: 'none' | 'morning' | 'evening' | 'journal' | 'naming' | 'named';
+  view: 'none' | 'morning' | 'evening' | 'journal' | 'naming' | 'named' | 'sanctuary';
   spread: number;
   spreads: number;
+  /** The sanctuary: the building whose "Break ground" is asking to be confirmed. */
+  confirm?: BuildingId | null;
 }
+
+/** The book's sections, in the order its pages run: today's page, the journal, the sanctuary. */
+type Section = 'today' | 'birds' | 'sanctuary';
 
 const NAMED_MS = 1500;
 
-export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & { view(): PaperView } {
+export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & { view(): PaperView; openSanctuary(): void; closeSanctuary(): void } {
   injectStyle();
   const host = el('div', 'bp-root');
   host.appendChild(sharedDefs());
@@ -59,6 +70,10 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
   let closing = false;
   let disposed = false;
   let pendingTurn: Turn | null = null;
+  /** A choice to focus once the next pages are up (the confirm step's "Yes", or back to "Break ground"). */
+  let focusNext: string | null = null;
+  /** The phone's scroll of sanctuary pages, while it's up. */
+  let scroller: HTMLElement | null = null;
   void fontsReady().then(() => {
     fonts = true;
   });
@@ -91,8 +106,52 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
     if (overlay?.kind === 'journal' || overlay?.kind === 'naming' || overlay?.kind === 'named') return;
     const list = birds();
     const first = sel ?? list[0]?.indivId ?? null;
+    // from the sanctuary the journal is a section back
+    const fromSanctuary = overlay?.kind === 'sanctuary';
     overlay = { kind: 'journal', sel: first, page: 0, showBird: !!sel, from: base(model) };
+    pendingTurn = !book.isOpen ? 'open' : fromSanctuary ? 'prev' : 'next';
+  }
+
+  function openSanctuary(): void {
+    if (!model.sanctuary) return;
+    if (overlay?.kind === 'sanctuary' || overlay?.kind === 'naming' || overlay?.kind === 'named') return;
+    overlay = { kind: 'sanctuary', from: base(model), confirm: null };
     pendingTurn = book.isOpen ? 'next' : 'open';
+    if (scroller) scroller.scrollTop = 0;
+  }
+
+  function closeSanctuary(): void {
+    if (overlay?.kind !== 'sanctuary') return;
+    overlay = null;
+    pendingTurn = base(model) === 'none' ? null : 'prev';
+  }
+
+  /** Back to today's page (morning or evening) from the journal or the sanctuary. */
+  function goToday(): void {
+    if (overlay?.kind === 'journal') closeJournal();
+    else if (overlay?.kind === 'sanctuary') closeSanctuary();
+  }
+
+  function askBuild(id: BuildingId): void {
+    if (overlay?.kind !== 'sanctuary') return;
+    const b = model.sanctuary?.buildings.find((x) => x.id === id);
+    if (!b || b.state !== 'plan' || cantBuild(b, model.sanctuary!.money)) return;
+    overlay.confirm = id;
+    focusNext = `bg-yes-${id}`;
+  }
+
+  function confirmBuild(id: BuildingId): void {
+    if (overlay?.kind !== 'sanctuary' || overlay.confirm !== id) return;
+    const b = model.sanctuary?.buildings.find((x) => x.id === id);
+    overlay.confirm = null;
+    if (!b || b.state !== 'plan' || cantBuild(b, model.sanctuary!.money)) return;
+    act({ kind: 'build', id });
+  }
+
+  function cancelBuild(id: BuildingId): void {
+    if (overlay?.kind !== 'sanctuary' || overlay.confirm !== id) return;
+    overlay.confirm = null;
+    focusNext = `bg-${id}`;
   }
 
   function closeJournal(): void {
@@ -139,11 +198,12 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
 
   function keyFor(): string {
     const l = book.layout;
-    const lay = `${l.wide ? 'w' : 'n'}${Math.round(l.pageW)}x${Math.round(l.pageH)}`;
+    const lay = `${l.wide ? 'w' : 'n'}${Math.round(l.pageW)}x${Math.round(l.pageH)}|${sections().join(',')}`;
     const v = currentView();
     if (v === 'morning') return `${lay}|m|${JSON.stringify(model.morning)}`;
     if (v === 'evening') return `${lay}|e|${JSON.stringify(model.evening)}|${JSON.stringify(model.naming)}|${journalSig()}`;
     if (overlay?.kind === 'journal') return `${lay}|j|${overlay.sel}|${overlay.page}|${overlay.showBird}|${journalSig()}|${model.naming?.indivId ?? ''}`;
+    if (overlay?.kind === 'sanctuary') return `${lay}|s|${overlay.confirm ?? ''}|${JSON.stringify(model.sanctuary)}`;
     if (overlay?.kind === 'naming') return `${lay}|n|${overlay.indivId}|${journalSig()}`;
     if (overlay?.kind === 'named') return `${lay}|d|${overlay.name}`;
     return 'none';
@@ -159,7 +219,14 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
     const v = currentView();
     naming = null;
     if (v === 'morning' && model.morning) {
-      return { pages: book.flow(morningSections(c, model.morning, () => act({ kind: 'startDay' }))), at: 0 };
+      const ps = book.flow(
+        morningSections(c, model.morning, {
+          out: (where) => act(where ? { kind: 'startDay', where } : { kind: 'startDay' }),
+          office: () => act({ kind: 'officeDay' }),
+          sanctuary: model.sanctuary ? () => openSanctuary() : null,
+        }),
+      );
+      return { pages: ps, at: 0 };
     }
     if (v === 'evening' && model.evening) {
       const ps = book.flow(
@@ -195,7 +262,23 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
       return { pages: [p, r], at: 0 };
     }
     if (overlay?.kind === 'journal') return buildJournal(c, overlay);
+    if (overlay?.kind === 'sanctuary' && model.sanctuary) return buildSanctuary(c, overlay);
     return { pages: [], at: 0 };
+  }
+
+  function buildSanctuary(c: PageCtx, o: Extract<Overlay, { kind: 'sanctuary' }>): { pages: HTMLElement[]; at: number } {
+    const secs = sanctuarySections(c, model.sanctuary!, opts.sanctuary, o.confirm, { ask: askBuild, confirm: confirmBuild, cancel: cancelBuild });
+    const leaves = book.flow(secs);
+    if (book.layout.wide) {
+      // a close on each spread's right-hand page (or its only one)
+      for (let i = 0; i < leaves.length; i += 2) addClose(leaves[Math.min(i + 1, leaves.length - 1)]!, closeSanctuary, 'Close the sanctuary');
+      return { pages: leaves, at: 0 };
+    }
+    // a phone: the pages one under another, to scroll through
+    const sp = book.scrollPage(leaves);
+    scroller = sp.scroller;
+    addClose(sp.page, closeSanctuary, 'Close the sanctuary');
+    return { pages: [sp.page], at: 0 };
   }
 
   function buildJournal(c: PageCtx, o: Extract<Overlay, { kind: 'journal' }>): { pages: HTMLElement[]; at: number } {
@@ -243,36 +326,94 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
       // the index page that holds the selected bird, unless you turned the index yourself
       const right = sel ? birdPage(sel, true) : emptyBirdPage(c);
       const left = index[k]!;
-      addClose(right);
+      addClose(right, closeJournal, 'Close the journal');
       addRibbon(left);
       addIndexTurns(left, k, index.length);
       return { pages: [left, right], at: 0 };
     }
     if (o.showBird && sel) {
       const p = birdPage(sel, false);
-      addClose(p);
+      addClose(p, closeJournal, 'Close the journal');
       addRibbon(p);
       return { pages: [p], at: 0 };
     }
     const index = book.flow(journalIndexSections(c, list, null, pick));
     const k = Math.min(o.page, index.length - 1);
-    addClose(index[k]!);
+    addClose(index[k]!, closeJournal, 'Close the journal');
     addRibbon(index[k]!);
     addIndexTurns(index[k]!, k, index.length);
     return { pages: [index[k]!], at: 0 };
   }
 
-  function addClose(page: HTMLElement): void {
+  function addClose(page: HTMLElement, close: () => void, label: string): void {
     const x = el('div', 'bp-close', 'close');
     x.tabIndex = 0;
     x.setAttribute('role', 'button');
-    x.setAttribute('aria-label', 'Close the journal');
-    (x as HTMLElement & { bpActivate?: () => void }).bpActivate = closeJournal;
+    x.setAttribute('aria-label', label);
+    (x as HTMLElement & { bpActivate?: () => void }).bpActivate = close;
     x.addEventListener('click', (e) => {
       e.stopPropagation();
-      closeJournal();
+      close();
     });
     page.appendChild(x);
+  }
+
+  // ------------------------------------------------------------ the section tabs
+
+  /** Which tabs the book shows now: none without a sanctuary (the book as it was), or on naming. */
+  function sections(): Section[] {
+    const v = currentView();
+    if (!model.sanctuary || v === 'none' || v === 'naming' || v === 'named') return [];
+    const out: Section[] = [];
+    if (base(model) !== 'none') out.push('today');
+    out.push('birds', 'sanctuary');
+    return out;
+  }
+
+  function currentSection(): Section {
+    const v = currentView();
+    return v === 'journal' ? 'birds' : v === 'sanctuary' ? 'sanctuary' : 'today';
+  }
+
+  const TAB_WORDS: Record<Section, { text: string; color: string; label: string }> = {
+    today: { text: 'today', color: WASH.ochre, label: 'Today’s page' },
+    birds: { text: 'birds', color: WASH.sage, label: 'The journal: birds I know' },
+    sanctuary: { text: 'sanctuary', color: WASH.blue, label: 'The sanctuary' },
+  };
+
+  function goTo(sec: Section): void {
+    if (sec === currentSection()) return;
+    if (sec === 'today') goToday();
+    else if (sec === 'birds') openJournal();
+    else openSanctuary();
+  }
+
+  function setTabs(): void {
+    const list = sections();
+    const on = currentSection();
+    book.setTabs(
+      list.map((sec) => {
+        const w = TAB_WORDS[sec];
+        const t = el('div', `bp-btab${sec === on ? ' is-on' : ''}`);
+        t.tabIndex = sec === on ? -1 : 0;
+        t.setAttribute('role', 'tab');
+        t.setAttribute('aria-selected', sec === on ? 'true' : 'false');
+        t.setAttribute('aria-label', w.label);
+        t.dataset.key = `tab-${sec}`;
+        t.dataset.section = sec;
+        const label = el('span', 'bp-btab-label');
+        label.appendChild(wash(w.color, `tab-${sec}`, 'calc(var(--s) * 2px) calc(var(--s) * -8px) calc(var(--s) * 1px) calc(var(--s) * -8px)'));
+        label.append(document.createTextNode(w.text));
+        t.appendChild(label);
+        (t as HTMLElement & { bpActivate?: () => void }).bpActivate = () => goTo(sec);
+        t.addEventListener('click', (e) => {
+          e.stopPropagation();
+          goTo(sec);
+        });
+        return t;
+      }),
+    );
+    decorate(book.tabs);
   }
 
   function addRibbon(page: HTMLElement): void {
@@ -386,7 +527,12 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
     }
     if (!fonts) return; // pages are laid out with the real faces only
     const prevView = shownView;
-    const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
+    const focusKey = focusNext ?? (document.activeElement as HTMLElement | null)?.dataset?.key;
+    const wanted = focusNext !== null;
+    focusNext = null;
+    // a phone's scroll of sanctuary pages keeps its place when the pages are drawn again
+    const scrolled = prevView === 'sanctuary' && v === 'sanctuary' && scroller ? scroller.scrollTop : 0;
+    scroller = null;
     const turn: Turn =
       pendingTurn ??
       (prevView === 'none' || !book.isOpen ? 'open' : prevView === v ? 'none' : prevView === 'evening' && v === 'morning' ? 'next' : 'fade');
@@ -395,11 +541,29 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
     pages = built.pages;
     spreadCount = book.spreads(pages.length);
     spread = prevView === v && turn === 'none' ? Math.min(spread, spreadCount - 1) : built.at;
+    // a control that asked for focus (the confirm under "Break ground") may have moved to another spread as the pages reflowed: follow it
+    let how: Turn = turn;
+    if (wanted && focusKey && turn === 'none') {
+      const at = pages.findIndex((pg) => pg.querySelector(`[data-key="${focusKey}"]`));
+      const was = spread;
+      if (at >= 0) spread = Math.min(book.spreadOf(at), spreadCount - 1);
+      if (spread !== was) how = spread > was ? 'next' : 'prev';
+    }
     shownKey = key;
     shownView = v;
     if (closing) closing = false;
-    showSpread(turn);
-    if (focusKey) book.book.querySelector<HTMLElement>(`[data-key="${focusKey}"]`)?.focus({ preventScroll: true });
+    showSpread(how);
+    setTabs();
+    // (the build above may have set the scroller again: TypeScript can't see that through the call)
+    const sc = scroller as HTMLElement | null;
+    if (sc && scrolled) sc.scrollTop = scrolled;
+    if (focusKey) {
+      const f = book.book.querySelector<HTMLElement>(`[data-key="${focusKey}"]`);
+      if (f) {
+        f.focus({ preventScroll: true });
+        if (wanted) reveal(f);
+      }
+    }
     if (typeof document !== 'undefined' && document.pointerLockElement) {
       try {
         document.exitPointerLock();
@@ -409,10 +573,26 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
     }
   }
 
+  /** Scroll a focused choice into view in the phone's scroll of pages. */
+  function reveal(e: HTMLElement): void {
+    if (!scroller || !scroller.contains(e) || typeof e.scrollIntoView !== 'function') return;
+    e.scrollIntoView({ block: 'nearest' });
+  }
+
   function frame(): void {
     if (disposed) return;
     const m = opts.paper();
     model = m;
+    // the sanctuary goes if the model has none; a confirm that can't go ahead any more is taken back
+    if (overlay?.kind === 'sanctuary') {
+      if (!m.sanctuary) {
+        overlay = null;
+        pendingTurn = base(m) !== 'none' ? 'prev' : null;
+      } else if (overlay.confirm) {
+        const b = m.sanctuary.buildings.find((x) => x.id === (overlay as { confirm: BuildingId }).confirm);
+        if (!b || b.state !== 'plan' || cantBuild(b, m.sanctuary.money)) overlay.confirm = null;
+      }
+    }
     // a model change can close the overlay's reason to be
     if (overlay?.kind === 'naming' && (!m.naming || m.naming.indivId !== overlay.indivId)) {
       overlay = null;
@@ -434,7 +614,17 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
   // ------------------------------------------------------------ keys
 
   function focusables(): HTMLElement[] {
-    return book.pagesShown.flatMap((p) => Array.from(p.querySelectorAll<HTMLElement>('[tabindex="0"], input'))).filter((e) => !e.closest('.bp-sheet'));
+    const inPages = book.pagesShown.flatMap((p) => Array.from(p.querySelectorAll<HTMLElement>('[tabindex="0"], input'))).filter((e) => !e.closest('.bp-sheet'));
+    return [...inPages, ...Array.from(book.tabs.querySelectorAll<HTMLElement>('[tabindex="0"]'))];
+  }
+
+  function moveFocus(back: boolean): void {
+    const list = focusables();
+    if (!list.length) return;
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    const j = i < 0 ? (back ? list.length - 1 : 0) : (i + (back ? -1 : 1) + list.length) % list.length;
+    list[j]!.focus({ preventScroll: true });
+    reveal(list[j]!);
   }
 
   function onKey(e: KeyboardEvent): void {
@@ -451,12 +641,16 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
     if (e.key === 'Escape') {
       if (overlay?.kind === 'journal') closeJournal();
       else if (overlay?.kind === 'naming') backFromNaming();
+      else if (overlay?.kind === 'sanctuary') {
+        if (overlay.confirm) cancelBuild(overlay.confirm);
+        else closeSanctuary();
+      }
       e.preventDefault();
       return;
     }
     if (e.code === 'KeyJ' && !typing && !e.repeat) {
       if (overlay?.kind === 'journal') closeJournal();
-      else if (v === 'morning' || v === 'evening') openJournal();
+      else if (v === 'morning' || v === 'evening' || v === 'sanctuary') openJournal();
       e.preventDefault();
       return;
     }
@@ -477,11 +671,18 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
       return;
     }
     if (e.key === 'Tab') {
-      const list = focusables();
-      if (!list.length) return;
-      const i = list.indexOf(document.activeElement as HTMLElement);
-      const j = i < 0 ? (e.shiftKey ? list.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length;
-      list[j]!.focus({ preventScroll: true });
+      moveFocus(e.shiftKey);
+      e.preventDefault();
+      return;
+    }
+    if (!typing && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'PageUp')) {
+      const down = e.key === 'ArrowDown' || e.key === 'PageDown';
+      if (scroller && (e.key.startsWith('Page') || !book.book.contains(document.activeElement))) {
+        // the phone's scroll of pages: the keys scroll it
+        scroller.scrollTop += (down ? 1 : -1) * scroller.clientHeight * (e.key.startsWith('Page') ? 0.9 : 0.35);
+      } else {
+        moveFocus(!down);
+      }
       e.preventDefault();
       return;
     }
@@ -517,9 +718,10 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
   };
   window.addEventListener('resize', onResize);
   host.addEventListener('focusout', () => setTimeout(onResize, 0));
-  // a click on the dimmed yard closes the journal (never a day page)
+  // a click on the dimmed yard closes the journal or the sanctuary (never a day page, nor a confirm that's asking)
   book.stage.firstElementChild?.addEventListener('click', () => {
     if (overlay?.kind === 'journal') closeJournal();
+    else if (overlay?.kind === 'sanctuary' && !overlay.confirm) closeSanctuary();
   });
 
   return {
@@ -529,6 +731,11 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
       if (!blocking() || currentView() === 'morning' || currentView() === 'evening') openJournal();
     },
     closeJournal: () => closeJournal(),
+    openSanctuary: () => {
+      const v = currentView();
+      if (!blocking() || v === 'morning' || v === 'evening' || v === 'journal') openSanctuary();
+    },
+    closeSanctuary: () => closeSanctuary(),
     dispose() {
       disposed = true;
       window.removeEventListener('keydown', onKey);
@@ -536,7 +743,7 @@ export function mountPaper(root: HTMLElement, opts: PaperUiOptions): PaperUi & {
       hud.dispose();
       host.remove();
     },
-    view: () => ({ view: currentView(), spread, spreads: spreadCount }),
+    view: () => ({ view: currentView(), spread, spreads: spreadCount, confirm: overlay?.kind === 'sanctuary' ? overlay.confirm : null }),
   };
 }
 

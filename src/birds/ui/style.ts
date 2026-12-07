@@ -183,6 +183,105 @@ svg.bp-mark{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .bp-room .bp-doodle{left:50%;top:10%;height:min(78%,calc(var(--s) * 210px));aspect-ratio:60/200}
 @container (max-height:110px){.bp-room .bp-doodle{display:none}}
 .bp-doodle svg{width:100%;height:100%;overflow:visible}
+
+/* ---------------------------------------------------------------- step 6: the section tabs on the book's top edge */
+.bp-tabs{position:absolute;right:calc(var(--s) * 56px);top:calc(var(--cv) * -1 - var(--s) * 31px);display:flex;align-items:flex-end;gap:calc(var(--s) * 5px);pointer-events:auto}
+.bp-narrow .bp-tabs{right:calc(var(--s) * 30px)}
+.bp-btab{position:relative;height:calc(var(--s) * 40px + var(--cv));padding:calc(var(--s) * 3px) calc(var(--s) * 17px) 0;cursor:pointer;font-weight:700;font-size:calc(var(--s) * 23px);line-height:1.2;color:${GRAPHITE};background:url(${paper}) repeat #e2d7bd;background-size:320px;clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);transform:translateY(calc(var(--s) * 7px));transition:transform .2s ease,color .2s ease}
+.bp-btab::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,0) 40%,rgba(60,45,25,.14))}
+.bp-btab:hover,.bp-btab:focus-visible{transform:translateY(calc(var(--s) * 2px));color:${INK}}
+.bp-btab.is-on{background-color:#f4eee1;transform:none;color:${INK};cursor:default}
+.bp-btab.is-on::after{background:none}
+.bp-btab-label{position:relative;display:inline-block;padding:0 .1em}
+
+/* ---------------------------------------------------------------- step 6: the morning: news, where today */
+.bp-opened{display:flex;align-items:baseline;gap:.25em;font-weight:700;font-size:calc(var(--s) * 29px);line-height:1.1}
+.bp-opened svg{flex:0 0 auto;transform:translateY(.05em)}
+.bp-scrap-gap{margin-top:calc(var(--s) * 6px)}
+.bp-sanct-link{text-align:right;margin:0 0 calc(var(--s) * 4px)}
+.bp-sanct-link .bp-choice{font-size:calc(var(--s) * 23px)}
+.bp-where-sec .bp-h2{margin:0 0 calc(var(--s) * 4px + 10px)}
+.bp-narrow .bp-where-sec{text-align:left}
+.bp-wheres{display:flex;flex-direction:column;gap:calc(var(--s) * 7px)}
+.bp-where{display:flex;align-items:center;gap:calc(var(--s) * 12px);cursor:pointer;padding:calc(var(--s) * 1px) 0}
+.bp-where .bp-glyph{flex:0 0 auto;width:calc(var(--s) * 50px);height:calc(var(--s) * 38px);overflow:visible}
+.bp-where-text{min-width:0;flex:1 1 auto}
+.bp-where .bp-choice{font-size:calc(var(--s) * 29px);margin-bottom:calc(var(--s) * 5px + 7px)}
+.bp-where-note{font-weight:500;font-size:calc(var(--s) * 19px);color:${GRAPHITE};line-height:1.08;margin:calc(var(--s) * 1px) 0 0 calc(var(--s) * 3px)}
+.bp-where.is-closed{cursor:default}
+.bp-where.is-closed .bp-glyph{opacity:.35}
+.bp-where.is-closed .bp-where-note{color:${FAINT}}
+.bp-where:hover .bp-choice:not(.is-disabled) .bp-loop{stroke-dashoffset:0;opacity:1}
+.bp-where:hover .bp-choice:not(.is-disabled) .bp-ul{opacity:0}
+.bp-choice.is-pre .bp-loop{stroke-dashoffset:0;opacity:1}
+.bp-choice.is-pre .bp-ul{opacity:0}
+.bp-wheres:has(.bp-where:not(.is-closed):hover .bp-choice:not(.is-pre),.bp-choice:not(.is-pre):focus-visible) .bp-choice.is-pre .bp-loop{stroke-dashoffset:1;opacity:0}
+.bp-wheres:has(.bp-where:not(.is-closed):hover .bp-choice:not(.is-pre),.bp-choice:not(.is-pre):focus-visible) .bp-choice.is-pre .bp-ul{opacity:1}
+
+/* ---------------------------------------------------------------- step 6: a bird's band and home */
+.bp-band{display:flex;align-items:center;gap:calc(var(--s) * 10px);margin:calc(var(--s) * 2px) 0 0;transform:rotate(var(--rot,0deg))}
+.bp-band svg{flex:0 0 auto;width:calc(var(--s) * 30px);height:calc(var(--s) * 42px);overflow:visible}
+.bp-band-colours{font-weight:600;font-size:calc(var(--s) * 22px);line-height:1.05}
+.bp-home{margin-top:calc(var(--s) * 2px)}
+
+/* ---------------------------------------------------------------- step 6: the sanctuary */
+.bp-map{position:relative;background:#fdfbf4;padding:calc(var(--s) * 8px);margin:calc(var(--s) * 8px) calc(var(--s) * 4px) calc(var(--s) * 14px);box-shadow:0 1px 2px rgba(50,38,20,.3),0 6px 14px rgba(50,38,20,.14);transform:rotate(var(--rot,0deg))}
+.bp-wide .bp-map{margin-right:12%}
+.bp-plans-h{display:block;margin:0 0 calc(var(--s) * 10px)}
+.bp-drawing{position:relative}
+.bp-drawing>svg{display:block;width:100%;height:100%;overflow:visible}
+.bp-drawing>canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .45s ease}
+.bp-drawing.is-drawn>canvas{opacity:1}
+.bp-drawing.is-drawn>svg{visibility:hidden}
+.bp-drawing.is-map{width:100%;aspect-ratio:440/250}
+.bp-lot-label{font-family:"${HAND}",cursive;font-weight:600;font-size:16px;fill:${GRAPHITE}}
+.bp-lot-label.is-plan{fill:${FAINT}}
+.bp-lot-label.is-locked{fill:${FAINT};opacity:.6}
+.bp-reach .bp-print{display:block}
+.bp-reach-num{font-weight:700;font-size:calc(var(--s) * 34px);line-height:1.05}
+.bp-bar{position:relative;height:calc(var(--s) * 22px);margin:calc(var(--s) * 3px) 0 calc(var(--s) * 3px)}
+.bp-reach-cap{font-size:calc(var(--s) * 19px);line-height:1.1}
+.bp-facts{margin-top:calc(var(--s) * 10px)}
+.bp-bldg{margin:calc(var(--s) * 10px) 0 calc(var(--s) * 12px)}
+.bp-bldg+.bp-bldg::before{content:"";position:absolute;left:8%;right:8%;top:calc(var(--s) * -11px);height:1px;background:repeating-linear-gradient(90deg,rgba(90,80,66,.32) 0 7px,rgba(0,0,0,0) 7px 12px)}
+.bp-bldg-top{display:flex;gap:calc(var(--s) * 12px);align-items:flex-start}
+.bp-drawing.is-building{flex:0 0 auto;width:calc(var(--s) * 120px);height:calc(var(--s) * 90px);margin-top:calc(var(--s) * 4px)}
+.bp-narrow .bp-drawing.is-building{width:calc(var(--s) * 96px);height:calc(var(--s) * 72px)}
+.bp-bldg-text{flex:1 1 0;min-width:0}
+.bp-bldg-head{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--s) * 8px)}
+.bp-bldg-name{font-weight:700;font-size:calc(var(--s) * 30px);line-height:1}
+.bp-price{font-weight:700;font-size:calc(var(--s) * 25px);color:${RED};white-space:nowrap}
+.bp-bldg-text .bp-print{display:block;margin:calc(var(--s) * 3px) 0 calc(var(--s) * 2px)}
+.bp-bldg-blurb{font-weight:500;font-size:calc(var(--s) * 21px);line-height:1.1}
+.bp-bldg-effect{font-weight:600;font-size:calc(var(--s) * 20px);color:#4d6b55;line-height:1.1;margin-top:calc(var(--s) * 3px)}
+.bp-bldg-state{margin-top:calc(var(--s) * 6px)}
+.bp-bldg-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 .3em;font-weight:600;font-size:calc(var(--s) * 22px);line-height:1.2}
+.bp-bldg-line svg{flex:0 0 auto}
+.bp-bldg-line .bp-days{height:calc(var(--s) * 16px);width:auto;margin-left:.2em}
+.bp-why{font-weight:500;color:${GRAPHITE}}
+.bp-why.is-short{color:${RED}}
+.bp-bldg-line.is-ask{font-weight:700;color:${INK}}
+.bp-bldg-state .bp-choices{margin-top:calc(var(--s) * 3px)}
+/* room for the red loop round "Yes, break ground" so it doesn't cross the question */
+.bp-bldg-line.is-ask+.bp-choices{margin-top:calc(var(--s) * 13px);padding-left:calc(var(--s) * 8px)}
+.bp-bldg-state .bp-choice{font-size:calc(var(--s) * 27px)}
+.bp-bldg-state .bp-choice.is-quiet{font-size:calc(var(--s) * 24px)}
+.bp-choice.is-spend{color:${RED}}
+.bp-bldg.is-locked .bp-bldg-top{opacity:.55}
+.bp-bldg.is-locked .bp-bldg-line{font-weight:500;color:${FAINT}}
+.bp-bldg.is-open .bp-bldg-line{color:#3f5f46}
+
+/* ---------------------------------------------------------------- step 6: a phone's scroll of pages */
+/* a paper band at the top holds the close; the sheets scroll under it over the cover */
+.bp-page.bp-scrollpage::after{inset:calc(var(--s) * 46px) 0 auto 0;height:calc(var(--s) * 14px);background:linear-gradient(180deg,rgba(60,45,25,.22),rgba(60,45,25,0));z-index:2}
+.bp-scroller{position:absolute;inset:calc(var(--s) * 46px) 0 0 0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:calc(var(--s) * 9px);touch-action:pan-y;background:url(${cover}) repeat #3d4a3f;background-size:128px}
+.bp-scroller::-webkit-scrollbar{display:none}
+.bp-scroller>.bp-page{flex:0 0 auto;width:100%;height:auto}
+.bp-leaf>.bp-inner{position:relative;inset:auto;padding:var(--pad-t) var(--pad-x) var(--pad-b)}
+.bp-leaf:last-child{min-height:45%}
+.bp-scrollpage>.bp-close{top:calc(var(--s) * 6px)}
+.bp-leaf>.bp-inner{padding-top:calc(var(--pad-t) * .55)}
+.bp-more svg.bp-down{transform:rotate(90deg);width:calc(var(--s) * 30px)}
 @media (prefers-reduced-motion: reduce){.bp-root *{transition:none!important;animation:none!important}}
 `;
   const el = document.createElement('style');

@@ -56,7 +56,7 @@ export function tape(key: string, at: 'top' | 'tl' | 'tr' = 'top'): HTMLElement 
 
 // ------------------------------------------------------------------ marks drawn after layout
 
-type MarkKind = 'choice' | 'row' | 'heading' | 'key' | 'frame';
+type MarkKind = 'choice' | 'row' | 'heading' | 'key' | 'frame' | 'bar';
 
 /** Tag an element to get pencil marks sized to it on the next decorate(). */
 export function markLater(e: HTMLElement, kind: MarkKind, key: string, color = GRAPHITE): HTMLElement {
@@ -103,7 +103,8 @@ export function decorate(root: HTMLElement): void {
     const color = e.dataset.bpColor ?? GRAPHITE;
     const s = svg('svg', { class: 'bp-mark', width: w, height: h, 'aria-hidden': 'true' });
     if (kind === 'choice') {
-      const primary = e.classList.contains('is-primary');
+      // the main choice, or one chosen ahead for you (the yard, on the morning page), is circled in red
+      const primary = e.classList.contains('is-primary') || e.classList.contains('is-pre');
       const ul = svg('g', { transform: `translate(0 ${h - 3})` });
       ul.appendChild(strokePath(underline(w, key, primary ? 2 : 1), color, primary ? 2.1 : 1.6, 'bp-ul'));
       s.appendChild(ul);
@@ -129,6 +130,30 @@ export function decorate(root: HTMLElement): void {
       p.setAttribute('stroke-dasharray', '7 6');
       p.setAttribute('opacity', '0.6');
       s.appendChild(p);
+    } else if (kind === 'bar') {
+      // a pencilled bar: a rough box, hatched as far as data-bp-frac, a tick at data-bp-tick
+      const r = rng(`bar:${key}`);
+      const frac = Math.max(0, Math.min(1, Number(e.dataset.bpFrac ?? 0)));
+      const y0 = 3;
+      const y1 = h - 3;
+      const box = `M${1 + signed(r)} ${y0 + signed(r) * 0.6} L${w - 1 + signed(r)} ${y0 + signed(r) * 0.6} L${w - 1 + signed(r) * 0.6} ${y1 + signed(r) * 0.6} L${1 + signed(r) * 0.6} ${y1 + signed(r) * 0.6} Z`;
+      const fx = 2 + (w - 4) * frac;
+      let hatch = '';
+      for (let x = 3; x < fx - 1; x += 4.5) {
+        const x2 = Math.min(fx, x + (y1 - y0) * 0.55);
+        hatch += ` M${(x + signed(r) * 0.4).toFixed(1)} ${(y1 - 1).toFixed(1)} L${x2.toFixed(1)} ${(y0 + 1 + signed(r) * 0.4).toFixed(1)}`;
+      }
+      if (hatch) s.appendChild(strokePath(hatch, color, 1.1, '', true));
+      if (frac > 0.004) s.appendChild(strokePath(`M${fx.toFixed(1)} ${y0 - 1} L${(fx + signed(r) * 0.6).toFixed(1)} ${y1 + 1}`, color, 1.6));
+      const tick = Number(e.dataset.bpTick ?? -1);
+      if (tick > 0 && tick < 1) {
+        const tx = 2 + (w - 4) * tick;
+        const tk = strokePath(`M${tx.toFixed(1)} ${y0 - 5} L${(tx + signed(r) * 0.5).toFixed(1)} ${y1 + 5}`, color, 1, '', true);
+        tk.setAttribute('stroke-dasharray', '2 3');
+        tk.setAttribute('opacity', '0.6');
+        s.appendChild(tk);
+      }
+      s.appendChild(strokePath(box, color, 1.5));
     } else if (kind === 'key') {
       const r = rng(`k:${key}`);
       const pts: Array<[number, number]> = [

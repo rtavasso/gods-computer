@@ -11,6 +11,10 @@ interface Pending {
   get: () => CanvasImageSource | null;
   fit: Fit;
   tries: number;
+  /** Called once the picture is on the canvas (to take a placeholder away). */
+  drawn?: () => void;
+  /** Keep waiting for the picture however long it takes (a scene drawing that may come late). */
+  patient?: boolean;
 }
 
 function imageSize(img: CanvasImageSource): [number, number] {
@@ -50,6 +54,18 @@ export class Pictures {
     return c;
   }
 
+  /**
+   * A canvas for any picture that may not be ready yet (the sanctuary's
+   * drawings): drawn once `get` returns one; `drawn` runs then.
+   */
+  image(get: () => CanvasImageSource | null, fit: Fit = 'contain', drawn?: () => void, cls = ''): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    if (cls) c.className = cls;
+    c.setAttribute('role', 'img');
+    this.pending.push({ canvas: c, fit, tries: 0, get, drawn, patient: true });
+    return c;
+  }
+
   /** Try to draw what's waiting (call every frame; cheap when nothing is). */
   flush(): void {
     if (!this.pending.length) return;
@@ -63,15 +79,20 @@ export class Pictures {
       const w = p.canvas.offsetWidth;
       const h = p.canvas.offsetHeight;
       if (!w || !h) {
-        if (++p.tries < 600) keep.push(p);
+        if (p.patient || ++p.tries < 600) keep.push(p);
         continue;
       }
-      const img = p.get();
+      let img: CanvasImageSource | null = null;
+      try {
+        img = p.get();
+      } catch {
+        img = null;
+      }
       if (!img) {
         keep.push(p);
         continue;
       }
-      draw(p.canvas, img, w, h, p.fit);
+      if (draw(p.canvas, img, w, h, p.fit)) p.drawn?.();
     }
     this.pending = keep;
   }
@@ -86,7 +107,7 @@ export class Pictures {
   }
 }
 
-function draw(c: HTMLCanvasElement, img: CanvasImageSource, w: number, h: number, fit: Fit): void {
+function draw(c: HTMLCanvasElement, img: CanvasImageSource, w: number, h: number, fit: Fit): boolean {
   const dpr = Math.min(2, (globalThis as { devicePixelRatio?: number }).devicePixelRatio || 1);
   c.width = Math.round(w * dpr);
   c.height = Math.round(h * dpr);
@@ -96,9 +117,9 @@ function draw(c: HTMLCanvasElement, img: CanvasImageSource, w: number, h: number
   } catch {
     g = null;
   }
-  if (!g) return;
+  if (!g) return false;
   const [iw, ih] = imageSize(img);
-  if (!iw || !ih) return;
+  if (!iw || !ih) return false;
   const s = fit === 'cover' ? Math.max(c.width / iw, c.height / ih) : Math.min(c.width / iw, c.height / ih) * 0.94;
   const dw = iw * s;
   const dh = ih * s;
@@ -117,4 +138,5 @@ function draw(c: HTMLCanvasElement, img: CanvasImageSource, w: number, h: number
     g.fillStyle = v;
     g.fillRect(0, 0, c.width, c.height);
   }
+  return true;
 }

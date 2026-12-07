@@ -499,7 +499,26 @@ export function cameraTargets(zoomMax: number): Array<{ action: 'shutter' | 'low
  * the sketchbook, tied to nothing, written by hand. `at` is the bird's head
  * on screen (CSS px); the tag hangs off to its right on a short pencil line.
  */
-export function drawNameplate(g: CanvasRenderingContext2D, at: Pt, label: string, bond: Bond | null, alpha: number, scale: number, seed: number): void {
+/** Leg-band colours by the words a band is described in ('green over white'). */
+const BAND_WORDS: Record<string, string> = {
+  red: '#c8423a', blue: '#2f6db5', green: '#3f8f4e', yellow: '#e0b53a', white: '#f1efe8', orange: '#e07b2e',
+  black: '#2a2826', purple: '#6c4a9a', pink: '#d77fa1', silver: '#b9bcc2', aluminum: '#b9bcc2', aluminium: '#b9bcc2',
+};
+
+/** A band as the tag writes it: its number, and its colours top to bottom when the text names them ('Band 2851-03417, green over white'). */
+export function bandParts(band: string): { code: string; colours: string[] } {
+  const code = /(\d[\d-]{3,})/.exec(band)?.[1] ?? band.replace(/^band\s*/i, '').trim();
+  const over = /([a-z]+)\s+over\s+([a-z]+)/i.exec(band);
+  const colours = over ? [over[1]!, over[2]!].map((w) => BAND_WORDS[w.toLowerCase()]).filter((c): c is string => !!c) : [];
+  return { code, colours: colours.length === 2 ? colours : [] };
+}
+
+/**
+ * The paper tag beside the bird on your hand: its name (or what tells it
+ * apart), how well it knows you, and its leg band once the banding station
+ * has banded it (step 6: a banded bird is known anywhere, named or not).
+ */
+export function drawNameplate(g: CanvasRenderingContext2D, at: Pt, label: string, bond: Bond | null, alpha: number, scale: number, seed: number, band?: string | null): void {
   if (alpha <= 0.01) return;
   const r = prng(seed);
   g.save();
@@ -509,8 +528,14 @@ export function drawNameplate(g: CanvasRenderingContext2D, at: Pt, label: string
   g.font = handFont(size);
   const tw = g.measureText(label).width;
   const pad = 14 * scale;
-  const w = tw + pad * 2 + 10 * scale;
-  const h = size * 1.55 + (bond && bond !== 'named' ? 13 * scale : 0);
+  const bp = band ? bandParts(band) : null;
+  const chip = 6 * scale;
+  g.font = handFont(11.5 * scale);
+  const bandW = bp ? g.measureText(bp.code).width + (bp.colours.length ? chip * 2 + 6 * scale : 0) : 0;
+  g.font = handFont(size);
+  const w = Math.max(tw, bandW) + pad * 2 + 10 * scale;
+  const sub = bp ? 14 * scale : bond && bond !== 'named' ? 13 * scale : 0;
+  const h = size * 1.55 + sub;
   const ax = at.x + 46 * scale;
   const ay = at.y - 34 * scale;
   const tilt = (r() - 0.5) * 0.08 - 0.03;
@@ -556,12 +581,29 @@ export function drawNameplate(g: CanvasRenderingContext2D, at: Pt, label: string
   g.textBaseline = 'middle';
   g.textAlign = 'left';
   g.font = handFont(size);
-  const ty = bond && bond !== 'named' ? h * 0.42 : h * 0.54;
+  const ty = bp ? size * 1.55 * 0.56 : bond && bond !== 'named' ? h * 0.42 : h * 0.54;
   g.fillText(label, tip + pad * 0.6, ty);
   if (named) {
     // a little underline flourish under a name
     pencilLine(g, tip + pad * 0.6, ty + size * 0.48, tip + pad * 0.6 + tw * 0.9, ty + size * 0.44, seed + 13, { width: 1.2 * scale, color: 'rgba(168,68,47,0.75)', passes: 1, wobble: 0.8 * scale });
-  } else if (bond) {
+  }
+  if (bp) {
+    // the band: its two colours as little rings, then its number
+    let x = tip + pad * 0.6;
+    const y = h - 10 * scale;
+    for (const c of bp.colours) {
+      g.fillStyle = c;
+      g.fillRect(x, y - chip * 0.55, chip, chip * 1.1);
+      g.strokeStyle = 'rgba(59,56,52,0.7)';
+      g.lineWidth = 0.8 * scale;
+      g.strokeRect(x, y - chip * 0.55, chip, chip * 1.1);
+      x += chip + 1.5 * scale;
+    }
+    if (bp.colours.length) x += 3 * scale;
+    g.font = handFont(11.5 * scale);
+    g.fillStyle = 'rgba(59,56,52,0.72)';
+    g.fillText(bp.code, x, y);
+  } else if (bond && !named) {
     g.font = handFont(11.5 * scale);
     g.fillStyle = 'rgba(59,56,52,0.6)';
     g.fillText(bond === 'familiar' ? 'back again' : 'a stranger', tip + pad * 0.6, h - 10 * scale);

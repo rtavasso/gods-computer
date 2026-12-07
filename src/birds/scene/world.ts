@@ -1,21 +1,44 @@
-// The yard as it is today: the yard model, the items you've bought at their
-// slots, and whatever your sponsors make you live with (a watch on your
-// wrist, a can in the shot, a bag of their seed on the fence post).
+// The world you stand in: the yard as it is today (the yard model, the items
+// you've bought at their slots), or a habitat you built (step 6: its own
+// place model, the yard's items left at home), and whatever your sponsors
+// make you live with wherever you are (a watch on your wrist, a can in the
+// shot, a bag of their seed in plain view). The hands, the phone and the
+// birds are drawn by game.ts the same everywhere.
 import * as THREE from 'three';
 import type { Assets } from './assets.ts';
 import { ITEM_FILES } from './assets.ts';
-import type { DealMod } from '../contract.ts';
+import type { DealMod, PlaceId } from '../contract.ts';
 import { GRAPHITE, displayFont, fillPaper, loadSceneFonts, textFont } from './pencil.ts';
-import { productSpot } from '../sim/places.ts';
+import { YARD_BAG, productSpot } from '../sim/places.ts';
 import { EYE, PHONE_EYE } from '../numbers.ts';
+import { slotPos, type HabitatId } from './place.ts';
 
-/** Where the sponsor's can stands: where the sim judges "the product in frame" from. */
+type Vec3 = [number, number, number];
+
+/** Where the sponsor's can stands in the yard: where the sim judges "the product in frame" from. */
 export const PRODUCT_AT = new THREE.Vector3(...productSpot());
-/** Where the sponsor's seed bag sits: a fence post top in plain view. */
-export const BAG_AT = new THREE.Vector3(0.5, 1.12, -4.2);
+/** Where the sponsor's seed bag sits in the yard: a fence post top in plain view. */
+export const BAG_AT = new THREE.Vector3(...YARD_BAG);
 
-export class Yard {
+/** Where today's can and bag stand: the place's own slot when its model has one, else the sim's spot. */
+export function propSpots(model: THREE.Object3D | null, fallback: { product: Vec3; bag: Vec3 }): { product: Vec3; bag: Vec3 } {
+  return {
+    product: slotPos(model, 'Slot_product') ?? fallback.product,
+    bag: slotPos(model, 'Slot_bag') ?? fallback.bag,
+  };
+}
+
+export class World {
   readonly group = new THREE.Group();
+  /** Where the can stands now (its base). */
+  readonly productAt = PRODUCT_AT.clone();
+  /** Where the bag sits now. */
+  readonly bagAt = BAG_AT.clone();
+  /** The yard model and the bought items: hidden while you stand somewhere else. */
+  private yardRoot = new THREE.Group();
+  private yardModel: THREE.Object3D | null;
+  private places = new Map<HabitatId, THREE.Object3D>();
+  private shown: PlaceId = 'yard';
   private items = new Map<string, THREE.Object3D>();
   private watch: THREE.Object3D | null = null;
   private can: THREE.Object3D | null = null;
@@ -24,9 +47,12 @@ export class Yard {
   private wrist: THREE.Object3D | null;
 
   constructor(assets: Assets, wrist: THREE.Object3D | null) {
-    this.group.name = 'Yard';
+    this.group.name = 'World';
+    this.yardRoot.name = 'Yard';
+    this.group.add(this.yardRoot);
     this.wrist = wrist;
     const yard = assets.yard;
+    this.yardModel = yard;
     if (yard) {
       yard.userData.sketchKind = 'yard';
       for (const n of ['FarTreeLine', 'FarTrees', 'House', 'Shed']) {
@@ -43,7 +69,7 @@ export class Yard {
           if (c) c.setRGB(0.8, 0.98, 1.45);
         }
       });
-      this.group.add(yard);
+      this.yardRoot.add(yard);
       yard.updateMatrixWorld(true);
       for (const it of ITEM_FILES) {
         const model = assets.items.get(it.id);
@@ -53,7 +79,7 @@ export class Yard {
         slot.getWorldPosition(model.position);
         slot.getWorldQuaternion(model.quaternion);
         model.visible = false;
-        this.group.add(model);
+        this.yardRoot.add(model);
         this.items.set(it.id, model);
       }
     }
@@ -69,17 +95,9 @@ export class Yard {
       o.visible = false;
       this.labels.set(o, { brand: '', tex: null });
     }
-    // label toward you (+Z is a prop's front)
-    if (this.can) {
-      this.can.position.copy(PRODUCT_AT);
-      this.can.rotation.set(0, facing(PRODUCT_AT, PHONE_EYE) - 0.25, 0);
-      this.group.add(this.can);
-    }
-    if (this.bag) {
-      this.bag.position.copy(BAG_AT);
-      this.bag.rotation.set(0, facing(BAG_AT, EYE), 0);
-      this.group.add(this.bag);
-    }
+    if (this.can) this.group.add(this.can);
+    if (this.bag) this.group.add(this.bag);
+    this.placeProps();
     if (this.watch) {
       if (this.wrist) {
         this.watch.position.set(0, 0, 0);
@@ -91,13 +109,95 @@ export class Yard {
     }
   }
 
-  /** Bought items shown, sponsor props shown with their brand lettered on. */
+  /** The place showing now. */
+  get place(): PlaceId {
+    return this.shown;
+  }
+
+  hasPlace(id: HabitatId): boolean {
+    return this.places.has(id);
+  }
+
+  /** A habitat's model, loaded (place.ts PlaceModels): kept hidden until it's today's place. */
+  addPlace(id: HabitatId, model: THREE.Object3D): void {
+    if (this.places.has(id)) return;
+    model.visible = this.shown === id;
+    model.updateMatrixWorld(true);
+    this.group.add(model);
+    this.places.set(id, model);
+  }
+
+  /** The model of a place (the yard's own, or a loaded habitat's). */
+  modelOf(id: PlaceId): THREE.Object3D | null {
+    return id === 'yard' ? this.yardModel : (this.places.get(id) ?? null);
+  }
+
+  /**
+   * Stand in `id` (a habitat must have been added; else the yard shows): its
+   * model alone, the can and the bag at its Slot_product / Slot_bag (or at
+   * `fallback`, the sim's spots, when it has none).
+   */
+  setPlace(id: PlaceId, fallback: { product: Vec3; bag: Vec3 }): void {
+    const show: PlaceId = id === 'yard' || this.places.has(id) ? id : 'yard';
+    if (show !== this.shown) {
+      this.shown = show;
+      this.yardRoot.visible = show === 'yard';
+      for (const [pid, m] of this.places) m.visible = pid === show;
+    }
+    const s = this.spotsAt(show, fallback);
+    if (!near(this.productAt, s.product) || !near(this.bagAt, s.bag)) {
+      this.productAt.set(...s.product);
+      this.bagAt.set(...s.bag);
+      this.placeProps();
+    }
+  }
+
+  /** The place's own slots, read once per model (a model is never moved). */
+  private slots = new Map<PlaceId, { product: Vec3 | null; bag: Vec3 | null }>();
+  private spotsAt(id: PlaceId, fallback: { product: Vec3; bag: Vec3 }): { product: Vec3; bag: Vec3 } {
+    let sl = this.slots.get(id);
+    if (!sl) {
+      const m = this.modelOf(id);
+      sl = { product: slotPos(m, 'Slot_product'), bag: slotPos(m, 'Slot_bag') };
+      this.slots.set(id, sl);
+    }
+    return { product: sl.product ?? fallback.product, bag: sl.bag ?? fallback.bag };
+  }
+
+  /** Run `f` with the yard showing (a motion-cam photo is always of the yard), then put today's place back. */
+  withYard<T>(f: () => T): T {
+    if (this.shown === 'yard') return f();
+    const was = this.shown;
+    const m = this.places.get(was as HabitatId);
+    this.yardRoot.visible = true;
+    if (m) m.visible = false;
+    try {
+      return f();
+    } finally {
+      this.yardRoot.visible = false;
+      if (m) m.visible = true;
+    }
+  }
+
+  /** Bought items shown (in the yard), sponsor props shown with their brand lettered on (everywhere). */
   sync(owned: Record<string, boolean>, mods: readonly DealMod[]): void {
     for (const [id, o] of this.items) o.visible = !!owned[id];
     const brandOf = (k: DealMod['kind']) => mods.find((m) => m.kind === k)?.brand ?? null;
     this.show(this.watch, brandOf('watch'));
     this.show(this.can, brandOf('product'));
     this.show(this.bag, brandOf('sponsor-seed'));
+  }
+
+  /** The can and the bag at today's spots, labels toward you (+Z is a prop's front). */
+  private placeProps(): void {
+    if (this.can) {
+      this.can.position.copy(this.productAt);
+      this.can.rotation.set(0, facing(this.productAt, PHONE_EYE) - 0.25, 0);
+    }
+    if (this.bag) {
+      this.bag.position.copy(this.bagAt);
+      this.bag.rotation.set(0, facing(this.bagAt, EYE), 0);
+    }
   }
 
   private show(o: THREE.Object3D | null, brand: string | null): void {
@@ -119,6 +219,10 @@ export class Yard {
       m.needsUpdate = true;
     }
   }
+}
+
+function near(v: THREE.Vector3, p: Vec3): boolean {
+  return Math.abs(v.x - p[0]) < 1e-6 && Math.abs(v.y - p[1]) < 1e-6 && Math.abs(v.z - p[2]) < 1e-6;
 }
 
 /** The yaw that turns an object's +Z toward `to`. */

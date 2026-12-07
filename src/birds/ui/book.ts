@@ -1,7 +1,14 @@
 // The sketchbook: a linen-bound book that opens over the yard, as a two-page
 // spread on a wide screen and one tall page on a phone. Content flows into
 // pages; turning a page lifts the sheet and lays it over, in 3D.
-import { el } from './dom.ts';
+import { arrowSvg, el } from './dom.ts';
+
+/** A drawn arrow pointing down, for "more" at the foot of a page in a scroll. */
+function downArrow(key: string): SVGElement {
+  const a = arrowSvg(key, 1);
+  a.setAttribute('class', 'bp-down');
+  return a;
+}
 
 export interface Layout {
   wide: boolean;
@@ -30,7 +37,8 @@ export function computeLayout(vw: number, vh: number): Layout {
     return { wide, pageW, pageH: Math.min(pageH, pageW / 0.66), s, padT: 52 * s, padX: 56 * s, padB: 46 * s, cover: 11 };
   }
   const pageW = Math.min(vw * 0.94, 560);
-  const pageH = Math.min(vh * 0.92, pageW * 2.3);
+  // room above the page for the section tabs (today, birds, the sanctuary) to stand up from its edge
+  const pageH = Math.min(vh * 0.92, vh - 72, pageW * 2.3);
   const s = Math.max(0.8, Math.min(1.05, pageW / 470));
   return { wide, pageW, pageH, s, padT: 40 * s, padX: 30 * s, padB: 52 * s, cover: 7 };
 }
@@ -41,6 +49,8 @@ export class Book {
   private spread: HTMLElement;
   private measure: HTMLElement;
   private gutter: HTMLElement;
+  /** Section tabs standing up from the top edge (journal and sanctuary views). */
+  readonly tabs: HTMLElement;
   layout: Layout;
   private shown: HTMLElement[] = [];
   private anim: Animation[] = [];
@@ -55,6 +65,8 @@ export class Book {
     this.book.setAttribute('aria-modal', 'true');
     this.book.appendChild(el('div', 'bp-cover'));
     this.book.appendChild(el('div', 'bp-edges'));
+    this.tabs = el('div', 'bp-tabs');
+    this.book.appendChild(this.tabs);
     this.spread = el('div', 'bp-spread');
     this.book.appendChild(this.spread);
     this.gutter = el('div', 'bp-gutter');
@@ -100,6 +112,49 @@ export class Book {
     this.gutter.style.display = l.wide ? '' : 'none';
     this.measure.style.width = `${l.pageW}px`;
     this.measure.style.height = `${l.pageH}px`;
+  }
+
+  /** Put these tabs on the book's top edge (none: no tabs). */
+  setTabs(tabs: HTMLElement[]): void {
+    this.tabs.replaceChildren(...tabs);
+    this.tabs.style.display = tabs.length ? '' : 'none';
+  }
+
+  /**
+   * A phone's long section: the flowed pages laid one under another in a
+   * page-sized window you scroll through (a scroll of pages), each but the
+   * last with a "more" at its foot that scrolls to the next.
+   */
+  scrollPage(leaves: HTMLElement[]): { page: HTMLElement; scroller: HTMLElement } {
+    const page = el('div', 'bp-page bp-scrollpage');
+    const scroller = el('div', 'bp-scroller');
+    scroller.tabIndex = -1;
+    leaves.forEach((leaf, i) => {
+      // each sheet ends where its words do: in a scroll, a page's empty foot is only a gap
+      leaf.classList.add('bp-leaf');
+      if (i < leaves.length - 1) {
+        const more = el('div', 'bp-turn bp-more');
+        more.dataset.side = 'right';
+        more.style.right = 'calc(var(--s) * 18px)';
+        more.tabIndex = 0;
+        more.setAttribute('role', 'button');
+        more.append(document.createTextNode('more'), downArrow(`more-${i}`));
+        const go = (): void => {
+          const next = leaves[i + 1]!;
+          if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: next.offsetTop, behavior: 'smooth' });
+          else scroller.scrollTop = next.offsetTop;
+        };
+        (more as HTMLElement & { bpActivate?: () => void }).bpActivate = go;
+        more.addEventListener('click', (e) => {
+          e.stopPropagation();
+          go();
+        });
+        leaf.appendChild(more);
+      }
+      scroller.appendChild(leaf);
+    });
+    page.appendChild(scroller);
+    return { page, scroller };
   }
 
   /** A blank page: the paper and an inner box that content goes in. */
@@ -197,6 +252,11 @@ export class Book {
   /** How many spreads `pages` make. */
   spreads(pages: number): number {
     return this.layout.wide ? Math.max(1, Math.ceil(pages / 2)) : Math.max(1, pages);
+  }
+
+  /** The spread that page i is on. */
+  spreadOf(page: number): number {
+    return this.layout.wide ? Math.floor(page / 2) : page;
   }
 
   /** The pages of spread i (wide: two, the second possibly a blank page). */

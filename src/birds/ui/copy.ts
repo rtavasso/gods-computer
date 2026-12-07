@@ -3,7 +3,7 @@
 // Tone (Riley's doc): sincere about the birds and the recovery, never jokey;
 // Avian's numbers are reported plainly, the medication neutrally.
 import { SPECIES } from '../species.ts';
-import type { EveningPage, JournalBird, MorningPage, NamingPrompt } from '../contract.ts';
+import type { BuildingView, EveningPage, JournalBird, MorningPage, NamingPrompt, SanctuaryPage } from '../contract.ts';
 
 const SEED_NAMES: Record<string, string> = {
   millet: 'millet',
@@ -207,4 +207,151 @@ export function hintTokens(hint: string): HintToken[] {
   }
   if (i < hint.length) push({ t: 'text', v: hint.slice(i) });
   return out;
+}
+
+// ------------------------------------------------------------------ step 6: places, the sanctuary, Perchance
+
+/** Dollars, whole: '$12,000', or '−$40' for a loss. */
+export function money(n: number): string {
+  const v = Math.round(Math.abs(n)).toLocaleString('en-US');
+  return n < 0 ? `−$${v}` : `$${v}`;
+}
+
+/** Where a day was spent, as the evening's subtitle says it: 'in the yard', 'at the pond', 'at the office'. */
+export function placeWords(where: string): string {
+  switch (where) {
+    case 'yard':
+      return 'in the yard';
+    case 'meadow':
+      return 'in the meadow';
+    case 'pond':
+      return 'at the pond';
+    case 'woods':
+      return 'in the woods';
+    case 'office':
+      return 'at the office';
+    default:
+      return `at the ${where}`;
+  }
+}
+
+/** A building's name as said mid-sentence: 'the wildflower meadow', but 'the Hall of Birds'. */
+export function buildingInSentence(name: string): string {
+  const proper = /[A-Z]/.test(name.slice(1));
+  return `the ${proper || !name ? name : name[0]!.toLowerCase() + name.slice(1)}`;
+}
+
+/** What the sanctuary brought in overnight; null when nothing did. */
+export function incomeLine(m: MorningPage): string | null {
+  const n = m.income ?? 0;
+  if (n <= 0) return null;
+  return `The sanctuary brought in ${money(n)} overnight.`;
+}
+
+/**
+ * Bets that settled since yesterday, in one dry line; null when none did.
+ * `won` and `lost` count bets; `net` is dollars back minus dollars staked.
+ */
+export function betsLine(m: MorningPage): string | null {
+  const b = m.bets;
+  if (!b || b.won + b.lost <= 0) return null;
+  const n = b.won + b.lost;
+  let tally: string;
+  if (b.lost === 0) tally = n === 1 ? 'won my one bet' : `won all ${countWord(n)} bets`;
+  else if (b.won === 0) tally = n === 1 ? 'lost my one bet' : `lost all ${countWord(n)} bets`;
+  else tally = `won ${countWord(b.won)}, lost ${countWord(b.lost)}`;
+  const net = b.net > 0 ? `Up ${money(b.net)}.` : b.net < 0 ? `Down ${money(-b.net)}.` : 'Came out even.';
+  return `Perchance: ${tally}. ${net}`;
+}
+
+/** The evening's heading over who fed from my hand, or, on an office day, that I didn't go out. */
+export function eveningFedHeading(e: EveningPage): string {
+  if (e.where === 'office' && !e.fed.length) return 'I didn’t go out to the birds today.';
+  return fedHeading(e);
+}
+
+/** What an office day did for the money and the build, as one line. */
+export function officeLine(o: { income: number; buildDays: number }): string {
+  const parts: string[] = [];
+  if (o.income > 0) parts.push(`${money(o.income)} in`);
+  if (o.buildDays > 0) parts.push(o.buildDays === 1 ? 'the build a day further on' : `the build ${countWord(o.buildDays)} days further on`);
+  return parts.length ? `${capital(parts.join(', '))}.` : 'Nothing much to show for it.';
+}
+
+/** Days in words: 'one day', 'three days'. */
+export function daysWord(n: number): string {
+  return `${countWord(n)} ${n === 1 ? 'day' : 'days'}`;
+}
+
+/** The crew's state on the sanctuary page. */
+export function crewLine(p: SanctuaryPage): string {
+  const b = p.building ? p.buildings.find((x) => x.id === p.building) : null;
+  if (!b) return 'The crew is free to start something.';
+  return `The crew is on ${buildingInSentence(b.name)}: ${daysWord(b.daysLeft)} left.`;
+}
+
+/** What the open buildings earn each night. */
+export function nightlyLine(p: SanctuaryPage): string {
+  if (p.income <= 0) return 'Nothing open earns anything yet.';
+  return `${money(p.income)} a night from what’s open.`;
+}
+
+/** The kind of building, printed small. */
+export function kindWord(k: BuildingView['kind']): string {
+  return k === 'habitat' ? 'Habitat' : k === 'exhibit' ? 'Exhibit' : 'Education';
+}
+
+/** Why a building can't be started now (locked, the crew busy, or short of money), or null if it can. */
+export function cantBuild(b: BuildingView, cash: number): string | null {
+  if (b.state === 'locked') return b.lockedReason ?? 'Not yet.';
+  if (b.state !== 'plan') return null;
+  if (b.lockedReason) return b.lockedReason;
+  if (!b.affordable || b.price > cash) return `${money(Math.max(0, b.price - cash))} short.`;
+  return null;
+}
+
+/** The state line under a building's entry. */
+export function buildingStateLine(b: BuildingView): string {
+  switch (b.state) {
+    case 'open':
+      return b.income > 0 ? `Open. ${money(b.income)} a night.` : 'Open.';
+    case 'building':
+      return `Going up: ${daysWord(b.daysLeft)} left.`;
+    case 'locked':
+      return b.lockedReason ?? 'Not yet.';
+    default:
+      return `${capital(daysWord(b.buildDays))} to build.`;
+  }
+}
+
+/** The confirm step's question: the price, and what it leaves. */
+export function confirmLine(b: BuildingView, cash: number): string {
+  return `Spend ${money(b.price)}? That leaves ${money(cash - b.price)}.`;
+}
+
+/** Bird people within reach, as the page writes it: '12,480 of 21,000'. */
+export function reachWords(p: SanctuaryPage): string {
+  return `${Math.round(p.followers).toLocaleString('en-US')} of ${Math.round(p.tam).toLocaleString('en-US')}`;
+}
+
+/** A band's number and colours: 'Band 2851-03417, green over white' → '2851-03417', ['green', 'white']. */
+export function parseBand(band: string): { number: string; colours: string[]; text: string } {
+  const m = /^\s*band\s+([\w-]+)\s*,?\s*(.*)$/i.exec(band);
+  const number = m?.[1] ?? '';
+  const text = (m ? m[2]! : band).trim();
+  const colours = text
+    .split(/\s+over\s+|\s+and\s+|\s*,\s*/i)
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 3);
+  return { number, colours, text };
+}
+
+/** A bird's home, as its journal page says it: 'Lives in the yard.', 'Lives at the pond now.' */
+export function homeLine(home: string): string {
+  const h = home.trim().replace(/\.$/, '');
+  if (!h) return '';
+  const lower = h[0]!.toLowerCase() + h.slice(1);
+  const place = /^the (yard|meadow|woods)\b/i.test(h) ? `in ${lower}` : /^the /i.test(h) ? `at ${lower}` : lower;
+  return /yard/i.test(h) ? `Lives ${place}.` : `Lives ${place} now.`;
 }

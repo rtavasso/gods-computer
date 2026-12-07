@@ -114,7 +114,9 @@ const ITEMS: readonly (readonly [string, string])[] = [
 ];
 const YARD_PERCHES = ['Perch_14', 'Perch_22', 'Perch_5', 'Perch_18', 'Perch_2', 'Perch_9'];
 
-const BIRD_IDS = ['chickadee', 'house-sparrow', 'cardinal', 'goldfinch', 'bluebird', 'junco', 'house-finch', 'titmouse', 'nuthatch', 'yellow-warbler', 'painted-bunting', 'great-tit'];
+const BIRD_IDS = ['chickadee', 'house-sparrow', 'cardinal', 'goldfinch', 'bluebird', 'junco', 'house-finch', 'titmouse', 'nuthatch', 'yellow-warbler', 'painted-bunting', 'great-tit',
+  // step 6: the habitats' birds
+  'song-sparrow', 'indigo-bunting', 'red-winged-blackbird', 'common-yellowthroat', 'downy-woodpecker', 'canada-jay'];
 
 export function mountLab(root: HTMLElement): void {
   const q = new URLSearchParams(location.search);

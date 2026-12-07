@@ -276,6 +276,15 @@ describe('Phone', () => {
     expect(r.os.app).toBe('perchance');
   });
 
+  it('jumps straight to a screen for a sample, with no install banner from the jump', async () => {
+    const r = await rig('uninstalled');
+    r.os.show!('perchance');
+    r.set({ ...perchanceSample('fresh'), installed: true });
+    r.step(2);
+    expect(r.os.app).toBe('perchance');
+    expect(r.os.banner).toBeNull();
+  });
+
   it('shows a bet that settled while you were in Avian as a banner that opens My bets', async () => {
     const r = await rig('live');
     expect(r.os.app).toBe('avian');

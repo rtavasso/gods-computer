@@ -9,10 +9,12 @@ import * as simAll from '../sim/index.ts';
 import { productSpot } from '../sim/places.ts';
 import { PHONE_EYE } from '../numbers.ts';
 import {
-  BUILDING_IDS, type BuildingId, type BuildingKind, type BuildingView, type Clue, type DayPhase, type Individual, type Nameplate, type SanctuaryPage,
+  BUILDING_IDS, type PhoneAppId, type BuildingId, type BuildingKind, type BuildingView, type Clue, type DayPhase, type Individual, type Nameplate, type SanctuaryPage,
 } from '../contract.ts';
 
-export const SCENE_SAMPLES = ['morning', 'yard', 'onhand', 'raised', 'reading', 'evening', 'journal', 'items', 'deal', 'dusk', 'meadow', 'sanctuary'] as const;
+export const SCENE_SAMPLES = [
+  'morning', 'yard', 'onhand', 'raised', 'reading', 'evening', 'journal', 'items', 'deal', 'dusk', 'meadow', 'sanctuary', 'pond', 'woods', 'perchance',
+] as const;
 export type SceneSampleId = (typeof SCENE_SAMPLES)[number];
 
 /** What a sample sets beyond the state itself. */
@@ -29,6 +31,8 @@ export interface SampleExtras {
   sanctuaryOpen: boolean;
   /** Step 6: the sanctuary page the sample shows, made from the sim's (or from a small table of its own before the sim has one). */
   sanctuary: ((fromSim: SanctuaryPage | undefined) => SanctuaryPage) | null;
+  /** Step 6: which of the phone's screens shows (Avian unless a sample says). */
+  phoneApp: PhoneAppId;
 }
 
 export function isSceneSample(id: string | null): id is SceneSampleId {
@@ -198,7 +202,7 @@ function addPhoto(s: BirdsState, species: string, stars: Photo['stars'], tags: s
 
 /** Move a fresh game's state into the sample. */
 export function applySceneSample(s: BirdsState, id: SceneSampleId): SampleExtras {
-  const x: SampleExtras = { nameplate: null, journal: false, clues: [], daylight: null, sanctuaryOpen: false, sanctuary: null };
+  const x: SampleExtras = { nameplate: null, journal: false, clues: [], daylight: null, sanctuaryOpen: false, sanctuary: null, phoneApp: 'avian' };
   s.t = 400;
   switch (id) {
     case 'morning':
@@ -307,11 +311,57 @@ export function applySceneSample(s: BirdsState, id: SceneSampleId): SampleExtras
       setDay(s, 24, 'yard', 30);
       handOut(s, 'millet');
       yardBirds(s);
+      s.money = 6400;
+      s.followers = 14200;
       x.sanctuaryOpen = true;
       x.sanctuary = sampleSanctuary;
       x.daylight = 0.4;
       s.mood.level = 0.6;
       break;
+    case 'pond': {
+      // step 6: the boardwalk at the pond, a song sparrow on the hand, a red-wing calling from the reeds
+      setDay(s, 27, 'yard', 160);
+      s.day.where = 'pond';
+      handOut(s, 'millet');
+      for (const k of ['song-sparrow', 'red-winged-blackbird', 'common-yellowthroat']) if (s.life[k]) s.life[k]!.seen = true;
+      newBird(s, 'song-sparrow', 'hand:0', { phase: 'onHand', act: 'peck', actT: 0.3, actDur: 0.5, onHandTime: 2, calmTime: 2, ate: true, lookYaw: 0.25, lookPitch: -0.2 });
+      newBird(s, 'red-winged-blackbird', 'perch:near-1', { act: 'look', lookYaw: -0.4 });
+      newBird(s, 'common-yellowthroat', 'perch:near-3', { act: 'look', lookYaw: 0.5 });
+      x.clues = [{ kind: 'call', species: 'red-winged-blackbird', place: 'hedge-2', text: 'conk-la-ree!' }];
+      x.daylight = 0.32;
+      s.mood.level = 0.72;
+      break;
+    }
+    case 'woods': {
+      // step 6: the woods trail, a Canada jay taking seed from the hand, a downy on a trunk
+      setDay(s, 33, 'yard', 220);
+      s.day.where = 'woods';
+      handOut(s, 'sunflower');
+      for (const k of ['canada-jay', 'downy-woodpecker']) if (s.life[k]) s.life[k]!.seen = true;
+      newBird(s, 'canada-jay', 'hand:0', { phase: 'onHand', act: 'peck', actT: 0.2, actDur: 0.6, onHandTime: 2, calmTime: 2, ate: true, lookYaw: -0.3, lookPitch: -0.15 });
+      newBird(s, 'downy-woodpecker', 'perch:tree-2', { act: 'peck', actT: 0.1, actDur: 0.5 });
+      newBird(s, 'chickadee', 'perch:near-2', { act: 'look', lookYaw: 0.6 });
+      x.daylight = 0.5;
+      s.mood.level = 0.68;
+      break;
+    }
+    case 'perchance': {
+      // step 6: the phone up close on Perchance, a bet riding on the library's first visitor
+      setDay(s, 15, 'yard', 40);
+      handOut(s, 'millet');
+      yardBirds(s);
+      s.money = Math.max(s.money, 1200);
+      simAll.devCamDay(s, 40);
+      const lib = s.perchance.cams.find((c) => c.id === 'library') ?? s.perchance.cams[0];
+      const first = lib?.markets.find((m) => m.kind === 'first');
+      const pick = first?.outcomes.reduce((a, b) => (b.odds < a.odds ? b : a));
+      if (first && pick) simAll.placeBet(s, first.id, pick.id, 25);
+      s.phone.look = 1;
+      x.phoneApp = 'perchance';
+      x.daylight = 0.3;
+      s.mood.level = 0.6;
+      break;
+    }
     case 'items':
       setDay(s, 6, 'yard', 200);
       handOut(s, 'nyjer');
@@ -372,6 +422,7 @@ export function sampleSanctuary(fromSim: SanctuaryPage | undefined): SanctuaryPa
     income: open.reduce((a, b) => a + b.income, 0),
     buildings,
     building: 'hall',
-    note: fromSim?.note ?? 'The Hall is going up. Two more days.',
+    // the sim's note is about its own (empty) lot; the sample's buildings are the sample's
+    note: 'Two open, and the Hall of Birds going up.',
   };
 }

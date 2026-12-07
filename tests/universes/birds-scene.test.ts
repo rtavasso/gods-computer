@@ -260,6 +260,22 @@ describe('screenshot samples', () => {
     expect(x.nameplate?.label).toBe('Pip');
   });
 
+  it('the step 6 samples are at their places, and Perchance has a bet riding', () => {
+    for (const [id, where, onHand] of [['pond', 'pond', 'song-sparrow'], ['woods', 'woods', 'canada-jay']] as const) {
+      const s = newGame(7);
+      const x = applySceneSample(s, id);
+      expect(s.day.where).toBe(where);
+      expect(birdOnHand(s)?.species).toBe(onHand);
+      expect(x.phoneApp).toBe('avian');
+    }
+    const s = newGame(7);
+    const x = applySceneSample(s, 'perchance');
+    expect(x.phoneApp).toBe('perchance');
+    expect(s.perchance.installed).toBe(true);
+    expect(s.perchance.bets.filter((b) => b.state === 'open')).toHaveLength(1);
+    expect(s.phone.look).toBe(1);
+  });
+
   it('the raised sample has the phone up and a photo in the roll', () => {
     const s = newGame(7);
     applySceneSample(s, 'raised');
@@ -596,7 +612,7 @@ describe('the sanctuary drawings', () => {
     expect(page.tam).toBe(15000 + 6000 + 15000);
     const sim = { ...page, note: 'from the sim', buildings: page.buildings.map((b) => ({ ...b, name: `Sim ${b.name}`, state: 'plan' as const })) };
     const again = sampleSanctuary(sim);
-    expect(again.note).toBe('from the sim');
+    expect(again.note).toBe('Two open, and the Hall of Birds going up.'); // the sample's own lot, not the sim's empty one
     expect(again.buildings[0]!.name).toBe('Sim Public feeder cam');
     expect(again.buildings[0]!.state).toBe('open');
   });

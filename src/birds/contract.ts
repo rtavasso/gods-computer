@@ -176,6 +176,8 @@ export interface CamView {
   weather: string;
   /** Your own yard's cam (you can't bet on it; it earns you a share). */
   mine: boolean;
+  /** Your own cam only: dollars a night it earns you (its base plus the share of the bets). */
+  earns?: number;
   /** The bird on the feeder right now (live view), if any. */
   now: string | null;
   /** Today's visitors so far, species ids in order. */
@@ -260,6 +262,8 @@ export interface PhoneOs {
   setActive(active: boolean): void;
   /** Show the home screen or an app (dev URLs, samples). */
   open(app: PhoneAppId): void;
+  /** Samples: this screen now, as if it had always been so (no install banner from the jump between states). */
+  show?(app: PhoneAppId): void;
   readonly app: PhoneAppId;
   /** Tap targets on screen now, logical px (ids prefixed by app: 'home:perchance', 'perchance:bet', 'avian:…' as Avian names them). */
   hitTargets(): HitTarget[];

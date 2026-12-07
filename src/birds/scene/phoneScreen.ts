@@ -28,6 +28,8 @@ export interface PhoneScreen {
   takeActions(): { avian: AvianAction[]; perchance: PerchanceAction[] };
   /** Show the home screen or an app (dev URLs); the Avian app alone ignores all but 'avian'. */
   open(app: PhoneAppId): void;
+  /** Samples: that screen now, with no banner from the jump between states. */
+  show(app: PhoneAppId): void;
   hitTargets(): HitTarget[];
 }
 
@@ -68,6 +70,7 @@ export function createPhoneScreen(opts: PhoneScreenOptions): PhoneScreen {
         return { avian: a.avian ?? [], perchance: a.perchance ?? [] };
       },
       open: (app) => phone.open(app),
+      show: (app) => (phone.show ? phone.show(app) : phone.open(app)),
       hitTargets: () => phone.hitTargets(),
     };
   }
@@ -84,6 +87,7 @@ export function createPhoneScreen(opts: PhoneScreenOptions): PhoneScreen {
     update: (avian, _perchance, dt) => app.update(avian, dt),
     takeActions: () => ({ avian: app.takeActions(), perchance: [] }),
     open: () => undefined,
+    show: () => undefined,
     hitTargets: () => app.hitTargets(),
   };
 }

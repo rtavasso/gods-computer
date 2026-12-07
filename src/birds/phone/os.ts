@@ -180,8 +180,8 @@ export function createPhoneOs(opts: PhoneOsMoreOptions): PhoneOsFull {
     perchance.setActive(target === 'perchance');
   }
 
-  function openApp(a: AppId, how: 'zoom' | 'swap' | 'now' = 'zoom'): void {
-    if (a === 'perchance' && models && !installed()) return;
+  function openApp(a: AppId, how: 'zoom' | 'swap' | 'now' = 'zoom', force = false): void {
+    if (a === 'perchance' && models && !installed() && !force) return;
     if (a === 'perchance') fresh = false;
     drag = null;
     if (app === a && !trans) return;
@@ -583,6 +583,16 @@ export function createPhoneOs(opts: PhoneOsMoreOptions): PhoneOsFull {
     else openApp(target, 'now');
   }
 
+  /** Samples: this screen now, as if the phone had always been so (no install pop or banner from the jump). */
+  function show(target: PhoneAppId): void {
+    queue.length = 0;
+    banner = null;
+    installedSeen = null;
+    popAt = -1;
+    if (target === 'home') goHome('now');
+    else openApp(target, 'now', true);
+  }
+
   function hitTargets(): HitTarget[] {
     if (!active || !models || trans || drag) return [];
     const out: HitTarget[] = [];
@@ -619,6 +629,7 @@ export function createPhoneOs(opts: PhoneOsMoreOptions): PhoneOsFull {
     takeActions: (): { avian: AvianAction[]; perchance: PerchanceAction[] } => ({ avian: avian.takeActions(), perchance: perchance.takeActions() }),
     setActive,
     open,
+    show,
     get app() {
       return app;
     },

@@ -292,6 +292,7 @@ async function start(root: HTMLElement): Promise<void> {
   hooks.paperAct = (a) => loop.paperAct(a);
   if (extras?.journal) paper.openJournal();
   if (extras?.sanctuaryOpen) paper.openSanctuary?.();
+  if (extras && !phoneQ) phone.show(extras.phoneApp);
 
   /** The sim's paper model; a sample can supply the tag (and the sanctuary's states) the sim doesn't make for it. */
   function paperModel(): PaperModel {
@@ -1097,6 +1098,8 @@ async function start(root: HTMLElement): Promise<void> {
     if (extras.journal) paper.openJournal();
     else paper.closeJournal();
     if (extras.sanctuaryOpen) paper.openSanctuary?.();
+    else paper.closeSanctuary?.();
+    phone.show(extras.phoneApp);
     // a sample somewhere else waits for that place's model (or its fallback to the yard)
     const want = placeOf(loop.state);
     const placeP: Promise<unknown> = want !== 'yard' ? hooks.places!.load(want) : Promise.resolve();

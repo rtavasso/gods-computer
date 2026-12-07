@@ -1,12 +1,16 @@
-// Deals: brand offers to accept or decline, active deals counting down with
-// what they need, and finished ones with what they paid.
+// Deals: brand offers to accept or decline (what they want, what you'll live
+// with, what they pay), active deals with their handicaps and deadline, and
+// finished ones with what they paid. Sponsors come back for more, and the
+// audience tires of ads; both show here. The sim writes the deals; this file
+// only lays them out.
 
 import { speciesById } from '../species.ts';
-import { brandByName, seedName } from './content.ts';
-import { bar, brandBadge, button, card, chip, dot, fillRR, text } from './draw.ts';
-import { compact, countdown, money, plural } from './format.ts';
+import { seedName } from './content.ts';
+import { bar, brandBadge, button, card, chip, chipWidth, dot, fillRR, strokeRR, text, type G } from './draw.ts';
+import { compact, countdown, curlyQuotes, money, plural } from './format.ts';
 import { icon, seedPile, type IconName } from './icons.ts';
 import type { DealKind, DealView } from './model.ts';
+import { dealBrand, fatigueCopy, fatigueLevel, mandatedCaption, modInfo, roundChip, roundLine } from './sponsor.ts';
 import { C, PAD, df, tf } from './theme.ts';
 import type { Env, Node, Screen } from './ui.ts';
 
@@ -39,11 +43,13 @@ export function buildDeals(env: Env): Screen {
   const nodes: Node[] = [];
   const W = env.width;
   const w = W - X * 2;
-  const deals = env.model.deals;
+  const m = env.model;
+  const deals = m.deals;
   const offers = deals.filter((d) => d.state === 'offer');
   const active = deals.filter((d) => d.state === 'active');
   const done = deals.filter((d) => d.state === 'done' || d.state === 'missed').slice().reverse();
   const earned = deals.filter((d) => d.state === 'done').reduce((s, d) => s + d.pay, 0);
+  const nightly = m.day !== undefined;
   let y = 8;
 
   // Summary strip.
@@ -71,15 +77,22 @@ export function buildDeals(env: Env): Screen {
   });
   y += 88;
 
+  // The audience is tired of ads: a soft word before you take on more.
+  if (fatigueLevel(m.adFatigue) > 0 && (offers.length > 0 || active.length > 0)) y += fatigueCard(env, nodes, y) + 14;
+
   if (deals.length === 0) {
     const need = dealsFrom(env);
-    const f = env.model.followers;
+    const f = m.followers;
     const ey = y;
     const locked = f < need;
     const lines = env.text.wrap(
       locked
-        ? 'Brands start reaching out once people follow you. Post your best photos to grow.'
-        : 'New offers arrive every couple of minutes. Keep posting; better followers bring better pay.',
+        ? nightly
+          ? 'Brands start writing once people follow you. Post your best photos; followers arrive overnight.'
+          : 'Brands start reaching out once people follow you. Post your best photos to grow.'
+        : nightly
+          ? 'Sponsors write overnight. Keep posting; more followers bring better-paying offers.'
+          : 'New offers arrive every couple of minutes. Keep posting; better followers bring better pay.',
       tf(500, 14.5),
       w - 48,
     );
@@ -90,8 +103,8 @@ export function buildDeals(env: Env): Screen {
         card(g.ctx, X, ey, w, h, 22);
         const cx = W / 2;
         dot(g.ctx, cx, ey + 56, 34, C.skySoft);
-        icon(g.ctx, 'deals', cx - 18, ey + 38, 36, C.sky, { fill: true, knock: C.skySoft });
-        text(g.ctx, locked ? 'No brands yet' : 'No offers right now', cx, ey + 122, df(700, 20), C.ink, 'center');
+        icon(g.ctx, nightly && !locked ? 'moon' : 'deals', cx - 18, ey + 38, 36, C.sky, { fill: true, knock: C.skySoft });
+        text(g.ctx, locked ? 'No brands yet' : nightly ? 'No offers today' : 'No offers right now', cx, ey + 122, df(700, 20), C.ink, 'center');
         lines.forEach((l, i) => text(g.ctx, l, cx, ey + 150 + i * 21, tf(500, 14.5), C.ink2, 'center'));
         if (locked) {
           const by = ey + 150 + lines.length * 21 + 4;
@@ -117,7 +130,7 @@ export function buildDeals(env: Env): Screen {
   };
 
   if (offers.length > 0) {
-    section('Offers', plural(offers.length, 'offer'));
+    section('Offers', nightly ? 'Arrived overnight' : plural(offers.length, 'offer'));
     for (const d of offers) y += offerCard(env, nodes, d, y) + 12;
     y += 6;
   }
@@ -137,7 +150,7 @@ export function buildDeals(env: Env): Screen {
         card(g.ctx, X, fy, w, h, 20);
         done.forEach((d, i) => {
           const ry = fy + i * rowH;
-          const b = brandByName(d.brand);
+          const b = dealBrand(d);
           if (i > 0) {
             g.ctx.fillStyle = C.lineSoft;
             g.ctx.fillRect(X + 66, ry, w - 80, 1);
@@ -165,30 +178,92 @@ export function buildDeals(env: Env): Screen {
   return { key: 'deals', height: y + 6, nodes, title: 'Deals' };
 }
 
-function brandHead(env: Env, g: Parameters<NonNullable<Node['draw']>>[0], d: DealView, x: number, y: number, w: number): void {
-  const b = brandByName(d.brand);
-  brandBadge(g.ctx, b.motif, b.color, x + 16, y + 16, 46);
-  text(g.ctx, env.text.ellipsize(d.brand, df(700, 17), w - 90), x + 74, y + 36, df(700, 17), C.ink);
-  text(g.ctx, env.text.ellipsize(d.tagline, tf(500, 12.5), w - 90), x + 74, y + 54, tf(500, 12.5), C.ink2);
+/** The soft warning when the audience tires of sponsored posts. Also used on Home. */
+export function fatigueCard(env: Env, nodes: Node[], y: number, x = X): number {
+  const copy = fatigueCopy(env.model);
+  if (!copy) return 0;
+  const w = env.width - x * 2;
+  const level = fatigueLevel(env.model.adFatigue);
+  const titleLines = env.text.wrap(copy.title, tf(800, 14.5), w - 76, 2);
+  const lines = env.text.wrap(copy.body, tf(500, 13.5), w - 76, 4);
+  const h = titleLines.length * 19 + lines.length * 18 + 56;
+  const tint = level === 2 ? C.emberSoft : C.goldSoft;
+  const ink = level === 2 ? C.emberDeep : '#8a6110';
+  nodes.push({
+    x, y, w, h,
+    draw: (g) => {
+      fillRR(g.ctx, x, y, w, h, 18, tint);
+      strokeRR(g.ctx, x, y, w, h, 18, level === 2 ? 'rgba(194,74,38,0.22)' : 'rgba(200,140,20,0.25)');
+      dot(g.ctx, x + 32, y + 34, 18, '#fffaf0');
+      icon(g.ctx, 'megaphone', x + 21, y + 23, 22, ink, { fill: true });
+      let ly = y + 28;
+      for (const l of titleLines) {
+        text(g.ctx, l, x + 62, ly, tf(800, 14.5), ink);
+        ly += 19;
+      }
+      ly += 1;
+      for (const l of lines) {
+        text(g.ctx, l, x + 62, ly, tf(500, 13.5), C.ink);
+        ly += 18;
+      }
+      // Audience patience, full when nobody minds the ads.
+      const f = Math.max(0, Math.min(1, 1 - (env.model.adFatigue ?? 0)));
+      const by = y + h - 22;
+      text(g.ctx, 'Audience patience', x + 62, by + 4, tf(700, 11.5), C.ink2);
+      const bx = x + 62 + env.text.width('Audience patience', tf(700, 11.5)) + 10;
+      bar(g.ctx, bx, by - 3, x + w - 18 - bx, 7, f, level === 2 ? C.ember : C.gold, 'rgba(255,250,240,0.9)');
+    },
+  });
+  return h;
 }
 
-function askBlock(env: Env, g: Parameters<NonNullable<Node['draw']>>[0], d: DealView, x: number, y: number, w: number, lines: string[]): void {
-  const b = brandByName(d.brand);
-  fillRR(g.ctx, x + 16, y, w - 32, 18 + lines.length * 20 + (d.speciesId || d.seed ? 34 : 0), 14, b.soft);
+type Gfx = G;
+
+function brandHead(env: Env, g: Gfx, d: DealView, x: number, y: number, w: number, chipW: number): void {
+  const b = dealBrand(d);
+  brandBadge(g.ctx, b.motif, b.color, x + 16, y + 16, 46);
+  const room = w - 74 - 16 - chipW - 8;
+  text(g.ctx, env.text.ellipsize(d.brand, df(700, 17), room), x + 74, y + 36, df(700, 17), C.ink);
+  text(g.ctx, env.text.ellipsize(d.tagline || b.tagline, tf(500, 12.5), w - 90), x + 74, y + 54, tf(500, 12.5), C.ink2);
+}
+
+/** The state chip on a card's top right ('Offer', 'Back again', '3rd deal', 'Active'). */
+function stateChip(env: Env, d: DealView): { label: string; bg: string; fg: string; icon?: IconName; w: number } {
+  const font = tf(800, 11);
+  const fake = { text: env.text } as G;
+  if (d.state === 'active') {
+    const label = 'Active';
+    return { label, bg: C.mossSoft, fg: C.moss, w: chipWidth(fake, label, { h: 24, font, padX: 10 }) };
+  }
+  const back = roundChip(d.sponsorRound);
+  if (back) return { label: back, bg: C.plumSoft, fg: C.plum, icon: 'arrowUp', w: chipWidth(fake, back, { h: 24, font, padX: 10, icon: true }) };
+  const label = 'Offer';
+  return { label, bg: C.skySoft, fg: C.sky, w: chipWidth(fake, label, { h: 24, font, padX: 10 }) };
+}
+
+function drawStateChip(g: Gfx, c: ReturnType<typeof stateChip>, right: number, y: number): void {
+  chip(g, c.label, right - c.w, y, { h: 24, bg: c.bg, fg: c.fg, font: tf(800, 11), padX: 10, icon: c.icon });
+}
+
+function askHeight(lines: string[], d: DealView): number {
+  return 28 + lines.length * 20 + (d.speciesId || d.seed ? 34 : 0);
+}
+
+function askBlock(g: Gfx, d: DealView, x: number, y: number, w: number, lines: string[]): void {
+  const b = dealBrand(d);
+  fillRR(g.ctx, x + 16, y, w - 32, askHeight(lines, d), 14, b.soft);
   const ic = KIND_ICON[d.kind];
   dot(g.ctx, x + 38, y + 24, 14, '#fff');
   if (d.kind === 'seed' && d.seed) seedPile(g.ctx, d.seed, x + 26, y + 12, 24);
   else icon(g.ctx, ic, x + 28, y + 14, 20, b.color, { fill: d.kind === 'stars3', weight: 2.2 });
-  lines.forEach((l, i) => text(g.ctx, l, x + 62, y + 29 + i * 20, tf(700, 15), C.ink));
-  let cy = y + 18 + lines.length * 20;
+  lines.forEach((l, i) => text(g.ctx, l, x + 62, y + 29.5 + i * 20, tf(700, 15), C.ink));
+  const cy = y + 20 + lines.length * 20;
   if (d.speciesId) {
     const sp = speciesById(d.speciesId);
     chip(g, sp.name, x + 62, cy, { h: 26, bg: '#fff', fg: C.ink2, font: tf(700, 12), padX: 12 + 10 });
     dot(g.ctx, x + 62 + 14, cy + 13, 5, sp.ui[0]);
-    cy += 34;
   } else if (d.seed) {
     chip(g, seedName(d.seed), x + 62, cy, { h: 26, bg: '#fff', fg: C.ink2, font: tf(700, 12), icon: 'seed', iconFill: true });
-    cy += 34;
   }
 }
 
@@ -196,30 +271,158 @@ function askLines(env: Env, d: DealView, w: number): string[] {
   return env.text.wrap(d.ask, tf(700, 15), w - 32 - 62, 3);
 }
 
+// ---------------------------------------------------------------- what you'll live with
+
+interface ModRow {
+  kind: string;
+  lines: string[];
+  effect: string;
+  step: string | null;
+  quote: string | null;
+  quoteLines: string[];
+  h: number;
+}
+
+const MOD_FONT = tf(650, 14);
+const STEP_FONT = tf(800, 10);
+
+function modRows(env: Env, d: DealView, w: number, full: boolean): ModRow[] {
+  const mods = d.mods ?? [];
+  const caption = mandatedCaption(d);
+  return mods.map((mod) => {
+    const info = modInfo(mod.kind);
+    const stepW = info.step ? env.text.width(info.step.toUpperCase(), STEP_FONT) + 14 : 0;
+    const textW = w - 32 - 44 - (stepW ? stepW + 10 : 0);
+    const lines = env.text.wrap(curlyQuotes(mod.text), MOD_FONT, textW, full ? 3 : 2);
+    const effect = full ? info.effect : '';
+    // An active caption deal shows the exact line, so you know what goes on your posts.
+    const quote = !full && mod.kind === 'caption' && caption && !mod.text.includes(caption) ? caption : null;
+    const quoteLines = quote ? env.text.wrap(`\u201c${quote}\u201d`, tf(600, 13), w - 32 - 44 - 20, 3) : [];
+    const h = 14 + lines.length * 19 + (effect ? 18 : 0) + (quoteLines.length ? quoteLines.length * 17 + 16 : 0) + 8;
+    return { kind: mod.kind, lines, effect, step: info.step, quote, quoteLines, h };
+  });
+}
+
+function modsHeight(rows: ModRow[]): number {
+  if (rows.length === 0) return 0;
+  return 34 + rows.reduce((s, r) => s + r.h, 0) - 4;
+}
+
+function drawMods(env: Env, g: Gfx, d: DealView, rows: ModRow[], x: number, y: number, w: number, label: string, note: string): void {
+  if (rows.length === 0) return;
+  const { ctx } = g;
+  // Section label, in the colour of cost.
+  ctx.save();
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0.7px';
+  text(ctx, label.toUpperCase(), x + 18, y + 20, tf(800, 11), C.emberDeep);
+  ctx.restore();
+  if (note) text(ctx, note, x + w - 18, y + 20, tf(600, 12), C.ink3, 'right');
+  let ry = y + 34;
+  rows.forEach((r, i) => {
+    if (i > 0) {
+      ctx.fillStyle = C.lineSoft;
+      ctx.fillRect(x + 60, ry - 4, w - 78, 1);
+    }
+    const info = modInfo(r.kind);
+    dot(ctx, x + 34, ry + 16, 15, C.emberSoft);
+    if (r.kind === 'sponsor-seed') icon(ctx, 'seed', x + 24, ry + 6, 20, C.ember, { fill: true, knock: C.emberSoft });
+    else icon(ctx, info.icon, x + 24, ry + 6, 20, C.ember, { fill: info.icon !== 'filter' && info.icon !== 'frame' && info.icon !== 'grid' && info.icon !== 'eye', knock: C.emberSoft, weight: 2.1 });
+    let ly = ry + 19;
+    for (const l of r.lines) {
+      text(ctx, l, x + 60, ly, MOD_FONT, C.ink);
+      ly += 19;
+    }
+    if (r.effect) {
+      text(ctx, r.effect, x + 60, ly - 1, tf(500, 12.5), C.ink2);
+      ly += 18;
+    }
+    if (r.quoteLines.length) {
+      const qh = r.quoteLines.length * 17 + 10;
+      fillRR(ctx, x + 60, ly - 8, w - 60 - 18, qh, 10, C.cardWarm);
+      fillRR(ctx, x + 60, ly - 8, 3, qh, 1.5, dealBrand(d).color);
+      let qy = ly + 6;
+      for (const q of r.quoteLines) {
+        text(ctx, q, x + 72, qy, tf(600, 13), C.ink2);
+        qy += 17;
+      }
+    }
+    if (r.step) {
+      const s = r.step.toUpperCase();
+      const sw = env.text.width(s, STEP_FONT) + 14;
+      fillRR(ctx, x + w - 18 - sw, ry + 4, sw, 19, 9.5, C.bgDeep);
+      text(ctx, s, x + w - 18 - sw / 2, ry + 17.5, STEP_FONT, C.ink2, 'center');
+    }
+    ry += r.h;
+  });
+}
+
+function runsFor(d: DealView): string | null {
+  if (d.days === undefined) return null;
+  const n = Math.max(1, Math.round(d.days));
+  return n === 1 ? 'Runs 1 day' : `Runs ${n} days`;
+}
+
+function leftFor(d: DealView): { text: string; urgent: boolean } {
+  if (d.days !== undefined) {
+    const n = Math.max(1, Math.round(d.days));
+    return n <= 1 ? { text: 'Ends tonight', urgent: true } : { text: `${n} days left`, urgent: false };
+  }
+  const total = dealDuration(d);
+  const f = total > 0 ? d.timeLeft / total : 1;
+  return { text: `${countdown(d.timeLeft)} left`, urgent: f < 0.2 || d.timeLeft < 45 };
+}
+
+// ---------------------------------------------------------------- cards
+
 function offerCard(env: Env, nodes: Node[], d: DealView, y: number): number {
   const W = env.width;
   const w = W - X * 2;
+  const sc = stateChip(env, d);
+  const round = roundLine(d.brand, d.sponsorRound);
+  const roundLines = round ? env.text.wrap(round, tf(500, 13.5), w - 32 - 16, 3) : [];
   const lines = askLines(env, d, w);
-  const askH = 18 + lines.length * 20 + (d.speciesId || d.seed ? 34 : 0);
-  const h = 80 + askH + 16 + 60 + 64;
-  const askY = y + 80;
-  const payY = askY + askH + 14;
+  const askH = askHeight(lines, d);
+  const rows = modRows(env, d, w, true);
+  let cy = y + 80;
+  const roundY = cy;
+  if (roundLines.length) cy += roundLines.length * 18 + 16;
+  const askY = cy;
+  cy += askH + 8;
+  const modsY = cy;
+  cy += modsHeight(rows);
+  const payY = cy + 6;
+  const h = payY - y + 66 + 64;
+  const runs = runsFor(d);
   nodes.push({
     x: X, y, w, h,
     draw: (g) => {
       card(g.ctx, X, y, w, h, 22);
-      brandHead(env, g, d, X, y, w);
-      // "New" ribbon.
-      chip(g, 'Offer', X + w - 16 - 58, y + 20, { h: 24, bg: C.skySoft, fg: C.sky, font: tf(800, 11), padX: 10 });
-      askBlock(env, g, d, X, askY, w, lines);
-      text(g.ctx, 'Pays', X + 18, payY + 16, tf(700, 12), C.ink3);
-      text(g.ctx, money(d.pay), X + 18, payY + 44, df(800, 28), C.moss);
-      const urgent = d.timeLeft < 30;
-      const tl = countdown(d.timeLeft);
-      const tw = env.text.width(tl, tf(700, 14));
-      icon(g.ctx, 'clock', X + w - 18 - tw - 22, payY + 28, 17, urgent ? C.ember : C.ink2, { weight: 2.2 });
-      text(g.ctx, tl, X + w - 18, payY + 42, tf(700, 14), urgent ? C.ember : C.ink2, 'right');
-      text(g.ctx, 'to decide', X + w - 18, payY + 16, tf(600, 12), C.ink3, 'right');
+      brandHead(env, g, d, X, y, w, sc.w);
+      drawStateChip(g, sc, X + w - 16, y + 17);
+      if (roundLines.length) {
+        const b = dealBrand(d);
+        fillRR(g.ctx, X + 16, roundY - 2, 3, roundLines.length * 18 + 4, 1.5, b.color);
+        roundLines.forEach((l, i) => text(g.ctx, l, X + 28, roundY + 12 + i * 18, tf(500, 13.5), C.ink2));
+      }
+      askBlock(g, d, X, askY, w, lines);
+      drawMods(env, g, d, rows, X, modsY, w, "What you'll live with", runs ? runs.replace('Runs', 'for') : '');
+      g.ctx.fillStyle = C.lineSoft;
+      g.ctx.fillRect(X + 16, payY - 2, w - 32, 1);
+      text(g.ctx, 'Pays', X + 18, payY + 20, tf(700, 12), C.ink3);
+      text(g.ctx, money(d.pay), X + 18, payY + 48, df(800, 28), C.moss);
+      if (runs) {
+        // Phase 2: offers lapse tonight; the deal runs in days.
+        icon(g.ctx, 'moon', X + w - 18 - env.text.width('Answer by tonight', tf(700, 14)) - 22, payY + 32, 17, C.ink2, { fill: true });
+        text(g.ctx, 'Answer by tonight', X + w - 18, payY + 46, tf(700, 14), C.ink2, 'right');
+        text(g.ctx, runs, X + w - 18, payY + 20, tf(600, 12), C.ink3, 'right');
+      } else {
+        const urgent = d.timeLeft < 30;
+        const tl = countdown(d.timeLeft);
+        const tw = env.text.width(tl, tf(700, 14));
+        icon(g.ctx, 'clock', X + w - 18 - tw - 22, payY + 32, 17, urgent ? C.ember : C.ink2, { weight: 2.2 });
+        text(g.ctx, tl, X + w - 18, payY + 46, tf(700, 14), urgent ? C.ember : C.ink2, 'right');
+        text(g.ctx, 'to decide', X + w - 18, payY + 20, tf(600, 12), C.ink3, 'right');
+      }
     },
   });
   const by = y + h - 64;
@@ -240,25 +443,35 @@ function offerCard(env: Env, nodes: Node[], d: DealView, y: number): number {
 function activeCard(env: Env, nodes: Node[], d: DealView, y: number): number {
   const W = env.width;
   const w = W - X * 2;
+  const sc = stateChip(env, d);
   const lines = askLines(env, d, w);
-  const askH = 18 + lines.length * 20 + (d.speciesId || d.seed ? 34 : 0);
-  const h = 80 + askH + 16 + 64;
+  const askH = askHeight(lines, d);
+  const rows = modRows(env, d, w, false);
   const askY = y + 80;
-  const py = askY + askH + 14;
+  const modsY = askY + askH + 8;
+  const py = modsY + modsHeight(rows) + 8;
+  const h = py - y + 56;
   nodes.push({
     x: X, y, w, h,
     draw: (g) => {
       card(g.ctx, X, y, w, h, 22);
-      brandHead(env, g, d, X, y, w);
-      chip(g, 'Active', X + w - 16 - 62, y + 20, { h: 24, bg: C.mossSoft, fg: C.moss, font: tf(800, 11), padX: 10 });
-      askBlock(env, g, d, X, askY, w, lines);
-      const total = dealDuration(d);
-      const f = total > 0 ? d.timeLeft / total : 1;
-      const urgent = f < 0.2 || d.timeLeft < 45;
-      bar(g.ctx, X + 18, py + 6, w - 36, 8, f, urgent ? C.ember : C.moss, C.bgDeep);
-      icon(g.ctx, 'clock', X + 18, py + 25, 16, urgent ? C.ember : C.ink2, { weight: 2.2 });
-      text(g.ctx, `${countdown(d.timeLeft)} left`, X + 40, py + 38, tf(700, 14), urgent ? C.ember : C.ink);
-      text(g.ctx, `Pays ${money(d.pay)}`, X + w - 18, py + 38, df(700, 17), C.moss, 'right');
+      brandHead(env, g, d, X, y, w, sc.w);
+      drawStateChip(g, sc, X + w - 16, y + 17);
+      askBlock(g, d, X, askY, w, lines);
+      drawMods(env, g, d, rows, X, modsY, w, 'Living with', '');
+      const left = leftFor(d);
+      const col = left.urgent ? C.ember : C.ink;
+      if (d.days === undefined) {
+        const total = dealDuration(d);
+        const f = total > 0 ? d.timeLeft / total : 1;
+        bar(g.ctx, X + 18, py + 2, w - 36, 8, f, left.urgent ? C.ember : C.moss, C.bgDeep);
+      } else {
+        g.ctx.fillStyle = C.lineSoft;
+        g.ctx.fillRect(X + 16, py + 4, w - 32, 1);
+      }
+      icon(g.ctx, d.days !== undefined ? 'moon' : 'clock', X + 18, py + 21, 16, left.urgent ? C.ember : C.ink2, { weight: 2.2, fill: d.days !== undefined });
+      text(g.ctx, left.text, X + 40, py + 34, tf(700, 14), col);
+      text(g.ctx, `Pays ${money(d.pay)}`, X + w - 18, py + 34, df(700, 17), C.moss, 'right');
     },
   });
   return h;

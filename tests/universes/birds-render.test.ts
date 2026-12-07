@@ -14,7 +14,10 @@ import {
 import {
   KIND_CODE, createShared, flowAxisFor, frameAround, isSketchMaterial, makePencilMaterial, makeScreenMaterial, strokeFrame,
 } from '../../src/birds/render/material.ts';
-import { POST_FRAG } from '../../src/birds/render/post.ts';
+import { POST_FRAG, createPostMaterial } from '../../src/birds/render/post.ts';
+import {
+  DEFAULT_DAYLIGHT, SUN_DIRECTION, createSketchLights, skyColorAt, sunColorAt, sunDirectionAt,
+} from '../../src/birds/render/lights.ts';
 import { SK_COMMON, SK_LINES } from '../../src/birds/render/glsl.ts';
 
 describe('textures', () => {
@@ -206,5 +209,90 @@ describe('shaders', () => {
     expect(KIND_CODE.foliage).toBeGreaterThan(4.5);
     expect(KIND_CODE.foliage).toBeLessThan(8.5);
     expect([KIND_CODE.subject, KIND_CODE.yard, KIND_CODE.far]).toEqual([1, 2, 3]);
+  });
+});
+
+describe('time of day', () => {
+  const warmth = (c: THREE.Color) => c.r - c.b;
+
+  it('the sun rises low on the left, stands high at noon and sets low on the right', () => {
+    for (let i = 0; i <= 20; i++) {
+      const d = sunDirectionAt(i / 20);
+      expect(d.length()).toBeCloseTo(1, 6);
+      expect(d.y).toBeGreaterThan(0.1); // never under the yard: shadows stay drawable
+    }
+    const dawn = sunDirectionAt(0);
+    const noon = sunDirectionAt(0.5);
+    const dusk = sunDirectionAt(1);
+    expect(noon.y).toBeGreaterThan(0.8);
+    expect(dawn.y).toBeLessThan(0.3);
+    expect(dusk.y).toBeLessThan(0.3);
+    expect(dawn.x).toBeLessThan(-0.5);
+    expect(dusk.x).toBeGreaterThan(0.5);
+    // shadows move: the light's direction keeps turning through the day
+    let prev = sunDirectionAt(0);
+    for (let i = 1; i <= 10; i++) {
+      const d = sunDirectionAt(i / 10);
+      expect(d.angleTo(prev)).toBeGreaterThan(0.05);
+      prev = d;
+    }
+    // the default still matches the old constant
+    expect(SUN_DIRECTION.distanceTo(sunDirectionAt(DEFAULT_DAYLIGHT))).toBeLessThan(1e-9);
+    // and out-of-range times are clamped
+    expect(sunDirectionAt(-1).distanceTo(dawn)).toBeLessThan(1e-9);
+    expect(sunDirectionAt(2).distanceTo(dusk)).toBeLessThan(1e-9);
+  });
+
+  it('dawn and dusk are warm, noon is near neutral; the sky is cool', () => {
+    expect(warmth(sunColorAt(0))).toBeGreaterThan(0.25);
+    expect(warmth(sunColorAt(1))).toBeGreaterThan(0.25);
+    expect(warmth(sunColorAt(1))).toBeGreaterThan(warmth(sunColorAt(0))); // dusk the warmer
+    expect(warmth(sunColorAt(0.5))).toBeLessThan(0.12);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const c = skyColorAt(t);
+      expect(c.b).toBeGreaterThan(c.r);
+      for (const v of [c.r, c.g, c.b, sunColorAt(t).r, sunColorAt(t).g, sunColorAt(t).b]) {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('setDaylight moves the sun and its shadow camera, and keeps the light balance', () => {
+    const scene = new THREE.Scene();
+    const lights = createSketchLights(scene);
+    expect(lights.daylight).toBeCloseTo(DEFAULT_DAYLIGHT, 9);
+    const dir = new THREE.Vector3();
+    const towardSun = () => dir.copy(lights.sun.position).sub(lights.sun.target.position).normalize();
+    lights.setDaylight(0);
+    const dawn = towardSun().clone();
+    const dawnSun = lights.sun.color.clone();
+    lights.setDaylight(1);
+    const dusk = towardSun().clone();
+    expect(dawn.distanceTo(sunDirectionAt(0))).toBeLessThan(1e-6);
+    expect(dusk.distanceTo(sunDirectionAt(1))).toBeLessThan(1e-6);
+    expect(lights.daylight).toBe(1);
+    expect(warmth(dawnSun)).toBeGreaterThan(warmth(sunColorAt(0.5)));
+    lights.setDaylight(0.5);
+    // the sun outweighs the sky at every hour, so a drawing keeps its shadows
+    for (const t of [0, 0.5, 1]) {
+      lights.setDaylight(t);
+      expect(lights.sun.intensity).toBeGreaterThan(lights.sky.intensity);
+      expect(lights.sun.castShadow).toBe(true);
+    }
+    lights.dispose();
+  });
+});
+
+describe('mood and sponsor filters', () => {
+  it('the post pass takes a colour (mood) and a filter, defaulting to full colour and none', () => {
+    const m = createPostMaterial();
+    expect(m.uniforms.uColour.value).toBe(1);
+    expect(m.uniforms.uFilter.value).toBe(0);
+    expect(POST_FRAG).toContain('uniform float uColour;');
+    expect(POST_FRAG).toContain('uniform float uFilter;');
+    // three looks, each picked by its number
+    for (const f of ['f < 1.5', 'f < 2.5']) expect(POST_FRAG).toContain(f);
+    m.dispose();
   });
 });

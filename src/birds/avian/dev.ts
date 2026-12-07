@@ -2,16 +2,20 @@
 // desk, with real pointer and wheel input and stand-in drawings, so the app
 // can be judged before the game's renders exist.
 //
-// URL: ?sample=fresh|early|mid|late  ?tab=home|shop|post|deals|profile|lifelist|activity|compose
-//      ?live=0 freezes the model (for screenshots); by default likes rise,
-//      deals count down and notifications arrive.
-// Keys: 1-4 samples, H S P D F tabs, L lifelist, C raise/lower the phone (camera).
+// URL: ?sample=fresh|early|mid|late|morning|sponsored
+//      ?tab=home|shop|post|deals|profile|lifelist|activity|compose
+//      ?live=0 freezes the model (for screenshots); by default the in-game
+//      clock runs, likes rise on today's posts and notifications arrive.
+// Keys: 1-6 samples, H S P D F tabs, L lifelist, C raise/lower the phone
+//      (camera), N sleep: the night counts today's posts into followers,
+//      deals tick down a day and the phone wakes at 6:50 the next morning.
 
 import { createAvianApp, type AvianApp } from './app.ts';
 import { commentsFor, hashString } from './content.ts';
 import { createFakeImages } from './fakeImages.ts';
 import { loadAvianFonts } from './fonts.ts';
 import type { AvianAction, AvianModel, NoteView, PostView } from './model.ts';
+import { fitsDeal, isBirdName, mandatedCaption } from './sponsor.ts';
 import { SAMPLE_NAMES, SHOP_DEFS, sample, type SampleName } from './samples.ts';
 import { FONT_TEXT, H, W } from './theme.ts';
 import type { Tab } from './ui.ts';
@@ -89,11 +93,12 @@ export function mountAvianDev(root: HTMLElement): void {
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
     const n = Number(key);
-    if (n >= 1 && n <= 4) {
+    if (n >= 1 && n <= SAMPLE_NAMES.length) {
       const next = new URLSearchParams(location.search);
       next.set('sample', SAMPLE_NAMES[n - 1] as string);
       location.search = next.toString();
     } else if (TAB_KEYS[key]) app.open(TAB_KEYS[key] as Tab);
+    else if (key === 'n') sleep(model);
     else if (key === 'c') {
       active = !active;
       app.setActive(active);
@@ -128,26 +133,27 @@ export function mountAvianDev(root: HTMLElement): void {
   (window as unknown as { __avian: unknown }).__avian = { app, model };
 }
 
-/** Likes and followers roll in on recent posts; deals count down. */
+/** The in-game clock runs; likes roll in on today's posts (followers wait for the night). */
 function tickModel(m: AvianModel, dt: number): void {
   m.now += dt;
   let changed = false;
+  if (m.timeOfDay !== undefined) {
+    const before = Math.floor(m.timeOfDay / 60);
+    m.timeOfDay = Math.min(86399, m.timeOfDay + dt);
+    if (Math.floor(m.timeOfDay / 60) !== before) changed = true;
+  }
   for (const p of m.posts) {
     const age = m.now - p.postedAt;
     if (age < 120) {
       const rate = Math.exp(-age / 40) / 40;
-      const targetLikes = (p.followersGained ?? 0) * 6 + 160;
-      p.likes += targetLikes * rate * dt * 1.4;
+      p.likes += 900 * rate * dt * 1.4;
       p.likes = Math.round(p.likes * 10) / 10;
-      const fr = 30 * rate * dt;
-      p.followersGained = (p.followersGained ?? 0) + fr;
-      m.followers += fr;
       changed = true;
     }
   }
-  m.followers = Math.round(m.followers * 100) / 100;
   for (const d of m.deals) {
-    if (d.state === 'offer' || d.state === 'active') {
+    // Day-long deals wait for the night; older ones count down.
+    if ((d.state === 'offer' || d.state === 'active') && d.days === undefined) {
       d.timeLeft = Math.max(0, d.timeLeft - dt);
       if (d.timeLeft === 0) d.state = 'missed';
       changed = true;
@@ -156,9 +162,43 @@ function tickModel(m: AvianModel, dt: number): void {
   if (changed) m.rev++;
 }
 
+/** N: a night passes. Today's posts bring their followers, deals move on a day, offers lapse, the phone wakes at 6:50. */
+function sleep(m: AvianModel): void {
+  const day = (m.day ?? 1) + 1;
+  let followers = 0;
+  let likes = 0;
+  let posts = 0;
+  for (const p of m.posts) {
+    if (p.day !== undefined && p.day >= day - 1 && (p.followersGained ?? 0) === 0) {
+      const gain = Math.round(40 + p.likes * 0.22);
+      p.followersGained = gain;
+      const more = Math.round(p.likes * 0.8);
+      p.likes += more;
+      followers += gain;
+      likes += more;
+      posts++;
+    }
+  }
+  m.followers += followers;
+  for (const d of m.deals) {
+    if (d.state === 'offer') d.state = 'missed';
+    else if (d.state === 'active' && d.days !== undefined) {
+      d.days -= 1;
+      if (d.days <= 0) d.state = 'missed';
+    }
+  }
+  m.day = day;
+  m.timeOfDay = 6 * 3600 + 50 * 60;
+  m.now += 12 * 3600;
+  m.overnight = { day, followers, likes, posts };
+  m.notes = [...m.notes, { id: `night-${day}`, at: m.now, kind: 'followers', text: `${followers.toLocaleString('en-US')} new followers overnight` }];
+  m.unread.home++;
+  m.rev++;
+}
+
 const NOTES: [NoteView['kind'], string][] = [
   ['likes', 'Your latest post passed 200 likes'],
-  ['followers', '18 new followers this minute'],
+  ['comment', 'quiet.feeder: "is this an ad"'],
   ['comment', 'fern.notebook: "That eye contact"'],
   ['deal', 'Mossgate Feeders sent you an offer'],
   ['paid', 'Thimblewood Seed Co. paid you $520'],
@@ -181,11 +221,20 @@ function applyAction(m: AvianModel, a: AvianAction): void {
       const lifeE = m.lifelist.find((e) => e.speciesId === p.speciesId);
       const lifer = !!lifeE && !lifeE.posted;
       if (lifeE) lifeE.posted = true;
+      const name = isBirdName(p.birdLabel) ? p.birdLabel : undefined;
       const post: PostView = {
         id: `post-${p.id}`, handle: m.handle, name: m.displayName, mine: true, photoId: p.id, speciesId: p.speciesId,
         caption: a.caption, postedAt: m.now, likes: 0, followersGained: 0,
-        comments: commentsFor({ speciesId: p.speciesId, stars: p.stars, tags: p.tags, lifer }, hashString(p.id), 2), tags: p.tags,
+        comments: commentsFor({ speciesId: p.speciesId, stars: p.stars, tags: p.tags, lifer, name }, hashString(p.id), 2), tags: p.tags,
       };
+      if (name) post.birdName = name;
+      if (m.day !== undefined) {
+        post.day = m.day;
+        post.clock = m.timeOfDay;
+      }
+      // Any active deal it meets, or whose line it carries, makes it a paid partnership (the sim decides in the game).
+      const sponsor = m.deals.find((d) => d.state === 'active' && (fitsDeal(d, p) || !!mandatedCaption(d)));
+      if (sponsor) post.sponsored = sponsor.brand;
       m.posts = [post, ...m.posts];
       break;
     }
@@ -197,8 +246,10 @@ function applyAction(m: AvianModel, a: AvianAction): void {
       if (!d) return;
       if (a.accept) {
         d.state = 'active';
-        d.timeLeft = 300;
-        d.duration = 300;
+        if (d.days === undefined) {
+          d.timeLeft = 300;
+          d.duration = 300;
+        }
       } else m.deals = m.deals.filter((x) => x.id !== a.dealId);
       break;
     }
@@ -293,7 +344,7 @@ function drawDesk(c: HTMLCanvasElement, x: number, y: number, w: number, h: numb
   g.font = `600 13px "${FONT_TEXT}", sans-serif`;
   g.fillStyle = 'rgba(70, 60, 40, 0.75)';
   g.textAlign = 'center';
-  g.fillText(`sample: ${name}   ·   keys 1–4 samples · H S P D F tabs · L lifelist · C camera`, vw / 2, by + bh + 26);
+  g.fillText(`sample: ${name}   ·   keys 1–6 samples · H S P D F tabs · L lifelist · C camera · N sleep`, vw / 2, by + bh + 26);
 }
 
 function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

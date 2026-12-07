@@ -171,6 +171,9 @@ class BodyCtx:
         self.A, self.L = bil(A).astype(np.float32), bil(Lm).astype(np.float32)
         self.As, self.Ls = bil(As).astype(np.float32), bil(Ls).astype(np.float32)
         self.size = bil(size).astype(np.float32)
+        # how far out from the midline, as a share of the ring's half-width (0 midline .. 1 widest)
+        hw = np.maximum(np.abs(P[..., 0]).max(axis=1, keepdims=True), 1e-6)
+        self.xr = np.clip(bil(np.abs(P[..., 0]) / hw), 0, 1).astype(np.float32)
         self.body = body
         self.asm = asm
         self.conv = conv
@@ -241,6 +244,12 @@ class BodyCtx:
         """Between two values of u (0 back midline .. 1 belly midline)."""
         u = self.u + warp * noise2(self.A * 2.7, self.L * 2.7, seed) + 0.25 * warp * (self.f_rand - 0.5)
         return sm(lo - soft, lo + soft, u) * (1 - sm(hi - soft, hi + soft, u))
+
+    def mid(self, half: float, soft: float = 0.06):
+        """A strip down the front midline (throat, face, breast) out to `half` of the
+        ring's half-width each side. On the head u bunches up across the face, so a
+        bib or a cheek's edge seen from the front is set with this, not with band."""
+        return (1 - sm(half - soft, half + soft, self.xr)) * sm(0.55, 0.7, self.u)
 
     def px(self, p):
         return self.conv(p)

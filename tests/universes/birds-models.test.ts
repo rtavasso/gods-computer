@@ -20,6 +20,9 @@ const BONES = [
   'leg_L', 'foot_L', 'leg_R', 'foot_R',
 ];
 const EYES = ['eye_L', 'eye_R'];
+// the crested species carry a `crest` bone under `head` that the scene turns about its
+// local +x: positive raises the crest forward to upright, negative lays it back flat
+const CRESTED = new Set(['cardinal', 'titmouse']);
 const CLIPS = ['spread', 'flap', 'grip'];
 
 interface GltfNode {
@@ -120,6 +123,23 @@ describe('bird models', () => {
         }
         expect(targets('grip').length).toBeGreaterThan(0);
         for (const n of targets('grip')) expect(n.startsWith('toe_'), `grip keys ${n}`).toBe(true);
+      });
+
+      it(CRESTED.has(sp.id) ? 'has a crest bone under the head' : 'has no crest bone', () => {
+        const { json } = readGlb(file);
+        const names = new Map(json.nodes.map((n, i) => [n.name, i]));
+        if (!CRESTED.has(sp.id)) {
+          expect(names.has('crest')).toBe(false);
+          return;
+        }
+        const crest = names.get('crest');
+        expect(crest, 'node crest').toBeDefined();
+        expect(json.skins![0]!.joints).toContain(crest);
+        expect(json.nodes[names.get('head')!]!.children ?? []).toContain(crest);
+        // no clip moves it: the scene owns the crest
+        for (const a of json.animations ?? []) {
+          for (const ch of a.channels) expect(ch.target.node, `${a.name} keys crest`).not.toBe(crest);
+        }
       });
 
       it('says which bird it is', () => {

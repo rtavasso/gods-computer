@@ -28,6 +28,7 @@ class Species:
     seed: int = 1
     trace: Trace | None = None
     plumage: object = None          # bird_paint.Plumage, from bird_plumage.py
+    crest: bool = False             # a `crest` bone under `head` the game can raise or flatten
 
     def conv(self, p) -> tuple:
         """Pixels on the species' traced photo -> bird space (z, y), cm."""
@@ -35,14 +36,15 @@ class Species:
 
 
 def _sp(id: str, shape: Shape, bill: dict, eye: tuple, wing: dict | None = None, tail: dict | None = None,
-        toes: Toes | None = None, paint: dict | None = None, seed: int = 1, trace: Trace | None = None) -> Species:
+        toes: Toes | None = None, paint: dict | None = None, seed: int = 1, trace: Trace | None = None,
+        crest: bool = False) -> Species:
     """bill: the bill's style (Bill's keywords past its size, which the shape gives)."""
     bill = Bill(shape.bill, shape.bill_depth, shape.bill_width, **bill)
     wp = WingPlan(chord=shape.wing, **(wing or {}))
     tp = TailPlan(length=shape.tail, width=shape.tail_w, notch=shape.tail_notch, **(tail or {}))
     import bird_plumage
     return Species(id, shape, bill, eye, wp, tp, toes or Toes(), paint or {}, seed, trace,
-                   bird_plumage.PLUMAGE[id])
+                   bird_plumage.PLUMAGE[id], crest)
 
 
 SPECIES: dict[str, Species] = {}
@@ -82,7 +84,7 @@ HOUSE_SPARROW = Trace(
 
 add(_sp(
     "house-sparrow",
-    shape_from_trace(HOUSE_SPARROW, 16, tarsus=1.9, bill_depth=0.92, bill_width=0.74, tail_w=0.62,
+    shape_from_trace(HOUSE_SPARROW, 16, tarsus=1.9, bill_depth=0.84, bill_width=0.7, tail_w=0.62,
                      tail_notch=-0.02, toe=1.1, hallux=0.9, width=0.88, head_width=1.0),
     dict(curve=0.13, taper=0.7, lower=0.4),
     eye=(64, 8, 0.2),
@@ -108,6 +110,7 @@ add(_sp(
     eye=(62, 8, 0.27),
     trace=CARDINAL,
     seed=5,
+    crest=True,
 ))
 
 
@@ -171,6 +174,7 @@ add(_sp(
     eye=(60, 10, 0.25),
     trace=TITMOUSE,
     seed=11,
+    crest=True,
 ))
 
 

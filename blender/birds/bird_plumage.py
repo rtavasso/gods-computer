@@ -33,16 +33,18 @@ def _chickadee_body(c):
     c.fill("#8a8e88", back, vary=0.03, seed=4)
     # white cheeks (the side of the head), the black bib round the throat
     cheek = c.poly([(202, 32), (186, 32.5), (168, 34), (155, 35), (146, 39), (142, 48), (146, 58), (156, 63),
-                    (168, 61), (174, 53), (184, 46), (195, 40), (202, 35)], soft=0.04, facing=0.25)
-    c.fill("#f4f3ee", cheek)
+                    (168, 61), (174, 53), (184, 46), (195, 40), (205, 38), (214, 37), (214, 33), (202, 32)],
+                   soft=0.04, facing=0.1)
+    c.fill("#f4f3ee", cheek * (1 - c.mid(0.42)))
     bib = c.poly([(202, 35), (196, 40), (187, 45), (177, 49), (172, 56), (171, 63), (176, 69), (186, 66),
                   (192, 70), (200, 66), (206, 69), (213, 65), (217, 55), (215, 40), (207, 33)], soft=0.05, warp=0.08,
                  ragged=0.07)
-    under = c.band(0.82, 1.3, soft=0.08) * c.poly([(205, 33), (190, 40), (181, 48), (181, 64), (215, 68), (217, 40)],
+    under = c.mid(0.34) * c.poly([(205, 33), (190, 40), (181, 48), (181, 64), (215, 68), (217, 40)],
                                                   soft=0.08, warp=0.08)
     # the face's front round the bill's base: black lores and chin
-    front = c.poly([(198, 24), (214, 24), (214, 42), (198, 42)], soft=0.04) * (1 - sm(0.3, 0.62, c.n[:, 0]))
-    c.fill("#171717", (bib * c.band(0.76, 1.4, soft=0.08) + under + front).clip(0, 1))
+    front = c.poly([(198, 24), (214, 24), (214, 37), (198, 37)], soft=0.04) * (1 - sm(0.16, 0.4, c.n[:, 0]))
+    shield = sm(c.px((0, 40))[1], c.px((0, 62))[1], c.y)   # the bib widens from the chin to its lower edge
+    c.fill("#171717", (bib * c.mid(0.44 + 0.26 * shield) + under + front).clip(0, 1))
     cap = c.poly([(208, 31), (206, 18), (197, 6), (180, -2), (160, 0), (145, 12), (138, 28), (139, 40), (147, 37),
                   (157, 34), (168, 34), (178, 32.5), (187, 31.5), (196, 31), (203, 31.5)], soft=0.035, warp=0.04)
     c.fill("#191919", cap)
@@ -90,9 +92,9 @@ def _sparrow_body(c):
         c.band(-1, 0.35) * sm(0.85, 1.2, c.hd) * (1 - sm(1.3, 1.7, c.hd))
     c.fill("#8a4924", nape.clip(0, 1), vary=0.05, seed=6)
     pale = c.poly([(290, 95), (282, 94), (270, 92), (258, 95), (248, 104), (240, 113), (228, 119), (225, 135),
-                   (232, 148), (245, 150), (258, 140), (262, 126), (275, 113), (288, 104), (298, 100)],
-                  soft=0.05, facing=0.2)
-    c.fill("#d2d0c8", pale)
+                   (232, 148), (245, 150), (258, 140), (262, 126), (275, 113), (288, 106), (300, 104), (312, 103),
+                   (312, 96), (298, 96)], soft=0.05, facing=0.08)
+    c.fill("#d2d0c8", pale * (1 - c.mid(0.3)))
     crown = c.poly([(311, 82), (308, 66), (293, 52), (268, 47), (244, 52), (236, 64), (250, 69), (262, 72),
                     (274, 76), (286, 80), (298, 82)], soft=0.04)
     c.fill("#65686b", crown, vary=0.04, seed=7)
@@ -102,10 +104,12 @@ def _sparrow_body(c):
     c.fill("#1a1817", lores)
     bib = c.poly([(308, 96), (300, 100), (292, 105), (286, 115), (282, 130), (282, 145), (287, 158), (296, 166),
                   (310, 168), (326, 166), (326, 95)], soft=0.05, warp=0.08, ragged=0.08)
-    under = c.band(0.86, 1.3) * c.poly([(310, 92), (290, 100), (279, 112), (279, 166), (324, 168), (324, 92)],
+    under = c.mid(0.22) * c.poly([(310, 92), (290, 100), (279, 112), (279, 166), (324, 168), (324, 92)],
                                        soft=0.08)
-    front = c.poly([(300, 76), (320, 76), (320, 100), (300, 100)], soft=0.04) * (1 - sm(0.3, 0.62, c.n[:, 0]))
-    c.fill("#1d1b1a", (bib * c.band(0.8, 1.4, soft=0.08) + under + front * 0.85).clip(0, 1))
+    front = c.poly([(300, 80), (320, 80), (320, 100), (300, 100)], soft=0.04) * (1 - sm(0.2, 0.45, c.n[:, 0]))
+    taper = sm(c.px((0, 105))[1], c.px((0, 140))[1], c.y)
+    wide = c.mid(0.34) * (1 - taper) + c.mid(0.72, soft=0.08) * taper
+    c.fill("#1d1b1a", (bib * wide + under + front * 0.85).clip(0, 1))
     # the bib's lower edge breaks into pale-fringed black feathers
     lowbib = c.poly([(279, 148), (326, 148), (326, 178), (279, 178)], soft=0.06) * c.band(0.55, 1.3)
     c.fringes("#b9b8b2", lowbib * (c.f_rand > 0.45), width=0.3, amount=0.4)
@@ -135,7 +139,7 @@ PLUMAGE["house-sparrow"] = Plumage(
 
 def _cardinal_body(c):
     zx = lambda x: c.px((x, 0))[0]
-    c.fill("#cc2620", vary=0.05, seed=2)
+    c.fill("#c9212a", vary=0.05, seed=2)
     # duller, greyer red on the back, rump and the wings' bed
     back = c.band(-1, 0.42, soft=0.1) * sm(1.0, 1.4, c.hd)
     c.fill("#9b3530", back, vary=0.06, seed=4)
@@ -144,13 +148,17 @@ def _cardinal_body(c):
     c.fill("#b8302a", belly * 0.6)
     # the crest and crown brightest
     crown = sm(1.1, 0.6, c.hd) + c.poly([(150, 60), (215, 18), (222, 40), (210, 62), (180, 64)], soft=0.1)
-    c.fill("#d8301f", crown.clip(0, 1) * 0.7)
+    c.fill("#d6262b", crown.clip(0, 1) * 0.7)
     c.fringes("#7a2a28", back * c.band(-1, 0.3), width=0.25, amount=0.35)
     # black mask round the bill, the eye and the throat
     face = c.poly([(136, 64), (148, 60), (158, 64), (167, 68), (171, 76), (167, 85), (160, 91), (150, 96),
                    (132, 96), (132, 78)], soft=0.035, ragged=0.04)
+    chin = sm(c.px((0, 84))[1], c.px((0, 94))[1], c.y)
+    face = face * (1 - chin * (1 - c.mid(0.62)))
     throat = c.poly([(132, 88), (160, 90), (157, 103), (154, 115), (148, 123), (138, 120), (132, 100)],
-                    soft=0.035, ragged=0.04) * c.band(0.6, 1.3, soft=0.06)
+                    soft=0.035, ragged=0.04)
+    taper = sm(c.px((0, 92))[1], c.px((0, 120))[1], c.y)
+    throat = throat * (c.mid(0.44) * taper + c.mid(0.62) * (1 - taper))
     c.fill("#141010", (face + throat).clip(0, 1))
 
 
@@ -248,6 +256,11 @@ def _house_finch_body(c):
     c.fill("#bb2a24", throat * 0.7)
     red = (head + breast).clip(0, 1)
     c.fill("#8a3e3a", red * (c.f_rand < 0.2) * 0.3)
+    # the crown's middle duller and browner, the red brightest on the forehead and over the eye
+    crown = c.poly([(194, 31), (188, 26), (178, 24), (168, 26), (162, 32), (172, 31), (184, 31)], soft=0.08,
+                   warp=0.1) * c.band(-1, 0.22, soft=0.08)
+    c.fill("#8d4038", crown * 0.6, vary=0.05, seed=29)
+    c.long_streaks("#5e2e2a", crown * 0.7, cover=0.3, amount=0.5, seed=30)
     nape = c.poly([(170, 24), (160, 29), (152, 37), (149, 48), (152, 60), (158, 52), (163, 40), (171, 31)],
                   soft=0.07, warp=0.1, ragged=0.1)
     c.fill("#7e5a4e", nape * 0.85, vary=0.05, seed=31)
@@ -304,9 +317,9 @@ def _titmouse_body(c):
     ear = c.poly([(182, 55), (172, 53), (165, 58), (168, 65), (180, 65)], soft=0.07, facing=0.3)
     c.fill("#d3d5d4", ear * 0.6)
     # the black forehead, a band at the bill's base
-    fore = c.poly([(207, 59), (205, 50), (202, 44), (197, 44), (196, 51), (198, 57)],
-                  soft=0.03, warp=0.03) * (1 - sm(0.14, 0.3, c.n[:, 0]))
-    c.fill("#1d1c1e", fore)
+    fore = c.poly([(207, 57), (205, 49), (203, 42), (198, 41), (196, 46), (198, 52), (201, 56)],
+                  soft=0.03, warp=0.03) * (1 - sm(0.22, 0.46, c.n[:, 0]))
+    c.fill("#151416", fore)
     c.fringes("#9ba0a7", back * c.band(-1, 0.35), width=0.25, amount=0.25)
 
 
@@ -465,7 +478,9 @@ def _yellow_warbler_body(c):
     st = c.band(0.42, 1.1, soft=0.1) * c.poly([(88, 118), (115, 108), (150, 112), (200, 126), (260, 146),
                                                (320, 180), (340, 215), (300, 232), (200, 234), (130, 212),
                                                (100, 175)], soft=0.1, warp=0.1)
-    c.long_streaks("#b04e28", st, scale=0.25, cover=0.27, sharp=0.1, seed=31, amount=0.85)
+    # fine shaft streaks, one down the middle of most breast feathers, so they run in rows down the breast
+    c.long_streaks("#b8552c", st, scale=0.2, cover=0.17, sharp=0.07, seed=31, amount=0.75)
+    c.streaks("#a8442a", st, width=0.13, length=0.95, amount=0.7)
     c.fringes("#f5da3a", c.band(0.4, 1.3), width=0.25, amount=0.18)
 
 
@@ -549,20 +564,21 @@ def _great_tit_body(c):
                   (147, 62), (157, 63.5), (166, 61), (173, 56), (184, 46), (195, 40), (203, 33)], soft=0.03,
                  warp=0.03)
     bib = c.poly([(202, 35), (195, 41), (186, 47), (178, 53), (175, 61), (186, 64), (200, 62), (212, 57),
-                  (216, 46), (214, 38)], soft=0.035, warp=0.05) * c.band(0.5, 1.4, soft=0.06)
+                  (216, 46), (214, 38)], soft=0.035, warp=0.05) * c.mid(0.4)
     stripe = c.band(0.9, 1.4, soft=0.035, warp=0.04) * sm(zx(100), zx(112), c.z)
-    stripe = stripe + c.band(0.84, 1.4, soft=0.04) * sm(zx(108), zx(120), c.z) * (1 - sm(zx(138), zx(152), c.z))
-    front = c.poly([(198, 22), (216, 22), (216, 42), (198, 42)], soft=0.04) * (1 - sm(0.3, 0.62, c.n[:, 0]))
+    stripe = stripe + c.band(0.86, 1.4, soft=0.04) * sm(zx(108), zx(120), c.z) * (1 - sm(zx(138), zx(152), c.z))
+    front = c.poly([(198, 22), (216, 22), (216, 38), (198, 38)], soft=0.04) * (1 - sm(0.18, 0.42, c.n[:, 0]))
     neck = c.poly([(163, 59), (171, 53), (181, 50), (184, 62), (172, 67), (160, 65)], soft=0.03, ragged=0.02)
     # under the cheek's lower edge, from the bill's base back to the collar (the cheek is painted over it)
-    jaw = c.poly([(156, 60), (168, 53), (178, 47), (188, 41), (198, 35), (206, 32), (212, 40), (208, 54),
-                  (196, 62), (180, 66), (164, 67)], soft=0.03)
+    jaw = c.poly([(156, 60), (168, 53), (178, 47), (188, 41), (198, 35), (206, 32), (211, 38), (204, 44),
+                  (193, 50), (182, 57), (170, 63), (159, 66)], soft=0.03)
     c.fill("#151619", (cap + bib + stripe + front + neck + jaw).clip(0, 1), vary=0.04, seed=5)
     c.fill("#1d2638", cap * c.band(-1, 0.3) * 0.5)
     # white cheeks; a pale spot on the nape
-    cheek = c.poly([(201, 33), (186, 33), (168, 34.5), (156, 36), (149, 40), (146, 48), (150, 56), (158, 59),
-                    (168, 57), (175, 51), (185, 45), (195, 39), (201, 35)], soft=0.03, facing=0.25, ragged=0.02)
-    c.fill("#f2f1ec", cheek)
+    cheek = c.poly([(203, 32), (186, 33), (168, 34.5), (156, 36), (149, 40), (146, 48), (150, 56), (158, 59),
+                    (168, 57), (177, 52), (188, 47), (198, 43), (208, 42), (217, 40), (217, 33), (207, 32)], soft=0.03,
+                   facing=0.1, ragged=0.02)
+    c.fill("#f2f1ec", cheek * (1 - c.mid(0.4)))
     nape = c.poly([(142, 14), (149, 10), (153, 17), (147, 22)], soft=0.03, warp=0.02) * c.band(-1, 0.22)
     c.fill("#f0e9c6", nape)
 

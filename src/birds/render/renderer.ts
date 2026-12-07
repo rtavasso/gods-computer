@@ -18,6 +18,9 @@ import {
 import { createPostMaterial } from './post.ts';
 import { cappedDpr, evictOldest, paperTexelPixels, sizeKey, strokePixelScale } from './sizing.ts';
 
+/** The camera layer the leaf-card depth pass draws (foliage meshes join it; nothing else should use it). */
+export const PREPASS_LAYER = 30;
+
 export interface SketchRendererOptions {
   /** DPR cap on desktop (default 2) and on phone-sized windows (default 1.5). */
   maxDpr?: number;
@@ -40,6 +43,19 @@ export interface SketchRenderOptions {
   pixelScale?: number;
   /** Contour weight multiplier (default 1). */
   line?: number;
+  /**
+   * 0 … 1: the character's mood as colour. Low is a muted, greyer graphite
+   * drawing with little colour; 1 (default) is full coloured pencil. The
+   * phone's screen keeps its colour either way.
+   */
+  colour?: number;
+  /**
+   * A sponsor's mandated filter laid over the finished picture: 0 none
+   * (default), 1 'Golden Hour Pro' (steeped in warm syrup, a light leak),
+   * 2 'Vivid+' (oversaturated, punched), 3 'Throwback' (faded teal and cream,
+   * milky blacks, dark rounded corners). Meant for the viewfinder and photos.
+   */
+  filter?: number;
 }
 
 export interface SketchRenderer {
@@ -115,6 +131,10 @@ export function createSketchRenderer(canvas: HTMLCanvasElement, opts: SketchRend
   const screens: THREE.Mesh[] = [];
   const screenWasVisible: boolean[] = [];
   const ownMaterials = new Set<THREE.Material>();
+  // leaf cards: a depth-only companion for each pencil foliage material (see render)
+  const prepassOf = new WeakMap<THREE.Material, THREE.Material>();
+  const prepassMeshes: THREE.Mesh[] = [];
+  const prepassMain: THREE.Material[] = [];
 
   let cssW = 1;
   let cssH = 1;
@@ -187,6 +207,22 @@ export function createSketchRenderer(canvas: HTMLCanvasElement, opts: SketchRend
       m = isScreen ? makeScreenMaterial(src, shared) : makePencilMaterial(src, kind, shared, flow, foliage);
       byKey.set(key, m);
       ownMaterials.add(m);
+      if (foliage && !isScreen) {
+        // the cards are cut out in a cheap depth pass first, so the pencil
+        // shader runs once per leaf pixel instead of once per card layer
+        const s = src as THREE.MeshStandardMaterial;
+        const d = new THREE.MeshDepthMaterial({ map: s.map ?? null, alphaMap: s.alphaMap ?? null, alphaTest: src.alphaTest, side: src.side });
+        d.opacity = src.opacity;
+        d.colorWrite = false;
+        // a hair farther back, so the pencil pass's own depth always passes
+        d.polygonOffset = true;
+        d.polygonOffsetFactor = 1;
+        d.polygonOffsetUnits = 2;
+        d.name = `${m.name}.prepass`;
+        prepassOf.set(m, d);
+        ownMaterials.add(d);
+        m.depthWrite = false;
+      }
     }
     return m;
   }
@@ -205,6 +241,7 @@ export function createSketchRenderer(canvas: HTMLCanvasElement, opts: SketchRend
     } else if (mesh.material && !isSketchMaterial(mesh.material)) {
       mesh.material = convert(mesh, mesh.material, k);
     }
+    if (!Array.isArray(mesh.material) && prepassOf.has(mesh.material)) mesh.layers.enable(PREPASS_LAYER);
     if (isScreen) {
       if (!(mesh.userData as Record<symbol, boolean>)[SCREEN_SRC]) {
         (mesh.userData as Record<symbol, boolean>)[SCREEN_SRC] = true;
@@ -231,6 +268,7 @@ export function createSketchRenderer(canvas: HTMLCanvasElement, opts: SketchRend
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const mat = mesh.material;
+    if (!Array.isArray(mat) && mesh.visible && prepassOf.has(mat)) prepassMeshes.push(mesh);
     if (Array.isArray(mat)) {
       for (let i = 0; i < mat.length; i++) {
         if (!isSketchMaterial(mat[i])) {
@@ -293,6 +331,8 @@ export function createSketchRenderer(canvas: HTMLCanvasElement, opts: SketchRend
     shared.uSkRes.value.set(w, h);
     shared.uSkEdge.value = pu.uVignette.value;
     pu.uLine.value = ro.line ?? 1;
+    pu.uColour.value = Math.min(1, Math.max(0, ro.colour ?? 1));
+    pu.uFilter.value = Math.min(3, Math.max(0, Math.round(ro.filter ?? 0)));
 
     // 1. the pencil pass
     autoKind = 'yard';
@@ -310,6 +350,25 @@ export function createSketchRenderer(canvas: HTMLCanvasElement, opts: SketchRend
     renderer.clear(true, true, true);
     gl.clearBufferfv(gl.COLOR, 0, CLEAR_COLOR);
     gl.clearBufferfv(gl.COLOR, 1, CLEAR_INFO);
+    if (prepassMeshes.length) {
+      // the leaf cards' depth first (alpha-cut, no colour): in the pencil pass
+      // a leaf behind another fails the depth test before it is shaded
+      for (let i = 0; i < prepassMeshes.length; i++) {
+        const mesh = prepassMeshes[i]!;
+        prepassMain[i] = mesh.material as THREE.Material;
+        mesh.material = prepassOf.get(prepassMain[i]!)!;
+      }
+      const mask = camera.layers.mask;
+      const shadows = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;
+      camera.layers.set(PREPASS_LAYER);
+      renderer.render(scene, camera);
+      camera.layers.mask = mask;
+      renderer.shadowMap.autoUpdate = shadows;
+      for (let i = 0; i < prepassMeshes.length; i++) prepassMeshes[i]!.material = prepassMain[i]!;
+      prepassMeshes.length = 0;
+      prepassMain.length = 0;
+    }
     renderer.render(scene, camera);
     stats.sceneCalls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;

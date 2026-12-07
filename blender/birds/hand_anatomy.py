@@ -33,18 +33,18 @@ FINGERS = ("index", "middle", "ring", "pinky")
 @dataclass
 class Pose:
     # per finger (index, middle, ring, pinky): flexion at MCP, PIP, DIP (degrees, + toward the palm)
-    mcp: tuple = (9.0, 10.0, 12.0, 15.0)
-    pip: tuple = (11.0, 13.0, 16.0, 19.0)
-    dip: tuple = (6.0, 7.0, 9.0, 10.0)
+    mcp: tuple = (9.0, 10.0, 12.0, 13.0)
+    pip: tuple = (11.0, 13.0, 15.0, 16.0)
+    dip: tuple = (6.0, 7.0, 8.0, 9.0)
     # abduction at the MCP (degrees, + toward the thumb) and axial roll (+ turns the pad toward the thumb)
     spread: tuple = (-1.2, 0.0, 1.0, 1.5)
-    roll: tuple = (-3.0, 0.0, 3.0, 6.0)
+    roll: tuple = (-3.0, 0.0, 3.0, 4.0)
     # thumb: metacarpal direction (radial and palmar abduction), roll of the pad, MP and IP flexion
-    t_radial: float = 30.0
+    t_radial: float = 27.0
     t_palmar: float = 17.0
     t_roll: float = 62.0
     t_mp: float = 14.0
-    t_ip: float = 16.0
+    t_ip: float = 22.0
     # the cupped palm: bend radius across the hand (cm), and wrist extension (+ = back of the hand toward the forearm)
     cup: float = 11.0
     wrist_ext: float = 22.0
@@ -73,8 +73,11 @@ _SEC = {
     "ring": ((0.97, 0.88), (0.92, 0.82), (0.96, 0.81), (0.85, 0.71), (0.83, 0.69), (0.75, 0.58)),
     "pinky": ((0.85, 0.78), (0.8, 0.72), (0.83, 0.71), (0.74, 0.62), (0.72, 0.6), (0.66, 0.52)),
 }
-# widths a little under the tables' (fingers held together then sit side by side without fanning out)
-SEC = {k: tuple((w * 0.93, t) for w, t in v) for k, v in _SEC.items()}
+# widths a little under the tables' at the knuckles (fingers held together then sit side by side without
+# fanning out), and a little over them along the middle and last phalanges, whose soft sides press together in a
+# hand held closed: so a cupped hand's fingers meet all along, not only at the knuckles
+_SCALE = (0.93, 0.93, 0.93, 1.04, 1.06, 1.06)
+SEC = {k: tuple((w * f, t) for f, (w, t) in zip(_SCALE, v)) for k, v in _SEC.items()}
 # MCP joint centres in the flat palm (x, y, z)
 MCP = {
     "index": (-2.62, 9.25, 0.05),

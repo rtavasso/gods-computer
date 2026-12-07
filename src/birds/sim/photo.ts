@@ -1,10 +1,14 @@
 // Photos: a frame description (what's in the picture), its score, and the
 // photo record. The scene describes the frame it actually drew (projected
 // bounding boxes); headlessFrame() estimates the same from sim positions,
-// for tests, the balance bots and the stand-in view.
+// for tests, the balance bots and the stand-in view. Blur comes from what
+// moved during the exposure (Riley's doc: from the mouse's speed while the
+// shutter is open, the click's jolt included).
 import { PHONE, PHONE_EYE, PHOTO } from '../numbers.ts';
 import { speciesById } from '../species.ts';
-import { birdPos, birdYaw, handIndex, type StepEnvPerches, type Vec3 } from './places.ts';
+import { birdPos, birdYaw, handIndex, productSpot, PRODUCT_SIZE, type StepEnvPerches, type Vec3 } from './places.ts';
+import { modLevel } from './mods.ts';
+import { clockOf } from './clock.ts';
 import type { Bird, BirdsState, Photo } from './state.ts';
 import type { Stars } from '../avian/model.ts';
 
@@ -34,6 +38,15 @@ export interface FrameDescription {
   /** 0..1. */
   shake: number;
   zoom: number;
+  /** A 'product' deal's can is in the shot (optional: the sim estimates it when omitted). */
+  product?: boolean;
+}
+
+/** What moved while the shutter was open (exposureMotion() in phone.ts): your hand's correction cm/s, turn °/s, shake. */
+export interface ExposureMotion {
+  hand: number;
+  turn: number;
+  shake: number;
 }
 
 export interface PhotoScore {
@@ -44,6 +57,8 @@ export interface PhotoScore {
   sharpness: number;
   moment: number;
   tags: string[];
+  /** 0 … 1: how blurred (for the drawing). */
+  blur?: number;
 }
 
 function clamp01(x: number): number {
@@ -63,13 +78,22 @@ export function framingOf(b: FrameBird): number {
   return clamp01(f);
 }
 
-export function scoreFrame(frame: FrameDescription, owned: Record<string, boolean>): PhotoScore {
+/** How blurred a frame is (0 sharp): motion during the exposure, shake, turning. */
+export function blurOf(frame: FrameDescription, motion?: ExposureMotion): number {
+  const turn = motion ? motion.turn : frame.turnSpeed;
+  const shake = motion ? motion.shake : frame.shake;
+  const hand = motion ? motion.hand : 0;
+  return hand / PHOTO.blurSpeed + turn / PHOTO.turnBlur + shake * PHOTO.shakeBlur;
+}
+
+export function scoreFrame(frame: FrameDescription, owned: Record<string, boolean>, motion?: ExposureMotion): PhotoScore {
   const inFrame = frame.birds.filter((b) => b.share >= PHOTO.shareMin);
   let main: FrameBird | null = null;
   for (const b of inFrame) if (!main || b.share > main.share) main = b;
-  if (!main) return { q: 0, stars: 0, main: null, framing: 0, sharpness: 0, moment: 1, tags: [] };
+  const blur = blurOf(frame, motion);
+  if (!main) return { q: 0, stars: 0, main: null, framing: 0, sharpness: 0, moment: 1, tags: [], blur: clamp01(blur) };
   const framing = framingOf(main);
-  let sharp = 1 - frame.turnSpeed / PHOTO.turnBlur - frame.shake * PHOTO.shakeBlur;
+  let sharp = 1 - blur;
   if (main.inFlight && !owned.fastshutter) sharp -= PHOTO.flightBlur;
   if (frame.zoom > PHONE.softZoomAt + 1e-6 && !owned.lens) sharp *= PHONE.softZoom;
   sharp = clamp01(sharp);
@@ -96,7 +120,7 @@ export function scoreFrame(frame: FrameDescription, owned: Record<string, boolea
   }
   const q = clamp01((framing * sharp * moment) / PHOTO.momentNorm);
   const stars = Math.max(1, Math.min(5, Math.ceil(q * 5 - 1e-9))) as Stars;
-  return { q, stars, main, framing, sharpness: sharp, moment, tags };
+  return { q, stars, main, framing, sharpness: sharp, moment, tags, blur: clamp01(1 - sharp) };
 }
 
 // ------------------------------------------------------------ headless estimate
@@ -179,7 +203,23 @@ export function frameFrom(s: BirdsState, cam: Camera, env: StepEnvPerches, extra
       inFlight: isInFlight(b),
     });
   }
-  return { birds, turnSpeed: extra.turnSpeed, shake: extra.shake, zoom: extra.zoom };
+  // a sponsor's can, if a 'product' deal put one in the yard
+  let product = false;
+  if (s.deals.some((d) => d.state === 'active' && d.mods.some((m) => m.kind === 'product'))) {
+    const base = productSpot(env);
+    const c: Vec3 = [base[0], base[1] + PRODUCT_SIZE.h / 2, base[2]];
+    const d: Vec3 = [c[0] - cam.eye[0], c[1] - cam.eye[1], c[2] - cam.eye[2]];
+    const z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+    if (z > 0.1) {
+      const x = d[0] * r[0] + d[1] * r[1] + d[2] * r[2];
+      const y = d[0] * u[0] + d[1] * u[1] + d[2] * u[2];
+      const cx = 0.5 + x / (z * tanH) / 2;
+      const cyy = 0.5 - y / (z * tanV) / 2;
+      // most of the can inside the frame, away from the very edge
+      product = cx > 0.03 && cx < 0.97 && cyy > 0.03 && cyy < 0.97;
+    }
+  }
+  return { birds, turnSpeed: extra.turnSpeed, shake: extra.shake, zoom: extra.zoom, product };
 }
 
 /** The phone's frame as the sim estimates it. */
@@ -188,7 +228,11 @@ export function headlessFrame(s: BirdsState, env: StepEnvPerches): FrameDescript
 }
 
 /** Record a photo from a scored frame. Returns the photo and any photos dropped from a full roll. */
-export function addPhoto(s: BirdsState, score: PhotoScore, opts: { motionCam?: boolean; place?: string | null; at?: number }): { photo: Photo; dropped: string[] } {
+export function addPhoto(
+  s: BirdsState,
+  score: PhotoScore,
+  opts: { motionCam?: boolean; place?: string | null; at?: number; indiv?: string | null; product?: boolean },
+): { photo: Photo; dropped: string[] } {
   const species = score.main?.species ?? null;
   const tags = [...score.tags];
   if (opts.motionCam) tags.push('MOTION CAM');
@@ -196,21 +240,34 @@ export function addPhoto(s: BirdsState, score: PhotoScore, opts: { motionCam?: b
     const life = s.life[species];
     if (life && !life.photographed) tags.push('LIFER');
   }
+  let indiv = opts.indiv ?? null;
+  if (indiv === null && score.main && score.main.birdId >= 0) indiv = s.birds.find((b) => b.id === score.main!.birdId)?.indiv ?? null;
   const photo: Photo = {
     id: `p${s.ids.photo++}`,
     takenAt: opts.at ?? s.t,
     species,
     birdId: score.main?.birdId ?? null,
+    indiv,
     q: score.q,
     stars: score.stars,
     tags,
     seed: s.seedInHand,
     posted: false,
     motionCam: !!opts.motionCam,
+    blur: score.blur ?? 0,
+    filter: opts.motionCam ? 0 : Math.round(modLevel(s, 'filter')),
+    product: !!opts.product,
+    day: s.day.n,
+    clock: clockOf(s),
     shot: { yaw: s.phone.yaw, pitch: s.phone.pitch, zoom: s.phone.zoom, place: opts.place ?? null },
   };
   s.roll.unshift(photo);
   s.stats.shots++;
+  s.today.photos++;
+  if (indiv && s.ties[indiv] && score.stars >= s.ties[indiv]!.photoStars) {
+    s.ties[indiv]!.photoStars = score.stars;
+    s.ties[indiv]!.photoId = photo.id;
+  }
   if (species) {
     const life = s.life[species]!;
     life.photographed = true;
@@ -221,7 +278,7 @@ export function addPhoto(s: BirdsState, score: PhotoScore, opts: { motionCam?: b
   }
   // a full roll forgets its oldest unposted photo (never a posted one, nor a species' best)
   const dropped: string[] = [];
-  const keep = (ph: Photo) => ph.posted || Object.values(s.life).some((l) => l.bestPhotoId === ph.id);
+  const keep = (ph: Photo) => ph.posted || Object.values(s.life).some((l) => l.bestPhotoId === ph.id) || (ph.indiv !== null && s.ties[ph.indiv]?.photoId === ph.id);
   let loose = s.roll.filter((ph) => !keep(ph)).length;
   for (let i = s.roll.length - 1; i >= 0 && loose > PHOTO.rollMax; i--) {
     const ph = s.roll[i]!;

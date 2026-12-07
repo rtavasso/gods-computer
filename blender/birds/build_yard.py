@@ -5,9 +5,11 @@
     python3 blender/birds/build_yard.py --review    # then Cycles review stills
 
 Writes public/birds/models/yard.glb, feeder-tube.glb, feeder-pinecone.glb,
-birdhouse.glb, birdbath.glb and trailcam.glb. Each is built in a fresh empty
-scene from seeded, hand-written geometry and numpy-painted textures, so a
-rebuild gives the same files.
+birdhouse.glb, birdbath.glb, trailcam.glb and sponsor-props.glb (yard_props.py:
+the watch is fitted to hand-left.glb's wrist, so rebuild it after the hand),
+then src/birds/yard-perches.ts from their perch empties (yard_perches.py), so
+the sim's perches follow the art. Each model is built in a fresh empty scene from seeded, hand-written
+geometry and numpy-painted textures, so a rebuild gives the same files.
 """
 
 from __future__ import annotations
@@ -22,6 +24,8 @@ sys.path.insert(0, HERE)
 import yard_items  # noqa: E402
 import yard_lib  # noqa: E402
 import yard_pack  # noqa: E402
+import yard_perches  # noqa: E402
+import yard_props  # noqa: E402
 import yard_scene  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "public", "birds", "models")
@@ -33,6 +37,7 @@ ASSETS = {
     "birdhouse": yard_items.birdhouse,
     "birdbath": yard_items.birdbath,
     "trailcam": yard_items.trailcam,
+    "sponsor-props": yard_props.build,
 }
 
 
@@ -51,6 +56,9 @@ def main(argv: list[str]) -> None:
         print(f"[yard] {name}.glb {st['bytes'] / 1024:.1f} KB, {st['tris']} tris, geometry {st['geometry'] / 1024:.0f} KB; images (KB): {imgs}")
         if info:
             print(f"[yard]   {info}")
+    if only is None or {"yard", "feeder-tube", "feeder-pinecone", "birdhouse", "birdbath", "trailcam"} & set(only):
+        n = yard_perches.write()
+        print(f"[yard] {n} perches -> src/birds/yard-perches.ts")
     if "--review" in argv:
         import yard_review
         yard_review.main([a for a in argv if a.startswith("--out=")])

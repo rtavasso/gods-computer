@@ -1,13 +1,16 @@
-// Home: your numbers, photos waiting to be posted, and the feed (your posts
-// with likes and followers rising live, and everyone else's). Also the
-// Activity list and a single post's page.
+// Home: your numbers, what came in overnight, photos waiting to be posted,
+// and the feed (your posts with their likes, and the followers each brought
+// once the night has counted them; everyone else's posts). Also the Activity
+// list and a single post's page.
 
 import { speciesById } from '../species.ts';
 import { PLAYER_AVATAR, avatarFor } from './content.ts';
-import { avatar, button, card, chip, chipWidth, dot, fillRR, photo, rrectPath, starRow, text, wordmark, type G } from './draw.ts';
-import { ago, compact, money, plural, signed } from './format.ts';
+import { fatigueCard } from './deals.ts';
+import { avatar, brandBadge, button, card, chip, chipWidth, dot, fillRR, photo, rrectPath, starRow, text, wordmark, type G } from './draw.ts';
+import { ago, compact, dayLabel, gameAgo, grouped, money, plural, signed } from './format.ts';
 import { icon, tagIcon, type IconName } from './icons.ts';
 import type { NoteView, PhotoView, PostView } from './model.ts';
+import { brandOf, fatigueLevel } from './sponsor.ts';
 import type { Run } from './text.ts';
 import { C, PAD, df, tf } from './theme.ts';
 import type { Env, Node, Screen } from './ui.ts';
@@ -57,6 +60,8 @@ export function buildHome(env: Env): Screen {
     const h = statsCard(env, nodes, y);
     y += h + 14;
   }
+  if (showOvernight(env)) y += overnightCard(env, nodes, y) + 14;
+  if (fatigueLevel(m.adFatigue) > 0) y += fatigueCard(env, nodes, y, CARD_X) + 14;
   const posts = feedPosts(env);
   if (posts.length > 0) {
     const ly = y;
@@ -69,7 +74,14 @@ export function buildHome(env: Env): Screen {
     });
     y += 34;
   }
+  // Posts by day: a quiet divider where yesterday (and earlier) starts.
+  let lastDay: string | null = null;
   for (const p of posts) {
+    if (m.day !== undefined && p.day !== undefined) {
+      const label = dayLabel(m.day, p.day);
+      if (label !== lastDay && (lastDay !== null || label !== 'Today')) y += dayDivider(env, nodes, y, label);
+      lastDay = label;
+    }
     const h = postCard(env, nodes, p, y);
     y += h + 14;
   }
@@ -147,12 +159,13 @@ function statsCard(env: Env, nodes: Node[], y: number): number {
       const mv = env.anim.num('money', m.money);
       const ms = money(Math.round(mv));
       text(ctx, ms, CARD_X + w - 18, y + 62, df(700, 22), C.moss, 'right');
-      if (m.followersRecent > 0) {
-        // The live gain sits between the two numbers, shortened when they're big.
+      const night = lastNight(env);
+      if (night && night.followers > 0) {
+        // What the night brought sits between the two numbers, shortened when they're big.
         const room = CARD_X + w - 18 - Math.max(env.text.width(ms, df(700, 22)), env.text.width(money(m.money), df(700, 22))) - 10 - (CARD_X + 80 + fw);
-        const opts = { bg: C.mossSoft, fg: C.up, icon: 'arrowUp' as const, h: 24, font: tf(700, 11.5) };
-        const long = `${signed(m.followersRecent)} this minute`;
-        const short = signed(m.followersRecent);
+        const opts = { bg: C.mossSoft, fg: C.up, icon: 'moon' as const, iconFill: true, h: 24, font: tf(700, 11.5) };
+        const long = `${signed(night.followers)} overnight`;
+        const short = signed(night.followers);
         const label = chipWidth(g, long, { ...opts, icon: true }) <= room ? long : chipWidth(g, short, { ...opts, icon: true }) <= room ? short : null;
         if (label) chip(g, label, CARD_X + 80 + fw, y + 44, opts);
       }
@@ -195,6 +208,7 @@ function statsCard(env: Env, nodes: Node[], y: number): number {
             text(g.ctx, `+${more}`, tx + tw / 2, ty + tw / 2 + 6, tf(800, 17), '#fffaf0', 'center');
             return;
           }
+          if (p.stars <= 0) return;
           fillRR(g.ctx, tx + 3, ty + tw - 17, 13 + p.stars * 7.5, 14, 7, 'rgba(20,24,20,0.55)');
           starRow(g.ctx, p.stars, tx + 6, ty + tw - 15, 7.5, { max: p.stars, gap: 0 });
         },
@@ -210,6 +224,180 @@ function statsCard(env: Env, nodes: Node[], y: number): number {
   return h;
 }
 
+/** Last night's numbers, while they're today's news. */
+export function lastNight(env: Env): { day: number; followers: number; likes: number; posts: number } | null {
+  const o = env.model.overnight;
+  if (!o) return null;
+  if (env.model.day !== undefined && o.day < env.model.day) return null;
+  return o;
+}
+
+/** The morning card shows until you say good morning, post something today, or it's evening. */
+function showOvernight(env: Env): boolean {
+  const o = lastNight(env);
+  if (!o || env.ui.nightSeen === o.day) return false;
+  const m = env.model;
+  if (m.timeOfDay !== undefined && m.day !== undefined && m.timeOfDay >= 18 * 3600) return false;
+  if (m.day !== undefined && m.posts.some((p) => p.day !== undefined && p.day >= (m.day as number))) return false;
+  return true;
+}
+
+const NIGHT_INK = '#fbf4e4';
+const NIGHT_SOFT = 'rgba(251, 244, 228, 0.68)';
+const MOONLIGHT = '#f5d98a';
+
+/** The morning card: what the night brought, counted up once, until you say good morning. */
+function overnightCard(env: Env, nodes: Node[], y: number): number {
+  const m = env.model;
+  const o = lastNight(env)!;
+  const x = CARD_X;
+  const w = env.width - CARD_X * 2;
+  const offers = m.deals.filter((d) => d.state === 'offer').length;
+  const quiet = o.posts === 0 && o.followers === 0 && o.likes === 0;
+  const sub = quiet
+    ? "You posted nothing yesterday, so Avian had nothing to count. The birds didn't mind."
+    : `The algorithm worked the night shift on your ${plural(o.posts, 'post')}.`;
+  const subLines = env.text.wrap(sub, tf(500, 13.5), w - 40 - 64, 3);
+  const headH = 60 + subLines.length * 18;
+  const titleW = env.text.width(quiet ? 'A quiet night' : 'While you slept', df(700, 21));
+  const statsH = quiet ? 0 : 74;
+  const h = headH + statsH + 66;
+  const key = `night:${o.day}`;
+  nodes.push({
+    x, y, w, h,
+    draw: (g) => {
+      const { ctx } = g;
+      ctx.save();
+      ctx.shadowColor = C.shadowDeep;
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 5;
+      fillRR(ctx, x, y, w, h, 22, '#22304d');
+      ctx.restore();
+      ctx.save();
+      rrectPath(ctx, x, y, w, h, 22);
+      ctx.clip();
+      const sky = ctx.createLinearGradient(0, y, 0, y + h);
+      sky.addColorStop(0, '#1b2540');
+      sky.addColorStop(1, '#34476c');
+      ctx.fillStyle = sky;
+      ctx.fillRect(x, y, w, h);
+      // A few stars, the same ones every time you look at this night.
+      let s = (o.day * 7919 + 104729) % 233280;
+      const next = (): number => {
+        s = (s * 9301 + 49297) % 233280;
+        return s / 233280;
+      };
+      // Stars keep clear of the words, the numbers and the buttons.
+      const clear: Array<[number, number, number, number]> = [
+        [x + 14, y + 18, x + 26 + titleW, y + 48],
+        ...subLines.map((l, i): [number, number, number, number] => [x + 14, y + 49 + i * 18, x + 26 + env.text.width(l, tf(500, 13.5)), y + 67 + i * 18]),
+        [x + 6, y + headH - 6, x + w - 6, y + h],
+        [x + w - 86, y + 4, x + w - 6, y + 76],
+      ];
+      const free = (px: number, py: number): boolean => clear.every(([l, t, r, b]) => px < l || px > r || py < t || py > b);
+      for (let i = 0, placed = 0; i < 240 && placed < 20; i++) {
+        const sx = x + 10 + next() * (w - 20);
+        const sy = y + 6 + next() * (h - 12);
+        const r = 0.5 + next() * 1.1;
+        const a = 0.22 + next() * 0.4;
+        if (!free(sx, sy)) continue;
+        placed++;
+        dot(ctx, sx, sy, r, `rgba(255, 244, 214, ${a.toFixed(2)})`);
+      }
+      // Moon glow.
+      const mx = x + w - 46;
+      const my = y + 40;
+      const glow = ctx.createRadialGradient(mx, my, 4, mx, my, 70);
+      glow.addColorStop(0, 'rgba(245, 217, 138, 0.28)');
+      glow.addColorStop(1, 'rgba(245, 217, 138, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(mx - 70, my - 70, 140, 140);
+      ctx.restore();
+      icon(ctx, 'moon', mx - 20, my - 20, 40, MOONLIGHT, { fill: true, weight: 1.4 });
+      text(ctx, quiet ? 'A quiet night' : 'While you slept', x + 20, y + 40, df(700, 21), NIGHT_INK);
+      subLines.forEach((l, i) => text(ctx, l, x + 20, y + 62 + i * 18, tf(500, 13.5), NIGHT_SOFT));
+      if (!quiet) {
+        const sy = y + headH;
+        const cols: Array<{ key: string; value: number; label: string; fmt: (n: number) => string; color: string }> = [
+          { key: `${key}:f`, value: o.followers, label: 'New followers', fmt: (n) => (n < 10000 ? '+' + grouped(n) : signed(n)), color: MOONLIGHT },
+          { key: `${key}:l`, value: o.likes, label: 'Likes', fmt: (n) => signed(n), color: NIGHT_INK },
+          offers > 0
+            ? { key: `${key}:o`, value: offers, label: offers === 1 ? 'New offer' : 'New offers', fmt: (n) => String(Math.round(n)), color: NIGHT_INK }
+            : { key: `${key}:p`, value: o.posts, label: o.posts === 1 ? 'Post' : 'Posts', fmt: (n) => String(Math.round(n)), color: NIGHT_INK },
+        ];
+        const cw = (w - 24) / 3;
+        ctx.fillStyle = 'rgba(255, 244, 214, 0.08)';
+        rrectPath(ctx, x + 12, sy, w - 24, 64, 16);
+        ctx.fill();
+        cols.forEach((c, i) => {
+          env.anim.seedNum(c.key, 0);
+          const v = env.anim.num(c.key, c.value);
+          const cx = x + 12 + cw * i + cw / 2;
+          text(ctx, c.fmt(Math.round(v)), cx, sy + 33, df(800, 24), c.color, 'center');
+          text(ctx, c.label, cx, sy + 52, tf(600, 11.5), NIGHT_SOFT, 'center');
+          if (i > 0) {
+            ctx.fillStyle = 'rgba(255, 244, 214, 0.14)';
+            ctx.fillRect(x + 12 + cw * i, sy + 14, 1, 36);
+          }
+        });
+      }
+    },
+  });
+  // Buttons: say good morning (dismiss), and go see the offers if any came.
+  const by = y + h - 56;
+  const okW = 150;
+  const okX = x + w - 14 - okW;
+  nodes.push({
+    x: okX, y: by, w: okW, h: 42,
+    hit: { id: 'night:ok', press: 'scale', run: () => { env.ui.nightSeen = o.day; env.invalidate(); } },
+    draw: (g) => {
+      fillRR(g.ctx, okX, by, okW, 42, 21, NIGHT_INK);
+      icon(g.ctx, 'sparkle', okX + 18, by + 12, 18, '#a5740c', { fill: true });
+      text(g.ctx, 'Good morning', okX + 42, by + 26.5, tf(800, 14), '#22304d');
+    },
+  });
+  if (offers > 0) {
+    const sw = 130;
+    const sx = x + 14;
+    nodes.push({
+      x: sx, y: by, w: sw, h: 42,
+      hit: { id: 'night:offers', press: 'scale', run: () => env.go('deals') },
+      draw: (g) => {
+        g.ctx.save();
+        rrectPath(g.ctx, sx + 0.75, by + 0.75, sw - 1.5, 40.5, 20.25);
+        g.ctx.strokeStyle = 'rgba(251, 244, 228, 0.5)';
+        g.ctx.lineWidth = 1.5;
+        g.ctx.stroke();
+        g.ctx.restore();
+        icon(g.ctx, 'deals', sx + 16, by + 12, 18, NIGHT_INK, { fill: true, knock: '#2e3f62' });
+        text(g.ctx, offers === 1 ? 'See offer' : 'See offers', sx + 40, by + 26.5, tf(700, 14), NIGHT_INK);
+      },
+    });
+  } else {
+    nodes.push({
+      x: x + 14, y: by, w: okX - x - 24, h: 42,
+      draw: (g) => text(g.ctx, quiet ? 'Post today, see it tomorrow.' : 'Followers arrive overnight.', x + 20, by + 26, tf(600, 12.5), NIGHT_SOFT),
+    });
+  }
+  return h;
+}
+
+function dayDivider(env: Env, nodes: Node[], y: number, label: string): number {
+  nodes.push({
+    x: 0, y, w: env.width, h: 30,
+    draw: (g) => {
+      const cx = env.width / 2;
+      const font = tf(700, 12);
+      const tw = env.text.width(label, font);
+      g.ctx.fillStyle = C.line;
+      g.ctx.fillRect(PAD + 10, y + 12, cx - tw / 2 - 12 - (PAD + 10), 1);
+      g.ctx.fillRect(cx + tw / 2 + 12, y + 12, env.width - PAD - 10 - (cx + tw / 2 + 12), 1);
+      text(g.ctx, label, cx, y + 16.5, font, C.ink3, 'center');
+    },
+  });
+  return 34;
+}
+
 export function openCompose(env: Env, photoId: string): void {
   env.go('post');
   env.push({ kind: 'compose', photoId });
@@ -222,7 +410,9 @@ export function postCard(env: Env, nodes: Node[], p: PostView, y: number): numbe
   const inner = w - 24;
   const ph = inner;
   const photoX = x + 12;
-  const photoY = y + 58;
+  // A paid post gets its disclosure on a line of its own, above the photo, where it can't be missed.
+  const adY = y + 54;
+  const photoY = y + (p.sponsored ? 84 : 58);
   const handleFont = tf(700, 14);
   const capRuns = captionRuns(p.handle.replace(/^@/, ''), p.caption, 14);
   const capLines = env.text.wrapRich(capRuns, inner, 4);
@@ -258,8 +448,20 @@ export function postCard(env: Env, nodes: Node[], p: PostView, y: number): numbe
       const chipW = speciesChipWidth(g, p.speciesId, true);
       const nameMaxW = w - 58 - 12 - chipW - 10;
       text(ctx, env.text.ellipsize(p.name, handleFont, nameMaxW), x + 58, y + 28, handleFont, C.ink);
-      const sub = `${p.handle}  ·  ${ago(env.model.now - p.postedAt)}`;
-      text(ctx, env.text.ellipsize(sub, tf(500, 12.5), nameMaxW), x + 58, y + 45, tf(500, 12.5), C.ink3);
+      const age = gameAgo(env.model, p, env.model.now - p.postedAt);
+      // The handle gives way before the age does.
+      const tail = `  ·  ${age}`;
+      const handle = env.text.ellipsize(p.handle, tf(500, 12.5), Math.max(40, nameMaxW - env.text.width(tail, tf(500, 12.5))));
+      text(ctx, handle + tail, x + 58, y + 45, tf(500, 12.5), C.ink3);
+      if (p.sponsored) {
+        // Paid partnership, with the sponsor's little badge.
+        const b = brandOf(env.model, p.sponsored);
+        brandBadge(ctx, b.motif, b.color, x + 14, adY + 3, 18);
+        const lead = 'Paid partnership with ';
+        const lw = env.text.width(lead, tf(600, 12.5));
+        text(ctx, lead, x + 40, adY + 16, tf(600, 12.5), C.ink2);
+        text(ctx, env.text.ellipsize(p.sponsored, tf(800, 12.5), inner - 30 - lw), x + 40 + lw, adY + 16, tf(800, 12.5), b.color);
+      }
       // Species chip on the right.
       speciesChip(g, p.speciesId, x + w - 12, y + 18, true);
       // Caption.
@@ -298,10 +500,12 @@ export function postCard(env: Env, nodes: Node[], p: PostView, y: number): numbe
     draw: (g) => {
       const img = p.mine && p.photoId ? g.images.photo(p.photoId) : g.images.generated(p.imageSeed ?? hashId(p.id), p.speciesId);
       photo(g, img, photoX, photoY, inner, ph, 16);
-      // Tags on the photo.
+      // A named bird's tag, then the photo's tags.
       let tx = photoX + 10;
+      const name = p.birdName;
+      if (name) tx += chip(g, name, tx, photoY + ph - 34, { bg: 'rgba(255, 252, 246, 0.94)', fg: C.ink, h: 24, font: tf(800, 11.5), icon: 'tag', iconFill: true }) + 6;
       const tags = p.tags.length > 0 ? p.tags : photoOf?.tags ?? [];
-      for (const t of tags.slice(0, 3)) {
+      for (const t of tags.slice(0, name ? 2 : 3)) {
         const ic = tagIcon(t);
         const wch = chip(g, t, tx, photoY + ph - 34, { bg: 'rgba(22, 26, 22, 0.58)', fg: '#fff', h: 24, font: tf(800, 10.5), icon: ic ?? undefined, iconFill: t === 'LIFER' });
         tx += wch + 6;
@@ -379,28 +583,29 @@ export function postCard(env: Env, nodes: Node[], p: PostView, y: number): numbe
   });
   if (p.mine) {
     const gained = p.followersGained ?? 0;
+    // Followers land overnight: a post from today waits for the night to count them.
+    const waiting = gained <= 0 && env.model.day !== undefined && (p.day === undefined || p.day >= env.model.day);
     nodes.push({
       x: x + w - 190, y: actionsY, w: 178, h: 42,
       draw: (g) => {
-        const shown = env.anim.num(`fol:${p.id}`, gained);
-        const live = env.model.now - p.postedAt < 90;
-        const label = `${signed(Math.round(shown))} followers`;
         const font = tf(800, 12);
-        const cw = env.text.width(label, font) + (live ? 46 : 32);
-        const cx = x + w - 12 - cw;
         const cyy = actionsY + 8;
-        fillRR(g.ctx, cx, cyy, cw, 26, 13, live ? C.up : C.mossSoft);
-        if (live) {
-          g.tick();
-          const pulse = 0.55 + 0.45 * Math.sin(g.t * 6);
-          dot(g.ctx, cx + 13, cyy + 13, 6 * pulse + 1, 'rgba(255,255,255,0.35)');
-          dot(g.ctx, cx + 13, cyy + 13, 3.4, '#fff');
-          icon(g.ctx, 'arrowUp', cx + 23, cyy + 6, 14, '#fff', { weight: 3 });
-          text(g.ctx, label, cx + 40, cyy + 17.5, font, '#fff');
-        } else {
-          icon(g.ctx, 'arrowUp', cx + 10, cyy + 6, 14, C.up, { weight: 3 });
-          text(g.ctx, label, cx + 27, cyy + 17.5, font, C.up);
+        if (waiting) {
+          const label = 'Followers overnight';
+          const cw = env.text.width(label, font) + 34;
+          const cx = x + w - 12 - cw;
+          fillRR(g.ctx, cx, cyy, cw, 26, 13, C.bgDeep);
+          icon(g.ctx, 'moon', cx + 9, cyy + 5, 16, C.ink2, { fill: true });
+          text(g.ctx, label, cx + 28, cyy + 17.5, font, C.ink2);
+          return;
         }
+        const shown = env.anim.num(`fol:${p.id}`, gained);
+        const label = `${signed(Math.round(shown))} followers`;
+        const cw = env.text.width(label, font) + 32;
+        const cx = x + w - 12 - cw;
+        fillRR(g.ctx, cx, cyy, cw, 26, 13, C.mossSoft);
+        icon(g.ctx, 'arrowUp', cx + 10, cyy + 6, 14, C.up, { weight: 3 });
+        text(g.ctx, label, cx + 27, cyy + 17.5, font, C.up);
       },
     });
   } else {

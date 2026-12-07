@@ -2,10 +2,10 @@
 import { SEED_IDS, type SeedId } from '../species.ts';
 import { seedById } from '../seeds.ts';
 import { itemById } from '../shop.ts';
-import { HAND } from '../numbers.ts';
+import { DEALS, HAND } from '../numbers.ts';
 import type { AvianAction } from '../avian/model.ts';
 import type { BirdsState } from './state.ts';
-import { note, postPhoto, respondDeal } from './avian.ts';
+import { activeDeals, note, postPhoto, respondDeal } from './avian.ts';
 
 export interface ActionResult {
   ok: boolean;
@@ -92,8 +92,12 @@ export function applyAction(s: BirdsState, a: AvianAction): ActionResult {
       s.rev++;
       return { ok: true, removedPhotos: [a.photoId] };
     }
-    case 'deal':
-      return respondDeal(s, a.dealId, a.accept) ? { ok: true } : { ok: false, reason: 'That deal is gone' };
+    case 'deal': {
+      if (respondDeal(s, a.dealId, a.accept)) return { ok: true };
+      const d = s.deals.find((x) => x.id === a.dealId);
+      if (d?.state === 'offer' && a.accept && activeDeals(s).length >= DEALS.maxActive) return { ok: false, reason: `${DEALS.maxActive} deals are already running` };
+      return { ok: false, reason: 'That deal is gone' };
+    }
     case 'buy':
       return buy(s, a.itemId);
     case 'buyBag':

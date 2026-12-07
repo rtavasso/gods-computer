@@ -1,16 +1,18 @@
 // The bird game's controller: owns the clock, the fixed step, the input, the
-// save and the time away. A view (the 3D scene, or the stand-in in game.ts)
-// calls frame() once per animation frame, draws `state`, hands Avian's taps
-// to act(), and shows model() on the phone.
+// save and the time away. A view (the 3D scene in game.ts) calls frame() once
+// per animation frame, draws `state`, hands Avian's taps to act() and the
+// paper pages' taps to paperAct(), shows model() on the phone and paper() on
+// the pages. Game time runs in in-game days (sim/days.ts): the wall clock
+// only decides how long you were away.
 //
 // Everything outside the browser is injected (wall clock, storage), so tests
 // can drive it; attachLifecycle() adds the page listeners (save on hide,
 // catch up on return).
 import { DT } from './numbers.ts';
 import {
-  AWAY_MIN_SECONDS, DEFAULT_ENV, SAVE_KEY, applyAction, applyPaperAction, buildPaperModel, catchUp, createAvianModelBuilder, dismissAway, emptyEvents,
+  AWAY_MIN_SECONDS, DEFAULT_ENV, SAVE_KEY, applyAction, applyPaperAction, catchUp, createAvianModelBuilder, createPaperModelBuilder, dismissAway, emptyEvents,
   emptyInput, parse, serialize, startGame, step,
-  type ActionResult, type AvianModelBuilder, type AwayReport, type BirdsState, type StepEnv, type StepEvents,
+  type ActionResult, type AvianModelBuilder, type AwayReport, type BirdsState, type PaperModelBuilder, type StepEnv, type StepEvents,
 } from './sim/index.ts';
 import type { AvianAction, AvianModel } from './avian/model.ts';
 import type { InputMapper } from './input.ts';
@@ -61,6 +63,7 @@ export class GameLoop {
   private lastWall: number | null = null;
   private sinceSave = 0;
   private builder: AvianModelBuilder = createAvianModelBuilder();
+  private paperBuilder: PaperModelBuilder = createPaperModelBuilder();
   private pending: StepEvents = emptyEvents();
 
   constructor(opts: LoopOptions = {}) {
@@ -84,7 +87,7 @@ export class GameLoop {
     }
   }
 
-  /** Time passed with nobody playing: a long gap is caught up, a short one played through with the hand down. */
+  /** Time passed with nobody playing: a long gap is caught up (sim/offline.ts), a short one played through with the hand down. */
   awayFor(seconds: number): AwayReport | null {
     if (!(seconds > 0)) return null;
     this.input?.reset();
@@ -118,8 +121,15 @@ export class GameLoop {
     this.acc += Math.max(0, seconds);
     while (this.acc >= DT) {
       this.acc -= DT;
-      const inp = this.input ? this.input.step(this.state.phone.zoom) : emptyInput();
-      step(this.state, inp, this.env, this.pending);
+      const s = this.state;
+      const inp = this.input ? this.input.step({ zoom: s.phone.zoom, raise: s.phone.raise, look: s.phone.look }) : emptyInput();
+      const phase = s.day.phase;
+      step(s, inp, this.env, this.pending);
+      // dusk sent you in: the hands are down, so are the controls; save the day
+      if (s.day.phase !== phase) {
+        this.input?.reset();
+        this.save();
+      }
     }
     this.alpha = this.acc / DT;
   }
@@ -131,22 +141,28 @@ export class GameLoop {
     return r;
   }
 
-  /** The Avian app's model (the same object while nothing changed). */
+  /** The Avian app's model (the same object while nothing changed; its clock is the in-game time of day). */
   model(): AvianModel {
-    const m = this.builder.build(this.state);
-    const d = new Date(this.now());
-    m.timeOfDay = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
-    return m;
+    return this.builder.build(this.state);
   }
 
-  /** What the paper pages draw (contract.ts). */
+  /** What the paper pages draw (contract.ts; the same object while nothing changed). */
   paper(): PaperModel {
-    return buildPaperModel(this.state);
+    return this.paperBuilder.build(this.state);
   }
 
-  /** Do what a tap on a paper page asked. */
-  paperAct(a: PaperAction): void {
-    applyPaperAction(this.state, a);
+  /** Do what a tap on a paper page asked (start the day, go in, sleep, name a bird). Returns whether it did anything. */
+  paperAct(a: PaperAction): boolean {
+    const phase = this.state.day.phase;
+    const ok = applyPaperAction(this.state, a);
+    if (!ok) return false;
+    // a new phase starts with the hands down and the controls let go
+    if (this.state.day.phase !== phase) {
+      this.input?.reset();
+      this.acc = 0;
+    }
+    this.save();
+    return true;
   }
 
   /** The away report, until the view has shown it. */
@@ -172,6 +188,7 @@ export class GameLoop {
   newGame(seed: number): void {
     this.state = startGame(seed);
     this.builder = createAvianModelBuilder();
+    this.paperBuilder = createPaperModelBuilder();
     this.input?.reset();
     this.acc = 0;
     this.save();

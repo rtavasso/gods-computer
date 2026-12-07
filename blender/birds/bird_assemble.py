@@ -45,6 +45,28 @@ def card_piece(cd: BP.Card) -> BP.Piece:
     return BP.Piece(cd.name, cd.V, cd.T, cd.UV, BP.rigid(cd.name, len(cd.V)), meta={"kind": cd.kind, "index": cd.index})
 
 
+def crest_weights(body, V: np.ndarray, weights: dict) -> tuple[np.ndarray, dict]:
+    """Move the crest's share of the head weights to a `crest` bone. Its pivot sits
+    inside the crown, a little behind the head centre; the weight grows along the
+    line the crest leans (up and back) from there, so the forehead, the eyes, the
+    bill and the nape stay with the head and the tip goes wholly with the crest."""
+    Mh, Hr = body.Mh, body.Hr
+    pivot = body.H + Mh[:, 1] * Hr[1] * 0.45 - Mh[:, 2] * Hr[2] * 0.15
+
+    def sm(a, b, x):
+        t = np.clip((x - a) / (b - a), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    hl = (V - body.H) @ Mh / Hr
+    q = (V - pivot) @ Mh / Hr
+    along = 0.8 * q[:, 1] - 0.6 * q[:, 2]
+    wc = sm(0.2, 0.95, along) * sm(0.3, 0.75, hl[:, 1]) * weights["head"]
+    out = dict(weights)
+    out["head"] = weights["head"] - wc
+    out["crest"] = wc
+    return pivot.astype(np.float32), out
+
+
 def assemble(sp: Species) -> Assembly:
     body = BS.build(sp.shape)
     loft = BL.loft(body)
@@ -61,6 +83,9 @@ def assemble(sp: Species) -> Assembly:
     vv = np.interp(G[:, 1], np.arange(R), ring_v)
     UV = np.stack([x0 + pad + (x1 - x0 - 2 * pad) * u, y0 + pad + (y1 - y0 - 2 * pad) * vv], axis=1).astype(np.float32)
     weights = BR.body_weights(body, loft, V, G)
+    crest_pivot = None
+    if sp.crest:
+        crest_pivot, weights = crest_weights(body, V, weights)
     pieces = [BP.Piece("body", V, T, UV, weights, meta={"grid": G})]
     body_uv = {"P": P, "ring_v": ring_v, "nh": nh, "R": R, "pad": pad}
     # bill and jaw
@@ -86,6 +111,10 @@ def assemble(sp: Species) -> Assembly:
     for cd in tail_cards:
         pieces.append(card_piece(cd))
     sk = BR.build_skeleton(body, wingd, chains, tail_cards, jaw_pivot, eye_info)
+    if crest_pivot is not None:
+        # rests unrotated like every bone; turning it about its +x raises the
+        # crest forward to upright, the other way lays it back along the nape
+        sk.add("crest", "head", crest_pivot)
     # clips (cm, bird space)
     clips = {
         "spread": [(0.0, sk.local(BR.spread_pose(sk, wingd, tail_cards, body)))],

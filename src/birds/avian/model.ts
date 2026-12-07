@@ -23,6 +23,9 @@ export interface PhotoView {
   /** Phase 2: the individual in the frame and its name (or description), if it's one you know. */
   indivId?: string;
   birdLabel?: string;
+  /** Phase 2 (added by Avian): the in-game day and time of day (seconds since midnight) it was taken, so the roll reads 'Today, 7:42 AM'. */
+  day?: number;
+  clock?: number;
 }
 
 export interface CommentView {
@@ -54,6 +57,9 @@ export interface PostView {
   birdName?: string;
   /** Phase 2: a sponsored post (shows 'Paid partnership'). */
   sponsored?: string;
+  /** Phase 2 (added by Avian): the in-game day it was posted, and the in-game time of day (seconds since midnight). With AvianModel.day and timeOfDay, ages read in game time ('3h', 'Yesterday') and the feed marks where yesterday starts. Without them ages use sim seconds. */
+  day?: number;
+  clock?: number;
 }
 
 export type DealKind = 'stars3' | 'handfed' | 'species' | 'seed' | 'wings';
@@ -78,9 +84,13 @@ export interface DealView {
   duration?: number;
   /** Phase 2: what accepting it makes you live with, one line each ('Wear the WristPal Pro while you feed'). */
   mods?: Array<{ kind: string; text: string }>;
-  /** Phase 2: the sponsor's id and how many deals you've done with them (they come back, asking more). */
+  /** Phase 2: the sponsor's id and which deal this is with them (they come back, asking more). Avian reads sponsorRound as this deal's round: 1 for the first deal with a sponsor, 2 when they come back, and so on. */
   sponsorId?: string;
   sponsorRound?: number;
+  /** Phase 2 (added by Avian): in-game days the deal runs. On an offer, how long it lasts once accepted ('Runs 3 days'); on an active deal, the days left counting today (1 = ends tonight). Without it the cards count down timeLeft. */
+  days?: number;
+  /** Phase 2 (added by Avian): the exact line a 'caption' deal makes you put on every post while it's active. Avian adds it to the post's caption. Without it, Avian uses the text in quotes in the caption mod's line, if any. */
+  caption?: string;
 }
 
 export interface ShopItemView {
@@ -123,7 +133,7 @@ export interface AvianModel {
   handle: string;
   displayName: string;
   followers: number;
-  /** Followers gained in the last minute, for a rising counter. */
+  /** Phase 1: followers gained in the last minute. Phase 2: followers land overnight (see `overnight`), so Avian no longer shows a live gain; 0 is fine. */
   followersRecent: number;
   money: number;
   seedInHand: SeedId;
@@ -136,7 +146,7 @@ export interface AvianModel {
   notes: NoteView[];
   /** Unread counts for tab badges. */
   unread: { home: number; deals: number; profile: number };
-  /** Optional (added by Avian): seconds since local midnight for the status-bar clock. Without it the clock reads 7:30 AM + now. */
+  /** Optional (added by Avian): seconds since midnight for the status-bar clock. Phase 2: the in-game time of day, so the phone's clock and battery follow the day you're playing. Without it the clock reads 7:30 AM + now. */
   timeOfDay?: number;
   /** Optional (added by Avian): followers needed before brand deals arrive, for the Deals empty state (default 25). */
   dealsFrom?: number;

@@ -541,8 +541,13 @@ export function createAvianApp(opts: AvianAppOptions): AvianApp {
     }
     dot(ctx, W - 70, 26.2, 1.6, C.ink);
     ctx.restore();
-    // Battery: drains slowly over a session.
-    const level = Math.max(0.18, 0.94 - (m.now % 36000) / 40000);
+    // Battery: in a game of days it charges overnight and runs down through the
+    // day (full at six, low by bedtime); otherwise it drains slowly over a session.
+    const tod = timeOfDay(m);
+    const level =
+      m.day !== undefined
+        ? Math.max(0.16, Math.min(0.98, 0.98 - (Math.max(0, tod - 21600) / 61200) * 0.78))
+        : Math.max(0.18, 0.94 - (m.now % 36000) / 40000);
     const bx = W - 52;
     ctx.save();
     ctx.beginPath();

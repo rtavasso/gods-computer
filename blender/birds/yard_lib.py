@@ -23,6 +23,7 @@ from mathutils import Euler, Matrix, Vector
 
 TEXTURES: dict[str, tuple[np.ndarray, int]] = {}
 _MATS: dict[str, bpy.types.Material] = {}
+PACK_KEEP: list[str] = []  # node names whose meshes the packer leaves whole (see yard_pack)
 
 
 def reset() -> None:
@@ -30,6 +31,7 @@ def reset() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _MATS.clear()
     TEXTURES.clear()
+    PACK_KEEP.clear()
 
 
 def rng(seed: int) -> random.Random:
@@ -586,4 +588,4 @@ def export_glb(path: str) -> None:
         export_image_format="WEBP",
         export_image_quality=90,
     )
-    yard_pack.pack(path, TEXTURES)
+    yard_pack.pack(path, TEXTURES, tuple(PACK_KEEP))

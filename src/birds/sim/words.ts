@@ -1,0 +1,144 @@
+// The character's own words (Riley's doc, Wellbeing and Art and tone): the
+// morning journal, the evening lines, the medication line and the first
+// days' control hints. Sincere about the birds and the recovery, never jokey;
+// Avian's numbers are drawn by the page itself (ui/copy.ts), not written here.
+// Picked deterministically from the state, so the same day reads the same.
+import { DAY } from '../numbers.ts';
+import { hash01 } from './rng.ts';
+import type { BirdsState } from './state.ts';
+
+function pick<T>(s: BirdsState, list: readonly T[], salt: number): T {
+  return list[Math.floor(hash01(s.seed, s.day.n * 31 + salt, list.length) * list.length)] ?? list[0]!;
+}
+
+function cap(x: string): string {
+  return x ? x[0]!.toUpperCase() + x.slice(1) : x;
+}
+
+// ------------------------------------------------------------ the morning
+
+const DAY_ONE = [
+  'My doctor said to find one thing that gets me outside every day. So: birds.',
+  'I bought a bag of millet on the way home. I don’t really know what I’m doing.',
+];
+
+/** How the morning starts, by how I'm doing. */
+const OPENINGS: Record<'low' | 'lowmid' | 'mid' | 'high', readonly string[]> = {
+  low: [
+    'Hard to get up today. I went out anyway.',
+    'Everything felt heavy this morning.',
+    'Slept badly. Made myself sit in the yard.',
+    'Didn’t want to get out of bed. Did anyway.',
+  ],
+  lowmid: [
+    'Woke before the alarm, for once.',
+    'A grey morning, more in me than in the sky.',
+    'Some days are about getting out the door. Today I got out the door.',
+    'Made coffee. Sat on the step a while before I could start.',
+  ],
+  mid: [
+    'Up early. I wanted to see who would come.',
+    'Felt more like myself today.',
+    'Made coffee and actually tasted it.',
+    'The yard was loud before I was even dressed.',
+  ],
+  high: [
+    'Woke up looking forward to the yard.',
+    'I hummed while the kettle boiled. That’s new.',
+    'Up before the alarm, thinking about the birds.',
+    'Opened the back door and just stood there listening for a while.',
+  ],
+};
+
+export function moodBand(level: number): 'low' | 'lowmid' | 'mid' | 'high' {
+  return level < 0.28 ? 'low' : level < 0.45 ? 'lowmid' : level < 0.65 ? 'mid' : 'high';
+}
+
+const MEDS = ['Lexapro with coffee.', 'Took my Lexapro with breakfast.', 'Lexapro, then coffee on the back step.', 'Lexapro with a glass of water.'];
+
+/** The medication, neutrally (Riley's doc): never a villain, never a joke. */
+export function medsLine(s: BirdsState): string {
+  if (s.day.n === 1) return 'Lexapro with breakfast, like the bottle says.';
+  return pick(s, MEDS, 7);
+}
+
+/**
+ * Night events become morning lines (NightLog.events): 'first:<label>',
+ * 'named:<name>', 'fedNamed:<name>', 'rare:<species name>', 'back:<label>',
+ * 'away:<label>', 'fading:<label>', 'nofeed', 'phone', 'flushed'.
+ */
+function eventLine(s: BirdsState, e: string, salt: number): string | null {
+  const i = e.indexOf(':');
+  const kind = i < 0 ? e : e.slice(0, i);
+  const who = i < 0 ? '' : e.slice(i + 1);
+  switch (kind) {
+    case 'first':
+      return pick(s, [`Yesterday ${who} ate from my hand. I keep thinking about how light it was.`, `${cap(who)} landed on my hand yesterday and stayed. I didn’t breathe.`], salt);
+    case 'named':
+      return pick(s, [`I gave a bird a name yesterday: ${who}. It feels like a promise.`, `${who}. I said it out loud a few times before bed.`], salt);
+    case 'fedNamed':
+      return pick(s, [`${who} came back to my hand yesterday.`, `${who} was there again yesterday, like we had a standing appointment.`], salt);
+    case 'rare':
+      return `${/^[AEIOU]/i.test(who) ? 'An' : 'A'} ${who} came to my hand yesterday. I still can’t quite believe it.`;
+    case 'back':
+      return `${cap(who)} is back. I would know that bird anywhere.`;
+    case 'away':
+      return `${cap(who)} will be gone a while now. The season is turning.`;
+    case 'fading':
+      return pick(s, [`I haven’t seen ${who} in days. I miss that bird more than I expected.`, `No sign of ${who} lately. I hope it’s just busy somewhere.`], salt);
+    case 'nofeed':
+      return moodBand(s.mood.level) === 'low' ? 'Nothing landed yesterday. It’s hard not to take it personally.' : 'Nobody came to my hand yesterday. I’ll try again.';
+    case 'phone':
+      return 'I spent most of yesterday on my phone. I didn’t feel any better for it.';
+    case 'flushed':
+      return 'I scared off more birds than I fed yesterday. Slower, today.';
+    default:
+      return null;
+  }
+}
+
+/** The morning page's journal lines: how I am, then what last night meant. */
+export function morningLines(s: BirdsState): string[] {
+  if (s.day.n === 1) return [...DAY_ONE];
+  const out = [pick(s, OPENINGS[moodBand(s.mood.level)], 1)];
+  const events = s.lastNight?.events ?? [];
+  for (const e of events) {
+    if (out.length >= 3) break;
+    const line = eventLine(s, e, out.length + 2);
+    if (line) out.push(line);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ the evening
+
+/** One or two lines about today, for the evening page. */
+export function eveningLines(s: BirdsState): string[] {
+  const t = s.today;
+  const out: string[] = [];
+  const named = t.named[0];
+  if (named) out.push(`Named one today: ${named}.`);
+  const fed = t.fed.length;
+  if (fed >= 4) out.push(pick(s, ['My arm aches in a good way.', 'So many small weights on my hand today.'], 11));
+  else if (fed > 0) out.push(pick(s, ['Something landed and stayed. That counts.', 'A good day, quietly.'], 12));
+  else if (t.flushed > 0) out.push('Close, a few times. I moved too fast.');
+  else out.push(pick(s, ['A quiet day. I sat with it.', 'Nobody came to my hand. The yard was still nice.'], 13));
+  if (fed === 0 && t.phoneTime > Math.max(60, t.handTime)) out.push('Too much of today went into my phone.');
+  else if (t.flushed > fed && t.flushed >= 3) out.push('I need to slow my hands down.');
+  return out.slice(0, 2);
+}
+
+// ------------------------------------------------------------ hints
+
+/** Control hints while they're still news ([Key] draws as a key cap). */
+export function hints(s: BirdsState): string[] {
+  if (s.day.phase !== 'yard') return [];
+  const L = s.learned;
+  const out: string[] = [];
+  if (L.out === 0) out.push('Press Space to hold your seed hand out');
+  else if (L.steer < 40) out.push('Move the mouse gently against the drift. Birds hate sudden corrections');
+  if (L.out > 0 && L.raise === 0 && (s.stats.landings > 0 || s.day.t > 90)) out.push('Hold [W] to raise the phone, slowly. A fast raise scares them');
+  if (L.raise > 0 && L.shot === 0) out.push('[Click] to take the photo. Hold Shift first to steady your breath');
+  if (L.shot > 0 && L.look === 0 && s.day.n <= DAY.hintDays + 1) out.push('Press Tab to bring the phone close and post on Avian');
+  return out.slice(0, 2);
+}

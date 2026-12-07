@@ -2,11 +2,14 @@
 morning: lawn and a planted bed in front, two small crabapples framing the
 view left and right with limbs reaching in, a weathered split-rail fence at
 4 m, a privet hedge and shrubs behind it, a shed roof, a distant tree line
-and a neighbour's roof.
+and a neighbour's roof; near you, a young serviceberry at the front left
+reaching towards your hand and bare, seed-strewn patches in the lawn
+(yard_near).
 
 Blender coordinates throughout (Z up, +Y away from the player; the player's
 eyes are at (0, 0, 1.6)). The exported file is Y up with the player looking
-down -Z. Empties: Perch_* on branches and the fence, and Slot_tube,
+down -Z. Empties: Perch_<stage>_<n> (stages tree, fence, hedge, near,
+ground; numbered left to right), and Slot_tube,
 Slot_pinecone, Slot_house, Slot_bath, Slot_cam where bought items go (glTF
 local +Y up, +Z the way the item faces: towards the player, or for the
 camera towards the feeders).
@@ -21,6 +24,7 @@ import bpy  # noqa: F401  (loads mathutils)
 from mathutils import Vector
 
 import yard_lib as L
+import yard_near
 import yard_tex as T
 from yard_tree import Tree
 
@@ -107,12 +111,17 @@ def in_view(p: Vector, margin: float = 0.9, aspect: float = ASPECT) -> bool:
 
 class Mats:
     def __init__(self) -> None:
-        self.lawn = L.pbr("lawn", tex=L.texture("lawn", T.lawn(1024), 60), rough=0.95)
+        self.lawn = L.pbr("lawn", tex=L.texture("lawn", T.lawn(1024), 57), rough=0.95)
         self.mulch = L.pbr("mulch", tex=L.texture("mulch", T.mulch(512), 66), rough=1.0)
-        self.bark = L.pbr("bark", tex=L.texture("bark", T.bark(512), 74), rough=0.95)
+        bark = L.texture("bark", T.bark(512), 74)
+        self.bark = L.pbr("bark", tex=bark, rough=0.95)
+        # the near serviceberry's young stems: the same bark, smoother and greyer
+        self.bark_young = L.pbr("bark_young", color=(0.86, 0.88, 0.92), tex=bark, rough=0.9)
+        self.bare_earth = L.pbr("bare_earth", tex=L.texture("bare_earth", yard_near.bare_earth(512), 70), rough=1.0,
+                                clip=True)
         self.fence = L.pbr("fence_wood", tex=L.texture("wood_weathered", T.wood(512, weathered=True), 74), rough=0.92)
-        self.leaves = L.pbr("leaves", tex=L.texture("leaves", T.leaf_atlas(1024), 77), rough=0.7, clip=True)
-        far = L.texture("far_trees", T.far_trees(1024), 76)
+        self.leaves = L.pbr("leaves", tex=L.texture("leaves", T.leaf_atlas(1024), 76), rough=0.7, clip=True)
+        far = L.texture("far_trees", T.far_trees(1024), 73)
         self.far_mid = L.pbr("far_trees", tex=far, rough=0.9, clip=True)
         self.far_back = L.pbr("far_trees_hazy", color=(0.86, 0.93, 1.0), tex=far, rough=0.9, clip=True)
         hedge_img = L.texture("hedge", T.hedge(512), 72)
@@ -150,15 +159,19 @@ def bed_height(x: float, y: float) -> float:
     return 0.035 * math.sin(t * math.pi / 2) + 0.012 * fbm3((x, y, 0), 5, 2, 3.0)
 
 
+def lawn_h(x: float, y: float) -> float:
+    """The lawn's height at (x, y): small bumps, rising a little far off.
+    Between grid points the mesh interpolates, so it's within a few mm."""
+    far = max(0.0, (y - 7.5) / 10)
+    return 0.02 * fbm3((x, y, 0), 3, 2, 0.6) + far * 0.6 * fbm3((x, y, 1), 4, 2, 0.08)
+
+
 def ground(M: Mats) -> None:
     mb = L.MeshBuilder()
     tile = 1 / 2.4
     xs = [-40, -24, -14, -9] + [x * 0.5 for x in range(-16, 17)] + [9, 14, 24, 40]
     ys = [-3, -1, 0.5] + [1.5 + 0.35 * k for k in range(18)] + [8.0, 10, 14, 20, 30, 45]
-
-    def h(x, y):
-        far = max(0.0, (y - 7.5) / 10)
-        return 0.02 * fbm3((x, y, 0), 3, 2, 0.6) + far * 0.6 * fbm3((x, y, 1), 4, 2, 0.08)
+    h = lawn_h
 
     part = L.grid(len(xs) - 1, len(ys) - 1, lambda i, j: (xs[i], ys[j], h(xs[i], ys[j])),
                   lambda i, j: (xs[i] * tile, ys[j] * tile))
@@ -491,6 +504,23 @@ def lumpy(c: Vector, s: tuple, seed: int, nu: int = 16, nv: int = 10, amp: float
     return out, f, uv
 
 
+def hedge_top(x: float) -> float:
+    """The hedge's height at x as a fraction of HEDGE_H (its bumpy top)."""
+    return 1.0 + 0.05 * fbm3((x * 0.35, 0, 0), 9, 2, 1.0) + 0.03 * fbm3((x * 1.3, 0, 2), 10, 2, 1.0)
+
+
+def hedge_y(x: float) -> float:
+    """The hedge's centre line (its y) at x."""
+    return HEDGE_Y + 0.12 * math.sin(x * 0.21)
+
+
+def hedge_crest(x: float) -> float:
+    """The height of the hedge's clipped top along its centre line, bumps
+    included (the mesh's top row; between its vertices, within a cm)."""
+    z = HEDGE_H * hedge_top(x)
+    return z + 0.07 * fbm3((x, hedge_y(x) * 0.7, z), 13, 3, 1.8)
+
+
 def hedge(M: Mats, cards: list) -> None:
     """An informal privet hedge just below eye height, bumpy along its top."""
     r = random.Random(77)
@@ -502,8 +532,7 @@ def hedge(M: Mats, cards: list) -> None:
     for k in range(1, len(prof)):
         acc.append(acc[-1] + math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1]))
 
-    def top_h(x: float) -> float:
-        return 1.0 + 0.05 * fbm3((x * 0.35, 0, 0), 9, 2, 1.0) + 0.03 * fbm3((x * 1.3, 0, 2), 10, 2, 1.0)
+    top_h = hedge_top
 
     def pt(i, j):
         x = x0 + (x1 - x0) * i / nu
@@ -519,14 +548,17 @@ def hedge(M: Mats, cards: list) -> None:
     mb = L.MeshBuilder()
     mb.add(L.flip(part), M.hedge)
     mb.build("Hedge")
-    # sprigs breaking its outline
+    # sprigs breaking its outline (none in front of where a bird waits on top)
     for k in range(190):
         x = r.uniform(x0, x1)
         side = r.choice((-1, 1))
         y = HEDGE_Y + 0.12 * math.sin(x * 0.21) + side * r.uniform(0.0, 0.3)
         z = HEDGE_H * top_h(x) - r.uniform(0.04, 0.12)
         d = Vector((r.gauss(0, 0.3), side * r.uniform(0.0, 0.5), 1.0)).normalized()
-        cards.append((Vector((x, y, z)), d, r.uniform(0.22, 0.34), "privet"))
+        size = r.uniform(0.22, 0.34)
+        if side < 0 and any(abs(x - px) < 0.2 for px in yard_near.HEDGE_PERCH_X):
+            continue
+        cards.append((Vector((x, y, z)), d, size, "privet"))
     for k in range(110):
         x = r.uniform(x0, x1)
         z = r.uniform(0.25, HEDGE_H - 0.2)
@@ -720,10 +752,14 @@ def build() -> dict:
     posts = fence(M, perches)
     make_trees(M, slots, perches)
     hedge(M, cards)
+    near = yard_near.near_shrub(M, perches, lawn_h)
+    yard_near.ground_patches(M, perches, lawn_h)
     shrubs(M, cards)
     cards_mesh(M, cards, "Plants")
     distant(M)
     buildings(M)
+    # last, so it can check that nothing built hides a bird there
+    yard_near.hedge_perches(perches, hedge_y, hedge_crest, in_view)
 
     def toward_player(p: Vector) -> Vector:
         d = EYE - p
@@ -757,6 +793,14 @@ def build() -> dict:
     cam = centre + look * 0.072
     L.oriented_empty("Slot_cam", cam, (0, 0, 1), look)
 
-    for i, (p, up, face, kind) in enumerate(perches):
-        L.oriented_empty(f"Perch_{i}", p, up, face)
-    return {"perches": len(perches), "tris": L.count_tris(), "kinds": [k for *_, k in perches]}
+    # Perch_<stage>_<n>: the stage a bird reaches on its way in (tree, fence,
+    # hedge, near, ground), numbered from 1, left to right
+    stage_of = {"branch": "tree", "rail1": "fence", "rail2": "fence", "post": "fence"}
+    by_stage: dict = {}
+    for p, up, face, kind in perches:
+        by_stage.setdefault(stage_of.get(kind, kind), []).append((p, up, face))
+    for stage, ps in by_stage.items():
+        ps.sort(key=lambda q: (round(q[0].x, 3), q[0].y))
+        for i, (p, up, face) in enumerate(ps):
+            L.oriented_empty(f"Perch_{stage}_{i + 1}", p, up, face)
+    return {"perches": {k: len(v) for k, v in by_stage.items()}, "tris": L.count_tris(), "near": near}

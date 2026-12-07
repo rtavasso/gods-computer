@@ -1,10 +1,10 @@
 // Where places are, for the sim's own geometry (the headless photo estimate,
 // distances for the shutter and the jerk) and for any view that wants the
-// same positions. The real scene may move perches; it passes its own list.
-import { DEFAULT_PERCHES, EYE, HAND_PERCHES, OFFSCREEN, PALM, type PerchDef } from '../numbers.ts';
+// same positions. Perches come from yard-perches.ts (generated from the yard
+// model); the scene may pass its own list in StepEnv.
+import { DEFAULT_PERCHES, EYE, HAND_PERCHES, OFFSCREEN, PALM, PRODUCT, type PerchDef } from '../numbers.ts';
+import type { PerchStage } from '../yard-perches.ts';
 import type { Bird, BirdsState, Place } from './state.ts';
-import { speciesById } from '../species.ts';
-import { BIRDS } from '../numbers.ts';
 
 export type Vec3 = [number, number, number];
 
@@ -14,12 +14,28 @@ export interface StepEnvPerches {
 
 export const DEFAULT_PLACES: StepEnvPerches = { perches: DEFAULT_PERCHES };
 
+/** The perch id of a place: 'perch:<id>', or a bare perch id (as a Clue names it). */
 export function perchId(place: Place): string | null {
-  return place.startsWith('perch:') ? place.slice(6) : null;
+  if (place.startsWith('perch:')) return place.slice(6);
+  return place.includes(':') ? null : place;
 }
 
 export function handIndex(place: Place): number {
   return place.startsWith('hand:') ? Number(place.slice(5)) : -1;
+}
+
+export function perchOf(place: Place, env: StepEnvPerches): PerchDef | null {
+  const id = perchId(place);
+  return id === null ? null : (env.perches.find((p) => p.id === id) ?? null);
+}
+
+/** The approach stage of a perch: far stages (tree, fence, hedge, item) or near ones (near, ground). */
+export function perchStage(place: Place, env: StepEnvPerches): PerchStage | null {
+  return perchOf(place, env)?.stage ?? null;
+}
+
+export function isNearStage(stage: PerchStage | null): boolean {
+  return stage === 'near' || stage === 'ground';
 }
 
 /** The palm, with the hand's current offset. */
@@ -38,15 +54,13 @@ export function placePos(s: BirdsState, place: Place, env: StepEnvPerches): Vec3
     const o = OFFSCREEN[Number(place.slice(4))] ?? OFFSCREEN[0]!;
     return [o[0], o[1], o[2]];
   }
-  const id = perchId(place);
-  const p = env.perches.find((x) => x.id === id);
+  const p = perchOf(place, env);
   return p ? [p.pos[0], p.pos[1], p.pos[2]] : [0, 1.5, -3];
 }
 
 export function placeYaw(place: Place, env: StepEnvPerches): number {
   if (place.startsWith('hand:')) return HAND_PERCHES[handIndex(place)]?.yaw ?? 0;
-  const id = perchId(place);
-  return env.perches.find((x) => x.id === id)?.yaw ?? 0;
+  return perchOf(place, env)?.yaw ?? 0;
 }
 
 export function distFromEye(p: Vec3): number {
@@ -93,11 +107,18 @@ export function birdYaw(s: BirdsState, b: Bird, env: StepEnvPerches): number {
   return placeYaw(b.place, env) + b.facing;
 }
 
-/** Tolerance of hand motion, cm/s. */
-export function tolerance(b: Bird): number {
-  const sp = speciesById(b.species);
-  const t = BIRDS.toleranceBase + BIRDS.toleranceGain * sp.boldness;
-  return b.phase === 'approaching' ? t * BIRDS.approachTolerance : t;
+/**
+ * Where a sponsor's product stands while a 'product' deal runs (Riley's doc:
+ * the product must be in frame): on the grass just past your hand and a
+ * little left, so a hand-fed shot at 1× to about 1.5× catches it at the
+ * frame's edge (zoom in and it's out). The scene puts the can here (its base);
+ * the photo checks it's in the shot.
+ */
+export function productSpot(_env?: StepEnvPerches): Vec3 {
+  return [PRODUCT[0], PRODUCT[1], PRODUCT[2]];
 }
+
+/** A can, about 12 cm tall and 6.6 cm wide. */
+export const PRODUCT_SIZE = { w: 0.066, h: 0.122 } as const;
 
 export { DEFAULT_PERCHES };

@@ -1,13 +1,18 @@
-// While you were away (docs/universes/birds.md "Away"): birds keep visiting,
-// posts keep earning, deals keep counting down, for up to 12 hours. Without
-// the motion capture camera nothing is photographed; with it, visits to a
-// feeder, the bird house or the bath are, and the best 12 land in the roll.
-import { BIRDS, DT, HAND, type PerchDef } from '../numbers.ts';
+// While you were away (Riley's doc: birds visit while you're away, but you
+// take no photos of them until you buy the motion capture camera; away is
+// never a punishment). You put everything down when you left. If it was
+// daylight, the day moves on toward dusk and birds come by: the ones you know
+// are written down for the next morning's page; with the motion camera,
+// visits to a watched perch are photographed. A long absence (DAY.sleepAway)
+// lets at most one night pass. Posts earn and other people post meanwhile.
+import { BIRDS, DAY, DT, HAND } from '../numbers.ts';
 import { SPECIES } from '../species.ts';
 import { chance, normal, pickWeighted, rand, range } from './rng.ts';
 import { openPerches, speciesWeights, yardRate } from './birds.ts';
 import { addPhoto, type PhotoScore } from './photo.ts';
-import { creditPosts, feedAway, note, stepDeals } from './avian.ts';
+import { creditPosts, feedAway, note, refreshDealTimes } from './avian.ts';
+import { goInside, putDown, sleep } from './days.ts';
+import { labelOf, pickVisitor, tieOf } from './individuals.ts';
 import { DEFAULT_ENV, type StepEnv } from './step.ts';
 import type { AwayReport, BirdsState } from './state.ts';
 import type { Stars } from '../avian/model.ts';
@@ -32,72 +37,65 @@ function poisson(s: BirdsState, mean: number): number {
   return Math.max(0, Math.round(mean + Math.sqrt(mean) * normal(s.rng)));
 }
 
-interface Candidate {
+interface Visit {
+  /** Yard seconds (day.t) it came at. */
   at: number;
   species: string;
+  indiv: string | null;
+}
+
+interface Candidate extends Visit {
   q: number;
   wings: boolean;
   place: string;
 }
 
-/** You put everything down when you left: the hand rests, the phone is lowered, the yard empties. */
-function putDown(s: BirdsState): void {
-  s.birds = [];
-  const h = s.hand;
-  if (h.pendingSeed) s.seedInHand = h.pendingSeed;
-  h.pendingSeed = null;
-  h.changing = 0;
-  h.out = false;
-  h.open = 0;
-  h.x = h.y = h.dx = h.dy = h.ux = h.uy = h.vx = h.vy = 0;
-  h.motion = 0;
-  h.fatigue = 0;
-  h.strained = false;
-  h.tremor = 0;
-  h.sinceJerk = 999;
-  const p = s.phone;
-  p.raised = false;
-  p.raise = 0;
-  p.shake = 0;
-  p.sinceRaised = 0;
-  p.burstLeft = 0;
-  p.shutterHeld = false;
-  p.cooldown = 0;
-  p.turnSpeed = 0;
-}
+/** Daylight passing while you're away: who came, and what the motion camera caught. */
+function awayYard(s: BirdsState, span: number, env: StepEnv): { visits: number; photos: number } {
+  const d0 = s.day.t;
+  const d1 = d0 + span;
+  const visits: Visit[] = [];
 
-/**
- * Play `seconds` of absence (capped at 12 h). Returns the report, also kept
- * in s.away until the view dismisses it. Deterministic for a given state.
- */
-export function catchUp(s: BirdsState, seconds: number, env: StepEnv = DEFAULT_ENV): AwayReport {
-  const secs = Math.max(0, Math.min(seconds, BIRDS.awayCap));
-  const t0 = s.t;
-  const t1 = t0 + secs;
-  const followers0 = s.followers;
-  const likes0 = s.likes;
-  putDown(s);
-
-  // visits
-  const visits = poisson(s, BIRDS.awayRate * yardRate(s) * secs);
+  // the birds you know who meant to come by today still do
+  for (const ind of Object.values(s.individuals)) {
+    const tie = s.ties[ind.id];
+    if (!tie || tie.plan < 0 || ind.migrating) continue;
+    if (tie.plan >= d0 && tie.plan < d1) {
+      visits.push({ at: tie.plan, species: ind.species, indiv: ind.id });
+      tie.plan = -2;
+    }
+  }
+  // and others, at the yard's rate
+  const n = poisson(s, BIRDS.awayRate * yardRate(s) * span);
   const weights = speciesWeights(s);
-  const watched: PerchDef[] = s.owned.motioncam ? openPerches(s, env).filter((p) => p.watched) : [];
-  const best: Candidate[] = [];
-  for (let i = 0; i < visits; i++) {
+  const busy = new Set<string>();
+  const times: number[] = [];
+  for (let i = 0; i < n; i++) times.push(range(s.rng, d0, d1));
+  times.sort((a, b) => a - b);
+  for (const at of times) {
     const sp = pickWeighted(s.rng, SPECIES, weights);
     if (!sp) continue;
-    s.life[sp.id]!.seen = true;
+    s.day.t = at;
+    visits.push({ at, species: sp.id, indiv: pickVisitor(s, sp.id, busy) });
+  }
+  visits.sort((a, b) => a.at - b.at);
+
+  // the ones you know go in the next morning's notes; nobody's trust fades for your being away
+  const watched = s.owned.motioncam ? openPerches(s, env).filter((p) => p.watched) : [];
+  const best: Candidate[] = [];
+  for (const v of visits) {
+    const ind = v.indiv ? s.individuals[v.indiv] : undefined;
+    if (ind) {
+      ind.lastSeenDay = s.day.n;
+      if (ind.bond !== 'stranger') {
+        const label = labelOf(s, ind.id, ind.species);
+        if (!s.missed.includes(label)) s.missed.push(label);
+      }
+    }
     if (watched.length === 0 || !chance(s.rng, BIRDS.awayAtFeeders)) continue;
-    const c: Candidate = {
-      at: t0 + rand(s.rng) * secs,
-      species: sp.id,
-      q: range(s.rng, 0.25, 0.7),
-      wings: chance(s.rng, 0.08),
-      place: `perch:${watched[Math.floor(rand(s.rng) * watched.length)]!.id}`,
-    };
-    // keep the best few, preferring a first photo of a species
-    const lifer = (x: Candidate) => (s.life[x.species]!.photographed ? 0 : 1);
-    const rank = (x: Candidate) => x.q + lifer(x);
+    const c: Candidate = { ...v, q: range(s.rng, 0.25, 0.7), wings: chance(s.rng, 0.08), place: `perch:${watched[Math.floor(rand(s.rng) * watched.length)]!.id}` };
+    // keep the best few, preferring a first photo of a species or of a bird you know
+    const rank = (x: Candidate) => x.q + (s.life[x.species]!.photographed ? 0 : 1) + (x.indiv && s.individuals[x.indiv]?.bond !== 'stranger' && !tieOf(s, x.indiv).photoId ? 0.5 : 0);
     if (best.length < AWAY_PHOTOS_KEPT) best.push(c);
     else {
       let worst = 0;
@@ -105,11 +103,13 @@ export function catchUp(s: BirdsState, seconds: number, env: StepEnv = DEFAULT_E
       if (rank(c) > rank(best[worst]!)) best[worst] = c;
     }
   }
-  s.stats.visits += visits;
+  s.stats.visits += visits.length;
 
-  // the motion camera's photos, oldest first
+  // the motion camera's photos, oldest first, at the time they were taken
+  const t0 = s.t;
   best.sort((a, b) => a.at - b.at);
   for (const c of best) {
+    s.day.t = c.at;
     const stars = Math.max(1, Math.min(5, Math.ceil(c.q * 5))) as Stars;
     const score: PhotoScore = {
       q: c.q,
@@ -120,33 +120,71 @@ export function catchUp(s: BirdsState, seconds: number, env: StepEnv = DEFAULT_E
       moment: 1,
       tags: c.wings ? ['WINGS OPEN'] : [],
     };
-    addPhoto(s, score, { motionCam: true, place: c.place, at: c.at });
+    s.life[c.species]!.seen = true;
+    if (!s.today.seen.includes(c.species)) s.today.seen.push(c.species);
+    addPhoto(s, score, { motionCam: true, place: c.place, at: t0 + (c.at - d0), indiv: c.indiv });
+  }
+  s.day.t = d1;
+  return { visits: visits.length, photos: best.length };
+}
+
+/**
+ * Play `seconds` of absence. Returns the report, also kept in s.away until
+ * the view dismisses it. Deterministic for a given state.
+ */
+export function catchUp(s: BirdsState, seconds: number, env: StepEnv = DEFAULT_ENV): AwayReport {
+  const secs = Math.max(0, seconds);
+  const t0 = s.t;
+  const t1 = t0 + secs;
+  const followers0 = s.followers;
+  const likes0 = s.likes;
+  const missed0 = s.deals.filter((d) => d.state === 'missed').length;
+  putDown(s);
+
+  let visits = 0;
+  let photos = 0;
+  let nights = 0;
+  if (s.day.phase === 'yard') {
+    const span = Math.min(secs, Math.max(0, DAY.yardLen - s.day.t));
+    const r = awayYard(s, span, env);
+    visits = r.visits;
+    photos = r.photos;
   }
 
-  // time passes: posts earn, deals count down, other people post
+  // time passes: posts earn, other people post
   s.t = t1;
   s.tick += Math.round(secs / DT);
   creditPosts(s);
-  const dealsMissed = stepDeals(s, secs);
   feedAway(s, t0, t1);
 
+  // dusk came while you were away; a long absence lets the night pass (at most one)
+  if (s.day.phase === 'yard' && s.day.t >= DAY.yardLen) goInside(s);
+  if (secs >= DAY.sleepAway && s.day.phase === 'evening') {
+    if (sleep(s)) nights = 1;
+  }
+
   // the yard wakes up soon after you're back
-  s.nextArrival = s.t + range(s.rng, 2, 6);
+  if (s.day.phase === 'yard') s.nextArrival = s.t + range(s.rng, 2, 6);
+  s.hand.fatigue = 0;
   s.hand.twitchAt = s.t + range(s.rng, HAND.twitchMin, HAND.twitchMax);
   s.motionCamClock = 0;
+  refreshDealTimes(s);
 
   const report: AwayReport = {
     seconds: secs,
     visits,
-    photos: best.length,
+    photos,
     followers: s.followers - followers0,
     likes: s.likes - likes0,
-    dealsMissed,
+    dealsMissed: s.deals.filter((d) => d.state === 'missed').length - missed0,
+    nights,
   };
   s.away = report;
-  let text = visits === 1 ? '1 visit while you were away' : `${visits} visits while you were away`;
-  if (best.length > 0) text += `, ${best.length} motion cam ${best.length === 1 ? 'photo' : 'photos'}`;
-  note(s, 'away', text);
+  if (visits > 0 || photos > 0) {
+    let text = visits === 1 ? '1 visit while you were away' : `${visits} visits while you were away`;
+    if (photos > 0) text += `, ${photos} motion cam ${photos === 1 ? 'photo' : 'photos'}`;
+    note(s, 'away', text);
+  }
   s.rev++;
   return report;
 }

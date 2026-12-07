@@ -54,6 +54,8 @@ float skPress(float t, float key) {
   float b = skHash((i + 1.0) * 1.913 + key);
   return mix(a, b, f * f * (3.0 - 2.0 * f));
 }
+// fwidth of dot(p, d) for a constant d, from p's screen derivatives
+float skFw(vec3 dx, vec3 dy, vec3 d) { return abs(dot(dx, d)) + abs(dot(dy, d)); }
 float skHatchOct(float s, float per, float tt, float tvis, float seed, float th, float soft, float grain) {
   float u = s / per;
   float id = floor(u + 0.5);
@@ -78,13 +80,16 @@ float skHatchOct(float s, float per, float tt, float tvis, float seed, float th,
   return smoothstep(th - soft, th + soft, H) * mix(0.55, 1.0, lift) * keep;
 }
 // s: slice coordinate; t: coordinate along the strokes (both anchored, metres);
-// P: stroke spacing in device px; tLen: metres per stroke; k: coverage 0..1;
-// softPx: edge softness in device px; grain: tooth offset (about -0.2..0.2).
-float skHatch(float s, float t, float P, float tLen, float seed, float k, float softPx, float grain) {
-  float ds = max(fwidth(s), 1e-7);
+// ds, dt: their screen rate (fwidth, metres per device px), worked out by the
+// caller outside any branch (skFw), so a branch may skip a hatch it doesn't
+// need without breaking the derivatives; P: stroke spacing in device px;
+// tLen: metres per stroke; k: coverage 0..1; softPx: edge softness in device
+// px; grain: tooth offset (about -0.2..0.2).
+float skHatch(float s, float t, float ds, float dt, float P, float tLen, float seed, float k, float softPx, float grain) {
+  ds = max(ds, 1e-7);
   float tt = t / tLen;
   // strokes shorter than a dozen pixels would read as noise: run them together
-  float tvis = clamp(1.6 - fwidth(tt) * 11.0, 0.0, 1.0);
+  float tvis = clamp(1.6 - dt / tLen * 11.0, 0.0, 1.0);
   float lod = log2(P * ds);
   float o = floor(lod);
   float f = lod - o;

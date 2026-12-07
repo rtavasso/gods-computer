@@ -6,10 +6,15 @@
 import { describe, expect, it } from 'vitest';
 import { createAvianApp, type AvianApp, type HitTarget } from '../../src/birds/avian/app.ts';
 import {
-  BRANDS, avatarFor, brandByName, captionSuggestions, commentsFor, composeCaption, dealAsk, hashtagsFor, makeFeedPost, makeUser,
+  BRANDS, avatarFor, brandByName, captionSuggestions, commentsFor, composeCaption, dealAsk, hashString, hashtagsFor, makeFeedPost, makeUser, nameTag,
 } from '../../src/birds/avian/content.ts';
-import { ago, clock12, compact, countdown, grouped, money, signed } from '../../src/birds/avian/format.ts';
-import type { AvianAction, AvianModel, ImageSource } from '../../src/birds/avian/model.ts';
+import {
+  ago, clock12, clockAmPm, compact, countdown, curlyQuotes, dayLabel, gameAgo, grouped, money, signed, takenLabel,
+} from '../../src/birds/avian/format.ts';
+import type { AvianAction, AvianModel, DealView, ImageSource, PhotoView } from '../../src/birds/avian/model.ts';
+import {
+  fatigueCopy, fatigueLevel, fitsDeal, isBirdName, mandatedCaption, mandatedLines, modInfo, roundChip, roundLine,
+} from '../../src/birds/avian/sponsor.ts';
 import { SAMPLE_NAMES, sample } from '../../src/birds/avian/samples.ts';
 import { Scroller, rubber, unrubber } from '../../src/birds/avian/scroll.ts';
 import { TextKit } from '../../src/birds/avian/text.ts';
@@ -24,13 +29,14 @@ function sizeOf(font: string): number {
 }
 
 /** A 2D context that does nothing but remember properties and measure text by length. */
-function stubContext(): CanvasRenderingContext2D {
+function stubContext(sink?: string[]): CanvasRenderingContext2D {
   const state: Record<string | symbol, unknown> = { font: '10px sans-serif' };
   const noop = (): void => {};
   const gradient = { addColorStop: noop };
   return new Proxy(state, {
     get(target, prop) {
       if (prop === 'measureText') return (t: string) => ({ width: t.length * sizeOf(String(target.font)) * 0.55 });
+      if (prop === 'fillText' && sink) return (t: string) => void sink.push(String(t));
       if (prop === 'createLinearGradient' || prop === 'createRadialGradient' || prop === 'createPattern') return () => gradient;
       if (prop in target) return target[prop];
       return noop;
@@ -42,8 +48,8 @@ function stubContext(): CanvasRenderingContext2D {
   }) as unknown as CanvasRenderingContext2D;
 }
 
-function stubCanvas(): HTMLCanvasElement {
-  const ctx = stubContext();
+function stubCanvas(sink?: string[]): HTMLCanvasElement {
+  const ctx = stubContext(sink);
   return { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement;
 }
 
@@ -56,6 +62,8 @@ interface Rig {
   app: AvianApp;
   model: AvianModel;
   clock: { t: number };
+  /** Every string drawn with fillText since the last clear. */
+  drawn: string[];
   step(n?: number, dt?: number): void;
   tap(id: string): void;
   find(id: string): HitTarget | undefined;
@@ -64,13 +72,15 @@ interface Rig {
 
 async function rig(name: (typeof SAMPLE_NAMES)[number] = 'mid', images: ImageSource = readyImages): Promise<Rig> {
   const clock = { t: 1000 };
-  const app = createAvianApp({ images, canvas: stubCanvas(), clock: () => clock.t });
+  const drawn: string[] = [];
+  const app = createAvianApp({ images, canvas: stubCanvas(drawn), clock: () => clock.t });
   const model = sample(name);
   await new Promise((r) => setTimeout(r, 0));
   const r: Rig = {
     app,
     model,
     clock,
+    drawn,
     step(n = 1, dt = 1 / 60) {
       for (let i = 0; i < n; i++) {
         clock.t += dt * 1000;
@@ -106,6 +116,28 @@ function scrollTo(r: Rig, id: string | ((id: string) => boolean)): void {
     r.step(30);
   }
   r.step(90);
+}
+
+/** Everything a screen draws as you scroll down it, `screens` screens deep. */
+function scrollText(r: Rig, where: 'home' | 'shop' | 'post' | 'deals' | 'profile', screens = 6): string {
+  let seen = screenText(r, where);
+  for (let i = 0; i < screens * 2; i++) {
+    r.drawn.length = 0;
+    r.app.wheel(360);
+    r.step(30);
+    seen += '\n' + r.drawn.join('\n');
+  }
+  return seen;
+}
+
+/** The text a screen draws: switch away and back so it draws afresh. */
+function screenText(r: Rig, where: 'home' | 'shop' | 'post' | 'deals' | 'profile'): string {
+  r.app.open(where === 'shop' ? 'home' : 'shop');
+  r.step(2);
+  r.drawn.length = 0;
+  r.app.open(where);
+  r.step(3);
+  return r.drawn.join('\n');
 }
 
 // ---------------------------------------------------------------- format
@@ -564,6 +596,291 @@ describe('Avian app', () => {
         expect(r.app.hitTargets().filter((h) => h.id.startsWith('tab:')).every((h) => h.y === CONTENT_BOTTOM)).toBe(true);
       }
     }
+  });
+});
+
+// ---------------------------------------------------------------- phase 2
+
+describe('Avian game time', () => {
+  it('tells the in-game time with AM and PM', () => {
+    expect(clockAmPm(0)).toBe('12:00 AM');
+    expect(clockAmPm(7 * 3600 + 42 * 60)).toBe('7:42 AM');
+    expect(clockAmPm(12 * 3600)).toBe('12:00 PM');
+    expect(clockAmPm(13 * 3600 + 5 * 60)).toBe('1:05 PM');
+    expect(clockAmPm(86400 + 60)).toBe('12:01 AM');
+  });
+
+  it('names days relative to today', () => {
+    expect(dayLabel(5, 5)).toBe('Today');
+    expect(dayLabel(5, 6)).toBe('Today');
+    expect(dayLabel(5, 4)).toBe('Yesterday');
+    expect(dayLabel(5, 2)).toBe('3 days ago');
+  });
+
+  it('ages posts in game days and hours, and falls back to sim seconds without them', () => {
+    const now = { day: 9, timeOfDay: 10 * 3600 };
+    expect(gameAgo(now, { day: 9, clock: 9 * 3600 }, 99999)).toBe('1h');
+    expect(gameAgo(now, { day: 9, clock: 10 * 3600 - 300 }, 99999)).toBe('5m');
+    expect(gameAgo(now, { day: 8, clock: 23 * 3600 }, 99999)).toBe('Yesterday');
+    expect(gameAgo(now, { day: 5, clock: 0 }, 99999)).toBe('4d');
+    expect(gameAgo(now, { day: 1, clock: 0 }, 99999)).toBe('1w');
+    expect(gameAgo({}, {}, 600)).toBe('10m');
+    expect(gameAgo(now, {}, 7300)).toBe('2h');
+  });
+
+  it('labels when a photo was taken', () => {
+    const now = { day: 3, timeOfDay: 12 * 3600 };
+    expect(takenLabel(now, { day: 3, clock: 7 * 3600 + 42 * 60 }, 0)).toBe('Today, 7:42 AM');
+    expect(takenLabel(now, { day: 2, clock: 18 * 3600 + 10 * 60 }, 0)).toBe('Yesterday, 6:10 PM');
+    expect(takenLabel(now, { day: 1, clock: 0 }, 0)).toBe('2 days ago, 12:00 AM');
+    expect(takenLabel({}, {}, 2)).toBe('Just now');
+    expect(takenLabel({}, {}, 300)).toBe('5m ago');
+  });
+
+  it("sets quotes and apostrophes like a typesetter", () => {
+    expect(curlyQuotes('End every post with "Fueled by Voltwing."')).toBe('End every post with “Fueled by Voltwing.”');
+    expect(curlyQuotes("They'd like more")).toBe('They’d like more');
+    expect(curlyQuotes('No quotes here')).toBe('No quotes here');
+  });
+});
+
+function testDeal(over: Partial<DealView> = {}): DealView {
+  return {
+    id: 'x1', brand: 'Testco', tagline: '', kind: 'handfed', ask: 'Post a hand-fed photo', pay: 100,
+    timeLeft: 0, duration: 0, state: 'offer', ...over,
+  } as DealView;
+}
+
+function testPhoto(over: Partial<PhotoView> = {}): PhotoView {
+  return { id: 'p1', takenAt: 0, speciesId: 'chickadee', stars: 4, tags: [], seed: 'sunflower', posted: false, ...over } as PhotoView;
+}
+
+const MOD_KINDS = ['sponsor-seed', 'watch', 'energy', 'product', 'filter', 'quota', 'caption', 'species-only'];
+
+describe('Avian sponsors', () => {
+  it('says what every kind of mod costs you, and when', () => {
+    for (const k of MOD_KINDS) {
+      const info = modInfo(k);
+      expect(info.step, k).not.toBeNull();
+      expect(info.effect.length, k).toBeGreaterThan(8);
+      expect(info.effect).not.toMatch(EMOJI);
+    }
+    expect(modInfo('something-new').step).toBeNull();
+  });
+
+  it('finds the line a deal makes you post, from the deal or from the quote in its mod', () => {
+    expect(mandatedCaption(testDeal({ caption: '  Fueled by Voltwing.  ' }))).toBe('Fueled by Voltwing.');
+    expect(mandatedCaption(testDeal({ mods: [{ kind: 'caption', text: 'End every post with "My heart rate is a brand."' }] }))).toBe('My heart rate is a brand.');
+    expect(mandatedCaption(testDeal({ mods: [{ kind: 'caption', text: 'End every post with “Crumbs for birds.”' }] }))).toBe('Crumbs for birds.');
+    expect(mandatedCaption(testDeal({ mods: [{ kind: 'caption', text: 'End every post with their line' }] }))).toBeNull();
+    expect(mandatedCaption(testDeal({ mods: [{ kind: 'watch', text: 'Wear the "Pro" model' }] }))).toBeNull();
+    // Only running deals put words on your posts.
+    const m = sample('sponsored');
+    expect(mandatedLines(m).map((x) => x.line)).toEqual(['Fueled by Voltwing. #VoltwingPartner']);
+  });
+
+  it('tells a name from a description', () => {
+    expect(isBirdName('Pip')).toBe(true);
+    expect(isBirdName('  Juniper ')).toBe(true);
+    expect(isBirdName('the paler junco')).toBe(false);
+    expect(isBirdName('A loud one')).toBe(false);
+    expect(isBirdName('stranger')).toBe(false);
+    expect(isBirdName('')).toBe(false);
+    expect(isBirdName(undefined)).toBe(false);
+  });
+
+  it('marks a returning sponsor, asking a little more each round', () => {
+    expect(roundChip(undefined)).toBeNull();
+    expect(roundChip(1)).toBeNull();
+    expect(roundChip(2)).toBe('Back again');
+    expect(roundChip(3)).toBe('3rd deal');
+    expect(roundChip(11)).toBe('11th deal');
+    expect(roundChip(22)).toBe('22nd deal');
+    expect(roundLine('WristPal', 1)).toBeNull();
+    expect(roundLine('Thimblewood Seed Co.', 2)).toMatch(/^Thimblewood Seed loved working with you/);
+    for (let round = 2; round <= 7; round++) {
+      const l = roundLine('Voltwing Energy', round) ?? '';
+      expect(l).toContain('Voltwing Energy');
+      expect(l).not.toMatch(EMOJI);
+      expect(l).not.toMatch(/[{}]/);
+    }
+  });
+
+  it('warns softly, then plainly, as the audience tires of ads', () => {
+    expect([undefined, 0, 0.34, 0.35, 0.69, 0.7, 1].map(fatigueLevel)).toEqual([0, 0, 0, 1, 1, 2, 2]);
+    expect(fatigueCopy(sample('mid'))).toBeNull();
+    const noticing = fatigueCopy(sample('sponsored'));
+    expect(noticing?.title).toBe('Your audience is noticing the ads');
+    expect(noticing?.body).toMatch(/^4 of your last 6 posts were ads\./);
+    expect(fatigueCopy(sample('late'))?.title).toBe('Your followers are tired of ads');
+  });
+
+  it('reads whether a photo meets a deal', () => {
+    const hand = testPhoto({ tags: ['HAND-FED'] });
+    expect(fitsDeal(testDeal({ kind: 'handfed' }), hand)).toBe(true);
+    expect(fitsDeal(testDeal({ kind: 'handfed' }), testPhoto())).toBe(false);
+    expect(fitsDeal(testDeal({ kind: 'stars3' }), testPhoto({ stars: 3 }))).toBe(true);
+    expect(fitsDeal(testDeal({ kind: 'stars3' }), testPhoto({ stars: 2 }))).toBe(false);
+    expect(fitsDeal(testDeal({ kind: 'species', speciesId: 'cardinal' }), testPhoto({ speciesId: 'cardinal' }))).toBe(true);
+    expect(fitsDeal(testDeal({ kind: 'species', speciesId: 'cardinal' }), hand)).toBe(false);
+    expect(fitsDeal(testDeal({ kind: 'wings' }), testPhoto({ tags: ['WINGS OPEN'] }))).toBe(true);
+    expect(fitsDeal(testDeal({ kind: 'seed', seed: 'nyjer' }), testPhoto({ seed: 'nyjer' }))).toBe(true);
+    // Species-only: other birds don't count, whatever else the photo has.
+    const only = testDeal({ kind: 'handfed', speciesId: 'cardinal', mods: [{ kind: 'species-only', text: 'Cardinals only' }] });
+    expect(fitsDeal(only, hand)).toBe(false);
+    expect(fitsDeal(only, testPhoto({ speciesId: 'cardinal', tags: ['HAND-FED'] }))).toBe(true);
+    expect(fitsDeal(testDeal({ kind: 'handfed' }), testPhoto({ speciesId: null, tags: ['HAND-FED'] }))).toBe(false);
+  });
+
+  it("styles a sponsor it hasn't seen from its name, or from what it makes you do", () => {
+    expect(brandByName('WristPal').motif).toBe('watch');
+    expect(brandByName('Voltwing Energy').motif).toBe('can');
+    expect(brandByName('Crumbworth Bakery').motif).toBe('sun');
+    expect(brandByName('Zorblatt Industries', ['filter']).motif).toBe('filter');
+    // Once a sponsor's mods gave it a style, it keeps it everywhere (a post shows the same badge as its deal).
+    expect(brandByName('Zorblatt Industries').motif).toBe('filter');
+    expect(brandByName('Quillfeather Partners', ['caption']).motif).toBe('megaphone');
+  });
+});
+
+describe('Avian named birds', () => {
+  it('puts a named bird in captions, hashtags and comments', () => {
+    expect(nameTag('Pip')).toBe('#Pip');
+    expect(nameTag('Zoë')).toBe('#Zoe');
+    expect(nameTag('!')).toBeNull();
+    const m = { speciesId: 'chickadee', stars: 5, tags: ['HAND-FED'], lifer: false, name: 'Pip' };
+    for (let seed = 0; seed < 8; seed++) {
+      const kit = captionSuggestions(m, seed);
+      expect(kit.captions.some((c) => c.includes('Pip'))).toBe(true);
+      expect(kit.hashtags[0]).toBe('#Pip');
+      expect(kit.preselected).toContain(0);
+      const all = [...kit.captions, ...commentsFor(m, seed, 4).map((c) => c.text)];
+      for (const t of all) {
+        expect(t).not.toMatch(EMOJI);
+        expect(t).not.toMatch(/[{}]/);
+      }
+    }
+    const comments = Array.from({ length: 8 }, (_, seed) => commentsFor(m, seed, 3)).flat();
+    expect(comments.some((c) => c.text.includes('Pip'))).toBe(true);
+    // Without a name nothing changes.
+    expect(captionSuggestions({ ...m, name: undefined }, 3).hashtags[0]).toBe('#BlackcappedChickadee');
+  });
+
+  it("marks about one in ten strangers' posts as ads, without changing anything else about them", () => {
+    const posts = Array.from({ length: 400 }, (_, i) => makeFeedPost(i, 5000));
+    const ads = posts.filter((p) => p.sponsored);
+    expect(ads.length).toBeGreaterThan(20);
+    expect(ads.length).toBeLessThan(70);
+    for (const p of ads) expect(BRANDS.map((b) => b.name)).toContain(p.sponsored);
+  });
+});
+
+describe('Avian phase 2 screens', () => {
+  it('every sample runs on the in-game clock', () => {
+    for (const name of SAMPLE_NAMES) {
+      const m = sample(name);
+      expect(m.day, name).toBeGreaterThanOrEqual(1);
+      expect(m.timeOfDay, name).toBeGreaterThanOrEqual(0);
+      expect(m.timeOfDay as number, name).toBeLessThan(86400);
+      for (const p of m.posts) expect(p.day as number, name).toBeLessThanOrEqual(m.day as number);
+      for (const d of m.deals.filter((x) => x.state === 'offer' || x.state === 'active')) expect(d.days as number, `${name} ${d.id}`).toBeGreaterThanOrEqual(1);
+      if (m.overnight) expect(m.overnight.day, name).toBeLessThanOrEqual(m.day as number);
+    }
+  });
+
+  it('shows the in-game time in the status bar', async () => {
+    const r = await rig('morning');
+    expect(screenText(r, 'home').split('\n')).toContain('6:52');
+    const s = await rig('sponsored');
+    expect(screenText(s, 'deals').split('\n')).toContain('11:40');
+  });
+
+  it('greets the morning with what landed overnight, and lets you dismiss it', async () => {
+    const r = await rig('morning');
+    const home = screenText(r, 'home');
+    expect(home).toContain('While you slept');
+    expect(home).toContain('New followers');
+    expect(home).not.toMatch(/this minute|live/i);
+    expect(r.ids()).toContain('night:ok');
+    r.tap('night:ok');
+    r.step(5);
+    expect(r.ids()).not.toContain('night:ok');
+    expect(screenText(r, 'home')).not.toContain('While you slept');
+  });
+
+  it('sends you from the morning card to the new offers', async () => {
+    const r = await rig('morning');
+    r.tap('night:offers');
+    expect(r.app.tab).toBe('deals');
+  });
+
+  it("puts the morning card away once you've posted today, and in the evening", async () => {
+    for (const name of ['mid', 'sponsored', 'late', 'fresh'] as const) {
+      const r = await rig(name);
+      r.app.open('home');
+      r.step(3);
+      expect(r.ids(), name).not.toContain('night:ok');
+    }
+    const early = await rig('early');
+    expect(early.ids()).toContain('night:ok');
+  });
+
+  it("shows what a deal costs, and a returning sponsor asking more", async () => {
+    const r = await rig('morning');
+    const deals = screenText(r, 'deals');
+    expect(deals).toContain("WHAT YOU'LL LIVE WITH");
+    expect(deals).toContain('Back again');
+    expect(deals.replace(/\n/g, ' ')).toContain('WristPal loved working with you. This time they\'d like a little more.');
+    expect(deals).toContain('Your seed hand sags more');
+    expect(deals).toContain('Answer by tonight');
+    const s = await rig('sponsored');
+    const sd = scrollText(s, 'deals', 3);
+    expect(sd).toContain('3rd deal');
+    expect(sd).toContain('Your audience is noticing the ads');
+    // Mandated words read as typeset quotes.
+    expect(sd).toMatch(/“My resting/);
+  });
+
+  it('warns on the home screen when the audience tires of ads', async () => {
+    expect(screenText(await rig('sponsored'), 'home')).toContain('Your audience is noticing the ads');
+    expect(screenText(await rig('late'), 'home')).toContain('Your followers are tired of ads');
+    expect(screenText(await rig('mid'), 'home')).not.toMatch(/tired of ads|noticing the ads/);
+  });
+
+  it('marks sponsored posts as paid partnerships', async () => {
+    const seen = scrollText(await rig('sponsored'), 'home', 12);
+    expect(seen).toMatch(/Paid partnership with \nVoltwing Energy/);
+    expect(seen.replace(/\n/g, ' ')).toContain('Fueled by Voltwing. #VoltwingPartner');
+  });
+
+  it('names birds in the camera roll and on the compose screen', async () => {
+    const r = await rig('sponsored');
+    const roll = screenText(r, 'post');
+    expect(roll.split('\n')).toContain('Pip');
+    expect(roll.split('\n')).toContain('Hazel');
+    r.tap('roll:ph-9');
+    r.step(10);
+    const compose = r.drawn.join('\n');
+    expect(compose).toContain('Pip');
+    expect(compose).toContain('Black-capped Chickadee  ·  Today, 11:31 AM');
+    expect(compose).toContain('Required on every post. Added after your caption.');
+  });
+
+  it("adds a running deal's line after your caption and before your hashtags", async () => {
+    const r = await rig('sponsored');
+    r.tap('tab:post');
+    r.tap('roll:ph-9');
+    r.step(30);
+    r.app.takeActions();
+    r.tap('share');
+    const posts = r.app.takeActions().filter((a): a is Extract<AvianAction, { kind: 'post' }> => a.kind === 'post');
+    expect(posts).toHaveLength(1);
+    const p = posts[0] as Extract<AvianAction, { kind: 'post' }>;
+    expect(p.photoId).toBe('ph-9');
+    const kit = captionSuggestions({ speciesId: 'chickadee', stars: 5, tags: ['HAND-FED', 'WINGS OPEN'], lifer: false, name: 'Pip' }, hashString('ph-9'));
+    const tags = kit.hashtags.filter((_, i) => kit.preselected.includes(i));
+    expect(p.caption).toBe(composeCaption(`${kit.captions[0]} Fueled by Voltwing. #VoltwingPartner`, tags));
+    expect(tags[0]).toBe('#Pip');
   });
 });
 

@@ -214,6 +214,8 @@ export interface Moment {
   tags: readonly string[];
   /** First post of this species. */
   lifer: boolean;
+  /** Phase 2: the bird's name, when it's one you named ('Pip'). */
+  name?: string;
 }
 
 function has(m: Moment, tag: string): boolean {
@@ -223,7 +225,13 @@ function has(m: Moment, tag: string): boolean {
 function vars(m: Moment): Record<string, string> {
   const short = shortName(m.speciesId);
   const full = m.speciesId ? speciesById(m.speciesId).name : 'bird';
-  return { short, Short: cap(short), Name: full, aName: article(full) };
+  return { short, Short: cap(short), Name: full, aName: article(full), Bird: m.name ?? cap(short) };
+}
+
+/** A hashtag for a bird's name ('#Pip'), or null if the name has too few plain letters. */
+export function nameTag(name: string): string | null {
+  const t = name.normalize('NFD').replace(/[^A-Za-z0-9]/g, '');
+  return t.length >= 2 ? '#' + t.charAt(0).toUpperCase() + t.slice(1) : null;
 }
 
 // Suggested captions for the player's own photo, by what the photo shows.
@@ -265,6 +273,16 @@ const CAP_CAM = [
   "Who visits when I'm not looking? This {short}.",
 ];
 const CAP_DUO = ['Two for one at the feeder.', 'Bring a friend day.'];
+// A bird you named: the post is about that bird, and the caption says so.
+const CAP_NAMED = [
+  '{Bird} came back this morning.',
+  'This is {Bird}. A {short}, and my favorite one.',
+  '{Bird} again. Same branch, same little hop onto my fingers.',
+  'Morning, {Bird}.',
+  '{Bird} took two seeds today. Showing off.',
+  "{Bird} was waiting on the fence. I'm choosing to believe it was for me.",
+  'I know {Bird} by the feathers now. {Bird} knows me by the seed.',
+];
 const CAP_HIGH = [
   'Might be my favorite {short} photo yet.',
   'Look at the detail on those feathers.',
@@ -297,6 +315,8 @@ export function hashtagsFor(m: Moment, seed: number): string[] {
   const r = rng(seed ^ 0x9e3779b9);
   const out: string[] = [];
   if (m.speciesId) {
+    const nt = m.name ? nameTag(m.name) : null;
+    if (nt) out.push(nt);
     out.push(speciesTag(m.speciesId));
     const fam = FAMILY_TAG[m.speciesId];
     if (fam) out.push(fam);
@@ -338,6 +358,7 @@ export function captionSuggestions(m: Moment, seed: number): CaptionKit {
   const rar = rarityOf(m.speciesId);
   if (!m.speciesId) pools.push(CAP_LEAVES);
   else {
+    if (m.name) pools.push(CAP_NAMED);
     if (rar === 'legendary') pools.push(CAP_LEGEND);
     if (rar === 'epic') pools.push(CAP_EPIC);
     if (m.lifer && has(m, 'HAND-FED')) pools.push(CAP_LIFER_HAND);
@@ -364,7 +385,7 @@ export function captionSuggestions(m: Moment, seed: number): CaptionKit {
     if (!captions.includes(c)) captions.push(c);
   }
   const hashtags = hashtagsFor(m, seed);
-  const pre = m.speciesId ? [0, 1, ...(m.lifer || has(m, 'HAND-FED') ? [2] : [])] : [0];
+  const pre = m.speciesId ? [0, 1, ...(m.lifer || has(m, 'HAND-FED') || m.name ? [2] : [])] : [0];
   return { captions, hashtags, preselected: pre.filter((i) => i < hashtags.length) };
 }
 
@@ -398,6 +419,11 @@ const CM_LEAVES = ['I see... a branch', 'The bird left, the leaves stayed', 'Ten
 const CM_WINGS = ['The wing spread!!', 'Wings out, perfect timing', 'Look at those primaries'];
 const CM_CAM = ['The feeder cam is paying off', 'Secret visitors', 'The night shift'];
 const CM_DUO = ['Two!! Double the fluff', 'A pair!', 'Bring-a-friend day'];
+const CM_NAMED = [
+  '{Bird}!!', 'Good morning {Bird}', '{Bird} looks well fed. Good.', '{Bird} fan club, checking in',
+  'I check every day for {Bird}', '{Bird} has the best little face', 'Protect {Bird} at all costs',
+  'Not {Bird} looking right at the camera', 'Hi {Bird}, you are famous now',
+];
 
 /** A few comments for a photo; excitement follows the moment. */
 export function commentsFor(m: Moment, seed: number, count = 3): CommentView[] {
@@ -406,6 +432,7 @@ export function commentsFor(m: Moment, seed: number, count = 3): CommentView[] {
   const rar = rarityOf(m.speciesId);
   if (!m.speciesId) pools.push(CM_LEAVES);
   else {
+    if (m.name) pools.push(CM_NAMED, CM_NAMED);
     if (rar === 'legendary') pools.push(CM_LEGEND, CM_LEGEND);
     if (rar === 'epic') pools.push(CM_EPIC);
     if (rar === 'rare') pools.push(CM_RARE);
@@ -418,9 +445,10 @@ export function commentsFor(m: Moment, seed: number, count = 3): CommentView[] {
   }
   const out: CommentView[] = [];
   const used = new Set<string>();
+  const v = vars(m);
   for (let i = 0; out.length < count && i < count * 6; i++) {
     const pool = pools[i % pools.length] ?? CM_GOOD;
-    const text = pick(r, pool);
+    const text = fill(pick(r, pool), v);
     if (used.has(text)) continue;
     used.add(text);
     out.push({ handle: makeUser(Math.floor(r() * 1e9)).handle, text });
@@ -455,7 +483,7 @@ export function makeFeedPost(seed: number, now: number, speciesIds?: readonly st
   const base = rar === 'legendary' ? 12000 : rar === 'epic' ? 4000 : rar === 'rare' ? 900 : rar === 'uncommon' ? 260 : 70;
   const likes = Math.floor(base * (0.4 + r() * 1.8));
   const age = 40 + Math.floor(r() * r() * 60 * 60 * 9);
-  return {
+  const post: PostView = {
     id: `feed-${seed}`,
     handle: user.handle,
     name: user.name,
@@ -468,6 +496,11 @@ export function makeFeedPost(seed: number, now: number, speciesIds?: readonly st
     comments: commentsFor(m, seed, r() < 0.3 ? 1 : 2),
     tags,
   };
+  // Other birders take deals too: about one post in ten is a paid partnership
+  // with a house brand (its own stream, so the rest of the post is unchanged).
+  const rs = rng(seed ^ 0x5bd1e995);
+  if (rs() < 0.1) post.sponsored = pick(rs, BRANDS).name;
+  return post;
 }
 
 function weightedSpecies(): string[] {
@@ -488,7 +521,7 @@ export function bioFor(handle: string): string {
 
 // ---------------------------------------------------------------- brands
 
-export type BrandMotif = 'seed' | 'lens' | 'mountain' | 'bean' | 'house' | 'feather' | 'leaf' | 'sun' | 'drop';
+export type BrandMotif = 'seed' | 'lens' | 'mountain' | 'bean' | 'house' | 'feather' | 'leaf' | 'sun' | 'drop' | 'watch' | 'can' | 'filter' | 'megaphone';
 
 export interface Brand {
   id: string;
@@ -515,13 +548,89 @@ export const BRANDS: readonly Brand[] = [
   { id: 'sunfold', name: 'Sunfold Granola', tagline: 'Oats, honey and a little seed', trade: 'granola', color: '#c0841b', soft: '#f8ebcd', motif: 'sun', kinds: ['seed', 'stars3'] },
 ];
 
-/** The brand by name; an unknown name gets a stable made-up style. */
-export function brandByName(name: string): Brand {
+/**
+ * Styles for sponsors the sim invents (the escalating cast: watches, energy
+ * drinks, filter apps, ad agencies). Chosen by the name's words first, then
+ * by what the deal makes you do, so the same sponsor looks the same on its
+ * deal card and on the posts it paid for.
+ */
+const LOUD: Record<'watch' | 'can' | 'filter' | 'megaphone', Omit<Brand, 'id' | 'name' | 'kinds'>> = {
+  watch: { tagline: 'Wearables for the wellness-forward', trade: 'smartwatches', color: '#33508a', soft: '#dde4f2', motif: 'watch' },
+  can: { tagline: 'Energy for people who need it', trade: 'energy drinks', color: '#d04a22', soft: '#fbdfd3', motif: 'can' },
+  filter: { tagline: 'Make every moment content', trade: 'filters', color: '#a0467c', soft: '#f4dfeb', motif: 'filter' },
+  megaphone: { tagline: 'Authentic partnerships at scale', trade: 'brand partnerships', color: '#b8790f', soft: '#f8ebcf', motif: 'megaphone' },
+};
+
+const NAME_HINTS: Array<[RegExp, BrandMotif]> = [
+  [/watch|wrist|band|fit|pulse|step|tick|time|wear/i, 'watch'],
+  [/energy|drink|volt|bolt|buzz|fizz|surge|rush|jolt|zap|amp|fuel|crush/i, 'can'],
+  [/filter|glow|pix|snap|cam|lumi|vibe|lens|tint/i, 'filter'],
+  [/media|agency|collective|partner|brand|growth|reach|viral|influence|ads?/i, 'megaphone'],
+  [/seed|grain|millet|thistle|feed|nut/i, 'seed'],
+  [/bak|bread|crumb|loaf|toast/i, 'sun'],
+  [/coffee|bean|brew|roast|espresso/i, 'bean'],
+  [/tea|leaf|herb/i, 'leaf'],
+];
+
+const MOD_HINT: Record<string, BrandMotif> = {
+  watch: 'watch',
+  energy: 'can',
+  product: 'can',
+  filter: 'filter',
+  caption: 'megaphone',
+  quota: 'megaphone',
+  'sponsor-seed': 'seed',
+  'species-only': 'feather',
+};
+
+const seenBrands = new Map<string, Brand>();
+
+function styleFor(motif: BrandMotif, name: string): Brand {
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  if (motif === 'watch' || motif === 'can' || motif === 'filter' || motif === 'megaphone') {
+    return { ...LOUD[motif], id, name, kinds: ['stars3', 'handfed', 'species', 'seed', 'wings'] };
+  }
+  const base = BRANDS.find((b) => b.motif === motif) ?? BRANDS[0]!;
+  return { ...base, id, name };
+}
+
+/**
+ * The brand by name. The nine house brands keep their own look; a sponsor the
+ * sim invents gets a stable style from its name's words, or from the kinds of
+ * thing its deal makes you live with (`modKinds`), or else a stable pick.
+ */
+export function brandByName(name: string, modKinds?: readonly string[]): Brand {
   const b = BRANDS.find((x) => x.name === name || x.id === name);
   if (b) return b;
-  const r = rng(hashString(name));
-  const base = pick(r, BRANDS);
-  return { ...base, id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, tagline: base.tagline };
+  const known = seenBrands.get(name);
+  if (known) return known;
+  let motif: BrandMotif | null = null;
+  for (const [re, m] of NAME_HINTS) {
+    if (re.test(name)) {
+      motif = m;
+      break;
+    }
+  }
+  let fromMods = false;
+  if (!motif && modKinds) {
+    for (const k of modKinds) {
+      if (MOD_HINT[k]) {
+        motif = MOD_HINT[k]!;
+        fromMods = true;
+        break;
+      }
+    }
+  }
+  let out: Brand;
+  if (motif) out = styleFor(motif, name);
+  else {
+    const r = rng(hashString(name));
+    const base = pick(r, BRANDS);
+    out = { ...base, id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, tagline: base.tagline };
+  }
+  // Remember a style found from the deal's mods, so the sponsor's posts match it.
+  if (fromMods) seenBrands.set(name, out);
+  return out;
 }
 
 const SEED_NAMES: Record<SeedId, string> = {

@@ -40,10 +40,12 @@ export interface UiState {
   toast: { text: string; at: number } | null;
   /** A buy button armed by a first tap (second tap buys). */
   confirm: { id: string; at: number } | null;
+  /** The night whose 'While you slept' card was dismissed. */
+  nightSeen: number | null;
 }
 
 export function newUiState(): UiState {
-  return { tab: 'home', stack: {}, profileSeg: 'posts', compose: null, sheet: null, liked: new Set(), rollSeen: new Set(), toast: null, confirm: null };
+  return { tab: 'home', stack: {}, profileSeg: 'posts', compose: null, sheet: null, liked: new Set(), rollSeen: new Set(), toast: null, confirm: null, nightSeen: null };
 }
 
 export interface Hit {

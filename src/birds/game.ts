@@ -1,60 +1,160 @@
-// The bird game, playable with stand-in shapes until the real scene lands:
-// plain three.js boxes and spheres for the yard, the seed hand and the birds,
-// the real Avian app on the lowered phone, and a viewfinder when the phone is
-// raised. The wiring (clock, input, save, time away) is GameLoop in loop.ts;
-// this file only draws state and forwards taps, so the real scene can replace
-// it whole.
+// The bird game's 3D scene: what you see from your own eyes in the yard.
+// Your left hand holds seed out, palm up; your right holds the phone, low
+// with Avian glanceable, brought close to read, or raised as a camera with
+// the viewfinder live on its screen. Birds come in by stages and land on
+// your hand. Everything is drawn by the sketchbook renderer (src/birds/render).
+//
+// The rules live in the sim (src/birds/sim) behind GameLoop (loop.ts); this
+// file only draws state and passes on input and taps. The paper pages
+// (src/birds/ui) are mounted over it and stop game input while they cover
+// the yard.
+//
+// Dev and test: birds.html?seed=<n>&save=0, ?sample=<id> (scene/samples.ts,
+// held still), &still=1 (freeze idle motion for screenshots), ?perf=1 (log
+// frame times). window.__birds holds hooks for the e2e tests.
 import * as THREE from 'three';
-import { EYE, PHONE, DEFAULT_PERCHES, type PerchDef } from './numbers.ts';
-import { SPECIES, speciesById } from './species.ts';
+import { EYE, PHONE_EYE } from './numbers.ts';
+import { speciesById } from './species.ts';
 import { seedById } from './seeds.ts';
 import { GameLoop } from './loop.ts';
 import { InputMapper, bindInput, type InputLayout, type TouchKey } from './input.ts';
-import { birdPos, birdYaw, palmPos, phoneCamera, zoomMax, type Bird, type BirdsState } from './sim/index.ts';
+import {
+  activeMods, birdPos, birdYaw, emptyEvents, phoneCamera, placePos, zoomMax,
+  type Bird, type BirdsState, type Photo, type StepEvents,
+} from './sim/index.ts';
+import type { Clue, Nameplate, PaperModel, PaperUi } from './contract.ts';
 import { createAvianApp } from './avian/app.ts';
 import { createFakeImages } from './avian/fakeImages.ts';
-import { H as APP_H, W as APP_W, tf } from './avian/theme.ts';
+import { createSketchLights, createSketchRenderer } from './render/index.ts';
+import { mountPaper } from './ui/index.ts';
+import { loadAssets, type Assets, type BirdAsset } from './scene/assets.ts';
+import { createLoadingPage } from './scene/loading.ts';
+import { loadSceneFonts, handFont, GRAPHITE } from './scene/pencil.ts';
+import { BirdView } from './scene/birdView.ts';
+import { PhoneHand, SeedHand, RAISED_DIST, screenUv, uvFlip } from './scene/hands.ts';
+import { PRODUCT_AT, Yard } from './scene/world.ts';
+import { PhotoStore, compositeImages } from './scene/photos.ts';
+import { ClueLayer, type Projected } from './scene/clues.ts';
+import {
+  SCREEN_H, SCREEN_W, cameraTargets, drawCameraApp, drawNameplate, drawTouchKey, mapPoint, screenTransform, viewfinderLens,
+  type ShotNote,
+} from './scene/cameraUi.ts';
+import { applySceneSample, isSceneSample, type SampleExtras } from './scene/samples.ts';
 
-const PAPER = '#efe9dd';
-const INK = '#2d2a26';
+const PAPER_BG = '#f3ecdf';
 
-/** The eye camera's resting look and field of view. */
-const EYE_PITCH = -0.22;
-const EYE_FOV = 72;
-/** The viewfinder's frame fills this share of the screen's height. */
-const FRAME_FILL = 0.9;
+/** The eyes at rest: a little left (toward the seed hand) and down. */
+const REST_YAW = 0.11;
+const REST_PITCH = -0.27;
+/** Vertical field of view at rest (landscape); portrait windows widen it to keep this much across. */
+const REST_VFOV = 58;
+const MIN_HFOV = 60;
+/** How much of the window the raised phone's screen fills, and the phone brought close to read. */
+const RAISED_FILL = 0.9;
+const READING_FILL = 0.6;
+/** Raise past which the screen shows the viewfinder instead of Avian. */
+const VIEWFINDER_AT = 0.3;
+
+const FILTER_NAMES = ['', 'Golden Hour Pro', 'Vivid+', 'Throwback'];
+
+type Hooks = {
+  ready: boolean;
+  frames: number;
+  fps: number;
+  frameMs: number;
+  sample: string | null;
+  loop: GameLoop;
+  input: InputMapper;
+  app: ReturnType<typeof createAvianApp>;
+  paper: PaperUi;
+  assets: { missing: string[] };
+  pause(): void;
+  resume(): void;
+  paperAct(a: Parameters<GameLoop['paperAct']>[0]): void;
+  photoReady(id: string): boolean;
+  photoSize(id: string): { w: number; h: number } | null;
+  stats(): { sceneCalls: number; triangles: number; dpr: number; birds: number };
+  /** Read the next drawn frame back: mean and spread of its brightness (a blank page has none). */
+  probe(): Promise<{ mean: number; std: number; w: number; h: number }>;
+  /** The touch keys showing now (viewport px). */
+  keys(): TouchKey[];
+  /** Stop drawing after the next frame (the last one stays on screen) so a screenshot is steady; thaw() goes on. */
+  freeze(): Promise<void>;
+  thaw(): void;
+  stop(): void;
+};
+
+declare global {
+  interface Window {
+    __birds?: Partial<Hooks>;
+  }
+}
+
+const smooth = (x: number): number => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
+const deg = (r: number): number => (r * 180) / Math.PI;
+const rad = (d: number): number => (d * Math.PI) / 180;
+/** Vertical fov (deg) whose horizontal is `h` (deg) at `aspect`. */
+const vFromH = (h: number, aspect: number): number => deg(2 * Math.atan(Math.tan(rad(h) / 2) / aspect));
+const hFromV = (v: number, aspect: number): number => deg(2 * Math.atan(Math.tan(rad(v) / 2) * aspect));
+
+/** The vertical fov (deg) that fits a thing `angH` tall and `angW` wide (radians, as seen) at `fill` of the window. */
+function fitFov(angH: number, angW: number, fill: number, aspect: number): number {
+  const v1 = deg(2 * Math.atan(Math.tan(angH / 2) / fill));
+  const hNeed = deg(2 * Math.atan(Math.tan(angW / 2) / fill));
+  return Math.max(v1, vFromH(hNeed, aspect));
+}
 
 export function mountGame(root: HTMLElement): void {
+  void start(root);
+}
+
+async function start(root: HTMLElement): Promise<void> {
   const q = new URLSearchParams(location.search);
-  document.documentElement.style.cssText = `height:100%;background:${PAPER};`;
-  document.body.style.cssText = `margin:0;height:100%;overflow:hidden;background:${PAPER};user-select:none;-webkit-user-select:none;`;
+  const sampleId = q.get('sample');
+  const sample = isSceneSample(sampleId) ? sampleId : null;
+  const still = q.get('still') === '1';
+  const perf = q.get('perf') === '1';
+  document.documentElement.style.cssText = `height:100%;background:${PAPER_BG};`;
+  document.body.style.cssText = `margin:0;height:100%;overflow:hidden;background:${PAPER_BG};user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;`;
   root.style.cssText = 'position:fixed;inset:0;overflow:hidden;cursor:default;';
+  const hooks: Partial<Hooks> = { ready: false, frames: 0, fps: 0, frameMs: 0, sample };
+  window.__birds = hooks;
 
-  // ------------------------------------------------------------ layers
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';
-  root.appendChild(renderer.domElement);
-
+  // ------------------------------------------------------------ layers: the drawing, the chrome over it, the paper pages
+  const glCanvas = document.createElement('canvas');
+  glCanvas.dataset.testid = 'birds-canvas';
+  glCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;outline:none;';
+  root.appendChild(glCanvas);
   const hud = document.createElement('canvas');
-  hud.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+  hud.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;';
   root.appendChild(hud);
   const g = hud.getContext('2d')!;
 
-  // the phone (Avian), drawn by the app on its own canvas
-  let loop: GameLoop;
-  const images = createFakeImages((id) => {
-    const p = loop.state.roll.find((x) => x.id === id);
-    return p ? { speciesId: p.species, stars: p.stars, tags: p.tags } : undefined;
+  const loading = createLoadingPage(root);
+  let loadF = 0;
+  const assetsP = loadAssets((f) => {
+    loadF = f;
+    loading.set(f * 0.92);
   });
-  const app = createAvianApp({ images, scale: Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1))) });
-  const phone = app.canvas as HTMLCanvasElement;
-  phone.style.cssText = `position:absolute;pointer-events:none;box-shadow:0 0 0 10px ${INK},0 18px 40px rgba(0,0,0,.35);transition:transform .3s ease, opacity .3s ease;`;
-  root.appendChild(phone);
-  const phoneRect = { x: 0, y: 0, w: 0, h: 0 };
+  const fontsP = loadSceneFonts().catch(() => undefined);
 
+  const sk = createSketchRenderer(glCanvas);
+  const renderer = sk.renderer;
+  const scene = new THREE.Scene();
+  const lights = createSketchLights(scene, { shadowSize: Math.min(window.innerWidth, window.innerHeight) < 700 ? 1024 : 2048 });
+
+  // ------------------------------------------------------------ the sim, input, the phone's app
   let touchUi = matchMedia('(pointer: coarse)').matches;
   let keys: TouchKey[] = [];
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let screenShowsApp = true;
+  let phoneHand: PhoneHand | null = null;
+  const eyeCam = new THREE.PerspectiveCamera(REST_VFOV, 1, 0.03, 90);
+
   const layout: InputLayout = {
     get width() {
       return root.clientWidth;
@@ -63,422 +163,696 @@ export function mountGame(root: HTMLElement): void {
       return root.clientHeight;
     },
     toApp(x, y) {
-      const r = phoneRect;
-      if (x < r.x || y < r.y || x > r.x + r.w || y > r.y + r.h) return null;
-      return { x: ((x - r.x) / r.w) * APP_W, y: ((y - r.y) / r.h) * APP_H };
+      const screen = phoneHand?.screen;
+      if (!screen || !screenShowsApp) return null;
+      ndc.set((x / Math.max(1, root.clientWidth)) * 2 - 1, -(y / Math.max(1, root.clientHeight)) * 2 + 1);
+      raycaster.setFromCamera(ndc, eyeCam);
+      const hit = raycaster.intersectObject(screen, false)[0];
+      if (!hit?.uv) return null;
+      const at = screenUv(phoneHand?.frame ?? null, hit.uv.x, hit.uv.y);
+      return { x: at.x * SCREEN_W, y: at.y * SCREEN_H };
     },
     touchKeys(raised) {
-      return touchUi ? keys.filter((k) => (raised ? k.action !== 'raise' : k.action === 'raise')) : [];
+      if (!touchUi) return [];
+      return keys.filter((k) => (raised ? k.action !== 'raise' : k.action === 'raise'));
     },
   };
   const input = new InputMapper(layout);
-  const seed = Number(q.get('seed'));
-  loop = new GameLoop({ input, seed: Number.isFinite(seed) && seed > 0 ? seed : undefined, storage: q.get('save') === '0' ? null : undefined });
-  const unbind = bindInput(root, input);
+  const seedQ = Number(q.get('seed'));
+  const loop = new GameLoop({
+    input,
+    seed: Number.isFinite(seedQ) && seedQ > 0 ? seedQ : undefined,
+    storage: q.get('save') === '0' || sample ? null : undefined,
+  });
+  hooks.loop = loop;
+  hooks.input = input;
+  let extras: SampleExtras | null = null;
+  let paused = false;
+  if (sample) {
+    loop.newGame(Number.isFinite(seedQ) && seedQ > 0 ? seedQ : 7);
+    extras = applySceneSample(loop.state, sample);
+    paused = true;
+  }
+
+  const photos = new PhotoStore(!sample && q.get('save') !== '0');
+  const fake = createFakeImages((id) => {
+    const p = loop.state.roll.find((x) => x.id === id);
+    return p ? { speciesId: p.species, stars: p.stars, tags: p.tags } : undefined;
+  });
+  const images = compositeImages(photos, fake);
+  const app = createAvianApp({ images, scale: 2 });
+  hooks.app = app;
+  const appCanvas = app.canvas as HTMLCanvasElement;
+  const appTex = new THREE.CanvasTexture(appCanvas);
+  appTex.flipY = false;
+  appTex.colorSpace = THREE.SRGBColorSpace;
+  appTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  appTex.generateMipmaps = true;
+  appTex.minFilter = THREE.LinearMipmapLinearFilter;
+
+  // the paper pages over the yard
+  const paper = mountPaper(root, {
+    paper: () => paperModel(),
+    act: (a) => loop.paperAct(a),
+    images,
+  });
+  hooks.paper = paper;
+  hooks.paperAct = (a) => loop.paperAct(a);
+  if (extras?.journal) paper.openJournal();
+
+  /** The sim's paper model; a sample can supply the tag the stub sim doesn't make yet. */
+  function paperModel(): PaperModel {
+    const m = loop.paper();
+    if (!extras?.nameplate || m.nameplate) return m;
+    return { ...m, nameplate: extras.nameplate };
+  }
+
+  // keys go to the paper pages while one is open; J opens the journal
+  document.addEventListener('keydown', (e) => {
+    if (paper.blocking()) {
+      e.stopPropagation();
+      return;
+    }
+    if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      paper.openJournal();
+      input.releaseAll();
+      e.stopPropagation();
+    }
+  });
+  const unbind = bindInput(glCanvas, input);
   const unlife = loop.attachLifecycle();
-  root.addEventListener('pointerdown', (e) => {
+  glCanvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' && !touchUi) {
       touchUi = true;
       resize();
     }
   });
 
-  // ------------------------------------------------------------ the yard
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#dfe6e3');
-  scene.fog = new THREE.Fog('#dfe6e3', 7, 16);
-  scene.add(new THREE.HemisphereLight('#f4f1e8', '#6f7d5a', 1.6));
-  const sun = new THREE.DirectionalLight('#fff4dc', 1.6);
-  sun.position.set(3, 6, 2);
-  scene.add(sun);
+  // ------------------------------------------------------------ the world
+  await fontsP;
+  const assets: Assets = await assetsP;
+  hooks.assets = { missing: assets.missing };
+  if (assets.missing.length) console.warn(`[birds] models missing: ${assets.missing.join(', ')}`);
 
-  const mat = (color: string) => new THREE.MeshLambertMaterial({ color });
-  const box = (w: number, h: number, d: number, color: string) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
-  const cyl = (r: number, h: number, color: string, r2 = r) => new THREE.Mesh(new THREE.CylinderGeometry(r, r2, h, 12), mat(color));
-
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat('#8f9a6a'));
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-  const hedge = box(6, 1.6, 0.8, '#55683f');
-  hedge.position.set(0, 0.8, -5.6);
-  scene.add(hedge);
-  const rail = box(5.5, 0.06, 0.06, '#a08f74');
-  rail.position.set(0, 1.07, -4);
-  scene.add(rail);
-  for (let x = -2.5; x <= 2.5; x += 0.5) {
-    const post = box(0.08, 1.1, 0.04, '#b3a385');
-    post.position.set(x, 0.55, -4);
-    scene.add(post);
+  const seedHand = assets.hand ? new SeedHand(assets.hand, assets.handClips, assets.seeds) : null;
+  const yard = new Yard(assets, seedHand?.wrist ?? null);
+  scene.add(yard.group);
+  sk.prepare(yard.group, 'yard');
+  if (assets.hand) {
+    scene.add(assets.hand);
+    sk.prepare(assets.hand, 'subject');
   }
-  for (const side of [-1, 1]) {
-    const trunk = cyl(0.12, 3.4, '#6b5643', 0.16);
-    trunk.position.set(side * 1.9, 1.7, -2.8);
-    scene.add(trunk);
+  if (assets.phone) {
+    phoneHand = new PhoneHand(assets.phone);
+    uvFlip(appTex, phoneHand.frame, true);
+    scene.add(assets.phone);
+    sk.prepare(assets.phone, 'subject');
   }
+  const screenMat = (phoneHand?.screen?.material ?? null) as THREE.MeshBasicMaterial | null;
+  const motionCamSlot = assets.yard?.getObjectByName('Slot_cam') ?? null;
 
-  // a twig under every perch in the yard (feeders draw their own)
-  const yardItems = new Map<string, THREE.Object3D>();
-  const twig = (p: PerchDef) => {
-    const t = cyl(0.012, 0.5, '#5e4a39');
-    t.rotation.z = Math.PI / 2;
-    t.rotation.y = p.yaw;
-    t.position.set(p.pos[0], p.pos[1] - 0.012, p.pos[2]);
-    return t;
+  // the viewfinder: a render target the phone's screen shows while raised
+  const vfCam = new THREE.PerspectiveCamera(50, SCREEN_W / SCREEN_H, 0.02, 90);
+  let vfTarget: THREE.WebGLRenderTarget | null = null;
+  let vfH = 0;
+  const vfTex = (): THREE.Texture | null => vfTarget?.texture ?? null;
+  const setScreenMap = (map: THREE.Texture | null): void => {
+    if (!screenMat || screenMat.map === map) return;
+    screenMat.map = map;
+    screenMat.color.set(0xffffff);
+    screenMat.needsUpdate = true;
   };
-  for (const p of DEFAULT_PERCHES) if (!p.requires && !p.id.startsWith('fence')) scene.add(twig(p));
-  {
-    const tube = new THREE.Group();
-    const body = cyl(0.045, 0.34, '#cfd8d6');
-    body.position.set(1.01, 1.55, -2.6);
-    const cap = cyl(0.07, 0.03, '#3d5a45', 0.05);
-    cap.position.set(1.01, 1.73, -2.6);
-    const bar = cyl(0.006, 0.2, '#888');
-    bar.rotation.z = Math.PI / 2;
-    bar.position.set(1.01, 1.415, -2.6);
-    tube.add(body, cap, bar);
-    yardItems.set('tube', tube);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 10), mat('#8a6440'));
-    cone.rotation.x = Math.PI;
-    cone.position.set(-0.85, 1.65, -2.2);
-    yardItems.set('pinecone', cone);
-    const house = new THREE.Group();
-    const tray = box(0.42, 0.03, 0.26, '#a77f55');
-    tray.position.set(-1.58, 1.4, -3.32);
-    const roof = box(0.46, 0.03, 0.32, '#6f4d34');
-    roof.position.set(-1.58, 1.7, -3.4);
-    const pole = cyl(0.03, 1.4, '#6f4d34');
-    pole.position.set(-1.58, 0.7, -3.32);
-    house.add(tray, roof, pole);
-    yardItems.set('house', house);
-    const bath = new THREE.Group();
-    const bowl = cyl(0.22, 0.06, '#b9b4a8', 0.16);
-    bowl.position.set(0.6, 0.58, -3);
-    const water = cyl(0.19, 0.01, '#9fc1cc');
-    water.position.set(0.6, 0.615, -3);
-    const ped = cyl(0.05, 0.56, '#b9b4a8', 0.08);
-    ped.position.set(0.6, 0.28, -3);
-    bath.add(bowl, water, ped);
-    yardItems.set('bath', bath);
-    for (const o of yardItems.values()) {
-      o.visible = false;
-      scene.add(o);
-    }
+  setScreenMap(appTex);
+
+  // birds, made on arrival from their species' model
+  const fallbackBird: BirdAsset | null = assets.birds.get('chickadee') ?? [...assets.birds.values()][0] ?? null;
+  const views = new Map<number, BirdView>();
+  const heads = new WeakMap<BirdView, THREE.Object3D | null>();
+  function viewFor(s: BirdsState, b: Bird): BirdView | null {
+    let v = views.get(b.id);
+    if (v) return v;
+    const asset = assets.birds.get(b.species) ?? fallbackBird;
+    if (!asset) return null;
+    const ind = b.indiv ? s.individuals[b.indiv] : undefined;
+    v = new BirdView(asset, b.species, b.indiv, ind?.marks, b.id * 7919 + 13);
+    scene.add(v.root);
+    sk.prepare(v.root, 'subject');
+    views.set(b.id, v);
+    heads.set(v, v.model.getObjectByName('head') ?? null);
+    return v;
   }
 
-  // ------------------------------------------------------------ the seed hand
-  const hand = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 10), mat('#e2b597'));
-  palm.scale.set(1.25, 0.35, 1);
-  const arm = cyl(0.04, 0.5, '#8a7a9a', 0.05);
-  arm.rotation.x = Math.PI / 2.6;
-  arm.position.set(-0.03, -0.12, 0.24);
-  const fingers = new THREE.Group();
-  for (let i = 0; i < 4; i++) {
-    const f = cyl(0.009, 0.07, '#e2b597');
-    f.rotation.z = Math.PI / 2;
-    f.position.set(0.07, 0.006, -0.03 + i * 0.02);
-    fingers.add(f);
-  }
-  const pile = cyl(0.03, 0.012, '#d8c27a', 0.04);
-  pile.position.y = 0.018;
-  hand.add(palm, arm, fingers, pile);
-  scene.add(hand);
-  const SEED_COLOR: Record<string, string> = { millet: '#e0cf95', sunflower: '#9a8a62', nyjer: '#2b2722', mealworm: '#c99b5a', golden: '#e3a640' };
-
-  // ------------------------------------------------------------ birds
-  const birdMeshes = new Map<number, { g: THREE.Group; head: THREE.Mesh; wl: THREE.Mesh; wr: THREE.Mesh }>();
-  function birdMesh(b: Bird) {
-    let m = birdMeshes.get(b.id);
-    if (m) return m;
-    const sp = speciesById(b.species);
-    const L = sp.lengthCm / 100;
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(L * 0.3, 14, 10), mat(sp.ui[0]));
-    body.scale.set(0.8, 0.85, 1.25);
-    body.position.y = L * 0.32;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(L * 0.17, 12, 8), mat(sp.ui[1]));
-    head.position.set(0, L * 0.55, L * 0.22);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(L * 0.04, L * 0.12, 6), mat('#4a3f33'));
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 0, L * 0.18);
-    head.add(beak);
-    const tail = box(L * 0.18, L * 0.03, L * 0.35, sp.ui[0]);
-    tail.position.set(0, L * 0.3, -L * 0.42);
-    tail.rotation.x = -0.3;
-    const wl = box(L * 0.5, L * 0.02, L * 0.4, sp.ui[0]);
-    const wr = wl.clone();
-    wl.position.set(-L * 0.2, L * 0.42, 0);
-    wr.position.set(L * 0.2, L * 0.42, 0);
-    g.add(body, head, tail, wl, wr);
-    scene.add(g);
-    m = { g, head, wl, wr };
-    birdMeshes.set(b.id, m);
-    return m;
-  }
-
-  // ------------------------------------------------------------ cameras
-  const camera = new THREE.PerspectiveCamera(EYE_FOV, 1, 0.02, 60);
-  const eyeQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(EYE_PITCH, 0, 0, 'YXZ'));
-  const eyePos = new THREE.Vector3(EYE[0], EYE[1], EYE[2]);
-  const phoneQ = new THREE.Quaternion();
-  const phonePos = new THREE.Vector3();
-
+  // ------------------------------------------------------------ size
+  let W = 1;
+  let H = 1;
+  let hudDpr = 1;
   function resize(): void {
-    const w = root.clientWidth;
-    const h = root.clientHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    hud.width = Math.round(w * dpr);
-    hud.height = Math.round(h * dpr);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // the phone: bottom right, as if held in the right hand
-    const ph = Math.min(h * 0.8, (w * 0.42) / (APP_W / APP_H));
-    const pw = ph * (APP_W / APP_H);
-    phoneRect.w = pw;
-    phoneRect.h = ph;
-    phoneRect.x = w - pw - Math.max(16, w * 0.04);
-    phoneRect.y = h - ph - Math.max(16, h * 0.04);
-    Object.assign(phone.style, { left: `${phoneRect.x}px`, top: `${phoneRect.y}px`, width: `${pw}px`, height: `${ph}px`, borderRadius: `${pw * 0.11}px` });
-    // touch keys
-    const r = Math.max(28, Math.min(w, h) * 0.06);
-    keys = [
-      { action: 'raise', x: phoneRect.x - r * 2.4, y: phoneRect.y + r * 0.2, w: r * 2, h: r * 2 },
-      { action: 'shutter', x: w - r * 3, y: h / 2 - r * 1.2, w: r * 2.4, h: r * 2.4 },
-      { action: 'lower', x: w - r * 2.6, y: r * 0.6, w: r * 2, h: r * 2 },
-      { action: 'zoom', zoom: 1, x: w - r * 2.6, y: h / 2 + r * 1.8, w: r * 1.6, h: r * 1.3 },
-      { action: 'zoom', zoom: 2, x: w - r * 2.6, y: h / 2 + r * 3.3, w: r * 1.6, h: r * 1.3 },
-      { action: 'zoom', zoom: 5, x: w - r * 2.6, y: h / 2 + r * 4.8, w: r * 1.6, h: r * 1.3 },
-    ];
+    W = Math.max(1, root.clientWidth);
+    H = Math.max(1, root.clientHeight);
+    sk.setSize(W, H, window.devicePixelRatio || 1);
+    eyeCam.aspect = W / H;
+    hudDpr = Math.min(2, window.devicePixelRatio || 1);
+    hud.width = Math.round(W * hudDpr);
+    hud.height = Math.round(H * hudDpr);
+    lights.setShadowSize(Math.min(W, H) < 700 ? 1024 : 2048);
+    // the raise key, above the lowered phone on the right
+    const r = Math.max(30, Math.min(46, Math.min(W, H) * 0.075));
+    raiseKey = { action: 'raise', x: W - r * 2 - Math.max(14, W * 0.03), y: H * 0.36, w: r * 2, h: r * 2 };
   }
+  let raiseKey: TouchKey = { action: 'raise', x: 0, y: 0, w: 0, h: 0 };
   window.addEventListener('resize', resize);
   resize();
 
-  // ------------------------------------------------------------ per frame
-  let flash = 0;
-  let toast: { text: string; t: number } | null = null;
-  let awayShown = 0;
-  let helpOpen = false;
-  let last = performance.now();
+  // ------------------------------------------------------------ the eyes
+  const eyePos = new THREE.Vector3(EYE[0], EYE[1], EYE[2]);
+  const qRest = new THREE.Quaternion();
+  const qLook = new THREE.Quaternion();
+  const qTmp = new THREE.Quaternion();
+  const mLook = new THREE.Matrix4();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const aimDir = new THREE.Vector3(0, 0, -1);
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  function syncScene(s: BirdsState, time: number): void {
-    for (const [id, o] of yardItems) o.visible = !!s.owned[id];
+  function restFov(): number {
+    const aspect = W / H;
+    return hFromV(REST_VFOV, aspect) < MIN_HFOV ? Math.min(100, vFromH(MIN_HFOV, aspect)) : REST_VFOV;
+  }
 
-    // the hand rises as it opens, and sinks out of view at rest
-    const p = palmPos(s);
-    const rest = s.hand.out ? 0 : 1;
-    hand.position.set(p[0], p[1] - rest * 0.35 + s.hand.tremor * 0.002 * Math.sin(time * 60), p[2] + rest * 0.1);
-    fingers.rotation.z = (1 - s.hand.open) * 0.9;
-    pile.visible = s.hand.open > 0.3;
-    (pile.material as THREE.MeshLambertMaterial).color.set(SEED_COLOR[s.seedInHand] ?? '#ccc');
+  /** Where the eye looks along the phone's aim: a point at a distance that suits the pitch (the hand when aimed down at it). */
+  function aimTarget(s: BirdsState, out: THREE.Vector3): THREE.Vector3 {
+    const p = s.phone;
+    const cp = Math.cos(p.pitch);
+    const d = vA.set(-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp);
+    const dist = THREE.MathUtils.lerp(0.34, 3.2, smooth((p.pitch + 0.62) / 0.5));
+    return out.set(PHONE_EYE[0], PHONE_EYE[1], PHONE_EYE[2]).addScaledVector(d, dist);
+  }
 
-    const alive = new Set<number>();
-    for (const b of s.birds) {
-      alive.add(b.id);
-      const m = birdMesh(b);
-      const pos = birdPos(s, b, loop.env);
-      m.g.position.set(pos[0], pos[1], pos[2]);
-      m.g.rotation.y = birdYaw(s, b, loop.env);
-      const flap = b.act === 'fly' ? Math.sin(time * 40) * 0.9 : 0;
-      const open = Math.max(b.wings, Math.abs(flap)) * 1.2;
-      m.wl.rotation.z = open;
-      m.wr.rotation.z = -open;
-      m.head.rotation.x = b.act === 'peck' ? 0.9 : -b.lookPitch;
-      m.head.rotation.y = b.lookYaw;
+  function lookQuat(from: THREE.Vector3, to: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+    mLook.lookAt(from, to, UP);
+    return out.setFromRotationMatrix(mLook);
+  }
+
+  /** Place the eye camera: at rest, reading the phone, or behind the raised phone. Returns the phone's raise (eased). */
+  function placeEye(s: BirdsState, time: number): void {
+    const kr = smooth(s.phone.raise);
+    const kl = smooth(s.phone.look ?? 0) * (1 - kr);
+    const sway = still ? 0 : 1;
+    euler.set(REST_PITCH + sway * 0.004 * Math.sin(time * 0.71), REST_YAW + sway * 0.003 * Math.sin(time * 0.53 + 1), 0);
+    qRest.setFromEuler(euler);
+    let fov = restFov();
+    eyeCam.position.copy(eyePos);
+    eyeCam.quaternion.copy(qRest);
+    const f = phoneHand?.frame;
+    if (phoneHand && f && kl > 0) {
+      phoneHand.readingCenter(vB);
+      // look most of the way to the phone, keeping the hand in the corner of your eye
+      vB.y += 0.035;
+      lookQuat(eyePos, vB, qLook);
+      eyeCam.quaternion.slerp(qLook, kl * 0.8);
+      const dist = eyePos.distanceTo(vB);
+      const readFov = fitFov(2 * Math.atan(f.height / 2 / dist), 2 * Math.atan(f.width / 2 / dist), READING_FILL, W / H);
+      fov = THREE.MathUtils.lerp(fov, readFov, kl);
     }
-    for (const [id, m] of birdMeshes) {
-      if (alive.has(id)) continue;
-      scene.remove(m.g);
-      m.g.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          (o.material as THREE.Material).dispose();
-        }
-      });
-      birdMeshes.delete(id);
+    if (phoneHand && f && kr > 0) {
+      phoneHand.screenCenter(vB);
+      lookQuat(eyePos, vB, qLook);
+      qTmp.copy(eyeCam.quaternion).slerp(qLook, kr);
+      eyeCam.quaternion.copy(qTmp);
+      const raisedFov = fitFov(2 * Math.atan(f.height / 2 / RAISED_DIST), 2 * Math.atan(f.width / 2 / RAISED_DIST), RAISED_FILL, W / H);
+      fov = THREE.MathUtils.lerp(fov, raisedFov, kr * kr);
     }
+    eyeCam.fov = fov;
+    eyeCam.updateProjectionMatrix();
+    eyeCam.updateMatrixWorld();
+  }
 
-    // camera: from the eyes to the phone's viewfinder as it rises
+  const proj = new THREE.Vector3();
+  const camSpace = new THREE.Vector3();
+  function project(p: readonly [number, number, number] | THREE.Vector3): Projected {
+    if (p instanceof THREE.Vector3) proj.copy(p);
+    else proj.set(p[0], p[1], p[2]);
+    camSpace.copy(proj).applyMatrix4(eyeCam.matrixWorldInverse);
+    proj.project(eyeCam);
+    return { x: ((proj.x + 1) / 2) * W, y: ((1 - proj.y) / 2) * H, front: camSpace.z < 0 };
+  }
+
+  // ------------------------------------------------------------ photos
+  const photoSize = (): [number, number] => (Math.min(W, H) < 700 ? [720, 900] : [960, 1200]);
+  const shotCam = new THREE.PerspectiveCamera(50, 0.8, 0.02, 90);
+  const missing: string[] = [];
+  photos.onMissing = (id) => missing.push(id);
+
+  function aimCamera(cam: THREE.PerspectiveCamera, eye: readonly number[], yaw: number, pitch: number, fov: number): void {
+    cam.position.set(eye[0]!, eye[1]!, eye[2]!);
+    cam.rotation.set(pitch, yaw, 0, 'YXZ');
+    cam.fov = fov;
+    cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+  }
+
+  /** The sponsor's can is in the photo's frame now (most of it, away from the edge, as the sim judges it). */
+  const frameCam = new THREE.PerspectiveCamera(50, 0.8, 0.02, 200);
+  const canMid = new THREE.Vector3();
+  function productInShot(s: BirdsState): boolean {
+    const c = phoneCamera(s);
+    aimCamera(frameCam, c.eye, c.yaw, c.pitch, c.fov);
+    frameCam.aspect = c.aspect;
+    frameCam.updateProjectionMatrix();
+    canMid.copy(PRODUCT_AT).setY(PRODUCT_AT.y + 0.061).project(frameCam);
+    return canMid.z < 1 && Math.abs(canMid.x) < 0.94 && Math.abs(canMid.y) < 0.94;
+  }
+
+  function filterOf(s: BirdsState): number {
+    const m = activeMods(s).find((x) => x.kind === 'filter');
+    return m ? Math.max(1, Math.min(3, Math.round(m.v))) : 0;
+  }
+
+  function renderShot(s: BirdsState, p: Photo): HTMLCanvasElement {
+    const [pw, ph] = photoSize();
+    if (p.motionCam && motionCamSlot) {
+      motionCamSlot.getWorldPosition(shotCam.position);
+      const at = p.shot.place ? placePos(s, p.shot.place, loop.env) : [0.95, 1.42, -2.6];
+      shotCam.fov = 38;
+      shotCam.clearViewOffset();
+      shotCam.up.set(0, 1, 0);
+      shotCam.lookAt(at[0]!, at[1]! + 0.06, at[2]!);
+      shotCam.updateProjectionMatrix();
+      shotCam.updateMatrixWorld();
+    } else {
+      const fov = deg(2 * Math.atan(Math.tan(rad(50) / 2) / Math.max(1, p.shot.zoom)));
+      aimCamera(shotCam, PHONE_EYE, p.shot.yaw, p.shot.pitch, fov);
+    }
+    const phoneWas = phoneHand?.root.visible ?? false;
+    if (phoneHand) phoneHand.root.visible = false;
+    const filter = typeof p.filter === 'number' ? p.filter : filterOf(s);
+    const c = sk.renderPhoto(scene, shotCam, pw, ph, { filter, colour: 1 });
+    if (phoneHand) phoneHand.root.visible = phoneWas;
+    return c;
+  }
+
+  function capture(s: BirdsState, id: string): void {
+    const p = s.roll.find((x) => x.id === id);
+    if (!p) return;
     const cam = phoneCamera(s);
-    phonePos.set(cam.eye[0], cam.eye[1], cam.eye[2]);
-    phoneQ.setFromEuler(new THREE.Euler(cam.pitch, cam.yaw, 0, 'YXZ'));
-    const k = s.phone.raise * s.phone.raise * (3 - 2 * s.phone.raise);
-    camera.position.lerpVectors(eyePos, phonePos, k);
-    camera.quaternion.slerpQuaternions(eyeQ, phoneQ, k);
-    const viewFov = (2 * Math.atan(Math.tan((cam.fov * Math.PI) / 360) / FRAME_FILL) * 180) / Math.PI;
-    camera.fov = EYE_FOV + (viewFov - EYE_FOV) * k;
-    camera.updateProjectionMatrix();
+    // the live aim (with this frame's shake), not the rounded record
+    if (!p.motionCam) p.shot = { ...p.shot, yaw: cam.yaw, pitch: cam.pitch, zoom: s.phone.zoom };
+    photos.put(id, renderShot(s, p));
   }
 
-  function drawHud(s: BirdsState, dt: number): void {
-    const w = root.clientWidth;
-    const h = root.clientHeight;
-    g.clearRect(0, 0, w, h);
-    const raised = s.phone.raise;
+  /** Draw a photo again that has no stored image (taken while away, or lost): the bird it shows, where it was. */
+  function reconstruct(s: BirdsState, id: string): void {
+    const p = s.roll.find((x) => x.id === id) ?? null;
+    if (!p) return;
+    const asset = p.species ? (assets.birds.get(p.species) ?? fallbackBird) : null;
+    let temp: BirdView | null = null;
+    const place = p.shot.place;
+    if (asset && p.species && place) {
+      temp = new BirdView(asset, p.species, null, undefined, Number(id.replace(/\D/g, '')) || 1);
+      scene.add(temp.root);
+      sk.prepare(temp.root, 'subject');
+      const at = placePos(s, place, loop.env);
+      const fake: Bird = {
+        id: -1, species: p.species, indiv: null, phase: 'perched', t: 2, place, flight: null, stage: 'near', decisionsLeft: 0, nextDecision: 9, alarm: 0, unease: 0,
+        fled: false, onHandTime: 0, calmTime: 0, ate: false, fed: false, nextCall: 9, act: 'idle', actT: 0, actDur: 1, facing: 0, lookYaw: 0.3, lookPitch: 0,
+        wings: 0, sinceBalance: 9,
+      };
+      temp.update(fake, { pos: at, yaw: Math.atan2(-at[0], -at[2]) + Math.PI, handVx: 0, handVy: 0, time: 0, dt: 0 });
+    }
+    photos.put(id, renderShot(s, p));
+    if (temp) {
+      scene.remove(temp.root);
+      temp.dispose();
+    }
+  }
+  hooks.photoReady = (id) => photos.has(id);
+  hooks.photoSize = (id) => {
+    const c = photos.get(id) as { width?: number; height?: number } | null;
+    return c && c.width && c.height ? { w: c.width, h: c.height } : null;
+  };
 
-    if (raised > 0.98) {
-      // the viewfinder: the photo's frame, dimmed outside
-      const fh = h * FRAME_FILL;
-      const fw = fh * PHONE.aspect;
-      const fx = (w - fw) / 2;
-      const fy = (h - fh) / 2;
-      g.fillStyle = 'rgba(20,18,16,.55)';
-      g.fillRect(0, 0, w, fy);
-      g.fillRect(0, fy + fh, w, h - fy - fh);
-      g.fillRect(0, fy, fx, fh);
-      g.fillRect(fx + fw, fy, w - fx - fw, fh);
-      g.strokeStyle = 'rgba(255,255,255,.85)';
-      g.lineWidth = 2;
-      const c = 22;
-      for (const [x, y, dx, dy] of [[fx, fy, 1, 1], [fx + fw, fy, -1, 1], [fx, fy + fh, 1, -1], [fx + fw, fy + fh, -1, -1]] as const) {
+  // ------------------------------------------------------------ what the chrome shows
+  const clues = new ClueLayer();
+  for (const c of extras?.clues ?? []) clues.add(c, placePos(loop.state, c.place, loop.env), 0.35);
+  let shotNote: ShotNote | null = null;
+  let seedNote: { text: string; age: number } | null = null;
+  let awayNote: { text: string; age: number } | null = null;
+  let camTime = 0;
+  let screenM: number[] | null = null;
+  const corners: THREE.Vector3[] = [];
+
+  function onEvents(s: BirdsState, ev: StepEvents): void {
+    for (const id of ev.shots) capture(s, id);
+    photos.drop(ev.dropped);
+    const own = ev.shots.map((id) => s.roll.find((x) => x.id === id)).filter((p): p is Photo => !!p && !p.motionCam);
+    const last = own[own.length - 1];
+    if (last) {
+      shotNote = {
+        stars: last.stars,
+        title: last.species ? speciesById(last.species).name : 'No bird in frame',
+        tags: last.tags,
+        age: 0,
+      };
+    }
+    const evClues = (ev as StepEvents & { clues?: Clue[] }).clues ?? [];
+    for (const c of evClues) clues.add(c, placePos(s, c.place, loop.env));
+    for (const id of ev.flushed) {
+      const b = s.birds.find((x) => x.id === id);
+      if (b) clues.add({ kind: 'flutter', species: b.species, place: b.place }, birdPos(s, b, loop.env));
+    }
+    if (ev.seedChanged) seedNote = { text: seedById(s.hand.pendingSeed ?? s.seedInHand).name.toLowerCase(), age: 0 };
+  }
+
+  // ------------------------------------------------------------ touch keys and the camera app's targets
+  function updateKeys(s: BirdsState): void {
+    if (!touchUi) {
+      keys = [];
+      return;
+    }
+    const out: TouchKey[] = [raiseKey];
+    if (screenM && s.phone.raise > 0.5) {
+      for (const t of cameraTargets(zoomMax(s))) {
+        const a = mapPoint(screenM, t.x, t.y);
+        const b = mapPoint(screenM, t.x + t.w, t.y + t.h);
+        const k: TouchKey = { action: t.action, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+        if (t.zoom) k.zoom = t.zoom;
+        out.push(k);
+      }
+    }
+    keys = out;
+  }
+
+  // ------------------------------------------------------------ the HUD
+  function drawHud(s: BirdsState, dt: number, nameplate: Nameplate | null): void {
+    g.setTransform(hudDpr, 0, 0, hudDpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const raise = s.phone.raise;
+    const scale = Math.max(0.7, Math.min(1.25, Math.min(W, H) / 820));
+
+    // clues while you look out at the yard
+    if (raise < 0.9) {
+      g.save();
+      g.globalAlpha = 1 - smooth(raise / 0.9);
+      clues.draw(g, project, W, H, still ? 0 : dt, scale);
+      g.restore();
+    } else {
+      clues.draw(g, project, -1e6, -1e6, dt, scale);
+    }
+
+    // the tag beside the bird on your hand
+    if (nameplate && raise < 0.6) {
+      const b = s.birds.find((x) => x.phase === 'onHand' && (!nameplate.indivId || x.indiv === nameplate.indivId)) ?? s.birds.find((x) => x.phase === 'onHand');
+      const v = b ? views.get(b.id) : undefined;
+      const head = v ? heads.get(v) : null;
+      if (v && b) {
+        if (head) head.getWorldPosition(vA);
+        else vA.copy(v.root.position).add(vB.set(0, 0.08, 0));
+        const p = project(vA);
+        if (p.front) drawNameplate(g, p, nameplate.label, nameplate.bond, (1 - raise / 0.6) * Math.min(1, b.onHandTime / 0.6 + (paused ? 1 : 0)), scale, b.id * 31 + 7);
+      }
+    }
+
+    // the seed you just changed to, pencilled by the palm
+    if (seedNote) {
+      seedNote.age += dt;
+      if (seedNote.age > 2.2) seedNote = null;
+      else if (raise < 0.5 && seedHand) {
+        const p = project(seedHand.root.position);
+        g.save();
+        g.globalAlpha = Math.min(1, seedNote.age / 0.2) * Math.min(1, (2.2 - seedNote.age) / 0.5);
+        g.font = handFont(22 * scale);
+        g.fillStyle = GRAPHITE;
+        g.textAlign = 'center';
+        g.fillText(seedNote.text, p.x, p.y + 60 * scale - seedNote.age * 8);
+        g.restore();
+      }
+    }
+
+    // the camera app, laid over the raised phone's screen
+    screenM = null;
+    if (phoneHand?.frame && raise > 0.5) {
+      phoneHand.screenCorners(corners);
+      const tl = project(corners[0]!);
+      const tr = project(corners[1]!);
+      const bl = project(corners[3]!);
+      screenM = screenTransform(tl, tr, bl);
+      if (raise > 0.82) {
+        g.save();
+        g.transform(screenM[0]!, screenM[1]!, screenM[2]!, screenM[3]!, screenM[4]!, screenM[5]!);
+        // keep the chrome on the glass
         g.beginPath();
-        g.moveTo(x + dx * c, y);
-        g.lineTo(x, y);
-        g.lineTo(x, y + dy * c);
-        g.stroke();
+        g.rect(0, 0, SCREEN_W, SCREEN_H);
+        g.clip();
+        const mods = activeMods(s);
+        const product = mods.find((m) => m.kind === 'product');
+        const latest = s.roll.find((p) => !p.motionCam) ?? null;
+        drawCameraApp(g, {
+          raise,
+          zoom: s.phone.zoom,
+          zoomMax: zoomMax(s),
+          burst: !!s.owned.burst,
+          shake: Math.min(1, s.phone.shake),
+          sinceShot: s.phone.sinceShot,
+          shot: shotNote,
+          thumb: latest ? photos.get(latest.id) : null,
+          filter: FILTER_NAMES[filterOf(s)] || null,
+          product: product ? product.brand : null,
+          productIn: product ? productInShot(s) : false,
+          time: camTime,
+          focus: null,
+          touch: touchUi,
+        });
+        g.restore();
       }
-      g.fillStyle = 'rgba(255,255,255,.9)';
-      g.font = tf(600, 15);
-      g.textAlign = 'center';
-      g.fillText(`${s.phone.zoom.toFixed(1)}×  ·  max ${zoomMax(s)}×${s.owned.burst ? '  ·  burst' : ''}`, w / 2, fy + fh - 14);
-      if (s.phone.shake > 0.05) g.fillText('steadying…', w / 2, fy + 26);
+    }
+    if (shotNote) {
+      shotNote.age += dt;
+      if (shotNote.age > 3) shotNote = null;
     }
 
-    if (flash > 0) {
-      g.fillStyle = `rgba(255,255,255,${flash})`;
-      g.fillRect(0, 0, w, h);
-      flash = Math.max(0, flash - dt * 4);
+    // touch keys (the camera app draws its own while raised)
+    if (touchUi && raise < 0.5) drawTouchKey(g, raiseKey, 41, scale);
+
+    // back after a while away
+    if (s.away && !awayNote) {
+      const a = s.away;
+      awayNote = { text: `While you were away: ${a.visits} ${a.visits === 1 ? 'visit' : 'visits'}${a.photos ? `, ${a.photos} motion-cam ${a.photos === 1 ? 'photo' : 'photos'}` : ''}.`, age: 0 };
     }
-
-    // touch keys
-    for (const k of layout.touchKeys(raised > 0.5)) {
-      if (k.action === 'zoom' && (k.zoom ?? 1) > zoomMax(s)) continue;
-      g.fillStyle = k.action === 'shutter' ? 'rgba(255,255,255,.9)' : 'rgba(45,42,38,.75)';
-      g.beginPath();
-      g.ellipse(k.x + k.w / 2, k.y + k.h / 2, k.w / 2, k.h / 2, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = k.action === 'shutter' ? INK : PAPER;
-      g.font = tf(700, 14);
+    if (awayNote) {
+      awayNote.age += dt;
+      g.save();
+      g.globalAlpha = Math.min(1, awayNote.age / 0.4) * Math.min(1, (6 - awayNote.age) / 0.6);
+      g.font = handFont(24 * scale);
+      g.fillStyle = GRAPHITE;
       g.textAlign = 'center';
-      const label = k.action === 'zoom' ? `${k.zoom}×` : k.action === 'raise' ? 'camera' : k.action === 'lower' ? 'lower' : '';
-      g.fillText(label, k.x + k.w / 2, k.y + k.h / 2 + 5);
-    }
-
-    // the seed hand's state
-    g.textAlign = 'left';
-    g.fillStyle = INK;
-    g.font = tf(700, 16);
-    const seed = seedById(s.seedInHand);
-    const left = s.seedInHand === 'millet' ? '' : ` · ${s.portions[s.seedInHand]} left`;
-    g.fillText(`${seed.name}${left}${s.hand.pendingSeed ? ` → ${seedById(s.hand.pendingSeed).name}` : ''}`, 18, 30);
-    g.font = tf(500, 14);
-    const status = !s.hand.out ? (touchUi ? 'Hold the left half to hold out your hand' : 'Space: hold out your hand') : s.hand.strained ? 'Your arm is straining' : s.hand.tremor > 0 ? 'Your hand is about to twitch' : 'Keep it steady';
-    g.fillText(status, 18, 52);
-    // fatigue and motion
-    g.fillStyle = 'rgba(45,42,38,.15)';
-    g.fillRect(18, 62, 140, 6);
-    g.fillStyle = s.hand.fatigue > 0.7 ? '#b24a2e' : '#5f7a4a';
-    g.fillRect(18, 62, 140 * s.hand.fatigue, 6);
-    g.fillStyle = 'rgba(45,42,38,.15)';
-    g.fillRect(18, 72, 140, 6);
-    g.fillStyle = s.hand.motion > 2 ? '#b24a2e' : '#3f6fb8';
-    g.fillRect(18, 72, Math.min(140, 140 * (s.hand.motion / 6)), 6);
-
-    if (toast) {
-      toast.t -= dt;
-      g.textAlign = 'center';
-      g.font = tf(700, 18);
-      g.fillStyle = `rgba(255,255,255,${Math.min(1, toast.t)})`;
-      g.fillText(toast.text, w / 2, h * 0.12);
-      if (toast.t <= 0) toast = null;
-    }
-
-    const away = s.away;
-    if (away) {
-      awayShown += dt;
-      const cw = Math.min(420, w - 40);
-      const cx = (w - cw) / 2;
-      const cy = h * 0.3;
-      g.fillStyle = 'rgba(239,233,221,.96)';
-      g.fillRect(cx, cy, cw, 130);
-      g.strokeStyle = INK;
-      g.strokeRect(cx, cy, cw, 130);
-      g.fillStyle = INK;
-      g.textAlign = 'center';
-      g.font = tf(700, 18);
-      const hrs = away.seconds >= 3600 ? `${(away.seconds / 3600).toFixed(1)} h` : `${Math.round(away.seconds / 60)} min`;
-      g.fillText(`While you were away (${hrs})`, w / 2, cy + 34);
-      g.font = tf(500, 15);
-      g.fillText(`${away.visits} visits · ${away.photos} motion cam photos`, w / 2, cy + 64);
-      g.fillText(`+${Math.round(away.followers)} followers · +${Math.round(away.likes)} likes${away.dealsMissed ? ` · ${away.dealsMissed} deals missed` : ''}`, w / 2, cy + 90);
-      if (awayShown > 6) {
+      g.fillText(awayNote.text, W / 2, H * 0.16);
+      g.restore();
+      if (awayNote.age > 6) {
+        awayNote = null;
         loop.dismissAway();
-        awayShown = 0;
       }
-    }
-
-    if (helpOpen) {
-      const lines = touchUi
-        ? ['Hold the left half: hold out your hand. Move that thumb against the drift.', 'Camera key: raise the phone. Drag the right half to aim.', 'Shutter key to shoot; zoom marks to zoom; lower to put it down.', 'With the phone down, use Avian on its screen.']
-        : ['Space: hold out / rest your hand.  WASD or arrows: steady it.  1-5: seed.', 'Right mouse (hold) or E: raise the phone. Mouse aims, wheel zooms, left click shoots.', 'With the phone down, the mouse uses Avian on its screen.', 'Esc: this help.'];
-      g.fillStyle = 'rgba(239,233,221,.96)';
-      g.fillRect(20, h - 30 - lines.length * 24 - 20, Math.min(680, w - 40), lines.length * 24 + 30);
-      g.fillStyle = INK;
-      g.textAlign = 'left';
-      g.font = tf(500, 15);
-      lines.forEach((l, i) => g.fillText(l, 36, h - 30 - (lines.length - i - 1) * 24 - 12));
     }
   }
+
+  // ------------------------------------------------------------ read-back for tests
+  const probes: Array<(r: { mean: number; std: number; w: number; h: number }) => void> = [];
+  function readBack(): void {
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = Math.max(1, Math.round((160 * H) / W));
+    const cg = c.getContext('2d', { willReadFrequently: true });
+    let r = { mean: 0, std: 0, w: c.width, h: c.height };
+    if (cg) {
+      cg.drawImage(glCanvas, 0, 0, c.width, c.height);
+      const d = cg.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      let sq = 0;
+      const n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) {
+        const y = 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!;
+        sum += y;
+        sq += y * y;
+      }
+      const mean = sum / n;
+      r = { mean, std: Math.sqrt(Math.max(0, sq / n - mean * mean)), w: c.width, h: c.height };
+    }
+    for (const p of probes.splice(0)) p(r);
+  }
+
+  // ------------------------------------------------------------ per frame
+  let last = performance.now();
+  let time = 0;
+  let raf = 0;
+  const frameTimes: number[] = [];
+  const cpuTimes: number[] = [];
+  let lastPaperBlock = false;
+
+  let frozen = false;
+  const onFrozen: (() => void)[] = [];
 
   function tick(now: number): void {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    raf = frozen ? 0 : requestAnimationFrame(tick);
+    const t0 = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
-    const ev = loop.frame();
-    if (input.takeMenu()) helpOpen = !helpOpen;
-    const s = loop.state;
+    if (!still) time += dt;
 
-    // the phone: Avian while lowered
-    const lowered = s.phone.raise <= 0 && !input.phoneRaised;
-    app.setActive(lowered);
-    phone.style.transform = lowered ? 'none' : `translateY(${phoneRect.h * 0.9}px) rotate(-8deg)`;
-    phone.style.opacity = lowered ? '1' : '0';
+    paper.update();
+    const blocking = paper.blocking();
+    if (blocking) {
+      // a page covers the yard: let go of everything; nothing reaches the game
+      input.releaseAll();
+      input.takeAvian();
+      input.takeMenu();
+    } else if (lastPaperBlock) {
+      input.releaseAll();
+    }
+    lastPaperBlock = blocking;
+
+    const ev = paused ? emptyEvents() : loop.frame();
+    const s = loop.state;
+    input.takeMenu();
+    onEvents(s, ev);
+    if (missing.length) reconstruct(s, missing.shift()!);
+
+    // the phone: Avian while it's down or close, the viewfinder while raised
+    const raise = s.phone.raise;
+    camTime = raise > 0.82 ? camTime + dt : 0;
+    const appActive = raise <= 0.02 && !blocking;
+    app.setActive(appActive);
+    screenShowsApp = raise < VIEWFINDER_AT;
     for (const e of input.takeAvian()) {
+      if (!appActive) continue;
       if (e.type === 'wheel') app.wheel(e.dy);
       else if (e.type === 'down') app.pointerDown(e.x, e.y);
       else if (e.type === 'move') app.pointerMove(e.x, e.y);
       else app.pointerUp(e.x, e.y);
     }
-    app.update(loop.model(), dt);
+    if (app.update(loop.model(), dt)) appTex.needsUpdate = true;
     for (const a of app.takeActions()) loop.act(a);
 
-    if (ev.shots.length) {
-      flash = 0.7;
-      const p = s.roll.find((x) => x.id === ev.shots[ev.shots.length - 1]);
-      if (p && !p.motionCam) {
-        const name = p.species ? speciesById(p.species).name : 'Leaves';
-        toast = { text: `${'★'.repeat(p.stars)}${'☆'.repeat(5 - p.stars)}  ${name}${p.tags.length ? `  ${p.tags.join(' · ')}` : ''}`, t: 2 };
+    // the world
+    const mods = activeMods(s);
+    yard.sync(s.owned, mods);
+    seedHand?.update(s, time, dt);
+    const alive = new Set<number>();
+    for (const b of s.birds) {
+      const v = viewFor(s, b);
+      if (!v) continue;
+      alive.add(b.id);
+      const pos = birdPos(s, b, loop.env);
+      const onHand = b.phase === 'onHand';
+      if (onHand && seedHand) {
+        pos[0] += seedHand.shift.x;
+        pos[1] += seedHand.shift.y;
+        pos[2] += seedHand.shift.z;
       }
+      v.update(b, { pos, yaw: birdYaw(s, b, loop.env), handVx: onHand ? s.hand.vx : 0, handVy: onHand ? s.hand.vy : 0, time, dt });
     }
-    if (ev.flushed.length && !toast) toast = { text: 'Too much movement: it flew off', t: 1.5 };
+    for (const [id, v] of views) {
+      if (alive.has(id)) continue;
+      scene.remove(v.root);
+      v.dispose();
+      views.delete(id);
+    }
 
-    syncScene(s, now / 1000);
-    renderer.render(scene, camera);
-    drawHud(s, dt);
-    raf = requestAnimationFrame(tick);
+    const pm = paperModel();
+    const daylight = extras?.daylight ?? pm.day.light;
+    if (Math.abs(lights.daylight - daylight) > 1e-4) lights.setDaylight(daylight);
+
+    // the phone in your hand, and your eyes
+    if (phoneHand) {
+      if (raise > 0) aimDir.copy(aimTarget(s, vB).sub(eyePos).normalize());
+      phoneHand.update(raise, s.phone.look ?? 0, aimDir, s.phone.shakeYaw, s.phone.shakePitch, time);
+    }
+    placeEye(s, time);
+
+    // the viewfinder, into the phone's screen
+    const filter = filterOf(s);
+    if (phoneHand && raise >= VIEWFINDER_AT) {
+      const want = Math.min(1500, Math.max(480, Math.round(H * RAISED_FILL * sk.dpr)));
+      if (!vfTarget || Math.abs(vfH - want) > 64) {
+        vfTarget?.dispose();
+        vfH = want;
+        vfTarget = sk.createTarget(Math.round((want * SCREEN_W) / SCREEN_H), want);
+        // the target's rows run up the image
+        uvFlip(vfTarget.texture, phoneHand.frame, false);
+      }
+      const cam = phoneCamera(s);
+      const lens = viewfinderLens(cam.fov);
+      aimCamera(vfCam, cam.eye, cam.yaw, cam.pitch, lens.fov);
+      vfCam.aspect = SCREEN_W / SCREEN_H;
+      const tw = vfTarget.width;
+      const th = vfTarget.height;
+      vfCam.setViewOffset(tw, th, 0, -lens.shiftY * th, tw, th);
+      vfCam.updateProjectionMatrix();
+      phoneHand.root.visible = false;
+      sk.render(scene, vfCam, { target: vfTarget, colour: 1, filter, vignette: 0, pixelScale: Math.max(1, th / 900) });
+      phoneHand.root.visible = true;
+      setScreenMap(vfTex());
+    } else {
+      setScreenMap(appTex);
+    }
+
+    // the page
+    const colour = Math.max(0, Math.min(1, 0.18 + s.mood.level * 0.95));
+    sk.render(scene, eyeCam, { colour });
+    if (probes.length) readBack();
+
+    updateKeys(s);
+    drawHud(s, dt, pm.nameplate);
+
+    // stats
+    const cpu = performance.now() - t0;
+    frameTimes.push(dt);
+    cpuTimes.push(cpu);
+    if (frameTimes.length > 90) {
+      frameTimes.shift();
+      cpuTimes.shift();
+    }
+    const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
+    hooks.fps = avg > 0 ? 1 / avg : 0;
+    hooks.frameMs = cpuTimes.reduce((a, b) => a + b, 0) / cpuTimes.length;
+    hooks.frames = (hooks.frames ?? 0) + 1;
+    if (perf && hooks.frames % 120 === 0) console.info(`[birds] ${hooks.fps.toFixed(1)} fps, ${hooks.frameMs.toFixed(1)} ms cpu, ${sk.stats.sceneCalls} calls, ${sk.stats.triangles} tris`);
+    if (!hooks.ready && hooks.frames >= 3) {
+      hooks.ready = true;
+      void loading.finish();
+    }
+    if (frozen) onFrozen.splice(0).forEach((f) => f());
   }
-  let raf = requestAnimationFrame(tick);
 
-  // dev and test hooks
-  (window as unknown as { __birds: unknown }).__birds = {
-    loop,
-    input,
-    app,
-    species: SPECIES.map((x) => x.id),
-    stop() {
-      cancelAnimationFrame(raf);
-      unbind();
-      unlife();
-      loop.save();
-    },
+  loading.set(Math.max(loadF, 0.95));
+  last = performance.now();
+  raf = requestAnimationFrame(tick);
+
+  hooks.pause = () => {
+    paused = true;
+  };
+  hooks.resume = () => {
+    paused = false;
+  };
+  hooks.probe = () => new Promise((res) => probes.push(res));
+  hooks.keys = () => keys.slice();
+  hooks.freeze = () =>
+    new Promise<void>((res) => {
+      frozen = true;
+      onFrozen.push(res);
+      if (!raf) raf = requestAnimationFrame(tick);
+    });
+  hooks.thaw = () => {
+    frozen = false;
+    last = performance.now();
+    if (!raf) raf = requestAnimationFrame(tick);
+  };
+  hooks.stats = () => ({ sceneCalls: sk.stats.sceneCalls, triangles: sk.stats.triangles, dpr: sk.dpr, birds: views.size });
+  hooks.stop = () => {
+    cancelAnimationFrame(raf);
+    unbind();
+    unlife();
+    paper.dispose();
+    loop.save();
   };
 }

@@ -77,7 +77,53 @@ export function clock12(secondsOfDay: number): string {
   return `${h}:${String(m).padStart(2, '0')}`;
 }
 
+/** Seconds since midnight as "7:42 AM". */
+export function clockAmPm(secondsOfDay: number): string {
+  const s = ((Math.floor(secondsOfDay) % 86400) + 86400) % 86400;
+  return `${clock12(s)} ${s < 43200 ? 'AM' : 'PM'}`;
+}
+
+/** A day relative to today: "Today", "Yesterday", "3 days ago". */
+export function dayLabel(today: number, day: number): string {
+  const d = today - day;
+  if (d <= 0) return 'Today';
+  if (d === 1) return 'Yesterday';
+  return `${d} days ago`;
+}
+
+/**
+ * How old something is, in the game's own days and hours when both ends have
+ * them ("now", "3h", "Yesterday", "4d"); otherwise from sim seconds.
+ */
+export function gameAgo(now: { day?: number; timeOfDay?: number }, then: { day?: number; clock?: number }, fallbackSeconds: number): string {
+  if (now.day === undefined || then.day === undefined) return ago(fallbackSeconds);
+  const d = now.day - then.day;
+  if (d <= 0) {
+    if (now.timeOfDay === undefined || then.clock === undefined) return 'Today';
+    return ago(Math.max(0, now.timeOfDay - then.clock));
+  }
+  if (d === 1) return 'Yesterday';
+  if (d < 7) return `${d}d`;
+  return `${Math.floor(d / 7)}w`;
+}
+
+/** When a photo was taken: "Today, 7:42 AM", "Yesterday, 6:10 PM", or "4m ago" without game time. */
+export function takenLabel(now: { day?: number; timeOfDay?: number }, then: { day?: number; clock?: number }, fallbackSeconds: number): string {
+  if (now.day === undefined || then.day === undefined || then.clock === undefined) {
+    const a = ago(fallbackSeconds);
+    return a === 'now' ? 'Just now' : `${a} ago`;
+  }
+  const d = now.day - then.day;
+  const day = d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`;
+  return `${day}, ${clockAmPm(then.clock)}`;
+}
+
 /** Plural helper: plural(1, 'photo') → "1 photo", plural(3, 'photo') → "3 photos". */
 export function plural(n: number, word: string, many?: string): string {
   return `${grouped(n)} ${n === 1 ? word : (many ?? word + 's')}`;
+}
+
+/** Typographer's quotes for display: "like this" becomes “like this”. */
+export function curlyQuotes(s: string): string {
+  return s.replace(/"([^"]*)"/g, '\u201c$1\u201d').replace(/(\w)'(\w)/g, '$1\u2019$2');
 }

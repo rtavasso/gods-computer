@@ -225,7 +225,7 @@ def detail(hand: A.Hand, p: np.ndarray, n: np.ndarray, seed: int = 7, digit: np.
     # wrist creases (across the palm side of the wrist, in the hand frame)
     X, Y, Z = pb[:, 0].astype(np.float64), pb[:, 1].astype(np.float64), pb[:, 2].astype(np.float64)
     wpal = S.smoothstep(0.6, 1.4, Z)
-    for yc, depth, width, half in ((0.45, 0.05, 0.05, 2.6), (-0.15, 0.04, 0.045, 2.4), (-0.85, 0.025, 0.04, 2.2)):
+    for yc, depth, width, half in ((0.45, 0.032, 0.08, 2.6), (-0.15, 0.024, 0.07, 2.4), (-0.85, 0.015, 0.06, 2.2)):
         yy = Y - yc - 0.05 * X * X
         g = _groove(np.abs(yy), width) * S.smoothstep(half, half - 0.6, np.abs(X)) * wpal
         Hb -= (depth * g).astype(F32)
@@ -271,28 +271,31 @@ def detail(hand: A.Hand, p: np.ndarray, n: np.ndarray, seed: int = 7, digit: np.
         return H
 
     # ------------------------------------------------ colour
-    back_col = np.array([0.75, 0.54, 0.44], F32)
-    palm_col = np.array([0.82, 0.6, 0.52], F32)
+    back_col = np.array([0.74, 0.5, 0.39], F32)
+    palm_col = np.array([0.83, 0.56, 0.47], F32)
     col = back_col[None, :] * (1 - pal[:, None]) + palm_col[None, :] * pal[:, None]
     # mottling: the palm blotchy pink, the back a little uneven
     mot = S.fbm(p, 0.9, 4, seed + 31)
-    col *= (1.0 + 0.07 * mot[:, None] * np.array([0.6, 1.0, 1.2], F32))
+    col *= (1.0 + 0.1 * mot[:, None] * np.array([0.6, 1.0, 1.2], F32))
+    # the hollow of the palm paler and a touch yellow (thicker skin, less blood near the surface)
+    hollow = np.exp(-(np.linalg.norm(p - hand.palm_centre()[0].astype(F32), axis=1) / 2.6) ** 2) * pal * 0.35
+    col = col * (1 - hollow[:, None]) + np.array([0.86, 0.68, 0.55], F32) * hollow[:, None]
     blotch = S.smoothstep(-0.1, 0.5, S.fbm(p, 1.6, 3, seed + 33)) * pal
-    col = col * (1 - 0.2 * blotch[:, None]) + np.array([0.84, 0.5, 0.46], F32) * 0.2 * blotch[:, None]
+    col = col * (1 - 0.26 * blotch[:, None]) + np.array([0.84, 0.47, 0.42], F32) * 0.26 * blotch[:, None]
     speck = S.smoothstep(0.55, 0.85, S.vnoise(p, 7.0, seed + 35)) * pal
     col = col * (1 - 0.08 * speck[:, None]) + np.array([0.9, 0.72, 0.64], F32) * 0.08 * speck[:, None]
     # fingertips and the thenar a little redder
     for name in list(A.FINGERS) + ["thumb"]:
         tip = hand.tips[name]
         dt = np.linalg.norm(p - tip.astype(F32), axis=1)
-        red = np.exp(-(dt / 1.7) ** 2) * 0.2
+        red = np.exp(-(dt / 2.0) ** 2) * 0.32
         col = col * (1 - red[:, None]) + np.array([0.85, 0.5, 0.47], F32) * red[:, None]
     # knuckles: darker and redder
     kn = knuckle[:, None] * 0.14
     col = col * (1 - kn) + np.array([0.68, 0.45, 0.4], F32) * kn
     # creases: darker and a touch redder
     cr = np.clip(crease, 0, 1)[:, None]
-    col = col * (1 - 0.22 * cr) + np.array([0.5, 0.3, 0.26], F32) * 0.22 * cr
+    col = col * (1 - 0.3 * cr) + np.array([0.52, 0.3, 0.27], F32) * 0.3 * cr
     # veins: a cool cast
     col *= 1.0 - vein[:, None] * np.array([0.1, 0.06, -0.01], F32)
     # nails
@@ -307,7 +310,7 @@ def detail(hand: A.Hand, p: np.ndarray, n: np.ndarray, seed: int = 7, digit: np.
     occ = S.occlusion(hand.f_skin, p, n.astype(F32), step=0.25, count=4, strength=0.45)
     col *= (0.82 + 0.18 * occ)[:, None]
     # nails are shinier than skin; creases a little rougher
-    rough = (0.58 - 0.25 * nail + 0.08 * np.clip(crease, 0, 1)).astype(F32)
+    rough = (0.62 - 0.25 * nail + 0.08 * np.clip(crease, 0, 1)).astype(F32)
     return H, np.clip(col, 0, 1).astype(F32), rough
 
 

@@ -11,7 +11,8 @@ export type IconName =
   | 'back' | 'chevron' | 'close' | 'trash' | 'camera' | 'eye' | 'hand' | 'wings' | 'sparkle' | 'motion'
   | 'arrowUp' | 'grid' | 'book' | 'feather' | 'leaf' | 'flight' | 'duo' | 'photo' | 'seed' | 'bag'
   | 'gloves' | 'stabilizer' | 'silent' | 'tube' | 'brace' | 'burst' | 'lens' | 'pinecone' | 'bath'
-  | 'birdhouse' | 'fast' | 'plus' | 'coin' | 'bell';
+  | 'birdhouse' | 'fast' | 'plus' | 'coin' | 'bell'
+  | 'watch' | 'can' | 'filter' | 'quote' | 'frame' | 'moon' | 'megaphone' | 'tag';
 
 export interface IconOpts {
   /** Filled variant where one exists (active tab, liked heart). */
@@ -669,6 +670,180 @@ const DRAW: Record<IconName, Draw> = {
   coin(c, fill) {
     fillOr(c, fill, () => circle(c, 12, 12, 8.6));
     stroke(c, () => circle(c, 12, 12, 5.6));
+  },
+  watch(c, fill, knock) {
+    // A chunky smartwatch: strap above and below, a squarish face.
+    stroke(c, () => {
+      c.moveTo(8.6, 6.4);
+      c.lineTo(9.4, 2.6);
+      c.lineTo(14.6, 2.6);
+      c.lineTo(15.4, 6.4);
+      c.moveTo(8.6, 17.6);
+      c.lineTo(9.4, 21.4);
+      c.lineTo(14.6, 21.4);
+      c.lineTo(15.4, 17.6);
+    });
+    fillOr(c, fill, () => rrect(c, 5.6, 6, 12.8, 12, 3.4));
+    const col = fill ? knock : (c.strokeStyle as string);
+    c.strokeStyle = col;
+    stroke(c, () => {
+      c.moveTo(12, 9);
+      c.lineTo(12, 12.2);
+      c.lineTo(14.4, 13.6);
+    });
+    c.strokeStyle = fill ? (c.fillStyle as string) : col;
+    stroke(c, () => {
+      c.moveTo(18.4, 10.4);
+      c.lineTo(19.8, 10.4);
+    });
+  },
+  can(c, fill, knock) {
+    // A tall drink can with a bolt.
+    fillOr(c, fill, () => {
+      c.moveTo(7.4, 5.2);
+      c.lineTo(8.4, 3.4);
+      c.lineTo(15.6, 3.4);
+      c.lineTo(16.6, 5.2);
+      c.lineTo(16.6, 19.6);
+      c.lineTo(15.6, 21);
+      c.lineTo(8.4, 21);
+      c.lineTo(7.4, 19.6);
+      c.closePath();
+    });
+    c.beginPath();
+    c.moveTo(12.9, 7.6);
+    c.lineTo(9.9, 12.6);
+    c.lineTo(12.2, 12.6);
+    c.lineTo(11.1, 16.8);
+    c.lineTo(14.2, 11.4);
+    c.lineTo(11.9, 11.4);
+    c.closePath();
+    c.fillStyle = fill ? knock : (c.strokeStyle as string);
+    c.fill();
+  },
+  filter(c, fill, knock) {
+    // Three overlapping circles: the filter picker.
+    c.save();
+    if (fill) c.globalAlpha = 0.55;
+    for (const [x, y] of [[9, 9.4], [15, 9.4], [12, 14.6]] as const) {
+      c.beginPath();
+      circle(c, x, y, 5.4);
+      if (fill) c.fill();
+    }
+    c.restore();
+    for (const [x, y] of [[9, 9.4], [15, 9.4], [12, 14.6]] as const) stroke(c, () => circle(c, x, y, 5.4));
+    void knock;
+  },
+  quote(c, fill, knock) {
+    // A speech bubble with quote marks: a caption you were told to write.
+    fillOr(c, fill, () => {
+      c.moveTo(4, 5);
+      c.lineTo(20, 5);
+      c.arcTo(21.4, 5, 21.4, 6.4, 1.4);
+      c.lineTo(21.4, 15.6);
+      c.arcTo(21.4, 17, 20, 17, 1.4);
+      c.lineTo(10, 17);
+      c.lineTo(6, 20.6);
+      c.lineTo(6, 17);
+      c.lineTo(4, 17);
+      c.arcTo(2.6, 17, 2.6, 15.6, 1.4);
+      c.lineTo(2.6, 6.4);
+      c.arcTo(2.6, 5, 4, 5, 1.4);
+      c.closePath();
+    });
+    c.fillStyle = fill ? knock : (c.strokeStyle as string);
+    for (const x of [8.6, 13.6]) {
+      c.beginPath();
+      c.arc(x, 10.2, 1.5, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x + 1.5, 10.2);
+      c.quadraticCurveTo(x + 1.4, 12.8, x - 0.6, 13.6);
+      c.lineWidth = 1.4;
+      c.strokeStyle = c.fillStyle;
+      c.stroke();
+    }
+  },
+  frame(c, fill) {
+    // Viewfinder corners around a product box.
+    stroke(c, () => {
+      c.moveTo(3, 8);
+      c.lineTo(3, 3);
+      c.lineTo(8, 3);
+      c.moveTo(16, 3);
+      c.lineTo(21, 3);
+      c.lineTo(21, 8);
+      c.moveTo(21, 16);
+      c.lineTo(21, 21);
+      c.lineTo(16, 21);
+      c.moveTo(8, 21);
+      c.lineTo(3, 21);
+      c.lineTo(3, 16);
+    });
+    fillOr(c, fill, () => rrect(c, 8.6, 7.6, 6.8, 9.4, 1.4));
+  },
+  moon(c, fill) {
+    fillOr(c, fill, () => {
+      c.moveTo(15.4, 3.6);
+      c.bezierCurveTo(10.2, 4.4, 7.4, 9.6, 9.4, 14.4);
+      c.bezierCurveTo(11.2, 18.6, 16, 20.6, 20.4, 18.4);
+      c.bezierCurveTo(18.8, 20.6, 15.8, 21.8, 12.8, 21.6);
+      c.bezierCurveTo(7.4, 21.2, 3.4, 16.8, 3.6, 11.6);
+      c.bezierCurveTo(3.8, 7.2, 7.4, 3.6, 12, 3.4);
+      c.bezierCurveTo(13.2, 3.3, 14.4, 3.4, 15.4, 3.6);
+      c.closePath();
+    });
+    stroke(c, () => {
+      c.moveTo(18, 5.2);
+      c.lineTo(18, 8.6);
+      c.moveTo(16.3, 6.9);
+      c.lineTo(19.7, 6.9);
+    });
+  },
+  megaphone(c, fill) {
+    fillOr(c, fill, () => {
+      c.moveTo(4, 9.4);
+      c.lineTo(9, 9.4);
+      c.lineTo(18.6, 4.4);
+      c.lineTo(18.6, 19.6);
+      c.lineTo(9, 14.6);
+      c.lineTo(4, 14.6);
+      c.closePath();
+    });
+    stroke(c, () => {
+      c.moveTo(7.4, 14.8);
+      c.lineTo(8.8, 20);
+      c.lineTo(11.4, 20);
+      c.lineTo(10.6, 15.6);
+      c.moveTo(21.4, 10);
+      c.lineTo(21.4, 14);
+    });
+  },
+  tag(c, fill, knock) {
+    // A name tag on a string.
+    fillOr(c, fill, () => {
+      c.moveTo(3.4, 9);
+      c.lineTo(8.6, 4.4);
+      c.lineTo(20.6, 4.4);
+      c.arcTo(21.6, 4.4, 21.6, 5.4, 1);
+      c.lineTo(21.6, 18.6);
+      c.arcTo(21.6, 19.6, 20.6, 19.6, 1);
+      c.lineTo(8.6, 19.6);
+      c.lineTo(3.4, 15);
+      c.closePath();
+    });
+    c.beginPath();
+    circle(c, 8.4, 12, 1.6);
+    c.fillStyle = fill ? knock : (c.strokeStyle as string);
+    if (fill) c.fill();
+    else c.stroke();
+    c.strokeStyle = fill ? knock : (c.strokeStyle as string);
+    stroke(c, () => {
+      c.moveTo(12.4, 10.2);
+      c.lineTo(18.4, 10.2);
+      c.moveTo(12.4, 13.8);
+      c.lineTo(16.6, 13.8);
+    });
   },
   bell(c, fill) {
     fillOr(c, fill, () => {

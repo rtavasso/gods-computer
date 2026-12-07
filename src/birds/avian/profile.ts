@@ -3,8 +3,10 @@
 
 import { SEED_IDS, SPECIES, speciesById } from '../species.ts';
 import { PLAYER_AVATAR, bioFor, seedName } from './content.ts';
-import { avatar, bar, chip, dot, fillRR, photo, rrectPath, starRow, text, type G } from './draw.ts';
-import { compact, money } from './format.ts';
+import { avatar, bar, brandBadge, chip, dot, fillRR, photo, rrectPath, starRow, text, type G } from './draw.ts';
+import { compact, money, signed } from './format.ts';
+import { lastNight } from './home.ts';
+import { brandOf } from './sponsor.ts';
 import { icon, type IconName } from './icons.ts';
 import type { LifeEntry } from './model.ts';
 import { C, PAD, RARITY_COLOR, df, tf } from './theme.ts';
@@ -46,9 +48,13 @@ export function buildProfile(env: Env): Screen {
         text(ctx, c.v, cx, hy + 46, df(800, 22), C.ink, 'center');
         text(ctx, c.l, cx, hy + 68, tf(600, 12.5), C.ink3, 'center');
       });
-      if (m.followersRecent > 0) {
+      const night = lastNight(env);
+      if (night && night.followers > 0) {
+        // Last night's gain, under Followers.
         const cx = x0 + cw * 1.5;
-        chip(g, `+${compact(m.followersRecent)}`, cx - 20, hy + 76, { h: 20, bg: C.mossSoft, fg: C.up, font: tf(800, 10.5), padX: 7, icon: 'arrowUp' });
+        const label = signed(night.followers);
+        const cwid = env.text.width(label, tf(800, 10.5)) + 14 + 12;
+        chip(g, label, cx - cwid / 2, hy + 76, { h: 20, bg: C.mossSoft, fg: C.up, font: tf(800, 10.5), padX: 7, icon: 'moon', iconFill: true });
       }
       text(ctx, m.displayName, PAD + 6, hy + 122, df(700, 22), C.ink);
       bio.forEach((l, i) => text(ctx, l, PAD + 6, hy + 145 + i * 19, tf(500, 14), C.ink2));
@@ -135,6 +141,12 @@ function postsGrid(env: Env, nodes: Node[], y: number): number {
         fillRR(g.ctx, tx + 6, ty + ts - 26, lw, 20, 10, 'rgba(20,24,20,0.55)');
         icon(g.ctx, 'heart', tx + 10, ty + ts - 22.5, 13, '#fff', { fill: true, weight: 1 });
         text(g.ctx, label, tx + 26, ty + ts - 12, tf(800, 11.5), '#fff');
+        if (p.sponsored) {
+          // A paid post: the sponsor's badge in the corner.
+          const b = brandOf(env.model, p.sponsored);
+          dot(g.ctx, tx + ts - 17, ty + 17, 12, 'rgba(255,252,246,0.92)');
+          brandBadge(g.ctx, b.motif, b.color, tx + ts - 26, ty + 8, 18);
+        }
       },
     });
   });

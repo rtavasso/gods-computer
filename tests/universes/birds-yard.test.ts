@@ -6,6 +6,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { YARD_PERCHES } from '../../src/birds/yard-perches.ts';
 
 const MODELS = resolve(import.meta.dirname, '../../public/birds/models');
 
@@ -89,12 +90,14 @@ function mul(a: Mat, b: Mat): Mat {
   return o;
 }
 
-interface Placed { name: string; pos: Vec3; up: Vec3; face: Vec3; hasMesh: boolean }
+interface Placed { name: string; pos: Vec3; up: Vec3; face: Vec3; hasMesh: boolean; m: Mat }
 
 function unit(v: Vec3): Vec3 {
   const l = Math.hypot(...v) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 }
+
+const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** Every named node with its world position, local +Y and +Z in world space. */
 function placed(g: Gltf): Placed[] {
@@ -109,6 +112,7 @@ function placed(g: Gltf): Placed[] {
       up: unit([at(m, 4), at(m, 5), at(m, 6)]),
       face: unit([at(m, 8), at(m, 9), at(m, 10)]),
       hasMesh: n.mesh !== undefined,
+      m,
     });
     for (const c of n.children ?? []) walk(c, m);
   };
@@ -125,8 +129,8 @@ function checkPlainGltf(g: Gltf): void {
   for (const img of g.images ?? []) expect(img.mimeType).toBe('image/webp');
 }
 
-function checkPerches(nodes: Placed[], min: number): Placed[] {
-  const perches = nodes.filter((n) => /^Perch_\d+$/.test(n.name));
+function checkPerches(nodes: Placed[], min: number, pattern = /^Perch_\d+$/): Placed[] {
+  const perches = nodes.filter((n) => pattern.test(n.name));
   expect(perches.length).toBeGreaterThanOrEqual(min);
   for (const p of perches) {
     expect(p.hasMesh, `${p.name} is an empty`).toBe(false);
@@ -153,13 +157,74 @@ describe('yard.glb', () => {
   const nodes = placed(readGlb(file).json);
   const byName = new Map(nodes.map((n) => [n.name, n]));
 
-  it('has at least 10 perches, in front of the player and within reach of the view', () => {
-    const perches = checkPerches(nodes, 10);
+  // the approach stages (Riley's doc: tree → branch → ground → hand), each
+  // with the fewest perches it needs and where they may be
+  const PALM: Vec3 = [-0.13, 1.28, -0.42];
+  const EYE: Vec3 = [0, 1.6, 0];
+  const STAGES: Record<string, number> = { tree: 6, fence: 4, hedge: 1, near: 2, ground: 3 };
+  /** Degrees left/right of straight ahead, and up/down from the eyes' level. */
+  const bearing = (p: Vec3): [number, number] => {
+    const d: Vec3 = [p[0] - EYE[0], p[1] - EYE[1], p[2] - EYE[2]];
+    return [(Math.atan2(d[0], -d[2]) * 180) / Math.PI, (Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI];
+  };
+
+  it('names every perch Perch_<stage>_<n>, numbered from 1, each stage with enough of them', () => {
+    const named = nodes.filter((n) => n.name.startsWith('Perch_'));
+    const perches = checkPerches(nodes, 16, /^Perch_[a-z]+_\d+$/);
+    expect(perches.length, 'no perch is named any other way').toBe(named.length);
+    for (const [stage, min] of Object.entries(STAGES)) {
+      const ns = perches.filter((p) => p.name.startsWith(`Perch_${stage}_`)).map((p) => Number(p.name.split('_')[2]));
+      expect(ns.length, stage).toBeGreaterThanOrEqual(min);
+      expect([...ns].sort((a, b) => a - b), `${stage} numbered 1..n`).toEqual(ns.map((_, i) => i + 1));
+    }
     for (const p of perches) {
-      expect(p.pos[2], `${p.name} is in front`).toBeLessThan(-1.5);
-      expect(p.pos[2]).toBeGreaterThan(-8);
-      expect(p.pos[1]).toBeGreaterThan(0.2);
-      expect(p.pos[1]).toBeLessThan(3.5);
+      expect(Object.keys(STAGES), p.name).toContain(p.name.split('_')[1]);
+      expect(p.up[1], `${p.name} stands level`).toBeGreaterThan(0.99);
+      expect(Math.abs(p.face[1]), `${p.name} faces level`).toBeLessThan(0.05);
+    }
+  });
+
+  it('puts each stage where a bird at that stage should be', () => {
+    for (const p of nodes.filter((n) => /^Perch_[a-z]+_\d+$/.test(n.name))) {
+      const stage = p.name.split('_')[1];
+      const [h, v] = bearing(p.pos);
+      if (stage === 'tree' || stage === 'fence' || stage === 'hedge') {
+        // the far waiting spots: across the garden, in the view
+        expect(p.pos[2], `${p.name} z`).toBeLessThan(-1.5);
+        expect(p.pos[2], `${p.name} z`).toBeGreaterThan(-8);
+        expect(p.pos[1], `${p.name} y`).toBeGreaterThan(0.2);
+        expect(p.pos[1], `${p.name} y`).toBeLessThan(3.5);
+        expect(Math.abs(h), `${p.name} in view`).toBeLessThan(40);
+      } else if (stage === 'near') {
+        // a branch reaching towards the hand: about a metre off, near its height, left of it
+        expect(dist(p.pos, PALM), `${p.name} from the hand`).toBeGreaterThan(0.8);
+        expect(dist(p.pos, PALM), `${p.name} from the hand`).toBeLessThan(1.6);
+        expect(Math.abs(p.pos[1] - PALM[1]), `${p.name} near hand height`).toBeLessThan(0.35);
+        expect(p.pos[0], `${p.name} left of the hand`).toBeLessThan(PALM[0]);
+        expect(h, `${p.name} in view`).toBeGreaterThan(-40);
+      } else if (stage === 'ground') {
+        // in front of you on the lawn, in view below the horizon
+        expect(Math.abs(p.pos[1]), `${p.name} on the ground`).toBeLessThan(0.05);
+        expect(p.pos[2], `${p.name} z`).toBeLessThan(-1.5);
+        expect(p.pos[2], `${p.name} z`).toBeGreaterThan(-6);
+        expect(Math.abs(h), `${p.name} in view`).toBeLessThan(30);
+        expect(v, `${p.name} below the eyes`).toBeLessThan(-15);
+      }
+    }
+  });
+
+  it('matches src/birds/yard-perches.ts (regenerate it with build_yard.py when the yard changes)', () => {
+    const want = nodes.filter((n) => /^Perch_[a-z]+_\d+$/.test(n.name));
+    const yardEntries = YARD_PERCHES.filter((p) => p.stage !== 'item');
+    expect(yardEntries.length).toBe(want.length);
+    for (const p of want) {
+      const [, stage, k] = p.name.split('_');
+      const e = YARD_PERCHES.find((x) => x.id === `${stage}-${k}`);
+      expect(e, p.name).toBeDefined();
+      if (!e) continue;
+      expect(e.stage).toBe(stage);
+      expect(dist([...e.pos], p.pos), `${e.id} position`).toBeLessThan(0.002);
+      expect(Math.abs(e.yaw - Math.atan2(p.face[0], p.face[2])), `${e.id} yaw`).toBeLessThan(0.002);
     }
   });
 
@@ -204,6 +269,34 @@ describe('yard.glb', () => {
 });
 
 // ---- the bought items
+
+describe('the bought items\' perches in yard-perches.ts', () => {
+  const yard = new Map(placed(readGlb('yard.glb').json).map((n) => [n.name, n]));
+  it.each([
+    ['tube', 'feeder-tube.glb', 'Slot_tube', true],
+    ['pinecone', 'feeder-pinecone.glb', 'Slot_pinecone', true],
+    ['house', 'birdhouse.glb', 'Slot_house', true],
+    ['bath', 'birdbath.glb', 'Slot_bath', true],
+    ['motioncam', 'trailcam.glb', 'Slot_cam', false],
+  ] as const)('%s: every perch, placed at its slot the way the scene places the item', (id, file, slot, watched) => {
+    const s = yard.get(slot);
+    expect(s, slot).toBeDefined();
+    if (!s) return;
+    const perches = checkPerches(placed(readGlb(file).json), 1);
+    const entries = YARD_PERCHES.filter((p) => p.requires === id);
+    expect(entries.length).toBe(perches.length);
+    for (const p of perches) {
+      const e = entries.find((x) => x.id === `${id}-${Number(p.name.split('_')[1]) + 1}`);
+      expect(e, p.name).toBeDefined();
+      if (!e) continue;
+      expect(e.stage).toBe('item');
+      expect(e.watched ?? false).toBe(watched);
+      const w = mul(s.m, p.m);
+      expect(dist([...e.pos], [at(w, 12), at(w, 13), at(w, 14)]), `${e.id} position`).toBeLessThan(0.002);
+    }
+  });
+});
+
 
 describe.each([
   ['feeder-tube.glb', 6],

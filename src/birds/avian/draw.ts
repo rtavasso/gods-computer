@@ -413,6 +413,7 @@ export function brandBadge(ctx: Ctx, motifName: BrandMotif, color: string, x: nu
   ctx.restore();
   const map: Record<BrandMotif, IconName> = {
     seed: 'seed', lens: 'lens', mountain: 'leaf', bean: 'seed', house: 'birdhouse', feather: 'feather', leaf: 'leaf', sun: 'sparkle', drop: 'bath',
+    watch: 'watch', can: 'can', filter: 'filter', megaphone: 'megaphone',
   };
   const s = d * 0.56;
   if (motifName === 'mountain') {
@@ -449,7 +450,7 @@ export function brandBadge(ctx: Ctx, motifName: BrandMotif, color: string, x: nu
     ctx.restore();
     return;
   }
-  const fillIcons = motifName === 'seed' || motifName === 'feather' || motifName === 'leaf' || motifName === 'sun';
+  const fillIcons = motifName === 'seed' || motifName === 'feather' || motifName === 'leaf' || motifName === 'sun' || motifName === 'watch' || motifName === 'can' || motifName === 'megaphone';
   icon(ctx, map[motifName], x + (d - s) / 2, y + (d - s) / 2, s, '#fff', { fill: fillIcons, knock: color, weight: 2.2 });
 }
 

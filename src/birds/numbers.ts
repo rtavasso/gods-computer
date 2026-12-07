@@ -1,5 +1,7 @@
-// Every number of the bird game, from docs/universes/birds.md. All PROVISIONAL
+// Every number of the bird game, from docs/universes/birds.md (which follows
+// Riley's design doc, docs/universes/birds-riley-design.md). All PROVISIONAL
 // (Duet's defaults, tuned with scripts/birds-balance.ts) until Riley reacts.
+import { YARD_PERCHES, type PerchStage } from './yard-perches.ts';
 
 /** Fixed simulation step, seconds. */
 export const DT = 1 / 30;
@@ -7,91 +9,159 @@ export const DT = 1 / 30;
 // ------------------------------------------------------------ the seed hand
 
 export const HAND = {
-  /** Drift (Ornstein–Uhlenbeck velocity): time constant, s. */
-  driftTau: 3,
-  /** Drift spread, cm/s, before fatigue and gear. */
-  driftSigma: 2,
-  /** Spread grows by (1 + fatigueGain · fatigue²). */
-  fatigueGain: 1.5,
-  /** Twitches come every twitchMin..twitchMax s. */
-  twitchMin: 9,
-  twitchMax: 22,
-  /** Visible shaking before a twitch, s. */
+  /** Drift: a smooth random push (force and velocity both eased), cm/s. */
+  driftForceTau: 1.4,
+  driftVelTau: 0.45,
+  /** Drift spread, cm/s, before fatigue and gear; grows by (1 + fatigueGain · fatigue²). */
+  driftSigma: 1.7,
+  fatigueGain: 1.6,
+  /** A tired arm sinks: up to sagMax cm/s downward at full fatigue (× fatigue^1.5). */
+  sagMax: 1.3,
+  /** Twitches every twitchMin..twitchMax s, a visible shake twitchWarn s before, then a kick (cm/s). */
+  twitchMin: 16,
+  twitchMax: 40,
   twitchWarn: 0.6,
-  /** A twitch's kick, cm/s added to the drift. */
-  twitchKick: 4.5,
-  /** Keyboard: a held nudge builds a counter-lean at leanAccel cm/s², up to leanMax cm/s; let go and it fades over leanHold s. */
-  leanAccel: 6,
-  leanMax: 5,
-  leanHold: 2.5,
+  twitchKick: 3.2,
+  /** Your steering reaches the hand through the arm's own lag, s. */
+  steerTau: 0.07,
   /** Touch: cm of hand per px of thumb. */
   thumbGain: 0.05,
-  /** Pull back toward rest, /s on the offset. */
-  pullBack: 0.35,
-  /** Past this offset (cm) the arm strains. */
+  /** The arm's pull back toward rest, /s on the offset. */
+  pullBack: 0.22,
+  /** Past this offset (cm) the arm strains; past jerkAt it gives and the hand jerks back to rest. */
   strainAt: 4,
-  /** Past this offset (cm) the hand jerks back to rest. */
   jerkAt: 9,
-  /** Motion is |v| smoothed over this many seconds. */
+  /** What the birds watch: speed smoothed over motionSmooth s, and how jerky it is (|acceleration| of the lightly smoothed velocity, smoothed over jerkSmooth s). */
   motionSmooth: 0.25,
-  /** Fatigue per second while out, ×strainFatigue when strained; recovery per second while resting. */
-  fatigueRate: 1 / 80,
+  velSmooth: 0.1,
+  jerkSmooth: 0.25,
+  /** Fatigue per second while out (× strainFatigue when strained); recovery per second at rest. */
+  fatigueRate: 1 / 95,
   strainFatigue: 3,
-  fatigueRecover: 1 / 12,
+  fatigueRecover: 1 / 10,
+  /** Low mood tires the arm a little sooner: fatigue rate × (moodTire0 − moodTireGain × mood). */
+  moodTire0: 1.2,
+  moodTireGain: 0.4,
   /** Changing seed closes the hand for this long, s. */
   seedChange: 1.5,
-  /** Gloves and brace each take this share off the drift. */
+  /** Gloves and brace each take this share off the drift; the brace slows fatigue. */
   gloves: 0.2,
   brace: 0.2,
-  /** The brace makes fatigue this much slower. */
   braceFatigue: 0.3,
+  /** Physiological tremor (both hands): amplitude cm, × (1 + tremorFatigue · fatigue²), at about tremorHz. */
+  tremor: 0.09,
+  tremorFatigue: 2.5,
+  tremorHz: 9,
+  /** Held breath: eases in over breathIn s, damps tremor to breathDamp, lasts at most breathMax s; then a rebound of reboundMax s (× hold share) that multiplies tremor by up to 1 + reboundGain. */
+  breathIn: 0.25,
+  breathDamp: 0.25,
+  breathMax: 4,
+  reboundMax: 3.5,
+  reboundGain: 1.6,
+  /** Wind gusts: every gustMin..gustMax s, building over gustRamp s, holding gustHoldMin..Max s, cm/s on the hand. */
+  gustMin: 22,
+  gustMax: 65,
+  gustRamp: 0.9,
+  gustHoldMin: 1.5,
+  gustHoldMax: 3.5,
+  gustMinStrength: 1.4,
+  gustMaxStrength: 3.6,
+  /** A bird's weight: landing pushes the hand down (cm/s × length/14 cm); shifting about nudges it. */
+  landKick: 2.4,
+  shiftKick: 0.7,
+  /** Deal handicaps: a watch's sag (cm/s at v = 1) and an energy drink's tremor (× 1 + energyTremor · v). */
+  watchSag: 1.1,
+  energyTremor: 1.5,
 } as const;
 
 // ------------------------------------------------------------ birds
 
+/** Each stage's tolerance of the hand, as a multiple of the bird's own (Riley's doc: stages each with their own tolerance). */
+export const STAGE_TOLERANCE: Record<PerchStage | 'approach' | 'hand', number> = {
+  tree: 4.5, fence: 5, hedge: 5, item: 4, near: 2, ground: 2.6, approach: 0.85, hand: 1,
+};
+
+/** How much each stage feels the hand's motion (alarm weight). */
+export const STAGE_ALARM: Record<PerchStage | 'approach' | 'hand', number> = {
+  tree: 0.15, fence: 0.1, hedge: 0.1, item: 0.15, near: 0.55, ground: 0.4, approach: 1, hand: 1,
+};
+
 export const BIRDS = {
-  /** Arrivals per second at the base, before seed and yard rates. */
-  arrivalRate: 0.075,
-  maxInYard: 6,
-  /** A fresh game's first birds come at these times, s. */
-  firstArrivals: [4, 12] as readonly number[],
-  /** The very first visitor of a fresh game: the bold one that finds every new feeder first. */
+  /** Arrivals per second at the base, before seed, yard and time-of-day rates. */
+  arrivalRate: 0.055,
+  maxInYard: 5,
+  /** Day 1's first birds come at these yard times, s. */
+  firstArrivals: [5, 16] as readonly number[],
+  /** The very first visitor of a fresh game. */
   firstVisitor: 'house-sparrow',
-  rarityWeight: { common: 1, uncommon: 0.45, rare: 0.16, epic: 0.02, legendary: 0.02 },
-  /** The legendary vagrant only turns up after this many seconds of golden blend held out, at full chance vagrantRamp s later. */
-  vagrantAfter: 35 * 60,
+  /** Arrivals by time of day: early, midday, late. */
+  hourRate: [1.25, 0.85, 1.05] as readonly number[],
+  rarityWeight: { common: 1, uncommon: 0.45, rare: 0.2, epic: 0.05, legendary: 0.008 },
+  /** Seeds shift the odds and never gate: every species keeps this much attraction to any seed. */
+  seedFloor: 0.08,
+  /** …and this much pull toward a hand holding a seed it doesn't care for (Riley's doc: a rare bird can land without the best seed). */
+  lureFloor: 0.3,
+  /** An individual's favourite seed lures it this much more. */
+  favouriteLure: 1.6,
+  /** The vagrant comes far more often after golden blend has been out a while: × (1 + vagrantBoost · ramp). */
+  vagrantAfter: 20 * 60,
   vagrantRamp: 25 * 60,
-  /** Perched: seconds between looks around and the next decision. */
+  vagrantBoost: 8,
+  /** A clue (a call, a rustle, a shadow, a flutter) comes this long before an arrival, s. */
+  clueLeadMin: 2.2,
+  clueLeadMax: 4.5,
+  /** Perched birds call now and then: every callMin..callMax s. */
+  callMin: 7,
+  callMax: 18,
+  /** Perched: seconds between decisions. */
   perchWaitMin: 2,
-  perchWaitMax: 5,
-  /** A bird leaves after this many decisions anyway. */
-  decisionsMin: 3,
-  decisionsMax: 5,
-  /** When a bird doesn't come to the hand: share that moves perch (the rest leave). */
-  movePerch: 0.6,
-  /** Tolerance (cm/s) = base + gain × boldness. */
-  toleranceBase: 1.0,
-  toleranceGain: 2.5,
-  /** Tolerance while flying in to land, as a share. */
-  approachTolerance: 0.7,
-  /** Alarm per second at twice the bird's tolerance (it grows with motion over tolerance, as a share of tolerance), and decay per second. A bird flees at 1. */
-  alarmRate: 2.5,
-  alarmDecay: 0.4,
-  /** Perched birds (a few metres off) feel the hand's motion at this share. */
-  perchedAlarmShare: 0.25,
-  /** A shutter click within a metre adds this much alarm. */
-  shutterAlarm: 0.35,
+  perchWaitMax: 4.5,
+  /** A bird leaves after this many decisions anyway; rarer birds linger and watch a few more (you get time to read them). */
+  decisionsMin: 4,
+  decisionsMax: 7,
+  linger: { common: 0, uncommon: 1, rare: 3, epic: 4, legendary: 5 },
+  /** When a bird doesn't come closer: share that hops to another perch at its stage (the rest stay, and a few leave). */
+  hopShare: 0.35,
+  leaveShare: 0.12,
+  /** Chance per decision to come a stage closer = closer × boldness × lure × calm × phone. */
+  closer: 1.6,
+  /** A trusted bird (trust above this) may skip straight to the hand. */
+  skipTrust: 0.65,
+  /** Tolerance of the hand: speed (cm/s) = speedBase + speedGain × boldness; jerkiness (cm/s²) = jerkBase + jerkGain × boldness. */
+  speedBase: 0.8,
+  speedGain: 2.6,
+  jerkBase: 6,
+  jerkGain: 22,
+  /** Tolerance of the phone's raise speed (raises per second) = raiseBase + raiseGain × boldness. */
+  raiseBase: 0.55,
+  raiseGain: 1.0,
+  /** Trust adds this to boldness at full trust. */
+  trustBold: 0.35,
+  /** Alarm per second per unit of stress over 1, its decay per second; a bird flees at 1. */
+  alarmRate: 2.2,
+  alarmDecay: 0.45,
+  /** A raise faster than tolerated alarms at this rate (per unit over, as a share of tolerance). */
+  raiseAlarm: 2.4,
+  /** A camera-shy bird: alarm per second while the phone is up near it. */
+  shyAlarm: 0.16,
+  /** The shutter's click: alarm to a bird on or coming to the hand, and to the near stages (the silent shutter takes it away). */
+  shutterAlarm: 0.3,
+  shutterAlarmNear: 0.1,
   /** A strained jerk flushes every bird within this many metres. */
-  jerkRadius: 2,
+  jerkRadius: 2.2,
   /** Flight times, s. */
   arriveFlightMin: 1.2,
   arriveFlightMax: 2.0,
   hopFlight: 0.9,
+  stageFlight: 1.0,
   approachFlight: 0.85,
   leaveFlight: 1.4,
-  /** On the hand: stay × (stayBase + stayGain × steadiness). */
+  /** On the hand: stay × (stayBase + stayGain × steadiness) × (1 + stayTrust × trust). */
   stayBase: 0.7,
   stayGain: 0.6,
+  stayTrust: 0.5,
+  /** A feeding counts once the bird has eaten and stayed this long (Riley's doc: it lands and stays). */
+  feedMin: 2,
   /** Timings on the hand, s. */
   landSpread: 0.5,
   takeoffSpread: 0.5,
@@ -101,25 +171,128 @@ export const BIRDS = {
   turn: 0.4,
   balanceEvery: 4,
   balanceFlap: 0.4,
-  /** A paid seed's landing eats one portion. */
+  /** A paid seed's feeding eats one portion. */
   portionPerLanding: 1,
   /** Away: arrivals per second before the yard rate; share of visits at feeders when any exist. */
   awayRate: 0.04,
   awayAtFeeders: 0.7,
-  /** Away is counted for at most this many seconds. */
-  awayCap: 12 * 3600,
 } as const;
 
 /** Arrival rate multiplier by seed tier (SEED_IDS order). */
 export const SEED_RATE = [1, 1.15, 1.3, 1.45, 1.6] as const;
 
+// ------------------------------------------------------------ individuals
+
+export const BONDS = {
+  /** Individuals per species, by rarity. */
+  pool: { common: 5, uncommon: 3, rare: 2, epic: 2, legendary: 1 },
+  /** Temperament: an individual's boldness differs from its species' by up to this. */
+  temperament: 0.15,
+  /** Trust per feeding: gain[rarity] × (1 − trust), × rebuild while below its old best. */
+  gain: { common: 0.22, uncommon: 0.16, rare: 0.1, epic: 0.07, legendary: 0.05 },
+  rebuild: 1.8,
+  /** A calm visit that came close without feeding. */
+  visitGain: 0.012,
+  /** Spooked by you: trust lost (named birds a little less); a jerk that flushes it costs more. */
+  spookLoss: 0.05,
+  spookLossNamed: 0.035,
+  jerkLoss: 0.08,
+  /** A sponsored post that features a bird you know costs it this much trust. */
+  sponsoredLoss: 0.05,
+  /** A fed bird becomes familiar (you know it's returning) at its second feeding; naming is offered after this many feedings over at least this many days. */
+  familiarFeedings: 2,
+  nameFeedings: 4,
+  nameDays: 3,
+  /** Decay per in-game day unseen: none for graceDays, then decayStep × (days past grace), at most decayMax a day. */
+  graceDays: 1,
+  decayStep: 0.025,
+  decayMax: 0.08,
+  /** A named bird gets wary but never forgets you below this. */
+  namedFloor: 0.15,
+  /** Known birds plan a visit on a day with chance planBase + planTrust × trust (+ planNamed if named), from this trust up. */
+  planFrom: 0.12,
+  planBase: 0.35,
+  planTrust: 0.5,
+  planNamed: 0.15,
+  /** A known bird's return weight among its species: 1 + returnTrust × trust, × hourMatch in its favourite hour. */
+  returnTrust: 4,
+  hourMatch: 2.2,
+  /** Prefs: the hour is learned after it has fed in its hour this many times; any quirk is noticed by this many feedings if not seen before. */
+  hourLearn: 2,
+  quirkLearn: 4,
+  /** Common birds only: the share of visits that are an unremarkable passer-by (a passing flock), not one of the yard's own. */
+  transient: 0.25,
+  /** Seasonal migrants: away `migrateAway` days of every `migrateCycle` (each bird a little off its kind's timing). */
+  migrateCycle: 12,
+  migrateAway: 4,
+} as const;
+
+// ------------------------------------------------------------ days
+
+export const DAY = {
+  /** Yard seconds from dawn to dusk. */
+  yardLen: 600,
+  /** Early ends and late begins at these yard seconds. */
+  earlyEnd: 200,
+  lateFrom: 400,
+  /** After dusk: the evening comes once no bird is on or coming to the hand, or at most this many seconds later. */
+  duskGrace: 45,
+  /** The night (the page turning) lasts this long, s. */
+  nightLen: 2.5,
+  /** Hints show for this many days. */
+  hintDays: 2,
+  /** A long absence (s) lets the night pass while you're away; a shorter one only moves the daylight on. */
+  sleepAway: 4 * 3600,
+} as const;
+
+// ------------------------------------------------------------ wellbeing
+
+export const MOOD = {
+  start: 0.18,
+  /** Target = floor + span × (1 − e^(−R / scale)), R the sum of live relationships. */
+  floor: 0.14,
+  span: 0.78,
+  scale: 6,
+  /**
+   * A relationship's weight (Riley's doc: knowing birds and what they like,
+   * not collecting them): a familiar bird a little, a named one more, and each
+   * thing you've learned it likes (its seed, its hour, its habit) more again;
+   * × (0.4 + 0.6 × trust), × recencyDecay per day unseen past a day.
+   */
+  familiar: 0.12,
+  named: 0.45,
+  known: 0.12,
+  recencyDecay: 0.8,
+  /** Showing up (fed a bird today) lifts the target; a day without feeding lowers it, more if it was spent on sponsored posts. */
+  showedUp: 0.04,
+  noFeeding: -0.06,
+  phoneOnly: -0.04,
+  /** Each night the mood moves this share of the way to its target. */
+  follow: 0.35,
+  /** A feeding lifts it a little at once, up to target + liveMax. */
+  liveLift: 0.004,
+  liveMax: 0.05,
+} as const;
+
 // ------------------------------------------------------------ the phone
 
 export const PHONE = {
-  raiseTime: 0.35,
-  /** Shake after raising: starting amplitude and settle time (the stabilizer halves both). */
-  shake: 1,
-  settle: 0.5,
+  /** Raising: raises per second = raiseBase × (1 + raiseRamp × seconds held), up to raiseMaxRate; lowering at lowerRate. */
+  raiseBase: 0.55,
+  raiseRamp: 2.2,
+  raiseMaxRate: 4,
+  lowerRate: 2.5,
+  /** Raise speed is smoothed over this many seconds (what the birds see). */
+  raiseSmooth: 0.15,
+  /** Bringing the phone close to read (look) or putting it back, per second. */
+  lookRate: 3.5,
+  /** Shake after the raise completes: starting amplitude (× 0.5 + raise speed) and settle time (the stabilizer halves both). */
+  shake: 0.8,
+  settle: 0.6,
+  /** The shutter's jolt: shake added to the picture. Blur also comes from your real mouse during the exposure (see PHOTO.blurSpeed). */
+  shutterShake: 0.35,
+  /** The exposure, s: blur comes from motion during it. */
+  exposure: 0.1,
   /** Field of view (vertical, degrees) at 1×. */
   fov: 50,
   /** Photos are this wide over tall. */
@@ -129,9 +302,16 @@ export const PHONE = {
   /** Past this zoom without the lens the picture softens by softZoom. */
   softZoomAt: 2,
   softZoom: 0.8,
+  /** Zoom keys: × per second held. */
+  zoomKeyRate: 2.2,
   cooldown: 0.4,
   burstRate: 6,
   burstMax: 8,
+  /** The camera follows the palm with this lag, s. */
+  followTau: 0.12,
+  /** Framing keys: radians per second, up to frameMax from the palm. */
+  frameRate: 0.5,
+  frameMax: 1.0,
   /** Turn speed is smoothed over this many seconds (degrees per second). */
   turnSmooth: 0.12,
   /** The motion camera photographs a bird on a feeder perch here about every this many seconds. */
@@ -150,9 +330,11 @@ export const PHOTO = {
   cutPenalty: 1.5,
   /** Off-centre loses up to this much. */
   offCentre: 0.25,
-  /** Sharpness: degrees per second of turn that blur to nothing; shake weight; in-flight blur without fast shutter. */
+  /** Sharpness: motion during the exposure (cm/s) that blurs to nothing; degrees per second of turn that do; shake and tremor weights; in-flight blur without the fast shutter. */
+  blurSpeed: 7,
   turnBlur: 40,
   shakeBlur: 0.6,
+  tremorBlur: 1.4,
   flightBlur: 0.5,
   moment: { headUp: 1.15, eyeToward: 1.1, wingsOpen: 1.5, onHand: 1.25, inFlight: 1.3, duo: 1.2 },
   /** Quality = framing × sharpness × moment / momentNorm, capped at 1. */
@@ -172,21 +354,31 @@ export const AVIAN = {
   lifer: 3,
   noveltyDecay: 1,
   noveltyWindow: 10,
-  /** Posting within this many seconds of the last post halves it. */
-  spamWindow: 45,
-  spamFactor: 0.5,
-  /** Followers = V × followerGain × (1 + F / followerScale)^followerPow. */
-  followerGain: 1.5,
-  followerScale: 150,
-  followerPow: 0.62,
-  /** Likes = followers × likesPerFollower + likesReach × F × (likesBase + q). */
-  likesPerFollower: 6,
-  likesReach: 0.04,
+  /** The audience knows your named birds: a post of one is worth this much more, and its repeats fade at this share of the usual rate. */
+  namedBonus: 1.35,
+  namedNovelty: 0.5,
+  /** The audience takes a few posts a day: past postsPerDay, each further post that day is worth 1 / (1 + overPost × posts over). */
+  postsPerDay: 4,
+  overPost: 0.6,
+  /** Followers (overnight) = V × followerGain × (1 + F / followerScale)^followerPow. */
+  followerGain: 6,
+  followerScale: 120,
+  followerPow: 0.72,
+  /** Likes = followers × likesPerFollower + likesReach × F × (likesBase + q). Through the day they trickle in along 1 − e^(−t / curve) (s), up to dayLikes of them and dayFollowers of the followers; the rest lands overnight (Riley's doc). */
+  likesPerFollower: 5,
+  likesReach: 0.05,
   likesBase: 0.3,
-  /** Both arrive along 1 − e^(−t / curve). */
-  curve: 40,
+  curve: 70,
+  dayLikes: 0.35,
+  dayFollowers: 0.1,
   /** Creator fund: dollars per 1,000 likes. */
-  fundPerThousand: 1,
+  fundPerThousand: 4,
+  /** Sponsored-post fatigue: each sponsored post adds adStep, it fades adFade a night; it takes up to adCut of a post's value, and past adLose a night's sponsored posts cost followers (share of the day's gain). */
+  adStep: 0.25,
+  adFade: 0.15,
+  adCut: 0.5,
+  adLose: 0.5,
+  adLoseShare: 0.04,
   /** Comments: about one per this many likes, at most commentMax. */
   likesPerComment: 25,
   commentMax: 8,
@@ -197,32 +389,40 @@ export const AVIAN = {
 } as const;
 
 export const DEALS = {
-  /** Deals start at this many followers and come about every `every` s (jittered ±jitter), at most maxOpen open. */
-  minFollowers: 30,
-  every: 120,
-  jitter: 40,
-  /** The first deal comes this soon after reaching minFollowers. */
-  firstAfter: 30,
-  maxOpen: 3,
-  /** An offer lapses after this long, s. */
-  offerLife: 150,
-  /** Time to fulfil an accepted deal, s. */
-  timeMin: 240,
-  timeMax: 540,
-  /** Pay = round(difficulty × payGain × F^payPow). */
-  payGain: 8,
-  payPow: 0.68,
+  /** Offers start at this many followers; each night up to maxOffers wait, at most maxActive accepted at once. */
+  minFollowers: 120,
+  maxOffers: 2,
+  maxActive: 2,
+  /** Chance a sponsor writes on a given night (while there's room). */
+  nightly: 0.75,
+  /** An offer lapses at the night after it came; an accepted deal runs this many days (its deadline is the night of its last day). */
+  daysMin: 1,
+  daysMax: 3,
+  /** Pay = round(difficulty × payGain × F^payPow × roundPay[round]). */
+  payGain: 5,
+  payPow: 0.55,
+  roundPay: [1, 1.35, 1.7, 2.1] as readonly number[],
+  /** A named bird in the shot is worth this much more to a sponsor. */
+  namedPay: 1.6,
   difficulty: { stars3: 0.8, handfed: 1.0, seed: 1.0, wings: 1.4, species: 1.1 },
-  /** Species deals add this × (rarity index) to difficulty, capped at 1.6. */
+  /** Species deals add this × (rarity index) to difficulty, capped at difficultyMax. */
   speciesRarity: 0.15,
-  difficultyMax: 1.6,
+  difficultyMax: 1.8,
+  /** A sponsor's seed: lure and arrivals while you hold it. */
+  sponsorSeedLure: 0.75,
+  sponsorSeedRate: 0.85,
+  /** Posts of other species during a species-only deal are worth this share. */
+  speciesOnlyOthers: 0.6,
+  /** A mandated filter costs a post this share of its value. */
+  filterCost: 0.1,
 } as const;
 
-// ------------------------------------------------------------ places (until the yard model exists)
+// ------------------------------------------------------------ places
 
-/** A place a bird can be: on a perch in the yard, on the hand, or offscreen. Positions in metres, three.js axes; the eyes are at (0, 1.6, 0) looking toward −Z. */
+/** A place a bird can stand in the yard. Positions in metres, three.js axes; the eyes are at (0, 1.6, 0) looking toward −Z. */
 export interface PerchDef {
   id: string;
+  stage: PerchStage;
   pos: readonly [number, number, number];
   /** Facing (yaw, radians; 0 faces +Z, toward the player). */
   yaw: number;
@@ -232,23 +432,8 @@ export interface PerchDef {
   watched?: boolean;
 }
 
-export const DEFAULT_PERCHES: readonly PerchDef[] = [
-  { id: 'branch-l1', pos: [-1.3, 2.0, -2.4], yaw: 0.5 },
-  { id: 'branch-l2', pos: [-0.8, 2.3, -2.9], yaw: 0.2 },
-  { id: 'branch-r1', pos: [1.4, 2.1, -2.6], yaw: -0.5 },
-  { id: 'branch-r2', pos: [0.9, 2.5, -3.1], yaw: -0.2 },
-  { id: 'fence-1', pos: [-0.6, 1.1, -4.0], yaw: 0.1 },
-  { id: 'fence-2', pos: [0.4, 1.1, -4.0], yaw: -0.1 },
-  { id: 'fence-3', pos: [1.5, 1.1, -4.0], yaw: -0.4 },
-  { id: 'hedge-1', pos: [-1.8, 1.4, -5.2], yaw: 0.3 },
-  { id: 'tube-1', pos: [0.95, 1.42, -2.6], yaw: 0.6, requires: 'tube', watched: true },
-  { id: 'tube-2', pos: [1.07, 1.42, -2.6], yaw: -0.6, requires: 'tube', watched: true },
-  { id: 'pinecone-1', pos: [-0.85, 1.72, -2.2], yaw: 0.4, requires: 'pinecone', watched: true },
-  { id: 'house-1', pos: [-1.7, 1.42, -3.3], yaw: 0.3, requires: 'house', watched: true },
-  { id: 'house-2', pos: [-1.45, 1.42, -3.3], yaw: -0.2, requires: 'house', watched: true },
-  { id: 'house-roof', pos: [-1.58, 1.72, -3.4], yaw: 0, requires: 'house', watched: true },
-  { id: 'bath-1', pos: [0.6, 0.62, -3.0], yaw: 0.2, requires: 'bath', watched: true },
-];
+/** The yard's perches (src/birds/yard-perches.ts, generated from the yard model). */
+export const DEFAULT_PERCHES: readonly PerchDef[] = YARD_PERCHES.map((p) => ({ ...p }));
 
 /** Where birds come from and go to, offscreen. */
 export const OFFSCREEN: readonly (readonly [number, number, number])[] = [
@@ -265,6 +450,9 @@ export const HAND_PERCHES: readonly { off: readonly [number, number, number]; ya
   { off: [-0.025, 0.012, 0.005], yaw: 0.6 },
   { off: [0.0, 0.02, 0.035], yaw: 0.2 },
 ];
+
+/** Where a 'product' deal's can stands (its base), metres: see productSpot() in sim/places.ts. */
+export const PRODUCT = [-1.3, 0, -1.1] as const;
 
 /** The phone's camera when raised, metres. */
 export const PHONE_EYE: readonly [number, number, number] = [0.04, 1.5, -0.26];

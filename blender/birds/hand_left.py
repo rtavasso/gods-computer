@@ -368,7 +368,7 @@ def build(out_path: str, tmp: str | None = None, quick: bool = False) -> dict:
         bones[bn] = (b.parent, fr.pt(b.head), fr.pt(b.tail), z)
     arm_ob = armature("HandRig", root, bones)
 
-    m_skin = material("skin", a_path, n_path, 0.55)
+    m_skin = material("skin", a_path, n_path, 0.64)
     skin_ob = mesh_object("HandSkin", fr.pt(vd[src]), tri, uv, [m_skin])
     bind(skin_ob, arm_ob, W, BONES)
 
@@ -398,6 +398,11 @@ def build(out_path: str, tmp: str | None = None, quick: bool = False) -> dict:
     for i, (bone, pos, up, facing) in enumerate(perches):
         e_ = empty(f"Perch_{i}")
         attach(e_, arm_ob, bone, frame_matrix(pos, up, facing))
+    # where a sponsor's watch goes (sponsor-props.glb's Watch is built round this section): glTF +Y out of the
+    # palm side of the wrist, +Z along the forearm toward the hand
+    wc, wy, wz, wa, wb = wrist_frame(hand)
+    wrist = empty("Wrist")
+    attach(wrist, arm_ob, "forearm", frame_matrix(fr.pt(wc), fr.dir(wy), fr.dir(wz)))
 
     # ---- the clip
     close_action(arm_ob, hand)
@@ -409,50 +414,89 @@ def build(out_path: str, tmp: str | None = None, quick: bool = False) -> dict:
 
 def perch_points(hand: A.Hand, fr: Frame, f) -> list:
     """Where a small bird can stand: across the index and middle fingers, the fingertips, the heel of the palm
-    and the thumb. Each is (bone, position, up, facing) in HandLeft's frame; up is the skin's normal, facing
-    is toward the seeds in the palm."""
+    and the thumb. Each is (bone, position, up, facing) in HandLeft's frame. A bird stands upright whatever the
+    skin's slope, so up is the world's up and the position is the top of the skin there (found from above);
+    facing is level, toward the seeds in the palm (on the heel, across the hand, so the player sees a profile)."""
     pc = fr.pc
+    up_h = fr.R[2, :].astype(np.float64)  # the world's up, in the hand's frame
 
-    def on_skin(p, n_hint):
+    def on_top(p):
+        """The skin's highest point above p: march down from 3 cm above until inside, then refine."""
         p = np.asarray(p, np.float64)
-        n_hint = np.asarray(n_hint, np.float64) / np.linalg.norm(n_hint)
-        # from inside the digit (on its bone) outward along the hint: the first point outside the skin
-        ts = np.linspace(0.0, 3.0, 601)
-        P = (p[None, :] + ts[:, None] * n_hint[None, :]).astype(F32)
+        ts = np.linspace(0.0, 4.0, 801)
+        P = (p[None, :] + (3.0 - ts)[:, None] * up_h[None, :]).astype(F32)
         d = f(P)
-        assert d[0] < 0, "the march must start inside the skin"
-        i = int(np.argmax(d > 0))
-        q = P[i].astype(np.float64)
-        n = S.normals(f, q[None, :].astype(F32), 0.02)[0].astype(np.float64)
-        return q, n
+        assert d[0] > 0, "the march must start outside the skin"
+        i = int(np.argmax(d < 0))
+        lo, hi = 3.0 - ts[i - 1], 3.0 - ts[i]
+        for _ in range(30):
+            m = 0.5 * (lo + hi)
+            if f((p + m * up_h)[None, :].astype(F32))[0] > 0:
+                lo = m
+            else:
+                hi = m
+        return p + lo * up_h
 
     def across(b1, b2, frac):
-        """A point on the palm side across two neighbouring digits: each one's skin, then halfway between."""
-        qs, ns = [], []
-        for b in (b1, b2):
-            q, n = on_skin(b.head + frac * (b.tail - b.head), b.frame[:, 2])
-            qs.append(q)
-            ns.append(n)
-        n = ns[0] + ns[1]
-        return 0.5 * (qs[0] + qs[1]), n / np.linalg.norm(n)
+        """Between two neighbouring digits (each at frac of its bone): the higher of their tops, centred."""
+        a1 = b1.head + frac * (b1.tail - b1.head)
+        a2 = b2.head + frac * (b2.tail - b2.head)
+        mid = 0.5 * (a1 + a2)
+        tops = [on_top(a) for a in (a1, a2, mid)]
+        h = max(float(t @ up_h) for t in tops)
+        return mid + (h - float(mid @ up_h)) * up_h
 
     out = []
-    q, n = across(hand.bones["index_1"], hand.bones["middle_1"], 0.6)
-    out.append(("index_1", q, n))
-    q, n = across(hand.bones["middle_3"], hand.bones["ring_3"], 0.3)
-    out.append(("middle_3", q, n))
+    out.append(("index_1", across(hand.bones["index_1"], hand.bones["middle_1"], 0.6)))
+    out.append(("middle_3", across(hand.bones["middle_3"], hand.bones["ring_3"], 0.3)))
     heel = hand.bend.fwd(np.array([0.6, 2.2, 0.0]))[0]
-    q, n = on_skin(heel, hand.bend.frame(0.6)[:, 2])
-    out.append(("wrist", q, n))
+    out.append(("wrist", on_top(heel)))
     t2 = hand.bones["thumb_2"]
-    a = t2.head + 0.45 * (t2.tail - t2.head)
-    q, n = on_skin(a, t2.frame[:, 2] * 0.4 + np.array([0, 0, 1.0]))
-    out.append(("thumb_2", q, n))
+    out.append(("thumb_2", on_top(t2.head + 0.45 * (t2.tail - t2.head))))
     res = []
-    for bone, q, n in out:
-        facing = pc - q
-        res.append((bone, fr.pt(q), fr.dir(n), fr.dir(facing)))
+    for bone, q in out:
+        face = fr.dir(pc - q)
+        face[2] = 0.0
+        face /= np.linalg.norm(face)
+        if bone == "wrist":
+            # toward the seeds from the heel would show the player its back: stand across the hand instead,
+            # in profile, turned the way that faces the player more (Blender -Y is toward the eyes)
+            a, b = np.array([-face[1], face[0], 0.0]), np.array([face[1], -face[0], 0.0])
+            face = a if a[1] < b[1] else b
+        res.append((bone, fr.pt(q), np.array([0.0, 0.0, 1.0]), face))
     return res
+
+
+WATCH_AT = 1.7  # cm from the wrist end of the forearm (the sleeve's start) toward the elbow: where a watch sits
+
+
+def wrist_frame(hand: A.Hand) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, float]:
+    """Where a watch goes, in the hand's frame (cm): the centre of the forearm's section WATCH_AT from the
+    wrist, the palm side's outward direction (y), the direction along the forearm toward the hand (z), and the
+    section's half width (across, x) and half thickness (y). The watch is worn face in, on the palm side, so a
+    player holding seed out can read it."""
+    e = D(hand.pose.wrist_ext)
+    fd = hand.forearm_dir.astype(np.float64)
+    zdir = np.array([0.0, math.sin(e), math.cos(e)])
+    along = -fd / np.linalg.norm(fd)
+    y = zdir - (zdir @ along) * along
+    y /= np.linalg.norm(y)
+    x = np.cross(y, along)
+    p0 = np.array([0.2, 0.3, 0.15]) + fd * WATCH_AT
+    f = hand.f_skin
+
+    def reach(c, d):
+        ts = np.linspace(0, 6, 2401)
+        v = f((c[None] + ts[:, None] * d[None]).astype(F32))
+        return float(ts[int(np.argmax(v > 0))])
+
+    # centre the section (two passes), then measure it
+    c = p0.copy()
+    for _ in range(2):
+        c = c + x * 0.5 * (reach(c, x) - reach(c, -x)) + y * 0.5 * (reach(c, y) - reach(c, -y))
+    a = 0.5 * (reach(c, x) + reach(c, -x))
+    b = 0.5 * (reach(c, y) + reach(c, -y))
+    return c, y, along, a, b
 
 
 def close_action(arm_ob: bpy.types.Object, hand: A.Hand, frames: int = 30) -> None:

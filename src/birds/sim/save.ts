@@ -5,9 +5,10 @@
 // draws it again.
 import { SEED_IDS, SPECIES } from '../species.ts';
 import { newGame, type BirdsState } from './state.ts';
+import { ensureTies } from './birds.ts';
 
 export const SAVE_KEY = 'gods-computer.birds';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface SaveFile {
   version: number;
@@ -18,7 +19,9 @@ export interface SaveFile {
 
 /**
  * Upgrades from older versions: MIGRATIONS[n] turns a version-n state into
- * version n+1. Empty while there is only version 1.
+ * version n+1. Version 1 (the phase-1 beta, before days and individual
+ * birds) has no upgrade: Riley's call was to start over, so a v1 save reads
+ * as unreadable and the loop starts a new game beside it.
  */
 export const MIGRATIONS: Record<number, (old: unknown) => unknown> = {};
 
@@ -50,6 +53,8 @@ function fillDefaults(s: Record<string, unknown>): BirdsState {
     st.unlocked[id] ??= id === 'millet';
     st.portions[id] ??= 0;
   }
+  // every bird you know keeps what the sim tracks beside it
+  ensureTies(st);
   return st;
 }
 
@@ -74,6 +79,6 @@ export function parse(json: string | null | undefined): SaveFile | null {
   }
   if (!isObject(state) || !isObject(state.rng) || typeof state.t !== 'number') return null;
   const st = fillDefaults(state);
-  st.version = 1;
+  st.version = 2;
   return { version, savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : 0, state: st };
 }

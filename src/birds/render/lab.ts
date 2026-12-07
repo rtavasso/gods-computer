@@ -11,6 +11,11 @@
 //   viewfinder=1 the phone's screen shows the scene through a second camera
 //                (exercises render({ target }))
 //   photo=1      take a photo with renderPhoto and show it in a corner
+//   colour=<0..1> the character's mood (0 grey graphite, 1 coloured pencil)
+//   filter=<0..3> a sponsor's influencer filter on the viewfinder and photo
+//                (pagefilter=1 puts it on the page too)
+//   day=<0..1>   time of day: 0 dawn, 0.5 midday, 1 dusk (cam=wide|yard
+//                focus the sun's shadow map on the whole yard)
 //   stats=1      frame time and draw calls in the caption
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -110,9 +115,13 @@ export function mountLab(root: HTMLElement): void {
   const fixedT = q.has('t') ? Number(q.get('t')) : null;
   const camName = q.get('cam') ?? (sceneName === 'god' ? 'god' : 'default');
   const showStats = q.get('stats') === '1';
-  const renderOpts: { vignette?: number; line?: number } = {};
+  const renderOpts: { vignette?: number; line?: number; colour?: number; filter?: number } = {};
   if (q.has('vig')) renderOpts.vignette = Number(q.get('vig'));
   if (q.has('line')) renderOpts.line = Number(q.get('line'));
+  if (q.has('colour')) renderOpts.colour = Number(q.get('colour'));
+  const filter = q.has('filter') ? Number(q.get('filter')) : 0;
+  if (q.get('pagefilter') === '1') renderOpts.filter = filter;
+  const lensOpts = { colour: renderOpts.colour, filter };
 
   document.documentElement.style.cssText = 'margin:0;height:100%;background:#f3ecdf;';
   document.body.style.cssText = 'margin:0;height:100%;overflow:hidden;background:#f3ecdf;';
@@ -143,8 +152,13 @@ export function mountLab(root: HTMLElement): void {
   const scene = new THREE.Scene();
   scene.background = raw ? new THREE.Color(0xdfe6ee) : null;
   const lights = createSketchLights(scene);
+  if (q.has('day')) lights.setDaylight(Number(q.get('day')));
+  // a camera on the whole yard wants the shadow map over the whole yard
+  if (camName === 'wide' || camName === 'yard') lights.focusShadow(new THREE.Vector3(0, 0.8, -3.2), 5);
   (window as unknown as { __labScene?: THREE.Scene }).__labScene = scene;
   const camera = new THREE.PerspectiveCamera(60, 1, 0.03, 200);
+  (window as unknown as { __labCam?: THREE.Camera }).__labCam = camera;
+  (window as unknown as { __THREE?: typeof THREE }).__THREE = THREE;
   const cam = preset(camName);
   camera.fov = cam.fov;
 
@@ -350,14 +364,14 @@ export function mountLab(root: HTMLElement): void {
         lensCam.position.setFromMatrixPosition(ph.matrixWorld);
         lensCam.position.y += 0.1;
         lensCam.lookAt(lensCam.position.x - 0.15, lensCam.position.y - 0.12, lensCam.position.z - 2);
-        sk.render(scene, lensCam, { target: viewTarget });
+        sk.render(scene, lensCam, { target: viewTarget, ...lensOpts });
       }
       sk.render(scene, camera, renderOpts);
       lab.calls = sk.stats.sceneCalls + 1;
       lab.triangles = sk.stats.triangles;
       if (q.get('photo') === '1' && !photoShown && lab.frames > 2) {
         photoShown = true;
-        const c = sk.renderPhoto(scene, camera, 800, 600);
+        const c = sk.renderPhoto(scene, camera, 800, 600, lensOpts);
         c.style.cssText = 'position:absolute;right:16px;top:16px;width:320px;height:240px;box-shadow:0 1px 6px rgba(60,50,40,0.25);';
         root.appendChild(c);
       }

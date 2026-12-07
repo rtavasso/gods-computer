@@ -42,6 +42,12 @@ export function nightIncome(s: BirdsState): number {
   return n;
 }
 
+/** What your own yard's cam earns a night (0 until it's built). */
+export function ownCamIncome(s: BirdsState): number {
+  if (!isOpen(s, 'cam')) return 0;
+  return buildingById('cam').income + Math.round((SANCTUARY.camShare * s.followers) / 1000);
+}
+
 /** What an office day earns: a share of a night's building income, plus the grant writing. */
 export function officeIncome(s: BirdsState): number {
   return Math.round(SANCTUARY.officeShare * nightIncome(s) + SANCTUARY.officeBase);

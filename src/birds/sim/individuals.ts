@@ -52,7 +52,7 @@ function markWords(kind: MarkKind, v: number, short: string): { text: string; la
     case 'tone':
       return v < 0 ? { text: 'darker than the others', label: `the dark ${short}` } : { text: 'paler than the others', label: `the paler ${short}` };
     case 'warm':
-      return v < 0 ? { text: 'cooler, greyer feathers', label: `the grey ${short}` } : { text: 'warmer, browner feathers', label: `the warm brown ${short}` };
+      return v < 0 ? { text: 'cooler-toned feathers', label: `the cool-toned ${short}` } : { text: 'warmer-toned feathers', label: `the warm-toned ${short}` };
     case 'tail':
       return v > 0.6 ? { text: 'a short, ragged tail', label: `the ${short} with the ragged tail` } : { text: 'a notch in the tail', label: `the ${short} with the notched tail` };
     case 'scruffy':

@@ -20,9 +20,6 @@ import {
 const X = P_PAD;
 const CW = W - P_PAD * 2;
 
-/** A cam may say what it earned you (asked of the sim; optional). */
-type CamWithEarnings = CamView & { earns?: number };
-
 // ---------------------------------------------------------------- lookups
 
 export function findMarket(m: PerchanceModel, marketId: string): { cam: CamView; market: MarketView } | null {
@@ -246,7 +243,7 @@ function camCard(env: PEnv, nodes: PNode[], cam: CamView, y: number, h: number):
       stockChips(env, g, cam, X + 16, ty + 68, CW - 32);
       let ry = ty + 108;
       if (cam.mine) {
-        const lines = ownCamLines((cam as CamWithEarnings).earns);
+        const lines = ownCamLines(cam.earns);
         ctx.fillStyle = P.line;
         ctx.fillRect(X + 16, ry, CW - 32, 1);
         icon(ctx, 'lock', X + 16, ry + 13, 18, P.lime, { weight: 2.2 });
@@ -354,7 +351,7 @@ export function buildCam(env: PEnv, camId: string): PScreen {
   });
   y += 40 + feederLines.length * 20 + 50;
   if (cam.mine) {
-    const lines = ownCamLines((cam as CamWithEarnings).earns);
+    const lines = ownCamLines(cam.earns);
     const body = env.text.wrap(lines.body, pt(500, 14), CW - 70, 4);
     const oy = y;
     const oh = 56 + body.length * 19;

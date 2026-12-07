@@ -21,7 +21,7 @@ import {
 import { chance, expo, hash01, int, pickWeighted, range } from './rng.ts';
 import { clockOf } from './clock.ts';
 import { awayToday } from './individuals.ts';
-import { isOpen } from './sanctuary.ts';
+import { isOpen, ownCamIncome } from './sanctuary.ts';
 import { rarityWeight, speciesWeights } from './birds.ts';
 import { startDay } from './days.ts';
 import { makePerchanceDeal } from './sponsors.ts';
@@ -452,7 +452,7 @@ function nowAt(cam: CamState, t: number): string | null {
   return now;
 }
 
-function camView(cam: CamState, t: number): CamView {
+function camView(s: BirdsState, cam: CamState, t: number): CamView {
   const def = camById(cam.id) ?? MY_CAM;
   return {
     id: cam.id,
@@ -461,6 +461,7 @@ function camView(cam: CamState, t: number): CamView {
     seed: cam.seed as SeedId,
     weather: WEATHER[cam.weather]?.text ?? 'Overcast',
     mine: cam.id === MY_CAM.id,
+    ...(cam.id === MY_CAM.id ? { earns: ownCamIncome(s) } : {}),
     now: nowAt(cam, t),
     visitors: cam.visits.filter((v) => v.at <= t).map((v) => v.species),
     history: cam.history.slice(0, PERCHANCE.historyKept),
@@ -508,7 +509,7 @@ export function buildPerchanceModel(s: BirdsState): PerchanceModel {
     day: s.day.n,
     timeOfDay: clockOf(s),
     live: camsLive(s),
-    cams: p.installed ? p.cams.map((c) => camView(c, t)) : [],
+    cams: p.installed ? p.cams.map((c) => camView(s, c, t)) : [],
     bets,
     staked: p.staked,
     returned: p.returned,
@@ -531,7 +532,12 @@ export function createPerchanceModelBuilder(): PerchanceModelBuilder {
         const t = camTime(s);
         last.timeOfDay = clockOf(s);
         last.live = camsLive(s);
-        for (const c of last.cams) for (const m of c.markets) if (m.state === 'open') m.closesIn = Math.max(0, (m.kind === 'first' ? PERCHANCE.firstClose : PERCHANCE.showsClose) - t);
+        for (const c of last.cams) for (const m of c.markets) {
+          if (m.state !== 'open') continue;
+          m.closesIn = Math.max(0, (m.kind === 'first' ? PERCHANCE.firstClose : PERCHANCE.showsClose) - t);
+          // The clock ran out between revisions: show it closed now, not at the next change.
+          if (m.closesIn <= 0) m.state = 'closed';
+        }
         return last;
       }
       lastState = s;

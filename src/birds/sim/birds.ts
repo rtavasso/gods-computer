@@ -5,17 +5,17 @@
 // lands, eats, and leaves, or flushes when the hand or the phone moves in a
 // way it won't forgive. Each bird's act/actT/wings/facing/look fields are what
 // the scene animates; flights are from/to places it interpolates.
-import { BIRDS, BONDS, DAY, DEALS, HAND, HAND_PERCHES, MOOD, OFFSCREEN, STAGE_ALARM, STAGE_TOLERANCE, type PerchDef } from '../numbers.ts';
-import { SPECIES, SEED_IDS, speciesById, type Species } from '../species.ts';
+import { BIRDS, BONDS, DAY, DEALS, HABITAT_RATE, HAND, HAND_PERCHES, MOOD, OFFSCREEN, STAGE_ALARM, STAGE_TOLERANCE, type PerchDef } from '../numbers.ts';
+import { SPECIES, SEED_IDS, placeWeight, speciesById, type Species } from '../species.ts';
 import { ITEMS, HOUSE_RARE_BONUS } from '../shop.ts';
 import { seedById } from '../seeds.ts';
 import { chance, expo, int, pickWeighted, rand, range } from './rng.ts';
-import { birdPos, distFromEye, handIndex, isNearStage, perchId, perchOf, type StepEnvPerches } from './places.ts';
+import { birdPos, distFromEye, handIndex, isNearStage, perchId, perchOf, placeOf, type StepEnvPerches } from './places.ts';
 import { handReady, kickHand } from './hand.ts';
 import { hasMod } from './mods.ts';
 import { hourOf } from './clock.ts';
-import { ensurePool, onFed, onSeen, onSpooked, pickVisitor, quirkOf, QUIRKS, tieOf, tieView, trustTolerance } from './individuals.ts';
-import type { Clue } from '../contract.ts';
+import { ensurePool, homeOf, livesAt, onFed, onSeen, onSpooked, pickVisitor, quirkOf, QUIRKS, tieOf, tieView, trustTolerance } from './individuals.ts';
+import type { Clue, PlaceId } from '../contract.ts';
 import type { PerchStage } from '../yard-perches.ts';
 import type { Bird, BirdsState, Incoming, Place } from './state.ts';
 
@@ -49,10 +49,15 @@ export function yardRate(s: BirdsState): number {
   return r;
 }
 
-/** Arrivals per second now: seed, yard, the hour, a sponsor's seed. */
+/** Arrival rate multiplier where you are: the yard's items, or a habitat's own (the items stay in the yard). */
+export function placeRate(s: BirdsState, place: PlaceId = placeOf(s)): number {
+  return place === 'yard' ? yardRate(s) : HABITAT_RATE;
+}
+
+/** Arrivals per second now: seed, the place (the yard's items), the hour, a sponsor's seed. */
 export function arrivalRate(s: BirdsState): number {
   const hr = BIRDS.hourRate[HOURS.indexOf(hourOf(s.day.t))] ?? 1;
-  return BIRDS.arrivalRate * seedById(s.seedInHand).rate * yardRate(s) * hr * (hasMod(s, 'sponsor-seed') ? DEALS.sponsorSeedRate : 1);
+  return BIRDS.arrivalRate * seedById(s.seedInHand).rate * placeRate(s) * hr * (hasMod(s, 'sponsor-seed') ? DEALS.sponsorSeedRate : 1);
 }
 
 /** 0 … 1: how long golden blend has been out (the vagrant comes far more often then; it can come any day). */
@@ -65,22 +70,27 @@ function attraction(sp: Species, seedIdx: number): number {
   return Math.max(BIRDS.seedFloor, sp.seeds[seedIdx] ?? 0);
 }
 
-/** How likely each species is to be the next visitor, with this seed in hand. */
-export function speciesWeights(s: BirdsState, seedIdx = SEED_IDS.indexOf(s.seedInHand)): number[] {
+/** How likely each species is to be the next visitor, with this seed in hand, where you are (step 6: each place has its own birds; the yard's items only help in the yard). */
+export function speciesWeights(s: BirdsState, seedIdx = SEED_IDS.indexOf(s.seedInHand), place: PlaceId = placeOf(s)): number[] {
+  const yard = place === 'yard';
   return SPECIES.map((sp) => {
+    const pw = placeWeight(sp, place);
+    if (pw <= 0) return 0;
     const rw = rarityWeight(sp);
     let w = attraction(sp, seedIdx) * rw;
-    for (const it of ITEMS) {
-      if (s.owned[it.id] && it.favours?.includes(sp.id)) w += (it.favourBonus ?? 0) * rw;
+    if (yard) {
+      for (const it of ITEMS) {
+        if (s.owned[it.id] && it.favours?.includes(sp.id)) w += (it.favourBonus ?? 0) * rw;
+      }
+      if (s.owned.house && RARE_UP.has(sp.rarity)) w *= 1 + HOUSE_RARE_BONUS;
     }
-    if (s.owned.house && RARE_UP.has(sp.rarity)) w *= 1 + HOUSE_RARE_BONUS;
     if (sp.migrant === 'vagrant') w *= 1 + BIRDS.vagrantBoost * vagrantChance(s);
-    // a seasonal kind whose birds are all away comes by only now and then
+    // a seasonal kind whose birds here are all away comes by only now and then
     if (sp.migrant === 'seasonal') {
-      const pool = Object.values(s.individuals).filter((i) => i.species === sp.id);
+      const pool = livesAt(s, sp.id, place);
       if (pool.length > 0 && pool.every((i) => i.migrating)) w *= 0.05;
     }
-    return w;
+    return w * pw;
   });
 }
 
@@ -315,14 +325,15 @@ function yardCount(s: BirdsState): number {
   return s.birds.length + s.incoming.length;
 }
 
-/** A random visitor: a species by the odds, then which of its birds (or a passer-by). */
+/** A random visitor: a species by the odds, then which of its birds here (or a passer-by). */
 function randomArrival(s: BirdsState, env: StepEnvPerches, ev: BirdEvents): void {
-  const first = s.arrivals === 0;
+  const place = placeOf(s);
+  const first = s.arrivals === 0 && place === 'yard';
   const sp = first ? speciesById(BIRDS.firstVisitor) : pickWeighted(s.rng, SPECIES, speciesWeights(s));
   if (!sp) return;
-  let indiv = pickVisitor(s, sp.id, busyIndividuals(s));
+  let indiv = pickVisitor(s, sp.id, busyIndividuals(s), place);
   // the very first visitor of a game is one of the yard's own (a relationship can start there)
-  if (first && !indiv) indiv = ensurePool(s, sp.id)[0]?.id ?? null;
+  if (first && !indiv) indiv = ensurePool(s, sp.id, place)[0]?.id ?? null;
   schedule(s, env, ev, sp.id, indiv);
 }
 
@@ -385,10 +396,12 @@ function stepArrivals(s: BirdsState, env: StepEnvPerches, ev: BirdEvents): void 
   }
   if (s.day.t > DAY.yardLen) return;
 
-  // known birds come when they planned to (Riley's doc: named birds are reliable)
+  // known birds come when they planned to (Riley's doc: named birds are reliable), where they live
+  const place = placeOf(s);
   for (const ind of Object.values(s.individuals)) {
     const tie = s.ties[ind.id];
     if (!tie || tie.plan < 0 || s.day.t < tie.plan) continue;
+    if (homeOf(s, ind) !== place) continue;
     if (ind.migrating || busyIndividuals(s).has(ind.id)) {
       tie.plan = -2;
       continue;

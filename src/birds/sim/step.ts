@@ -6,7 +6,7 @@
 // game's input is ignored (the pages take their own taps through
 // paper.ts), but time still passes for Avian: other people post, likes on
 // today's posts trickle in.
-import { DEFAULT_PERCHES, DT, PHONE, type PerchDef } from '../numbers.ts';
+import { DEFAULT_PERCHES, DT, PERCHANCE, PHONE, type PerchDef } from '../numbers.ts';
 import { stepHand, stepWind } from './hand.ts';
 import { exposureMotion, stepPhone } from './phone.ts';
 import { jerkFlush, startleShutter, stepBirds, type BirdEvents } from './birds.ts';
@@ -14,13 +14,19 @@ import { addPhoto, headlessFrame, scoreFrame, type FrameDescription } from './ph
 import { creditPosts, stepFeed } from './avian.ts';
 import { stepDay } from './days.ts';
 import { hasMod } from './mods.ts';
+import { placeEnv, placeOf, type StepEnvPerches } from './places.ts';
+import { stepPerchance } from './perchance.ts';
+import type { HabitatId } from '../place-perches.ts';
 import { range } from './rng.ts';
 import { emptyInput, type StepInput } from './controls.ts';
 import type { BirdsState } from './state.ts';
 import type { Stars } from '../avian/model.ts';
 
-export interface StepEnv {
+export interface StepEnv extends StepEnvPerches {
+  /** The yard's perches. */
   perches: readonly PerchDef[];
+  /** Step 6: each habitat's perches (default PLACE_PERCHES, place-perches.ts); the sim uses today's place's. */
+  places?: Partial<Record<HabitatId, readonly PerchDef[]>>;
   /** Describe the phone's frame as drawn; omitted, the sim estimates it. */
   frame?: (s: BirdsState) => FrameDescription;
 }
@@ -50,8 +56,10 @@ export function emptyEvents(): StepEvents {
 
 const IDLE: StepInput = emptyInput();
 
-export function step(s: BirdsState, inp: StepInput, env: StepEnv = DEFAULT_ENV, ev: StepEvents = emptyEvents()): StepEvents {
+export function step(s: BirdsState, inp: StepInput, envIn: StepEnv = DEFAULT_ENV, ev: StepEvents = emptyEvents()): StepEvents {
   const dt = DT;
+  // today's place: the yard's perches, or a habitat's
+  const env = placeEnv(s, envIn);
   s.tick++;
   s.t += dt;
   const yard = s.day.phase === 'yard';
@@ -91,7 +99,7 @@ export function step(s: BirdsState, inp: StepInput, env: StepEnv = DEFAULT_ENV, 
   }
   if (yard) stepBirds(s, dt, env, ev);
   for (let i = 0; i < pe.shots; i++) {
-    const frame = env.frame ? env.frame(s) : headlessFrame(s, env);
+    const frame = envIn.frame ? envIn.frame(s) : headlessFrame(s, env);
     let product = false;
     if (hasMod(s, 'product')) product = frame.product ?? headlessFrame(s, env).product ?? false;
     const score = scoreFrame(frame, s.owned, exposureMotion(s));
@@ -101,8 +109,8 @@ export function step(s: BirdsState, inp: StepInput, env: StepEnv = DEFAULT_ENV, 
   }
 
   if (yard) {
-    // the motion camera watches the feeders while you're here too
-    if (s.owned.motioncam) motionCam(s, dt, env, ev);
+    // the motion camera watches the yard's feeders while you're there too
+    if (s.owned.motioncam && placeOf(s) === 'yard') motionCam(s, dt, env, ev);
     if (s.phone.look > 0.5) s.today.phoneTime += dt;
     if (s.hand.out) s.today.handTime += dt;
   }
@@ -116,6 +124,10 @@ export function step(s: BirdsState, inp: StepInput, env: StepEnv = DEFAULT_ENV, 
   // Avian
   creditPosts(s);
   stepFeed(s);
+
+  // Perchance: the cams' day runs with the yard's clock; it waits for the money it installs at
+  if (s.perchance.installed) stepPerchance(s);
+  else if (!s.perchance.due && s.money >= PERCHANCE.installMoney) s.perchance.due = true;
   return ev;
 }
 
@@ -130,7 +142,7 @@ function learnedBits(s: BirdsState): number {
   );
 }
 
-function motionCam(s: BirdsState, dt: number, env: StepEnv, ev: StepEvents): void {
+function motionCam(s: BirdsState, dt: number, env: StepEnvPerches, ev: StepEvents): void {
   s.motionCamClock += dt;
   if (s.motionCamClock < PHONE.motionCamEvery) return;
   const watched = new Set(env.perches.filter((p) => p.watched).map((p) => `perch:${p.id}`));

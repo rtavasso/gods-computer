@@ -35,7 +35,12 @@ function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 }
 
-/** Every module the sim loads, following relative imports (type-only ones too). */
+/**
+ * Every module the sim loads, following relative imports. A statement that
+ * is `import type` or `export type` loads nothing (it's erased), so it isn't
+ * followed: the contract names view types (the phone, Avian's app) the sim
+ * never runs.
+ */
 function simModules(): string[] {
   const seen = new Set<string>();
   const queue = readdirSync(SIM).filter((f) => f.endsWith('.ts')).map((f) => join(SIM, f));
@@ -44,7 +49,10 @@ function simModules(): string[] {
     if (seen.has(f)) continue;
     seen.add(f);
     const src = readFileSync(f, 'utf8');
-    for (const m of src.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) queue.push(resolve(dirname(f), m[1]!));
+    for (const m of src.matchAll(/(^|[;\n])\s*(import|export)(\s+type)?\b[^;]*?from\s+['"](\.[^'"]+)['"]/g)) {
+      if (m[3]) continue;
+      queue.push(resolve(dirname(f), m[4]!));
+    }
   }
   return [...seen];
 }

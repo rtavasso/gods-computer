@@ -9,10 +9,14 @@ import { BIRDS, DAY, HAND, MOOD } from '../numbers.ts';
 import { speciesById } from '../species.ts';
 import { range, rand } from './rng.ts';
 import { birdOnHand } from './birds.ts';
-import { adNight, creditNight, dealsNight, feedNight, note, offerNote, refreshDealTimes } from './avian.ts';
-import { nightOffers } from './sponsors.ts';
+import { adNight, creditNight, dealsNight, feedNight, note, offerNote, reachNote, refreshDealTimes } from './avian.ts';
+import { nightOffers, perchanceOffer } from './sponsors.ts';
 import { awayToday, labelOf, nightDecay, planDay } from './individuals.ts';
+import { officeAllowed, officeMood, officeWork, placeOpen, sanctuaryNight } from './sanctuary.ts';
+import { perchanceMorning, perchanceNight } from './perchance.ts';
+import { buildingById } from '../buildings.ts';
 import { newDayLog, type BirdsState, type NightLog } from './state.ts';
+import type { PlaceId } from '../contract.ts';
 
 /** You put everything down: the hand rests, the phone is lowered and put away, the yard empties. */
 export function putDown(s: BirdsState): void {
@@ -52,11 +56,12 @@ export function putDown(s: BirdsState): void {
   p.zoom = 1;
 }
 
-/** Out into the yard (the morning page's button). */
-export function startDay(s: BirdsState): boolean {
+/** Out into the yard, or a habitat you've built (the morning page's button; step 6: where). */
+export function startDay(s: BirdsState, where: PlaceId = 'yard'): boolean {
   if (s.day.phase !== 'morning') return false;
+  if (!placeOpen(s, where)) return false;
   putDown(s);
-  s.day = { n: s.day.n, phase: 'yard', t: 0 };
+  s.day = { n: s.day.n, phase: 'yard', t: 0, where };
   planDay(s);
   s.today = newDayLog(s.mood.level);
   s.missed = [];
@@ -71,12 +76,32 @@ export function startDay(s: BirdsState): boolean {
   return true;
 }
 
+/**
+ * Step 6: a day at the sanctuary's office instead of the birds. No yard: the
+ * evening comes at once. It takes a day off the build in progress and earns a
+ * share of a night's building income plus the grant writing; it's a day
+ * without feeding (and a little worse), and every bird goes a day unseen.
+ */
+export function officeDay(s: BirdsState): boolean {
+  if (s.day.phase !== 'morning' || !officeAllowed(s)) return false;
+  putDown(s);
+  planDay(s);
+  s.today = newDayLog(s.mood.level);
+  s.today.office = true;
+  s.missed = [];
+  s.day = { n: s.day.n, phase: 'evening', t: 0, where: 'office' };
+  officeWork(s);
+  refreshDealTimes(s);
+  s.rev++;
+  return true;
+}
+
 /** Back inside for the evening (the dusk note's button, or dusk itself). */
 export function goInside(s: BirdsState): boolean {
   if (s.day.phase !== 'yard') return false;
   putDown(s);
   s.learned.inside++;
-  s.day = { n: s.day.n, phase: 'evening', t: 0 };
+  s.day = { n: s.day.n, phase: 'evening', t: 0, where: s.day.where ?? 'yard' };
   refreshDealTimes(s);
   s.rev++;
   return true;
@@ -124,15 +149,24 @@ export function moodTarget(s: BirdsState): number {
     // a day spent on the phone and the sponsors, not the birds, sinks it further
     if (t2.sponsored > 0 || t2.phoneTime > t2.handTime) t += MOOD.phoneOnly;
   }
+  // step 6: a day at the office sees no birds at all
+  t += officeMood(s);
   return Math.max(0.05, Math.min(0.97, t));
 }
 
 // ------------------------------------------------------------ the night
 
 /** What today meant, for tomorrow's journal (words.ts turns these into lines). */
-function dayEvents(s: BirdsState, decay: { fading: string[]; away: string[] }, back: string[]): string[] {
+function dayEvents(s: BirdsState, decay: { fading: string[]; away: string[] }, back: string[], works: { opened: string[]; moved: string[] }): string[] {
   const ev: string[] = [];
   const t = s.today;
+  // step 6: the sanctuary's news first (a building opened, a bird you know moved into it), and a day at the office
+  for (const id of works.opened.slice(0, 1)) ev.push(`opened:${buildingById(id as never).short}`);
+  for (const id of works.moved.slice(0, 1)) {
+    const ind = s.individuals[id];
+    if (ind) ev.push(`moved:${labelOf(s, id, ind.species)}|${s.ties[id]?.home ?? 'yard'}`);
+  }
+  if (t.office) ev.push('office');
   if (t.named[0]) ev.push(`named:${t.named[0]}`);
   const first = t.fed.find((f) => f.firstTime && f.indiv);
   if (first) ev.push(`first:${labelOf(s, first.indiv, first.species)}`);
@@ -143,7 +177,7 @@ function dayEvents(s: BirdsState, decay: { fading: string[]; away: string[] }, b
   for (const b of back.slice(0, 1)) ev.push(`back:${b}`);
   for (const a of decay.away.slice(0, 1)) ev.push(`away:${a}`);
   for (const f of decay.fading.slice(0, 1)) ev.push(`fading:${f}`);
-  if (t.fed.length === 0) {
+  if (t.fed.length === 0 && !t.office) {
     ev.push('nofeed');
     if (t.phoneTime > Math.max(60, t.handTime)) ev.push('phone');
   } else if (t.flushed > t.fed.length && t.flushed >= 3) ev.push('flushed');
@@ -164,6 +198,10 @@ export function sleep(s: BirdsState): NightLog | null {
   // deals: unanswered offers lapse, accepted ones past their last day are missed
   dealsNight(s);
 
+  // step 6: today's bets settle; the sanctuary pays and the crew works
+  perchanceNight(s);
+  const works = sanctuaryNight(s);
+
   // the birds: trust fades for ones you haven't seen; some leave or come back for the season
   const decay = nightDecay(s);
   const back: string[] = [];
@@ -176,19 +214,25 @@ export function sleep(s: BirdsState): NightLog | null {
   const target = moodTarget(s);
   s.mood.level = Math.max(0, Math.min(1, s.mood.level + (target - s.mood.level) * MOOD.follow));
 
-  const events = dayEvents(s, decay, back);
+  const events = dayEvents(s, decay, back, works);
 
   // a new day
-  s.day = { n: n + 1, phase: 'morning', t: 0 };
+  s.day = { n: n + 1, phase: 'morning', t: 0, where: 'yard' };
   for (const ind of Object.values(s.individuals)) ind.migrating = awayToday(s, ind);
   s.today = newDayLog(s.mood.level);
+  s.sanctuary.office = null;
 
-  // sponsors write overnight
+  // sponsors write overnight (and Perchance, when it has left you broke)
   const offers = nightOffers(s, () => rand(s.rng));
+  const pd = perchanceOffer(s);
+  if (pd) offers.push(pd);
   for (const d of offers) {
     s.deals.push(d);
     offerNote(s, d);
   }
+  // Perchance: installs itself, and the cams' new day
+  perchanceMorning(s);
+  reachNote(s);
   refreshDealTimes(s);
   feedNight(s);
 

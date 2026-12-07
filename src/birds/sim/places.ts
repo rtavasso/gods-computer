@@ -3,16 +3,51 @@
 // same positions. Perches come from yard-perches.ts (generated from the yard
 // model); the scene may pass its own list in StepEnv.
 import { DEFAULT_PERCHES, EYE, HAND_PERCHES, OFFSCREEN, PALM, PRODUCT, type PerchDef } from '../numbers.ts';
+import { PLACE_PERCHES, PLACE_SPOTS, type HabitatId } from '../place-perches.ts';
 import type { PerchStage } from '../yard-perches.ts';
+import type { PlaceId } from '../contract.ts';
 import type { Bird, BirdsState, Place } from './state.ts';
 
 export type Vec3 = [number, number, number];
 
 export interface StepEnvPerches {
+  /** The yard's perches. */
   perches: readonly PerchDef[];
+  /** Step 6: each habitat's perches (default PLACE_PERCHES from place-perches.ts). */
+  places?: Partial<Record<HabitatId, readonly PerchDef[]>>;
+  /** Set on an env made for one place by placeEnv() (its perches are that place's), with the env it came from. */
+  place?: PlaceId;
+  base?: StepEnvPerches;
 }
 
 export const DEFAULT_PLACES: StepEnvPerches = { perches: DEFAULT_PERCHES };
+
+/** Where today is spent: the yard, or a habitat you built ('yard' on an office day, or before you choose). */
+export function placeOf(s: BirdsState): PlaceId {
+  const w = s.day.where;
+  return w && w !== 'office' ? w : 'yard';
+}
+
+const placed = new WeakMap<StepEnvPerches, Map<PlaceId, StepEnvPerches>>();
+
+/** The env for where you are today: the yard's perches, or the habitat's (the same object each time). */
+export function placeEnv(s: BirdsState, env: StepEnvPerches): StepEnvPerches {
+  const place = placeOf(s);
+  if (env.place === place) return env;
+  const base = env.base ?? env;
+  if (place === 'yard') return base;
+  let m = placed.get(base);
+  if (!m) {
+    m = new Map();
+    placed.set(base, m);
+  }
+  let e = m.get(place);
+  if (!e) {
+    e = { perches: base.places?.[place] ?? PLACE_PERCHES[place], place, base };
+    m.set(place, e);
+  }
+  return e;
+}
 
 /** The perch id of a place: 'perch:<id>', or a bare perch id (as a Clue names it). */
 export function perchId(place: Place): string | null {
@@ -43,7 +78,8 @@ export function palmPos(s: BirdsState): Vec3 {
   return [PALM[0] + s.hand.x / 100, PALM[1] + s.hand.y / 100 - (1 - s.hand.open) * 0.02, PALM[2]];
 }
 
-export function placePos(s: BirdsState, place: Place, env: StepEnvPerches): Vec3 {
+export function placePos(s: BirdsState, place: Place, envIn: StepEnvPerches): Vec3 {
+  const env = placeEnv(s, envIn);
   if (place.startsWith('hand:')) {
     const p = palmPos(s);
     const hp = HAND_PERCHES[handIndex(place)] ?? HAND_PERCHES[0];
@@ -68,7 +104,8 @@ export function distFromEye(p: Vec3): number {
 }
 
 /** A flight's point at fraction f (0..1): a straight line with an arc on top. */
-export function flightPoint(s: BirdsState, from: Place, to: Place, f: number, env: StepEnvPerches): Vec3 {
+export function flightPoint(s: BirdsState, from: Place, to: Place, f: number, envIn: StepEnvPerches): Vec3 {
+  const env = placeEnv(s, envIn);
   const a = placePos(s, from, env);
   const b = placePos(s, to, env);
   const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -84,7 +121,8 @@ export function flightFraction(b: Bird): number {
 }
 
 /** Where the bird is now (its feet), metres. */
-export function birdPos(s: BirdsState, b: Bird, env: StepEnvPerches): Vec3 {
+export function birdPos(s: BirdsState, b: Bird, envIn: StepEnvPerches): Vec3 {
+  const env = placeEnv(s, envIn);
   const f = b.flight;
   if (!f) return placePos(s, b.place, env);
   const frac = flightFraction(b);
@@ -98,7 +136,8 @@ export function birdPos(s: BirdsState, b: Bird, env: StepEnvPerches): Vec3 {
 }
 
 /** The bird's body yaw in the world (0 faces +Z, toward the player). */
-export function birdYaw(s: BirdsState, b: Bird, env: StepEnvPerches): number {
+export function birdYaw(s: BirdsState, b: Bird, envIn: StepEnvPerches): number {
+  const env = placeEnv(s, envIn);
   if (b.flight && b.act !== 'takeoff') {
     const a = birdPos(s, b, env);
     const t = placePos(s, b.flight.to, env);
@@ -112,10 +151,22 @@ export function birdYaw(s: BirdsState, b: Bird, env: StepEnvPerches): number {
  * the product must be in frame): on the grass just past your hand and a
  * little left, so a hand-fed shot at 1× to about 1.5× catches it at the
  * frame's edge (zoom in and it's out). The scene puts the can here (its base);
- * the photo checks it's in the shot.
+ * the photo checks it's in the shot. In a habitat, its own Slot_product.
  */
-export function productSpot(_env?: StepEnvPerches): Vec3 {
-  return [PRODUCT[0], PRODUCT[1], PRODUCT[2]];
+export function productSpot(s?: BirdsState): Vec3 {
+  const place = s ? placeOf(s) : 'yard';
+  const p = place === 'yard' ? PRODUCT : PLACE_SPOTS[place].product;
+  return [p[0], p[1], p[2]];
+}
+
+/** The yard's spot for a sponsor's seed bag (on the fence post), metres. */
+export const YARD_BAG: readonly [number, number, number] = [0.5, 1.12, -4.2];
+
+/** Where a 'sponsor-seed' deal's bag stands: the yard's fence post, or the habitat's Slot_bag. */
+export function bagSpot(s?: BirdsState): Vec3 {
+  const place = s ? placeOf(s) : 'yard';
+  const p = place === 'yard' ? YARD_BAG : PLACE_SPOTS[place].bag;
+  return [p[0], p[1], p[2]];
 }
 
 /** A can, about 12 cm tall and 6.6 cm wide. */

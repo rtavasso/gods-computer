@@ -65,7 +65,8 @@ export function medsLine(s: BirdsState): string {
 /**
  * Night events become morning lines (NightLog.events): 'first:<label>',
  * 'named:<name>', 'fedNamed:<name>', 'rare:<species name>', 'back:<label>',
- * 'away:<label>', 'fading:<label>', 'nofeed', 'phone', 'flushed'.
+ * 'away:<label>', 'fading:<label>', 'nofeed', 'phone', 'flushed'; step 6:
+ * 'opened:<building>', 'moved:<label>|<place>', 'office'.
  */
 function eventLine(s: BirdsState, e: string, salt: number): string | null {
   const i = e.indexOf(':');
@@ -92,6 +93,14 @@ function eventLine(s: BirdsState, e: string, salt: number): string | null {
       return 'I spent most of yesterday on my phone. I didn’t feel any better for it.';
     case 'flushed':
       return 'I scared off more birds than I fed yesterday. Slower, today.';
+    case 'opened':
+      return pick(s, [`${cap(who)} is finished. I walked it twice before breakfast.`, `The crew packed up last night: ${who} is open.`], salt);
+    case 'moved': {
+      const [label, place] = who.split('|');
+      return `${cap(label ?? '')} has moved into the ${place ?? 'new'}. I’ll have to go there to see it now.`;
+    }
+    case 'office':
+      return pick(s, ['I spent yesterday at the office. I didn’t see one bird.', 'Another day of permits and grant forms. The birds went on without me.'], salt);
     default:
       return null;
   }
@@ -107,6 +116,8 @@ export function morningLines(s: BirdsState): string[] {
     const line = eventLine(s, e, out.length + 2);
     if (line) out.push(line);
   }
+  // step 6: Perchance turned up on the phone overnight
+  if (s.perchance.installedDay === s.day.n) out.push('There’s an app on my phone I don’t remember installing. Perchance. Bets on birds.');
   return out;
 }
 
@@ -116,6 +127,7 @@ export function morningLines(s: BirdsState): string[] {
 export function eveningLines(s: BirdsState): string[] {
   const t = s.today;
   const out: string[] = [];
+  if (t.office) return [pick(s, ['The office all day. The yard was dark by the time I got home.', 'Desks, forms, phone calls. I didn’t go out once.'], 14)];
   const named = t.named[0];
   if (named) out.push(`Named one today: ${named}.`);
   const fed = t.fed.length;

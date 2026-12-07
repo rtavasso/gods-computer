@@ -6,11 +6,13 @@
 // never shown as a number: it shows in how the bird behaves. It fades on
 // in-game days you don't see it (softened: a named bird turns wary but keeps
 // its name, and rebuilding is faster), and not while it's away migrating.
-import { BIRDS, BONDS, DAY } from '../numbers.ts';
-import { SEED_IDS, SPECIES, speciesById, type SeedId, type Species } from '../species.ts';
+import { BIRDS, BONDS, DAY, SANCTUARY } from '../numbers.ts';
+import { BAND_COLOURS } from '../buildings.ts';
+import { SEED_IDS, SPECIES, homePlace, speciesById, type SeedId, type Species } from '../species.ts';
 import { chance, hash01, int, pickWeighted, rand, range } from './rng.ts';
 import { hourOf } from './clock.ts';
-import type { Individual, Mark, MarkKind } from '../contract.ts';
+import { placeOf } from './places.ts';
+import type { Individual, Mark, MarkKind, PlaceId } from '../contract.ts';
 import type { Bird, BirdsState, Tie } from './state.ts';
 
 // ------------------------------------------------------------ quirks
@@ -96,9 +98,32 @@ export function tieView(s: BirdsState, indiv: string): Tie {
 
 // ------------------------------------------------------------ the pools
 
-/** The yard's own birds of a species, created the first time it visits. */
-export function ensurePool(s: BirdsState, speciesId: string): Individual[] {
-  const have = Object.values(s.individuals).filter((i) => i.species === speciesId);
+/** Where a bird lives (step 6: it plans visits only there; a habitat's opening may move it). */
+export function homeOf(s: BirdsState, ind: Individual): PlaceId {
+  return s.ties[ind.id]?.home ?? homePlace(speciesById(ind.species));
+}
+
+/** Where its pool began (a place's own birds of its kind). */
+export function bornOf(s: BirdsState, ind: Individual): PlaceId {
+  return s.ties[ind.id]?.born ?? homePlace(speciesById(ind.species));
+}
+
+/** The birds of a kind that live in a place now. */
+export function livesAt(s: BirdsState, speciesId: string, place: PlaceId): Individual[] {
+  return Object.values(s.individuals).filter((i) => i.species === speciesId && homeOf(s, i) === place);
+}
+
+/** Move a bird to a new home (it visits there from now on). */
+export function moveHome(s: BirdsState, ind: Individual, place: PlaceId): void {
+  const tie = tieOf(s, ind.id);
+  tie.born ??= bornOf(s, ind);
+  tie.home = place;
+  s.rev++;
+}
+
+/** A place's own birds of a species, created the first time it visits there (the yard's, or a habitat's). */
+export function ensurePool(s: BirdsState, speciesId: string, place: PlaceId = homePlace(speciesById(speciesId))): Individual[] {
+  const have = Object.values(s.individuals).filter((i) => i.species === speciesId && bornOf(s, i) === place);
   if (have.length > 0) return have;
   const sp = speciesById(speciesId);
   const n = BONDS.pool[sp.rarity];
@@ -152,6 +177,10 @@ export function ensurePool(s: BirdsState, speciesId: string): Individual[] {
       fedToday: false,
       seenToday: false,
     };
+    if (place !== homePlace(sp)) {
+      tie.home = place;
+      tie.born = place;
+    }
     s.individuals[id] = ind;
     s.ties[id] = tie;
     ind.migrating = awayToday(s, ind);
@@ -172,10 +201,11 @@ export function awayToday(s: BirdsState, ind: Individual, day = s.day.n): boolea
 
 export { hourOf };
 
-/** Pick who this visit of a species is: one of its pool (the ones who trust you come back more, at their hour, for their seed), or a passer-by. */
-export function pickVisitor(s: BirdsState, speciesId: string, busy: ReadonlySet<string>): string | null {
+/** Pick who this visit of a species is: one of the birds that live here (the ones who trust you come back more, at their hour, for their seed), or a passer-by. */
+export function pickVisitor(s: BirdsState, speciesId: string, busy: ReadonlySet<string>, place: PlaceId = placeOf(s)): string | null {
   const sp = speciesById(speciesId);
-  const pool = ensurePool(s, speciesId);
+  ensurePool(s, speciesId, place);
+  const pool = livesAt(s, speciesId, place);
   if (sp.rarity === 'common' && chance(s.rng, BONDS.transient)) return null;
   const hour = hourOf(s.day.t);
   const free = pool.filter((i) => !i.migrating && !busy.has(i.id));
@@ -255,6 +285,8 @@ export function onFed(s: BirdsState, b: Bird): { firstTime: boolean; learned: st
   tie.peak = Math.max(tie.peak, ind.trust);
   // it came back and fed again: you know it's one of the yard's own
   if (ind.bond === 'stranger' && ind.feedings >= BONDS.familiarFeedings) ind.bond = 'familiar';
+  // step 6: once the banding station is open, a bird gets its band at its second feeding
+  if (ind.bond !== 'stranger' && s.sanctuary.open.includes('banding')) bandBird(s, ind);
   if (!tie.fedToday) {
     tie.fedToday = true;
     tie.daysFed++;
@@ -318,6 +350,8 @@ export function planDay(s: BirdsState): void {
     ind.migrating = awayToday(s, ind);
     tie.plan = -1;
     if (ind.migrating || ind.bond === 'stranger' || ind.trust < BONDS.planFrom) continue;
+    // step 6: a bird plans its visits where it lives
+    if (homeOf(s, ind) !== placeOf(s)) continue;
     const p = BONDS.planBase + BONDS.planTrust * ind.trust + (ind.bond === 'named' ? BONDS.planNamed : 0);
     if (!chance(s.rng, Math.min(0.97, p))) continue;
     const [lo, hi] = ind.prefs.hour === 'early' ? [15, DAY.earlyEnd] : ind.prefs.hour === 'midday' ? [DAY.earlyEnd, DAY.lateFrom] : [DAY.lateFrom, DAY.yardLen - 30];
@@ -344,6 +378,30 @@ export function nightDecay(s: BirdsState): { fading: string[]; away: string[] } 
     if (was > ind.trust && since >= BONDS.graceDays + 2) fading.push(labelOf(s, ind.id, ind.species));
   }
   return { fading, away };
+}
+
+// ------------------------------------------------------------ bands (step 6)
+
+/** Its band's code and colours, from its id (stateless: the same bird always gets the same band). */
+export function bandFor(s: BirdsState, ind: Individual): { code: string; colour: number; text: string } {
+  const n = Number(ind.id.slice(1)) || 1;
+  const num = String(Math.floor(hash01(s.seed, n, 7) * 100000)).padStart(5, '0');
+  const a = Math.floor(hash01(s.seed, n, 11) * BAND_COLOURS.length) % BAND_COLOURS.length;
+  const b = (a + 1 + Math.floor(hash01(s.seed, n, 13) * (BAND_COLOURS.length - 1))) % BAND_COLOURS.length;
+  const ca = BAND_COLOURS[a]!;
+  const cb = BAND_COLOURS[b]!;
+  return { code: `Band ${SANCTUARY.bandStation}-${num}, ${ca} over ${cb}`, colour: a, text: `a ${ca}-over-${cb} band on one leg` };
+}
+
+/** Put a leg band on a bird (a 'band' mark the scene draws, and its code). Returns whether it was new. */
+export function bandBird(s: BirdsState, ind: Individual): boolean {
+  const tie = tieOf(s, ind.id);
+  if (tie.band) return false;
+  const b = bandFor(s, ind);
+  tie.band = b.code;
+  if (!ind.marks.some((m) => m.kind === 'band')) ind.marks.push({ kind: 'band', v: b.colour, text: b.text });
+  s.rev++;
+  return true;
 }
 
 // ------------------------------------------------------------ words

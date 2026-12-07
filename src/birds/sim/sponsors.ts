@@ -5,7 +5,7 @@
 // and who ask for your named birds once the audience knows them: a deal can
 // ask you to cash in a relationship. Offers arrive overnight; one or two run
 // at a time. Every sponsor here is invented.
-import { DEALS } from '../numbers.ts';
+import { DEALS, PERCHANCE } from '../numbers.ts';
 import { SPECIES, speciesById, type SeedId } from '../species.ts';
 import { pickWeighted } from './rng.ts';
 import type { DealKind } from '../avian/model.ts';
@@ -287,4 +287,64 @@ export function photoMeets(s: BirdsState, d: Deal, photo: Photo): boolean {
     case 'any':
       return true;
   }
+}
+
+// ------------------------------------------------------------ step 6: Perchance's deal
+
+/** The line Perchance puts on every post while its deal runs. */
+export const PERCHANCE_CAPTION = 'Feeling lucky? I bet on birds with Perchance. #ad';
+
+/**
+ * The humiliating deal (step 6, docs/universes/birds.md): when you're down to
+ * almost nothing after losing at Perchance, it writes that night with an
+ * advance, paid the moment you accept, for wearing its cap in every shot and
+ * putting its line on every post for a few days. It asks no posts (it ends
+ * done, not missed). Decline it if you like. At most once in a while.
+ */
+export function perchanceOffer(s: BirdsState): Deal | null {
+  const p = s.perchance;
+  if (!p.installed || s.money >= PERCHANCE.brokeBelow) return null;
+  // the night has turned over: the last lossDays days are the ones before today
+  let net = 0;
+  for (const e of p.net) if (e.day >= s.day.n - PERCHANCE.lossDays && e.day < s.day.n) net += e.net;
+  if (-net < PERCHANCE.lossFrom) return null;
+  if (s.deals.some((d) => d.sponsor === 'perchance' && (d.state === 'offer' || d.state === 'active'))) return null;
+  if (p.offeredDay > 0 && s.day.n - p.offeredDay < PERCHANCE.againAfter) return null;
+  return makePerchanceDeal(s);
+}
+
+/** Perchance's deal itself (the offer, waiting in Avian). */
+export function makePerchanceDeal(s: BirdsState): Deal {
+  const p = s.perchance;
+  const round = (s.sponsorRounds.perchance ?? 0) + 1;
+  s.sponsorRounds.perchance = round;
+  p.offeredDay = s.day.n;
+  const brand = 'Perchance';
+  return {
+    id: `d${s.ids.deal++}`,
+    brand,
+    tagline: 'Know birds? Prove it.',
+    kind: 'stars3',
+    species: null,
+    seed: null,
+    ask: 'Wear the cap, post the line. We pay up front.',
+    pay: Math.round(PERCHANCE.advanceBase + PERCHANCE.advanceGain * Math.pow(Math.max(1, s.followers), 0.55)),
+    state: 'offer',
+    timeLeft: 0,
+    window: PERCHANCE.dealDays,
+    mods: [
+      { kind: 'product', v: 1, text: 'Wear the Perchance cap in every shot (its brim is in frame)', brand },
+      { kind: 'caption', v: 1, text: `Caption every post: “${PERCHANCE_CAPTION}”`, brand },
+    ],
+    sponsor: 'perchance',
+    round,
+    need: 'any',
+    count: 0,
+    got: 0,
+    indiv: null,
+    offeredDay: s.day.n,
+    endDay: s.day.n,
+    caption: PERCHANCE_CAPTION,
+    advance: true,
+  };
 }

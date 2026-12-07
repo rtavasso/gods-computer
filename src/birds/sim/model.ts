@@ -9,7 +9,8 @@
 import { SPECIES } from '../species.ts';
 import { SEEDS } from '../seeds.ts';
 import { ITEMS } from '../shop.ts';
-import { AVIAN, DEALS } from '../numbers.ts';
+import { AVIAN, DEALS, TAM } from '../numbers.ts';
+import { tamOf } from './reach.ts';
 import { commentsFor, makeFeedPost, type Moment } from '../avian/content.ts';
 import type {
   AvianModel, CommentView, DealView, LifeEntry, NoteView, PhotoView, PostView, ShopItemView,
@@ -280,5 +281,6 @@ export function buildAvianModel(s: BirdsState, pieces: Pieces = freshPieces(s)):
     day: s.day.n,
     overnight: night ? { day: night.day, followers: night.followers, likes: night.likes, posts: night.posts } : null,
     adFatigue: s.adFatigue,
+    reach: { tam: tamOf(s), base: TAM.base },
   };
 }

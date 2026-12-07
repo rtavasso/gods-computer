@@ -6,7 +6,7 @@
 // shutter is open, the click's jolt included).
 import { PHONE, PHONE_EYE, PHOTO } from '../numbers.ts';
 import { speciesById } from '../species.ts';
-import { birdPos, birdYaw, handIndex, productSpot, PRODUCT_SIZE, type StepEnvPerches, type Vec3 } from './places.ts';
+import { birdPos, birdYaw, handIndex, placeOf, productSpot, PRODUCT_SIZE, type StepEnvPerches, type Vec3 } from './places.ts';
 import { modLevel } from './mods.ts';
 import { clockOf } from './clock.ts';
 import type { Bird, BirdsState, Photo } from './state.ts';
@@ -206,7 +206,7 @@ export function frameFrom(s: BirdsState, cam: Camera, env: StepEnvPerches, extra
   // a sponsor's can, if a 'product' deal put one in the yard
   let product = false;
   if (s.deals.some((d) => d.state === 'active' && d.mods.some((m) => m.kind === 'product'))) {
-    const base = productSpot(env);
+    const base = productSpot(s);
     const c: Vec3 = [base[0], base[1] + PRODUCT_SIZE.h / 2, base[2]];
     const d: Vec3 = [c[0] - cam.eye[0], c[1] - cam.eye[1], c[2] - cam.eye[2]];
     const z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
@@ -261,6 +261,8 @@ export function addPhoto(
     clock: clockOf(s),
     shot: { yaw: s.phone.yaw, pitch: s.phone.pitch, zoom: s.phone.zoom, place: opts.place ?? null },
   };
+  const where = placeOf(s);
+  if (where !== 'yard') photo.where = where;
   s.roll.unshift(photo);
   s.stats.shots++;
   s.today.photos++;

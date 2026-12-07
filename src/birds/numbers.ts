@@ -274,6 +274,8 @@ export const MOOD = {
   /** A feeding lifts it a little at once, up to target + liveMax. */
   liveLift: 0.004,
   liveMax: 0.05,
+  /** Step 6: a day at the office (no birds at all) lowers the target this much more, on top of noFeeding. */
+  office: -0.03,
 } as const;
 
 // ------------------------------------------------------------ the phone
@@ -417,6 +419,79 @@ export const DEALS = {
   speciesOnlyOthers: 0.6,
   /** A mandated filter costs a post this share of its value. */
   filterCost: 0.1,
+} as const;
+
+// ------------------------------------------------------------ step 6: the market, the sanctuary, places
+
+/** The market you can reach (Riley's doc: TAM caps followers; awareness raises it). */
+export const TAM = {
+  /** Bird people Avian reckons your posts can reach before any building. */
+  base: 15000,
+  /** Avian says, once per ceiling, that growth is slowing past this share of it. */
+  noteAt: 0.8,
+} as const;
+
+/** Office days and the crew (the buildings themselves are in buildings.ts). */
+export const SANCTUARY = {
+  /** An office day earns this share of a night's building income, plus officeBase (grant writing). */
+  officeShare: 0.6,
+  officeBase: 150,
+  /** It takes this many days off the build in progress. */
+  officeBuildDays: 1,
+  /** When a habitat opens, each bird you know whose kind lives there moves in with this chance. */
+  moveIn: 0.35,
+  /** Your yard's public cam earns its base income plus this many dollars a night per 1,000 followers (a share of the bets on it). */
+  camShare: 4,
+  /** The banding station's number (codes read 'Band 2851-03417'). */
+  bandStation: 2851,
+} as const;
+
+/** A habitat's own arrival rate (no feeders there, but it's wilder than a yard): × this in place of the yard's items. */
+export const HABITAT_RATE = 1.3;
+
+/** Perchance, the betting app (docs/universes/birds.md "Perchance"). Times are yard seconds. */
+export const PERCHANCE = {
+  /** It installs itself the morning after you first have this much, or on this day, whichever comes first. */
+  installMoney: 500,
+  installDay: 6,
+  /** A cam's feeder is filled at firstOpen: the first visitor comes between firstOpen and firstBy; later ones every 1/visitRate s on average, each staying visitStay s. */
+  firstOpen: 60,
+  firstBy: 260,
+  visitRate: 1 / 35,
+  visitStay: 14,
+  /** Markets: First visitor closes when the feeder is filled; Will-it-show closes at showsClose. */
+  firstClose: 60,
+  showsClose: 300,
+  /**
+   * How much the crowd reads what a feeder is stocked with (0 not at all … 1
+   * fully): it weighs a bird by (1 − crowdSeed) + crowdSeed × the seed's draw.
+   * It never reads the season or the weather.
+   */
+  crowdSeed: 0.6,
+  /** The crowd's visits a day (for Will-it-show), and the house's margin: odds = 1 / (p × margin), clamped. */
+  crowdVisits: 14,
+  margin: 1.12,
+  oddsMin: 1.05,
+  oddsMax: 50,
+  /** Outcomes in First visitor: the crowd's likeliest birds, plus Any other. */
+  firstOutcomes: 5,
+  /** A cam's stocked seed changes about one day in this many. */
+  restockEvery: 4,
+  /** Stake chips, dollars (and "all you have"). */
+  chips: [10, 25, 100, 500] as readonly number[],
+  /** Bets kept in the app's history. */
+  betsKept: 40,
+  /** First visitors kept per cam. */
+  historyKept: 7,
+  /** The humiliating deal: under brokeBelow dollars at night after losing at least lossFrom on Perchance over the last lossDays days; at most once in againAfter days. */
+  brokeBelow: 20,
+  lossFrom: 200,
+  lossDays: 3,
+  againAfter: 7,
+  /** Its advance: advanceBase + advanceGain × followers^0.55 dollars, paid on accepting; it runs dealDays days. */
+  advanceBase: 150,
+  advanceGain: 4,
+  dealDays: 3,
 } as const;
 
 // ------------------------------------------------------------ places

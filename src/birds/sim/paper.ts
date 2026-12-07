@@ -7,7 +7,10 @@ import { BONDS } from '../numbers.ts';
 import { speciesById } from '../species.ts';
 import { dayLight, timeLeft } from './clock.ts';
 import { birdOnHand } from './birds.ts';
-import { goInside, sleep, startDay } from './days.ts';
+import { goInside, officeDay, sleep, startDay } from './days.ts';
+import { homeOf } from './individuals.ts';
+import { homeLabel, sanctuaryPage, startBuilding, whereChoices } from './sanctuary.ts';
+import { buildingById } from '../buildings.ts';
 import { labelOf, nameBird, namingCandidate, QUIRKS, quirkOf, suggestNames, tieOf, tieView, trustWord } from './individuals.ts';
 import { eveningLines, hints, medsLine, morningLines } from './words.ts';
 import { activeMods } from './mods.ts';
@@ -30,13 +33,19 @@ function ago(days: number): string {
 
 function morningPage(s: BirdsState): MorningPage {
   const night = s.lastNight;
+  const st = s.sanctuary;
+  const first = s.day.n <= 1;
   return {
     day: s.day.n,
     lines: morningLines(s),
     meds: medsLine(s),
-    overnight: s.day.n > 1 && night ? { followers: night.followers, likes: night.likes, posts: night.posts } : null,
+    overnight: !first && night ? { followers: night.followers, likes: night.likes, posts: night.posts } : null,
     visitors: [...s.missed],
     offers: s.deals.filter((d) => d.state === 'offer').length,
+    where: whereChoices(s),
+    income: first ? 0 : st.income,
+    bets: first ? null : s.perchance.lastNight,
+    opened: first ? [] : st.opened.map((id) => `${cap(buildingById(id).short)} is finished.`),
   };
 }
 
@@ -59,7 +68,12 @@ function eveningPage(s: BirdsState): EveningPage {
       fed.push({ indivId: '', speciesId: f.species, label: `${cap(labelOf(s, null, f.species))} passing through`, firstTime: false });
     }
   }
-  return { day: s.day.n, fed, seen: t.seen.length, photos: t.photos, posted: t.posted, lines: eveningLines(s) };
+  const office = s.day.where === 'office' ? s.sanctuary.office : null;
+  return {
+    day: s.day.n, fed, seen: t.seen.length, photos: t.photos, posted: t.posted, lines: eveningLines(s),
+    where: s.day.where ?? 'yard',
+    office: office ? { income: office.income, buildDays: office.buildDays, lines: [...office.lines] } : null,
+  };
 }
 
 function namingPrompt(s: BirdsState, ind: Individual): NamingPrompt {
@@ -97,6 +111,8 @@ function journalBird(s: BirdsState, ind: Individual): JournalBird {
     photoId: tie.photoId,
     migrating: ind.migrating,
     fading: !ind.migrating && since >= BONDS.graceDays + 2,
+    band: tie.band ?? null,
+    home: homeLabel(homeOf(s, ind)),
   };
 }
 
@@ -113,12 +129,16 @@ function nameplate(s: BirdsState): Nameplate | null {
   if (!b) return null;
   const ind = b.indiv ? s.individuals[b.indiv] : undefined;
   if (!ind) return { indivId: null, speciesId: b.species, label: 'stranger', bond: null };
-  return {
+  const band = s.ties[ind.id]?.band;
+  const plate: Nameplate = {
     indivId: ind.id,
     speciesId: ind.species,
-    label: ind.bond === 'stranger' ? 'stranger' : labelOf(s, ind.id, ind.species),
+    label: ind.bond === 'stranger' ? (band ? 'banded stranger' : 'stranger') : labelOf(s, ind.id, ind.species),
     bond: ind.bond,
   };
+  // a banded bird is known anywhere: its tag shows the band
+  if (band) plate.band = band;
+  return plate;
 }
 
 /** The whole paper model, from scratch. */
@@ -133,6 +153,7 @@ export function buildPaperModel(s: BirdsState): PaperModel {
     journal: journal(s),
     nameplate: nameplate(s),
     hints: hints(s),
+    sanctuary: sanctuaryPage(s),
   };
 }
 
@@ -162,7 +183,7 @@ export function createPaperModelBuilder(): PaperModelBuilder {
 export function applyPaperAction(s: BirdsState, a: PaperAction): boolean {
   switch (a.kind) {
     case 'startDay':
-      return startDay(s);
+      return startDay(s, a.where ?? 'yard');
     case 'goInside':
       return goInside(s);
     case 'sleep':
@@ -180,10 +201,10 @@ export function applyPaperAction(s: BirdsState, a: PaperAction): boolean {
       s.rev++;
       return true;
     }
-    // step 6 (stubs until the rules land)
     case 'officeDay':
+      return officeDay(s);
     case 'build':
-      return false;
+      return startBuilding(s, a.id);
   }
 }
 

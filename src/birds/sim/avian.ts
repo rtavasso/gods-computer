@@ -3,13 +3,14 @@
 // overnight), the audience's taste for novelty and its fatigue with sponsored
 // posts, deals as handicaps from recurring sponsors (sponsors.ts), the
 // creator fund, other people's posts, and notes for the app.
-import { AVIAN, DAY, DEALS } from '../numbers.ts';
+import { AVIAN, DAY, DEALS, TAM } from '../numbers.ts';
 import { SPECIES, speciesById } from '../species.ts';
 import { expo, pickWeighted, range, u32 } from './rng.ts';
 import { clockOf, daylightUntil } from './clock.ts';
 import { modLevel } from './mods.ts';
 import { onSponsored, labelOf } from './individuals.ts';
 import { photoMeets, SPONSORS } from './sponsors.ts';
+import { commas, headroom, tamOf } from './reach.ts';
 import type { BirdsState, Deal, Note, NpcPost, Photo, Post } from './state.ts';
 
 const RARITY_INDEX = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
@@ -31,11 +32,11 @@ export function activeDeals(s: BirdsState): Deal[] {
   return s.deals.filter((d) => d.state === 'active');
 }
 
-/** The deal a post of this photo would count toward: the one ending soonest that it meets (one deal per post). */
+/** The deal a post of this photo would count toward: the one ending soonest that it meets (one deal per post; a deal paid up front asks for none). */
 export function dealFor(s: BirdsState, photo: Photo): Deal | null {
   let best: Deal | null = null;
   for (const d of s.deals) {
-    if (d.state !== 'active' || !photoMeets(s, d, photo)) continue;
+    if (d.state !== 'active' || d.advance || !photoMeets(s, d, photo)) continue;
     if (!best || d.endDay < best.endDay || (d.endDay === best.endDay && d.id < best.id)) best = d;
   }
   return best;
@@ -98,8 +99,10 @@ export function postPhoto(s: BirdsState, photoId: string, caption: string): Post
   const photo = s.roll.find((p) => p.id === photoId);
   if (!photo || photo.posted) return null;
   const value = postValue(s, photo);
-  const followers = followersFor(value, s.followers);
-  const likes = likesFor(followers, s.followers, photo.q);
+  // step 6: only the bird people who don't follow you yet can (the market you can reach)
+  const raw = followersFor(value, s.followers);
+  const followers = raw * headroom(s);
+  const likes = likesFor(raw, s.followers, photo.q);
   const deal = dealFor(s, photo);
   const brand = sponsorOf(s, photo);
   // a mandated caption goes on every post while its deal runs (Avian adds it; a caption that came without it gets it here)
@@ -158,6 +161,7 @@ export function postPhoto(s: BirdsState, photoId: string, caption: string): Post
 /** Through the day a post's likes trickle in (followers mostly wait for the night). */
 export function creditPosts(s: BirdsState): void {
   let changed = false;
+  let tam = -1;
   for (const p of s.posts) {
     if (p.slept) continue;
     const k = 1 - Math.exp(-(s.t - p.postedAt) / AVIAN.curve);
@@ -165,7 +169,10 @@ export function creditPosts(s: BirdsState): void {
     const tl = p.likes * AVIAN.dayLikes * k;
     const before = Math.floor(s.followers) + Math.floor(s.likes);
     if (tf > p.creditedF) {
-      s.followers += tf - p.creditedF;
+      // never past the market you can reach
+      if (tam < 0) tam = tamOf(s);
+      const add = Math.min(tf - p.creditedF, Math.max(0, tam - s.followers));
+      s.followers += add;
       p.creditedF = tf;
     }
     if (tl > p.creditedL) {
@@ -182,9 +189,15 @@ export function creditNight(s: BirdsState): { followers: number; likes: number; 
   let followers = 0;
   let likes = 0;
   let posts = 0;
+  // the night's followers never take you past the market you can reach (growth already slows near it)
+  let owed = 0;
+  for (const p of s.posts) if (!p.slept) owed += Math.max(0, p.followers - p.creditedF);
+  const room = Math.max(0, tamOf(s) - s.followers);
+  const share = owed > room ? room / owed : 1;
   for (const p of s.posts) {
     if (p.slept) continue;
-    const df = Math.max(0, p.followers - p.creditedF);
+    const df = Math.max(0, p.followers - p.creditedF) * share;
+    if (share < 1) p.followers = p.creditedF + df;
     const dl = Math.max(0, p.likes - p.creditedL);
     followers += df;
     likes += dl;
@@ -236,6 +249,11 @@ export function respondDeal(s: BirdsState, id: string, accept: boolean): boolean
     // the day you accept counts, unless it's already evening
     d.endDay = s.day.n + d.window - (s.day.phase === 'morning' || s.day.phase === 'yard' ? 1 : 0);
     note(s, 'deal', `${d.brand}: ${d.ask}`);
+    if (d.advance) {
+      // paid up front (Perchance's deal): the handicaps are the price
+      s.money += d.pay;
+      note(s, 'paid', `${d.brand} paid $${d.pay} up front`);
+    }
   } else {
     // declined: they'll come back another time with the same ask
     s.sponsorRounds[d.sponsor] = Math.max(0, (s.sponsorRounds[d.sponsor] ?? 1) - 1);
@@ -276,7 +294,12 @@ export function dealsNight(s: BirdsState): number {
   const lapsed: Deal[] = [];
   for (const d of s.deals) {
     if (d.state === 'offer' && d.offeredDay <= n) lapsed.push(d);
-    else if (d.state === 'active' && d.endDay <= n) {
+    else if (d.state === 'active' && d.endDay <= n && d.advance) {
+      // a deal paid up front just ends
+      d.state = 'done';
+      d.timeLeft = 0;
+      note(s, 'deal', `${d.brand}: that’s the end of it`);
+    } else if (d.state === 'active' && d.endDay <= n) {
       d.state = 'missed';
       d.timeLeft = 0;
       missed++;
@@ -295,6 +318,14 @@ export function dealsNight(s: BirdsState): number {
     s.deals = s.deals.filter((d) => !drop.has(d));
   }
   return missed;
+}
+
+/** Avian's word, once per ceiling, that most bird people around here already follow you. */
+export function reachNote(s: BirdsState): void {
+  const tam = tamOf(s);
+  if (s.sanctuary.tamNoted >= tam || s.followers < TAM.noteAt * tam) return;
+  s.sanctuary.tamNoted = tam;
+  note(s, 'followers', `Growth is slowing: most of the bird people around here (${commas(s.followers)} of ${commas(tam)}) already follow you`);
 }
 
 /** One line for a sponsor's new offer. */

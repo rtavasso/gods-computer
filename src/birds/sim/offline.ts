@@ -8,11 +8,12 @@
 import { BIRDS, DAY, DT, HAND } from '../numbers.ts';
 import { SPECIES } from '../species.ts';
 import { chance, normal, pickWeighted, rand, range } from './rng.ts';
-import { openPerches, speciesWeights, yardRate } from './birds.ts';
+import { openPerches, placeRate, speciesWeights } from './birds.ts';
 import { addPhoto, type PhotoScore } from './photo.ts';
 import { creditPosts, feedAway, note, refreshDealTimes } from './avian.ts';
 import { goInside, putDown, sleep } from './days.ts';
-import { labelOf, pickVisitor, tieOf } from './individuals.ts';
+import { homeOf, labelOf, pickVisitor, tieOf } from './individuals.ts';
+import { placeOf } from './places.ts';
 import { DEFAULT_ENV, type StepEnv } from './step.ts';
 import type { AwayReport, BirdsState } from './state.ts';
 import type { Stars } from '../avian/model.ts';
@@ -55,18 +56,19 @@ function awayYard(s: BirdsState, span: number, env: StepEnv): { visits: number; 
   const d0 = s.day.t;
   const d1 = d0 + span;
   const visits: Visit[] = [];
+  const place = placeOf(s);
 
-  // the birds you know who meant to come by today still do
+  // the birds you know who meant to come by today still do (the ones that live where you are)
   for (const ind of Object.values(s.individuals)) {
     const tie = s.ties[ind.id];
-    if (!tie || tie.plan < 0 || ind.migrating) continue;
+    if (!tie || tie.plan < 0 || ind.migrating || homeOf(s, ind) !== place) continue;
     if (tie.plan >= d0 && tie.plan < d1) {
       visits.push({ at: tie.plan, species: ind.species, indiv: ind.id });
       tie.plan = -2;
     }
   }
-  // and others, at the yard's rate
-  const n = poisson(s, BIRDS.awayRate * yardRate(s) * span);
+  // and others, at the place's rate (the yard's items help only in the yard)
+  const n = poisson(s, BIRDS.awayRate * placeRate(s, place) * span);
   const weights = speciesWeights(s);
   const busy = new Set<string>();
   const times: number[] = [];
@@ -81,7 +83,8 @@ function awayYard(s: BirdsState, span: number, env: StepEnv): { visits: number; 
   visits.sort((a, b) => a.at - b.at);
 
   // the ones you know go in the next morning's notes; nobody's trust fades for your being away
-  const watched = s.owned.motioncam ? openPerches(s, env).filter((p) => p.watched) : [];
+  // the motion camera stays in the yard
+  const watched = s.owned.motioncam && place === 'yard' ? openPerches(s, env).filter((p) => p.watched) : [];
   const best: Candidate[] = [];
   for (const v of visits) {
     const ind = v.indiv ? s.individuals[v.indiv] : undefined;

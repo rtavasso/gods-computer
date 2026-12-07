@@ -18,8 +18,11 @@ import { readFileSync } from 'node:fs';
 import {
   DEFAULT_ENV, aimAt, applyAction, applyPaperAction, birdOnHand, birdPos, emptyEvents, emptyInput, palmAim, photoMeets,
   postValue, speciesWeights, startGame, step, stressOf, handReady, handTaken, suggestNames, namingCandidate, activeDeals,
+  buildingState, isOpen, needsReason, officeAllowed, openPlaces, placeBet, trueOdds,
   type Bird, type BirdsState, type Deal, type Photo, type StepInput,
 } from '../src/birds/sim/index.ts';
+import { BUILDINGS } from '../src/birds/buildings.ts';
+import { MY_CAM } from '../src/birds/cams.ts';
 import { DT, DAY, DEALS, PHONE } from '../src/birds/numbers.ts';
 import { SPECIES, SEED_IDS, speciesById, type SeedId } from '../src/birds/species.ts';
 import { seedById } from '../src/birds/seeds.ts';
@@ -73,6 +76,15 @@ export interface Skill {
   picky: number;
   /** From this day on, spends the yard on the phone (Avian and deals) with the seed hand down: the mood should sink. */
   phoneFrom?: number;
+  /** Step 6: plays at least this many days, over this many seeds (the long or noisy runs). */
+  days?: number;
+  seeds?: number;
+  /** Step 6: builds the sanctuary in BUILD_PLAN order when it can (after the shop), and spends some days in the habitats. */
+  build?: boolean;
+  /** Step 6: once there's an office, spends every day there. */
+  officeOnly?: boolean;
+  /** Step 6: bets on Perchance every morning: on what it knows of the birds (the best edge), or at random. */
+  bet?: 'informed' | 'random';
 }
 
 export const SKILLS: Record<string, Skill> = {
@@ -91,6 +103,20 @@ export const SKILLS: Record<string, Skill> = {
 };
 /** An average player who stops feeding birds on day 12 and spends the yard on Avian and deals. */
 SKILLS.drifter = { ...SKILLS.average!, name: 'drifter', phoneFrom: 12 };
+// step 6: the average player never builds; it plays 40 days (followers then, and when a building is first affordable)
+SKILLS.average!.days = 40;
+/** An average player who builds the sanctuary as money allows. */
+SKILLS.builder = { ...SKILLS.average!, name: 'builder', build: true, days: 140 };
+/** An average player who builds, then spends every day at the office. */
+SKILLS.office = { ...SKILLS.average!, name: 'office', build: true, officeOnly: true, days: 40 };
+/** Average players who bet on Perchance every morning: one who knows birds, one who picks at random. */
+SKILLS.informed = { ...SKILLS.average!, name: 'informed', bet: 'informed', days: 26, seeds: 6 };
+SKILLS.random = { ...SKILLS.average!, name: 'random', bet: 'random', days: 26, seeds: 10 };
+
+/** What a builder builds, in order. */
+export const BUILD_PLAN = BUILDINGS.map((b) => b.id);
+/** Days of betting the bettors are judged over. */
+export const BET_DAYS = 20;
 
 /** What a player saves for, in order (seeds by id). */
 export const PLAN: readonly string[] = [
@@ -136,6 +162,8 @@ export interface RunResult {
   /** How the hand looked and how the photos came out: mean motion (cm/s) and jerkiness (cm/s²) while out, share of time on the hand over the bird's limit, mean quality and 3★ share of hand shots. */
   feel: { motion: number; jerk: number; over: number; q: number; stars3: number; perDay: number };
   rare: { visits: number; near: number; approach: number; landed: number; fed: number; fled: number; open: number; perched: number };
+  /** Step 6: Perchance over the first BET_DAYS days it was installed: dollars staked and paid back; bets placed. */
+  bets: { staked: number; returned: number; n: number };
 }
 
 class Player {
@@ -169,6 +197,11 @@ class Player {
   /** Rare-and-up visits: how far each got (arrived, near, approached, landed, fed). */
   rare = { visits: 0, near: 0, approach: 0, landed: 0, fed: 0, fled: 0, open: 0, perched: 0 };
   private rareSeen = new Map<number, number>();
+  /** Perchance bets judged (placed in the first BET_DAYS days), until they settle; and the tally. */
+  private myBets = new Set<string>();
+  bets = { staked: 0, returned: 0, n: 0 };
+  private betFrom = 0;
+  private habitatTurn = 0;
 
   constructor(k: Skill, seed: number) {
     this.k = k;
@@ -473,7 +506,86 @@ class Player {
       }
     }
     this.trackDeals();
-    applyPaperAction(s, { kind: 'startDay' });
+    this.settleBets();
+    if (this.k.bet) this.placeBets();
+    if (this.k.officeOnly && officeAllowed(s)) {
+      if (applyPaperAction(s, { kind: 'officeDay' })) {
+        this.mark('office');
+        return;
+      }
+    }
+    applyPaperAction(s, { kind: 'startDay', where: this.where() });
+  }
+
+  /** A builder spends one day in three in a habitat (taking them in turn), the rest in the yard. */
+  private where(): 'yard' | 'meadow' | 'pond' | 'woods' {
+    const habitats = openPlaces(this.s).filter((p) => p !== 'yard');
+    if (!this.k.build || habitats.length === 0 || this.s.day.n % 3 !== 0) return 'yard';
+    return habitats[this.habitatTurn++ % habitats.length]!;
+  }
+
+  // ---------------------------------------------------------- Perchance
+
+  /** Count what settled among the bets being judged. */
+  private settleBets(): void {
+    for (const b of this.s.perchance.bets) {
+      if (!this.myBets.has(b.id) || b.state === 'open') continue;
+      this.myBets.delete(b.id);
+      this.bets.returned += b.payout;
+    }
+  }
+
+  /** The morning's bets: $10 (or $25 once there's money) on the best edge in every market, or on a random outcome of every market. */
+  private placeBets(): void {
+    const s = this.s;
+    if (!s.perchance.installed) return;
+    if (!this.betFrom) this.betFrom = s.day.n;
+    if (s.day.n >= this.betFrom + BET_DAYS) return;
+    const stake = s.money >= 1000 ? 25 : 10;
+    for (const cam of s.perchance.cams) {
+      if (cam.id === MY_CAM.id) continue;
+      for (const m of cam.markets) {
+        if (s.money < stake) return;
+        let pick: string | null = null;
+        if (this.k.bet === 'random') pick = m.outcomes[Math.floor(this.r() * m.outcomes.length)]!.id;
+        else {
+          const p = trueOdds(s, m.id);
+          let best = 1.0;
+          for (const o of m.outcomes) {
+            const ev = (p[o.id] ?? 0) * o.odds;
+            if (ev > best) {
+              best = ev;
+              pick = o.id;
+            }
+          }
+        }
+        if (!pick || !placeBet(s, m.id, pick, stake)) continue;
+        const b = s.perchance.bets[0]!;
+        this.myBets.add(b.id);
+        this.bets.staked += b.stake;
+        this.bets.n++;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------- the sanctuary
+
+  /** The next building on the plan, if its needs are met and nothing is being built. */
+  private nextBuilding(): (typeof BUILDINGS)[number] | null {
+    const s = this.s;
+    if (s.sanctuary.building) return null;
+    for (const id of BUILD_PLAN) {
+      if (isOpen(s, id)) continue;
+      const b = BUILDINGS.find((x) => x.id === id)!;
+      return needsReason(s, b) === null ? b : null;
+    }
+    return null;
+  }
+
+  private build(): void {
+    const b = this.nextBuilding();
+    if (!b || this.s.money < b.price) return;
+    if (applyPaperAction(this.s, { kind: 'build', id: b.id })) this.mark(`build:${b.id}`);
   }
 
   evening(): void {
@@ -511,6 +623,10 @@ class Player {
       } else applyPaperAction(s, { kind: 'laterName', indivId: cand.id });
     }
     this.shop();
+    // step 6: what a building would cost, and building it
+    const cheapest = Math.min(...BUILDINGS.filter((b) => buildingState(s, b.id) === 'plan').map((b) => b.price));
+    if (s.money >= cheapest) this.mark('affordable');
+    if (this.k.build) this.build();
     this.marks();
     applyPaperAction(s, { kind: 'sleep' });
   }
@@ -537,6 +653,13 @@ class Player {
     if (s.followers >= 1000) this.mark('f1000');
     if (s.followers >= 10000) this.mark('f10000');
     if (SPECIES.every((sp) => s.life[sp.id]!.posted)) this.mark('allPosted');
+    if (BUILDINGS.every((b) => isOpen(s, b.id))) this.mark('allOpen');
+    if ('office' in this.days && s.mood.level < 0.3) this.mark('officeLow');
+  }
+
+  /** At the end: whatever's still open counts as staked and lost. */
+  closeBets(): void {
+    this.settleBets();
   }
 
   trackDeals(): void {
@@ -592,6 +715,7 @@ export function runPlayer(skill: Skill, seed: number, nDays: number): RunResult 
     guard = 0;
   }
   pl.trackDeals();
+  pl.closeBets();
   const dealsDone = s.deals.filter((d) => d.state === 'done').length;
   return {
     skill: skill.name,
@@ -602,6 +726,7 @@ export function runPlayer(skill: Skill, seed: number, nDays: number): RunResult 
     stats: { ...s.stats, posts: s.posts.length, dealsDone: [...pl.dealsSeen.values()].filter((x) => x === 'done').length || dealsDone, dealsMissed: [...pl.dealsSeen.values()].filter((x) => x === 'missed').length, offers: pl.offers, declined: pl.declined },
     money: { ...pl.money, fund: s.fundPaid },
     rare: pl.rare,
+    bets: pl.bets,
     feel: {
       motion: pl.feel.motion / Math.max(1, pl.feel.out),
       jerk: pl.feel.jerk / Math.max(1, pl.feel.out),
@@ -616,9 +741,14 @@ export function runPlayer(skill: Skill, seed: number, nDays: number): RunResult 
 // ------------------------------------------------------------ targets
 
 interface Target {
-  /** What to read: a first-time key (days or yard minutes), or a timeline value on a day. */
+  /**
+   * What to read: a first-time key (days or yard minutes), a timeline value on
+   * a day, days from one first time (`from`) to another (span), or Perchance's
+   * return on what was staked, pooled over seeds (roi).
+   */
   key: string;
-  unit: 'day' | 'yardMin' | 'value';
+  unit: 'day' | 'yardMin' | 'value' | 'span' | 'roi';
+  from?: string;
   /** For unit 'value': the timeline field and day. */
   field?: keyof DaySample;
   day?: number;
@@ -652,6 +782,7 @@ function fmtMin(m: number): string {
 }
 
 function valueOf(r: RunResult, tg: Target): number {
+  if (tg.unit === 'span') return (r.days[tg.key] ?? Infinity) - (r.days[tg.from!] ?? Infinity);
   if (tg.unit === 'value') {
     const row = r.timeline.find((x) => x.day === tg.day) ?? r.timeline[r.timeline.length - 1];
     return row ? Number(row[tg.field!]) : NaN;
@@ -676,11 +807,12 @@ function main(): void {
   for (const [id, skill] of Object.entries(SKILLS)) {
     if (only && only !== id) continue;
     results[id] = [];
-    for (let i = 0; i < nSeeds; i++) results[id]!.push(runPlayer(skill, 1000 + i * 77, nDays));
+    const days = Math.max(nDays, skill.days ?? 0);
+    for (let i = 0; i < Math.max(nSeeds, skill.seeds ?? 0); i++) results[id]!.push(runPlayer(skill, 1000 + i * 77, days));
   }
   const ids = Object.keys(results);
 
-  console.log(`\nBirds balance: ${nDays} days, ${nSeeds} seeds each (${((performance.now() - t0) / 1000).toFixed(1)} s), median first time\n`);
+  console.log(`\nBirds balance: ${nDays} days (or more), ${nSeeds} seeds each (or more) (${((performance.now() - t0) / 1000).toFixed(1)} s), median first time\n`);
   const head = ['', ...ids].map((c, i) => (i === 0 ? c.padEnd(30) : c.padStart(16))).join('');
   console.log(head);
   const firstMoments = ['landing', 'fed', 'photo', 'photo3'];
@@ -690,7 +822,7 @@ function main(): void {
   }
   const dayKeys = [
     'post', 'familiar', 'named', `f${DEALS.minFollowers}`, 'offer', 'dealDone', 'rareSeen', 'rareFed', 'epicFed', 'legendaryFed', 'f1000', 'f10000',
-    ...PLAN.map((id) => `buy:${id}`), 'allPosted', 'boughtOut',
+    ...PLAN.map((id) => `buy:${id}`), 'allPosted', 'boughtOut', 'affordable', ...BUILD_PLAN.map((id) => `build:${id}`), 'allOpen', 'office', 'officeLow',
   ];
   for (const key of dayKeys) {
     const row = ids.map((id) => fmtDay(median(results[id]!.map((r) => r.days[key] ?? Infinity))));
@@ -702,7 +834,7 @@ function main(): void {
     const runs = results[id]!;
     console.log(`  ${id}:`);
     const n = Math.max(...runs.map((r) => r.timeline.length));
-    for (let i = 0; i < n; i += 3) {
+    for (let i = 0; i < n; i += n > 45 ? 10 : 3) {
       const at = (f: keyof DaySample) => median(runs.map((r) => Number(r.timeline[i]?.[f] ?? NaN)).filter((x) => !Number.isNaN(x)));
       console.log(
         `    day ${String(i + 1).padStart(2)}  ${String(at('followers')).padStart(6)}f  $${String(at('money')).padEnd(6)} mood ${at('mood').toFixed(2)}  ` +
@@ -724,6 +856,12 @@ function main(): void {
       `    deals: ${median(st.map((x) => x.offers))} offers, ${median(st.map((x) => x.declined))} declined, ${median(st.map((x) => x.dealsDone))} done, ${median(st.map((x) => x.dealsMissed))} missed; ` +
         `$${median(mo.map((x) => x.deals))} from deals, $${median(mo.map((x) => x.fund))} creator fund, $${median(mo.map((x) => x.bags))} on bags`,
     );
+    const bt = runs.map((r) => r.bets);
+    if (bt.some((b) => b.n > 0)) {
+      const st2 = bt.reduce((a, b) => a + b.staked, 0);
+      const re2 = bt.reduce((a, b) => a + b.returned, 0);
+      console.log(`    Perchance (first ${BET_DAYS} days): ${median(bt.map((b) => b.n))} bets, $${median(bt.map((b) => b.staked))} staked, return ${(100 * (re2 / Math.max(1, st2) - 1)).toFixed(1)}% pooled; per seed ${bt.map((b) => `${Math.round(100 * (b.returned / Math.max(1, b.staked) - 1))}%`).join(' ')}`);
+    }
   }
 
   let failed = 0;
@@ -731,11 +869,13 @@ function main(): void {
   for (const tg of loadTargets()) {
     const runs = results[tg.skill];
     if (!runs) continue;
-    const v = median(runs.map((r) => valueOf(r, tg)));
+    const pooled = (f: (b: RunResult['bets']) => number) => runs.reduce((a, r) => a + f(r.bets), 0);
+    const v = tg.unit === 'roi' ? pooled((b) => b.returned) / Math.max(1, pooled((b) => b.staked)) - 1 : median(runs.map((r) => valueOf(r, tg)));
     const hi = tg.hi ?? Infinity;
     const ok = v >= tg.lo && v <= hi;
     if (!ok) failed++;
-    const show = (x: number) => (tg.unit === 'day' ? fmtDay(x) : tg.unit === 'yardMin' ? fmtMin(x) : Number.isFinite(x) ? String(Math.round(x * 100) / 100) : '—');
+    const show = (x: number) =>
+      tg.unit === 'day' ? fmtDay(x) : tg.unit === 'yardMin' ? fmtMin(x) : tg.unit === 'roi' ? `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%` : tg.unit === 'span' ? (Number.isFinite(x) ? `${x} days` : '—') : Number.isFinite(x) ? String(Math.round(x * 100) / 100) : '—';
     console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${`${tg.skill}: ${tg.label}`.padEnd(46)} ${show(v).padStart(9)}   target ${show(tg.lo)} … ${tg.hi === null ? 'never' : show(hi)}`);
   }
   if (json) console.log(JSON.stringify(results, null, 1));

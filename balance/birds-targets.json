@@ -14,6 +14,12 @@
     { "key": "boughtOut", "unit": "day", "label": "shop bought out, not too soon", "skill": "steady", "lo": 17, "hi": null },
     { "key": "boughtOut", "unit": "day", "label": "shop bought out, not too soon", "skill": "average", "lo": 22, "hi": null },
     { "key": "mood", "unit": "value", "field": "mood", "day": 24, "label": "mood on day 24, feeding every day", "skill": "average", "lo": 0.8, "hi": 1 },
-    { "key": "mood", "unit": "value", "field": "mood", "day": 24, "label": "mood on day 24, on the phone since day 12", "skill": "drifter", "lo": 0, "hi": 0.3 }
+    { "key": "mood", "unit": "value", "field": "mood", "day": 24, "label": "mood on day 24, on the phone since day 12", "skill": "drifter", "lo": 0, "hi": 0.3 },
+    { "key": "followers", "unit": "value", "field": "followers", "day": 40, "label": "followers on day 40, never building", "skill": "average", "lo": 11000, "hi": 15000 },
+    { "key": "affordable", "unit": "day", "label": "first building affordable", "skill": "average", "lo": 18, "hi": 26 },
+    { "key": "allOpen", "unit": "day", "label": "everything built and open", "skill": "builder", "lo": 100, "hi": 140 },
+    { "key": "officeLow", "unit": "span", "from": "office", "label": "office every day: days until mood below 0.3", "skill": "office", "lo": 0, "hi": 10 },
+    { "key": "roi", "unit": "roi", "label": "Perchance, 20 days, knowing birds", "skill": "informed", "lo": 0.1, "hi": 0.4 },
+    { "key": "roi", "unit": "roi", "label": "Perchance, 20 days, picking at random", "skill": "random", "lo": -0.2, "hi": -0.05 }
   ]
 }

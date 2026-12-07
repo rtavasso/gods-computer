@@ -3,7 +3,7 @@ import { SEED_IDS, SPECIES, type SeedId } from '../species.ts';
 import { BIRDS, HAND, MOOD } from '../numbers.ts';
 import { createRng, type Rng } from './rng.ts';
 import type { Stars, DealKind } from '../avian/model.ts';
-import type { DayState, Individual, MoodState, DealMod } from '../contract.ts';
+import type { BuildingId, DayState, Individual, MoodState, DealMod, PlaceId } from '../contract.ts';
 
 /**
  * Where a bird is or is going: 'perch:<id>' (a yard perch, see
@@ -186,6 +186,8 @@ export interface Photo {
   clock: number;
   /** How it was taken, so a lost image can be drawn again. */
   shot: { yaw: number; pitch: number; zoom: number; place: Place | null };
+  /** Step 6: where it was taken ('yard' when absent). */
+  where?: PlaceId;
 }
 
 export interface Post {
@@ -249,6 +251,8 @@ export interface Deal {
   endDay: number;
   /** The mandated caption, if any. */
   caption: string | null;
+  /** Step 6: paid up front on accepting (Perchance's deal): it asks no posts and ends done, not missed. */
+  advance?: boolean;
 }
 
 /** Someone else's post in the home feed. */
@@ -314,6 +318,11 @@ export interface Tie {
   /** Fed today, seen today. */
   fedToday: boolean;
   seenToday: boolean;
+  /** Step 6: where it lives (it plans visits only there), and where its pool began ('yard' when absent). */
+  home?: PlaceId;
+  born?: PlaceId;
+  /** Step 6: its leg band's code, once banded ('Band 2851-03417, green over white'). */
+  band?: string;
 }
 
 /** A bird on its way: its clue already showed, it arrives at `at`. */
@@ -339,6 +348,8 @@ export interface DayLog {
   /** Sponsored posts made today, and the mood this morning (a feeding lifts it a little, up to a point). */
   sponsored: number;
   moodStart: number;
+  /** Step 6: a day at the office (no birds at all). */
+  office?: boolean;
 }
 
 /** What last night brought, for the morning page and Avian. */
@@ -350,6 +361,92 @@ export interface NightLog {
   offers: number;
   /** Moments for the morning's journal lines. */
   events: string[];
+}
+
+/** Step 6: the sanctuary (one crew, one building at a time). */
+export interface SanctuaryState {
+  /** Open buildings, in the order they opened. */
+  open: BuildingId[];
+  /** Under construction, and nights of work left. */
+  building: BuildingId | null;
+  daysLeft: number;
+  /** Last night: what the buildings earned, and what finished. */
+  income: number;
+  opened: BuildingId[];
+  /** Birds you know that moved into a habitat when it last opened (indiv ids), for the morning's lines. */
+  moved: string[];
+  /** Today's office day, if it was one: what it earned, build days taken off, and its lines. */
+  office: { income: number; buildDays: number; lines: string[] } | null;
+  officeDays: number;
+  /** The ceiling Avian last warned you were near (0 none): it says so once per ceiling. */
+  tamNoted: number;
+}
+
+/** Step 6: Perchance's markets on one cam. */
+export interface MarketState {
+  id: string;
+  kind: 'first' | 'shows';
+  /** shows: the species asked about. */
+  species: string | null;
+  /** Outcome ids and the crowd's decimal odds, fixed for the day. */
+  outcomes: Array<{ id: string; odds: number }>;
+  result: string | null;
+  /** Yard seconds it closed or settled at (−1 not yet). */
+  closedAt: number;
+  settledAt: number;
+}
+
+/** A cam's day: its stock, its weather, who really comes (and when), its markets. */
+export interface CamState {
+  id: string;
+  seed: string;
+  weather: number;
+  /** Today's visits (yard seconds), simulated at dawn from the true odds and revealed as the day goes. */
+  visits: Array<{ at: number; species: string }>;
+  /** First visitors of earlier days, newest first. */
+  history: string[];
+  markets: MarketState[];
+}
+
+export interface Bet {
+  id: string;
+  marketId: string;
+  camId: string;
+  outcome: string;
+  stake: number;
+  odds: number;
+  state: 'open' | 'won' | 'lost';
+  payout: number;
+  day: number;
+  /** Order it settled in (for unread), 0 while open. */
+  seq: number;
+}
+
+/** Step 6: Perchance, the betting app (its own random stream, so it never changes how the yard plays). */
+export interface PerchanceState {
+  installed: boolean;
+  /** The day it installed itself (0 not yet), for the morning page's line. */
+  installedDay: number;
+  /** You've had the money it waits for (it installs the next morning). */
+  due: boolean;
+  rng: Rng;
+  /** The day the cams' markets are for (0 none yet). */
+  day: number;
+  cams: CamState[];
+  bets: Bet[];
+  nextBet: number;
+  seq: number;
+  readSeq: number;
+  staked: number;
+  returned: number;
+  /** Net result per day (won − staked), the last few days. */
+  net: Array<{ day: number; net: number }>;
+  /** Last night's settled bets (for the morning page). */
+  lastNight: { won: number; lost: number; net: number } | null;
+  /** The day Perchance last offered its deal (0 never). */
+  offeredDay: number;
+  /** Yard seconds of the cams' next event (a close, a visit coming or going): stepping is a compare until then. */
+  next: number;
 }
 
 export interface Wind {
@@ -422,6 +519,9 @@ export interface BirdsState {
   missed: string[];
   /** What the player has done, for the first days' hints. */
   learned: { out: number; steer: number; raise: number; shot: number; breath: number; look: number; inside: number };
+  /** Step 6: the sanctuary's buildings, and Perchance. */
+  sanctuary: SanctuaryState;
+  perchance: PerchanceState;
 }
 
 /** A time that never comes (JSON-safe, unlike Infinity). */
@@ -442,6 +542,17 @@ export function newPhone(): PhoneState {
     yaw: 0, pitch: 0, frameYaw: 0, framePitch: 0, shakeYaw: 0, shakePitch: 0, zoom: 1, turnSpeed: 0,
     cooldown: 0, burstLeft: 0, shutterHeld: false, sinceShot: 999, look: 0,
     exposure: 0, expN: 0, expHand: 0, expTurn: 0, expShake: 0,
+  };
+}
+
+export function newSanctuary(): SanctuaryState {
+  return { open: [], building: null, daysLeft: 0, income: 0, opened: [], moved: [], office: null, officeDays: 0, tamNoted: 0 };
+}
+
+export function newPerchance(seed: number): PerchanceState {
+  return {
+    installed: false, installedDay: 0, due: false, rng: createRng((seed ^ 0x5bd1e995) >>> 0), day: 0, cams: [], bets: [], nextBet: 1, seq: 0, readSeq: 0,
+    staked: 0, returned: 0, net: [], lastNight: null, offeredDay: 0, next: 0,
   };
 }
 
@@ -499,7 +610,7 @@ export function newGame(seed: number): BirdsState {
     motionCamClock: 0,
     goldenTime: 0,
     stats: { landings: 0, flushed: 0, shots: 0, jerks: 0, visits: 0, feedings: 0 },
-    day: { n: 1, phase: 'morning', t: 0 },
+    day: { n: 1, phase: 'morning', t: 0, where: 'yard' },
     individuals: {},
     ties: {},
     nextIndiv: 1,
@@ -508,5 +619,7 @@ export function newGame(seed: number): BirdsState {
     lastNight: null,
     missed: [],
     learned: { out: 0, steer: 0, raise: 0, shot: 0, breath: 0, look: 0, inside: 0 },
+    sanctuary: newSanctuary(),
+    perchance: newPerchance(seed),
   };
 }

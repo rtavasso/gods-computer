@@ -10,13 +10,14 @@
 // catch up on return).
 import { DT } from './numbers.ts';
 import {
-  AWAY_MIN_SECONDS, DEFAULT_ENV, SAVE_KEY, applyAction, applyPaperAction, catchUp, createAvianModelBuilder, createPaperModelBuilder, dismissAway, emptyEvents,
-  emptyInput, parse, serialize, startGame, step,
-  type ActionResult, type AvianModelBuilder, type AwayReport, type BirdsState, type PaperModelBuilder, type StepEnv, type StepEvents,
+  AWAY_MIN_SECONDS, DEFAULT_ENV, SAVE_KEY, applyAction, applyPaperAction, applyPerchanceAction, catchUp, createAvianModelBuilder, createPaperModelBuilder,
+  createPerchanceModelBuilder, dismissAway, emptyEvents, emptyInput, parse, serialize, startGame, step,
+  type ActionResult, type AvianModelBuilder, type AwayReport, type BirdsState, type PaperModelBuilder, type PerchanceModelBuilder, type StepEnv,
+  type StepEvents,
 } from './sim/index.ts';
 import type { AvianAction, AvianModel } from './avian/model.ts';
 import type { InputMapper } from './input.ts';
-import type { PaperAction, PaperModel } from './contract.ts';
+import type { PaperAction, PaperModel, PerchanceAction, PerchanceModel } from './contract.ts';
 
 export interface SaveStore {
   getItem(key: string): string | null;
@@ -66,6 +67,7 @@ export class GameLoop {
   private sinceSave = 0;
   private builder: AvianModelBuilder = createAvianModelBuilder();
   private paperBuilder: PaperModelBuilder = createPaperModelBuilder();
+  private perchanceBuilder: PerchanceModelBuilder = createPerchanceModelBuilder();
   private pending: StepEvents = emptyEvents();
 
   constructor(opts: LoopOptions = {}) {
@@ -172,6 +174,18 @@ export class GameLoop {
     return true;
   }
 
+  /** Step 6: the Perchance app's model (the same object while nothing changed; its clocks move in place). */
+  perchance(): PerchanceModel {
+    return this.perchanceBuilder.build(this.state);
+  }
+
+  /** Step 6: do what a tap in Perchance asked (a bet, marking results read). Returns whether it did anything; a bet is saved at once. */
+  perchanceAct(a: PerchanceAction): boolean {
+    const ok = applyPerchanceAction(this.state, a);
+    if (ok && a.kind === 'bet') this.save();
+    return ok;
+  }
+
   /** The away report, until the view has shown it. */
   get away(): AwayReport | null {
     return this.state.away;
@@ -196,6 +210,7 @@ export class GameLoop {
     this.state = startGame(seed);
     this.builder = createAvianModelBuilder();
     this.paperBuilder = createPaperModelBuilder();
+    this.perchanceBuilder = createPerchanceModelBuilder();
     this.input?.reset();
     this.acc = 0;
     this.save();

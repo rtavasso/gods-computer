@@ -91,6 +91,7 @@ uniform float uSkSeed;
 uniform float uSkFamB;
 uniform float uSkFoliage;
 uniform float uSkSkin;
+uniform float uSkWater;
 uniform vec3 uSkD1;
 uniform vec3 uSkD2;
 uniform vec3 uSkD1t;
@@ -158,6 +159,9 @@ const FRAG_DRAW = /* glsl */ `
   }
   // detail: 1 for subjects, looser through the yard, least in the far distance
   float detail = kind < 1.5 ? 1.0 : ( kind < 2.5 ? clamp( 0.8 - ( dist - 1.5 ) / 12.0, 0.1, 0.72 ) : 0.1 );
+  // water is drawn darker and further out than the rest of the background: a
+  // sketcher tones a pond with level strokes, or it reads as a field of snow
+  float detW = mix( detail, max( detail, clamp( 0.85 - dist / 40.0, 0.3, 0.8 ) ), uSkWater );
   float fine = smoothstep( 0.76, 1.0, detail );
   float loose = 1.0 - fine;
   // the background as an artist keys it: a plane the sun reaches at all reads
@@ -248,8 +252,8 @@ const FRAG_DRAW = /* glsl */ `
   float aL = skLum( A );
   A = clamp( mix( vec3( aL ), A, kind < 2.5 ? mix( 0.82, 1.1, detail ) : 0.45 ), 0.0, 1.0 );
   // the background in a lighter hand: the distance is only suggested
-  A = mix( vec3( 1.0 ), A, kind < 2.5 ? mix( 0.16, 1.0, detail * detail ) : 0.14 );
-  A = mix( A, vec3( 1.0 ), clamp( hl * 0.95 + over * mix( 0.5, 0.4, fine ), 0.0, 1.0 ) );
+  A = mix( vec3( 1.0 ), A, kind < 2.5 ? mix( 0.16, 1.0, detW * detW ) : 0.14 );
+  A = mix( A, vec3( 1.0 ), clamp( hl * 0.95 + over * mix( 0.5, 0.4, fine ), 0.0, 1.0 ) * ( 1.0 - 0.65 * uSkWater ) );
   // skin in coloured pencil: a light, warm hand, the paper's tooth showing
   // through the lit side; the form is built in the shade, not filled in
   A = mix( A, 1.0 - ( 1.0 - A * vec3( 1.0, 1.05, 0.9 ) ) * mix( 0.8, 0.6, over ), uSkSkin );
@@ -269,12 +273,12 @@ const FRAG_DRAW = /* glsl */ `
   // a background is never filled solid: thin strokes, however dark the thing
   // is; a light or middling thing is left as paper and its outline, and only
   // the darker masses are toned at all (lighter and sparser with distance)
-  float reach = smoothstep( 0.1, 0.72, detail );
+  float reach = smoothstep( 0.1, 0.72, detW );
   float kCap = mix( mix( 0.05, 0.34, reach ), 1.0, fine );
   float kLb = mix( smoothstep( 0.28, 0.95, kL0 ), kL0, fine );
   kLb = mix( kLb, kL0 * 0.8, uSkFoliage * reach );
   // the ground is mostly left as paper: a few strokes, the shadows do the rest
-  kLb *= mix( 1.0, 0.4, ( 1.0 - fine ) * ( uSkFamB > 0.5 ? 0.0 : w2 ) * ( 1.0 - uSkFoliage ) );
+  kLb *= mix( 1.0, 0.4, ( 1.0 - fine ) * ( uSkFamB > 0.5 ? 0.0 : w2 ) * ( 1.0 - uSkFoliage ) * ( 1.0 - uSkWater ) );
   float kL = min( kLb * pres * vary, kCap );
   float cA, cB;
   if ( uSkFamB > 0.5 ) {
@@ -528,6 +532,13 @@ function along(d: THREE.Vector3): THREE.Vector3 {
 
 let seedCounter = 0;
 
+/** Water (a material named water*, or userData.sketchWater) is toned with level strokes rather than left as paper. */
+export function isWater(src: THREE.Material): boolean {
+  const u = src.userData as { sketchWater?: boolean };
+  if (typeof u.sketchWater === 'boolean') return u.sketchWater;
+  return /(^|[^a-z])water/i.test(src.name);
+}
+
 /** Skin gets its own hand (lighter, warm shade, open strokes): a material named skin*, or userData.sketchSkin. */
 export function isSkin(src: THREE.Material): boolean {
   const u = src.userData as { sketchSkin?: boolean };
@@ -565,6 +576,7 @@ export function makePencilMaterial(src: THREE.Material, kind: SketchKind, shared
     uSkFamB: { value: fr.famB },
     uSkFoliage: { value: foliage ? 1 : 0 },
     uSkSkin: { value: isSkin(src) ? 1 : 0 },
+    uSkWater: { value: isWater(src) ? 1 : 0 },
     uSkD1: { value: fr.d1 },
     uSkD2: { value: fr.d2 },
     uSkD1t: { value: fr.d1t },
@@ -581,7 +593,7 @@ export function makePencilMaterial(src: THREE.Material, kind: SketchKind, shared
       .replace('#include <lights_physical_fragment>', FRAG_WHITE)
       .replace('#include <opaque_fragment>', FRAG_DRAW);
   };
-  m.customProgramCacheKey = () => 'sketch-pencil-10';
+  m.customProgramCacheKey = () => 'sketch-pencil-11';
   const data: SketchMaterialData = { sketch: true, kind, source: src };
   m.userData = { ...m.userData, ...data };
   m.needsUpdate = true;

@@ -129,6 +129,9 @@ function draw(c: HTMLCanvasElement, img: CanvasImageSource, w: number, h: number
     g.globalCompositeOperation = 'multiply';
   }
   g.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+  // a drawing made small loses its pencil to the paper: laid twice (multiplied),
+  // its strokes keep their weight on the page while the paper stays paper
+  if (fit === 'contain') g.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
   g.globalCompositeOperation = 'source-over';
   if (fit === 'cover') {
     // a print, a little warm and soft at the edges

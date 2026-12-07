@@ -233,6 +233,8 @@ svg.bp-mark{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .bp-drawing>canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .45s ease}
 .bp-drawing.is-drawn>canvas{opacity:1}
 .bp-drawing.is-drawn>svg{visibility:hidden}
+.bp-drawing.is-map>canvas,.bp-drawing.is-building>canvas{filter:saturate(1.15)}
+.bp-drawing.is-building>canvas{mix-blend-mode:multiply}
 .bp-drawing.is-map{width:100%;aspect-ratio:440/250}
 .bp-lot-label{font-family:"${HAND}",cursive;font-weight:600;font-size:16px;fill:${GRAPHITE}}
 .bp-lot-label.is-plan{fill:${FAINT}}

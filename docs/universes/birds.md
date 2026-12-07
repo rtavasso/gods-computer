@@ -4,7 +4,7 @@ The game for God's next universe size (Riley, 2026-12-07). Built on its own firs
 
 ## Riley's design doc wins (2026-12-07)
 
-Riley wrote a full design doc: `docs/universes/birds-riley-design.md` (verbatim). Where it differs from anything below, the doc wins. Its **Decided** items are Riley's calls; its **Proposed** items are defaults we use until Riley says otherwise; its open questions stay open, and any default picked for one is listed under "Picks for Riley's open questions" with PROVISIONAL. It sets the build order: (1) the landing and the shot, (2) the approach and prep, (3) individual birds, (4) Avian with overnight followers and the first deals, (5) wellbeing, (6) buildings, TAM and betting last. This beta covers 1 to 5; 6 waits.
+Riley wrote a full design doc: `docs/universes/birds-riley-design.md` (verbatim). Where it differs from anything below, the doc wins. Its **Decided** items are Riley's calls; its **Proposed** items are defaults we use until Riley says otherwise; its open questions stay open, and any default picked for one is listed under "Picks for Riley's open questions" with PROVISIONAL. It sets the build order: (1) the landing and the shot, (2) the approach and prep, (3) individual birds, (4) Avian with overnight followers and the first deals, (5) wellbeing, (6) buildings, TAM and betting last. The beta covered 1 to 5; step 6 (buildings, TAM and betting) is under way since Riley's "Have it cover all the steps of the design doc" (2026-12-07); see "Step 6" below.
 
 Phase 2 works to one contract, `src/birds/contract.ts` (days, marks and individuals, clues, wellbeing, deals as handicaps, the paper pages' model), and `src/birds/yard-perches.ts` (perches by approach stage, generated from the yard model). Who owns what in phase 2: rules and controls `src/birds/sim/`, `input.ts`, `loop.ts`, `numbers.ts`, `seeds.ts`, `shop.ts`, `scripts/birds-balance.ts`; the 3D scene `src/birds/game.ts`, `src/birds/scene/`, `tests/e2e/birds*.spec.ts`; the paper pages `src/birds/ui/`; Avian `src/birds/avian/`; the look `src/birds/render/`; models `blender/birds/` and `public/birds/`.
 
@@ -21,7 +21,10 @@ Filled in as phase 2 lands; each is a default Riley can overrule.
 - **Can you walk away from Avian and keep playing?** Yes: millet is free forever, and mood and trust come only from the birds.
 - **Away:** under 4 h moves the daylight on; 4 h or more lets one night pass (never more), and nobody's trust fades while you're away.
 - **Seen while on the phone:** a bird that comes while you read Avian isn't seen, so a yard spent on the phone lets the birds you know fade.
-- Betting, habitats, the ending and thirty-hours-in wait for phase 6. The name stays "Birds".
+- **Can you lose badly enough at betting to be forced into a humiliating deal?** Offered, never forced: when Perchance leaves you nearly broke, Perchance itself writes that night with an advance in exchange for wearing its cap in every photo and its caption on every post. You can decline it.
+- **Do known birds move into the habitats you build?** Some do: when a habitat opens, each bird you know whose kind lives there may move in (about a third), and you find it there from then on. The morning page says who lives where.
+- **Thirty hours in, hand or facilities?** Both, in turns: habitats are new places to hold out a hand, buildings go faster and earn more on office days, and a run of office days lets the birds fade and the mood fall.
+- **The ending and the name** stay open: not built. The name stays "Birds".
 - **How the depression shows:** the world's colour. The game starts nearly grey (mood 0.18) and colour comes back as you get to know birds; no meter on screen. The scene's colour is `0.18 + mood × 0.95`.
 - **Hints on a touch screen** speak touch (thumbs, the camera key, the shutter key) and move below the phone while it's raised on a narrow screen, so they never cover the camera.
 
@@ -190,6 +193,68 @@ Birds visit at 0.04/s × yard rate while you're away. With no motion capture cam
 | Mood on day 28 | 0.96 | 0.96 | 0.81 | 0.08 |
 
 A day of yard is ten minutes, so an average player buys everything after about four hours of yard. The poor player's hand is over a bird's limit 21% of the time and its first feeding takes eight minutes: the first day is hard for a shaky hand. Rare birds are the hard part for an average hand (about 1 in 20 rare visits ends in a feeding); the steady hand feeds its first within days.
+
+## Step 6: buildings, the market you can reach, Perchance (PROVISIONAL)
+
+Riley's doc: money buys habitats, exhibits and educational buildings; they raise avian awareness and the TAM, the cap on followers; some earn passively; a betting app on the phone takes bets on birds while you wait, and field knowledge gives an edge; leg bands from a banding station identify birds late in the game; managing buildings instead of the birds brings the depression back. Three layers, one job each: the hand (skill), the phone (Avian, deals and bets: scoreboard and temptation), the world (buildings: ceilings and income). Every number here is PROVISIONAL; the sim's tables (`src/birds/buildings.ts`, `numbers.ts`) are the source, and this section follows them.
+
+### The market you can reach (TAM)
+
+- Avian estimates the **bird people** your posts can reach: 15,000 to start (the base TAM). Each open building adds its awareness.
+- Overnight follower gain is multiplied by the headroom, `max(0, 1 − F / TAM)`. Without buildings you plateau below 15,000; teaching people about birds raises the ceiling. You never lose followers to the cap.
+- Avian's profile shows it as **Reach: F of TAM bird people**, and once you pass 80% Avian says, once, that growth is slowing because most bird people around here already follow you.
+
+### Buildings
+
+The sanctuary is the empty lot beside your house. It lives on its own spread in the sketchbook (the journal's second section), drawn from `sanctuary.glb` with the game's own sketch renderer: what's built is drawn, what's planned is a faint pencil outline, what's going up wears scaffolding. One crew: one building at a time. The price is paid when work starts; a night takes a day off the build; an office day takes one more.
+
+| Building | Kind | Price | Days | Bird people + | $ a night | Needs | Also |
+|---|---|---|---|---|---|---|---|
+| Public feeder cam | education | 4,000 | 1 | 6,000 | 60 | a yard feeder | your yard becomes a Perchance cam (you can't bet on it) |
+| Wildflower meadow | habitat | 12,000 | 2 | 15,000 | 0 | | a new place to stand |
+| Hall of Birds | exhibit | 22,000 | 3 | 25,000 | 300 | | your best photos on its walls |
+| Pond and reeds | habitat | 30,000 | 3 | 25,000 | 0 | | a new place to stand |
+| Gift shop | exhibit | 18,000 | 2 | 8,000 | 450 | the Hall | plush of your named birds |
+| Woods trail | habitat | 55,000 | 4 | 35,000 | 0 | | a new place to stand |
+| Nature center | education | 90,000 | 5 | 100,000 | 700 | a habitat | school groups |
+| Banding station | education | 140,000 | 5 | 60,000 | 250 | the nature center | leg bands |
+
+All built: 371,000 dollars; the TAM tops out at 289,000.
+
+### Where today: places and office days
+
+- The morning page asks **where today**: the yard, any open habitat, or (once anything is built or building) **the office**.
+- A **habitat** is its own first-person place (`place-<id>.glb`, perches in `place-perches.ts`) with its own birds. Feeders, the bath, the house and the motion camera stay in the yard; seeds and deals come with you (a deal's can and bag stand at the place's own spots).
+- An **office day** skips the yard: the evening page comes at once and says what the day did. It takes a day off the build in progress and earns 60% of a night's building income plus 150 dollars (grant writing). It counts as a day without feeding (mood target −0.06) and a further −0.03, and every bird goes a day unseen. A run of office days brings the low mood back, with a cause you can see.
+
+### Birds of the habitats
+
+Each species has the places it lives, with a weight. The yard keeps its twelve. New: Song Sparrow (common: meadow, pond), Indigo Bunting (rare, seasonal: meadow), Red-winged Blackbird (common, bold: pond), Common Yellowthroat (rare, seasonal: pond), Downy Woodpecker (uncommon: woods), Canada Jay (epic: woods; the bold one that takes the lot). Habitats share some yard birds: the meadow goldfinches, house finches and painted buntings; the pond song sparrows and yellow warblers; the woods chickadees, nuthatches, titmice and cardinals.
+
+When a habitat opens, each bird you know whose kind lives there moves in with chance 0.35, and from then on visits there, not the yard. The morning page's choice says who lives where; the journal gives each bird's home.
+
+### Banding station
+
+When it opens, every bird you know gets a leg band (a colour band and a number, `Band 2851-03417, green over white`), and from then on so does any bird that feeds from your hand twice. A banded bird is known anywhere: its tag shows its band before you've named it, and the journal says where it was last seen.
+
+### Perchance, the betting app
+
+- Installs itself on the phone's home screen the morning after you first have 500 dollars, or on day 6, whichever is first. The phone gets a home screen (swipe up or tap the bar at the bottom to go home).
+- Four public feeder cams, each with a feeder, a seed it's stocked with today (it changes about one day in four), a setting and the birds it really gets: **Millbrook Library** (nyjer tube by the reading-room window), **Harbor Park** (millet platform by the water), **Elm Street Diner** (sunflower hopper behind the kitchen), **Ridge Trail** (mealworm dish at the trailhead). Your own yard joins once you build the cam: you can't bet on it; it earns you a share.
+- Each cam has two markets a day: **First visitor** (the first bird on the feeder after it opens; the five likeliest birds as the crowd sees them, plus Any other) and **Will a <bird> show by dusk?** (yes or no, for an uncommon or rarer bird).
+- **The edge:** the odds come from the crowd, which prices birds by how common they are in general. What really comes depends on the seed it's stocked with today, the setting and the season (a migrant that's away never shows). Knowing which bird eats what, and who's away, beats the odds; betting on names doesn't. Odds = 1 / (crowd probability × 1.12), between 1.05 and 50.
+- **Times** (yard seconds): markets open at dawn; First visitor closes at 60, and the first bird comes between 60 and 260; Will-it-show closes at 300 and settles as soon as the bird shows (yes) or at dusk (no).
+- **Stakes:** 10, 25, 100, 500 dollars, or all you have. No debt. Winnings land at once.
+- It costs attention: reading it is reading the phone, exactly like Avian.
+- **The humiliating deal:** when you're down to under 20 dollars after losing at least 200 on Perchance in the last three days, Perchance writes that night with an advance (a deal paid up front) for wearing its cap in every shot and putting its line on every post for three days. Decline it if you like.
+
+### Balance targets (step 6)
+
+- Never build: followers at day 40 between 11,000 and 15,000.
+- First building affordable around day 18 to 26 for an average player.
+- An average builder has everything open by day 100 to 140 (about 25 to 30 hours).
+- An informed bettor makes +10% to +40% over 20 days; a bettor who picks at random loses 5% to 20%.
+- A player who spends every day at the office once building starts drops below mood 0.3 within 10 days.
 
 ## Look: a colored sketchbook
 

@@ -180,6 +180,10 @@ export function applyPaperAction(s: BirdsState, a: PaperAction): boolean {
       s.rev++;
       return true;
     }
+    // step 6 (stubs until the rules land)
+    case 'officeDay':
+    case 'build':
+      return false;
   }
 }
 

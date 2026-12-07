@@ -18,6 +18,14 @@
 //   day=<0..1>   time of day: 0 dawn, 0.5 midday, 1 dusk (cam=wide|yard
 //                focus the sun's shadow map on the whole yard)
 //   stats=1      frame time and draw calls in the caption
+//   yardfile=<f> (scene=models) a place model in place of yard.glb, e.g.
+//                place-meadow.glb (same conventions: Perch_* empties, eye at
+//                0, 1.6, 0 looking −Z); items are left out
+//   scene=glb&file=<f>&camnode=<name>  one model from public/birds/models,
+//                seen from its own node <name> (a glTF camera, or an empty
+//                looking down its −Z like a Blender camera); nodes named
+//                Hide_* are hidden, show=<a,b> shows only the named
+//                top-level nodes (and their children)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createSketchRenderer, type SketchRenderer } from './renderer.ts';
@@ -197,17 +205,46 @@ export function mountLab(root: HTMLElement): void {
         lab.loaded.push('god.glb');
       }
     }
+    if (sceneName === 'glb') {
+      // one model, from one of its own nodes (the building vignettes, a place from above)
+      standins.scene.visible = false;
+      const file = q.get('file') ?? 'yard.glb';
+      const g = await glb(new GLTFLoader(), new URL('birds/models/', siteRoot()).href + file);
+      if (g) {
+        g.userData.sketchKind = 'yard';
+        const only = (q.get('show') ?? '').split(',').filter(Boolean);
+        if (only.length) for (const c of g.children) c.visible = only.includes(c.name);
+        g.traverse((o) => {
+          if (o.name.startsWith('Hide_')) o.visible = false;
+        });
+        scene.add(g);
+        g.updateMatrixWorld(true);
+        const node = g.getObjectByName(q.get('camnode') ?? '');
+        if (node) {
+          const camObj = node instanceof THREE.PerspectiveCamera ? node : (node.children.find((c) => c instanceof THREE.PerspectiveCamera) as THREE.PerspectiveCamera | undefined) ?? node;
+          camObj.updateWorldMatrix(true, false);
+          camObj.getWorldPosition(cam.pos);
+          const fw = new THREE.Vector3(0, 0, -1).transformDirection(camObj.matrixWorld);
+          cam.look.copy(cam.pos).addScaledVector(fw, 4);
+          if (camObj instanceof THREE.PerspectiveCamera) cam.fov = camObj.fov;
+          camera.fov = cam.fov;
+        }
+        lights.focusShadow(new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()), 12);
+        lab.loaded.push(file);
+      }
+    }
     if (sceneName === 'models') {
       // the GLBs are authored in place (world coordinates, doc layout); nothing is moved
       const loader = new GLTFLoader();
       const base = new URL('birds/models/', siteRoot()).href;
-      const [hand, phone, seeds, yard] = await Promise.all(['hand-left.glb', 'phone.glb', 'seeds.glb', 'yard.glb'].map((f) => glb(loader, base + f)));
-      const items = await Promise.all(ITEMS.map(([f]) => glb(loader, base + f)));
+      const yardFile = q.get('yardfile') ?? 'yard.glb';
+      const [hand, phone, seeds, yard] = await Promise.all(['hand-left.glb', 'phone.glb', 'seeds.glb', yardFile].map((f) => glb(loader, base + f)));
+      const items = yardFile === 'yard.glb' ? await Promise.all(ITEMS.map(([f]) => glb(loader, base + f))) : ITEMS.map(() => null);
       if (yard) {
         standins.scene.children.filter((c) => c.userData.sketchKind === 'yard' || c.userData.sketchKind === 'far').forEach((c) => standins!.scene.remove(c));
         yard.userData.sketchKind = 'yard';
         scene.add(yard);
-        lab.loaded.push('yard.glb');
+        lab.loaded.push(yardFile);
         // the bought items at their slots
         yard.updateMatrixWorld(true);
         items.forEach((item, i) => {
@@ -220,7 +257,14 @@ export function mountLab(root: HTMLElement): void {
           lab.loaded.push(ITEMS[i]![0]);
         });
         // the stand-in birds (all but the hand's) on the yard's perches
-        const perches = YARD_PERCHES.map((n) => yard.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
+        const named = YARD_PERCHES.map((n) => yard.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
+        const perches = named.length ? named : (() => {
+          const all: THREE.Object3D[] = [];
+          yard.traverse((o) => {
+            if (o.name.startsWith('Perch_')) all.push(o);
+          });
+          return all.slice(0, 8);
+        })();
         standins.birds.slice(1).forEach((b, i) => {
           const at = perches[i % Math.max(perches.length, 1)];
           if (!at) return;

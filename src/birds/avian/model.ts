@@ -155,6 +155,13 @@ export interface AvianModel {
   overnight?: { day: number; followers: number; likes: number; posts: number } | null;
   /** Phase 2: 0 … 1, how tired your audience is of sponsored posts (shown as a soft warning). */
   adFatigue?: number;
+  /**
+   * Step 6: the market you can reach (Riley's doc: TAM caps followers;
+   * awareness buildings raise it). tam = base + what open buildings add.
+   * The profile shows followers against it ('Reach: 9,812 of 15,000 bird
+   * people'), and growth slows as you near it.
+   */
+  reach?: { tam: number; base: number };
 }
 
 /** What a tap in Avian asks the game to do. */

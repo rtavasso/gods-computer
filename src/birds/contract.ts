@@ -13,6 +13,7 @@
 // a part that needs more asks for it. Each part may add optional fields of
 // its own elsewhere, never change these.
 import type { SeedId } from './species.ts';
+import type { ImageSource } from './avian/model.ts';
 
 // ------------------------------------------------------------------ days
 
@@ -208,3 +209,23 @@ export type PaperAction =
   | { kind: 'sleep' }
   | { kind: 'nameBird'; indivId: string; name: string }
   | { kind: 'laterName'; indivId: string };
+
+// ------------------------------------------------------------------ the paper pages' mount
+
+/** src/birds/ui/index.ts exports mountPaper(root, opts): PaperUi. The scene mounts it over the 3D canvas. */
+export interface PaperUiOptions {
+  paper(): PaperModel;
+  act(a: PaperAction): void;
+  /** Photos (your best shot of a bird) and species drawings, for journal portraits. */
+  images: ImageSource;
+}
+
+export interface PaperUi {
+  /** Call every animation frame; cheap while the model's rev is unchanged. */
+  update(): void;
+  /** True while a page covers the yard (morning, evening, naming, journal): the scene stops game input meanwhile. */
+  blocking(): boolean;
+  /** Open the journal (the scene binds a key and a corner tab for it). */
+  openJournal(): void;
+  dispose(): void;
+}

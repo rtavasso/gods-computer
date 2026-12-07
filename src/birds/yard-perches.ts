@@ -53,7 +53,7 @@ export const YARD_PERCHES: readonly YardPerch[] = [
   { id: 'fence-12', stage: 'fence', pos: [2.904, 0.746, -4.205], yaw: 0 },
   { id: 'fence-13', stage: 'fence', pos: [2.905, 1.135, -4.21], yaw: 0 },
   { id: 'hedge-1', stage: 'hedge', pos: [-1.45, 1.367, -5.334], yaw: 0.265 },
-  { id: 'hedge-2', stage: 'hedge', pos: [0.49, 1.437, -5.562], yaw: -0.088 },
+  { id: 'hedge-2', stage: 'hedge', pos: [0.35, 1.441, -5.379], yaw: -0.065 },
   { id: 'hedge-3', stage: 'hedge', pos: [1.25, 1.422, -5.401], yaw: -0.227 },
   { id: 'near-1', stage: 'near', pos: [-0.983, 1.279, -1.533], yaw: -0.202 },
   { id: 'near-2', stage: 'near', pos: [-0.809, 1.365, -1.405], yaw: -0.195 },

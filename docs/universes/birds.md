@@ -12,6 +12,17 @@ Phase 2 works to one contract, `src/birds/contract.ts` (days, marks and individu
 
 Filled in as phase 2 lands; each is a default Riley can overrule.
 
+- **Is the depression state a meter?** Felt through play: the sim keeps it as a number (Wellbeing below) and low mood tires the arm sooner; the morning journal says how the birds are. How the pages show it is theirs.
+- **Worst outcome of neglect?** A wary bird you can win back. Trust fades after a day unseen; a named bird never drops below 0.15 and never leaves for good, and trust rebuilds 1.8× faster up to its old best.
+- **Does one visit maintain every bird?** No, each bird needs its own: fading counts days that bird wasn't seen, and a known bird plans its visits by its trust.
+- **Can spooking or sponsored overuse lower trust?** Yes: a spook −0.05 (named −0.035), a jerk that flushes it −0.08, a sponsored post featuring it −0.05.
+- **Can a rare bird become a named regular?** Yes, slowly: rare trust grows less than half as fast as a common bird's, and there are only one or two of each.
+- **Where does bird knowledge live?** An auto-filled card that fills in only by being there (its seed, its hour, its quirk, learned from feedings).
+- **Can you walk away from Avian and keep playing?** Yes: millet is free forever, and mood and trust come only from the birds.
+- **Away:** under 4 h moves the daylight on; 4 h or more lets one night pass (never more), and nobody's trust fades while you're away.
+- **Seen while on the phone:** a bird that comes while you read Avian isn't seen, so a yard spent on the phone lets the birds you know fade.
+- Betting, habitats, the ending and thirty-hours-in wait for phase 6. The name stays "Birds".
+
 ## Riley's words (2026-12-07)
 
 > "a bird feeding game, where you get birds to land on your hand with different seeds and by waiting, and then taking pictures of them, earning followers on avian, a social media app for posting birds. the more followers you get, the more brand deals will pay, and the better seeds you can buy, attracting rarer birds that get you more followers. this will by a hyperrealism sketch style."
@@ -37,125 +48,146 @@ While you're away birds keep visiting, but nothing is photographed until you own
 
 ## Controls
 
-Your real left hand plays the seed hand and your real right hand plays the phone hand.
+Your real left hand plays the seed hand and your real right hand plays the phone hand (Riley's doc: the hands are the skill). The mapping lives in `src/birds/input.ts`.
 
 **Desktop**
 
 | Action | Input |
 |---|---|
 | Hold the seed hand out / rest it | `Space` (toggle) |
-| Steady the seed hand | `W A S D` or arrow keys (gentle nudges; each nudge moves the hand slowly) |
-| Change seed | `1` to `5` (the hand closes and refills, about 1.5 s) |
-| Use Avian (phone lowered) | mouse: wheel scrolls, click taps |
-| Raise the phone to shoot | hold the **right mouse button** (like aiming down sights), or `E` to toggle |
-| Aim | move the mouse while raised |
-| Zoom | wheel while raised |
-| Shutter | **left click** while raised (hold for burst once owned) |
-| Menu | `Esc` |
+| Steady the seed hand | move the mouse gently against the drift (the pointer is locked while the hand is out; 0.018 cm of hand per px, up is up unless inverted) |
+| Raise the phone, slowly | hold `W` or the right mouse button (pulses raise it gently) |
+| Lower the phone | hold `S` |
+| Frame (away from the palm) | `A` `D` and the arrow keys |
+| Zoom | mouse wheel while the phone is up |
+| Shutter | left click (hold for burst once owned) |
+| Hold your breath | hold `Shift` |
+| Read Avian | `Tab` brings the phone close (the mouse then works the app and the hand goes uncorrected); `Tab` again, or a click off the phone, puts it back. With the hand resting and the phone down, a click on the phone's screen brings it close too |
+| Change seed | `1` to `5` (the hand closes and refills, 1.5 s) |
+| Menu | `Esc` (lets go of every key) |
 
 **Touch (phone, tablet)**
 
 | Action | Input |
 |---|---|
 | Hold the seed hand out | touch and hold anywhere on the left half; lift to rest |
-| Steady the seed hand | move that thumb against the drift (the hand follows it, scaled down) |
-| Use Avian | drag the phone screen to scroll, tap to press |
-| Raise the phone | the camera key on the phone's edge (or swipe up on the phone) |
-| Aim | drag anywhere on the right half while raised |
-| Zoom | the zoom marks on the viewfinder |
-| Shutter | the shutter key on the viewfinder |
-| Lower the phone | the lower key, or swipe down |
+| Steady the seed hand | move that thumb against the drift (0.05 cm of hand per px) |
+| Raise the phone | hold the raise key |
+| Frame | drag on the right half while the phone is up (finer when zoomed) |
+| Shutter, zoom, lower | the viewfinder's keys |
+| Read Avian | touch the phone's screen: it comes close while you touch it and a moment after |
 
 ## Rules as numbers (all PROVISIONAL, in `src/birds/numbers.ts`)
 
-The sim steps at a fixed 1/30 s with a seeded RNG in the state, no DOM and no clock, like `src/core`.
+The sim steps at a fixed 1/30 s with a seeded RNG in the state, no DOM and no clock, like `src/core`. Saves are version 2; a version 1 save is refused and the game starts over.
+
+### Days
+
+- A day is a morning page, about ten minutes of yard (600 s: early to 200 s, late from 400 s; arrivals × 1.25, 0.85, 1.05), dusk (the evening comes once no bird is on or coming to the hand, at most 45 s after), the evening page and the night.
+- Bed resolves the night at once: posts get their night, sponsors write, trust fades for birds you didn't see, the mood moves.
+- Away under 4 h only moves the daylight on; 4 h or more lets one night pass (never more). Nobody's trust fades for your being away.
 
 ### The seed hand
 
-Hand offset `h` (cm, screen plane, x right, y up) and velocity `v = d + u`:
+Hand offset `h` (cm, screen plane) and velocity `v = drift + your steering`:
 
-- **Drift `d`** is a random velocity (Ornstein–Uhlenbeck): time constant 1.6 s, spread `σ = 1.1 cm/s × (1 + 2.5·fatigue²) × gear`, where gloves take 20% off and the brace 20% more.
-- **Twitch:** every 9 to 22 s the hand twitches: 0.6 s of visible shaking first (the warning), then a kick of 4.5 cm/s added to `d` in a random direction. Counter it straight away and it does little harm.
-- **Your input `u`** eases toward the pressed direction × 3 cm/s at 6 /s (keyboard). On touch the hand follows the thumb: `u` = thumb velocity × 0.05 cm per px.
-- A weak pull back toward rest, 0.35 /s on `h`. Past 4 cm from rest the arm strains (fatigue 3× faster). Past 9 cm the hand jerks back to rest: a scare.
-- **Motion** `m` = |v| smoothed over 0.25 s. This is what birds watch.
-- **Fatigue** rises 1/80 per s while the hand is out (3× when strained) and falls 1/12 per s while resting.
-- Changing seed: the hand closes for 1.5 s (a bird on it leaves, calmly).
+- **Drift** is a smooth random push: a random force (time constant 1.4 s) eased into velocity (0.45 s), spread `1.7 cm/s × (1 + 1.6 · fatigue²)`; gloves take 20% off and the brace 20% more. A tired arm sinks, up to 1.3 cm/s at full fatigue.
+- **Twitch:** every 16 to 40 s, 0.6 s of visible shaking, then a kick of 3.2 cm/s to the drift's force and a 6 cm/s surge of the hand. Answer it at once and a bird stays; ignore it and a shy bird flies.
+- **Your steering** reaches the hand through the arm's lag (0.07 s). The arm pulls back toward rest at 0.22 /s. Past 4 cm it strains (fatigue 3× faster); past 9 cm it jerks back to rest and flushes every bird within 2.2 m.
+- **What birds watch:** speed smoothed over 0.25 s and jerkiness (acceleration smoothed over 0.25 s).
+- **Fatigue** rises 1/95 per s while out, × (1.2 − 0.4 × mood); falls 1/10 per s at rest. The brace slows it 30%.
+- **Tremor** 0.09 cm at about 9 Hz, × (1 + 2.5 · fatigue²). **Holding your breath** eases in over 0.25 s and damps tremor to 25% for at most 4 s; then a rebound of up to 3.5 s (× the share held) multiplies it by 1.6.
+- **Wind:** a gust every 22 to 65 s, 1.4 to 3.6 cm/s for 1.5 to 3.5 s. A landing bird pushes the hand down (2.4 cm/s × its length / 14 cm).
 
 ### Birds
 
-- **Arrivals** come at `0.075/s × seed rate × yard rate`, at most 6 birds in the yard. Seed rate by tier: 1, 1.15, 1.3, 1.45, 1.6. Each feeder or bird house adds 25%, the bath 15%. The first bird of a fresh game comes at 4 s and the second at 12 s, so the first minute always has a visitor.
-- **Species** are drawn by weight: `attraction[seed] × rarity weight + yard bonus`. Rarity weights: common 1, uncommon 0.45, rare 0.16, epic 0.05, legendary 0.012.
-- **Perched** birds look around and hop for 2 to 5 s, then decide: come to the hand with probability `boldness × lure × calm`, where `lure` is the seed's attraction for that species and `calm = exp(-m / tolerance)`; otherwise move perch (60%) or leave (40%). A bird leaves after 3 to 5 decisions anyway. One bird at a time on the hand.
-- **Tolerance** (cm/s of hand motion a bird puts up with) = 1.0 + 2.5 × boldness; 30% less while flying in to land.
-- **Alarm** rises by `(m − tolerance) × 0.6` per s while `m` is over it, falls 0.3 per s, and adds 0.35 for a click of the shutter within a metre (none with the silent shutter). At 1 the bird flushes. A strained jerk back flushes every bird within 2 m.
-- **On the hand** a bird stays `stay × (0.7 + 0.6 × steadiness)` seconds, where steadiness is the share of that time the hand was under tolerance. It pecks (0.35 s), looks up between pecks (head up 0.6 to 1.8 s), turns, sometimes opens its wings to balance (about every 4 s, for 0.4 s), and opens them fully on landing and take-off (0.5 s each). Each landing eats one portion of a paid seed.
+- **Arrivals:** 0.055/s × seed rate × yard rate × hour rate, at most 5 in the yard. On day 1 the first two come at 5 s and 16 s, the first a house sparrow. A clue (a call, a rustle, a shadow, a flutter) comes 2.2 to 4.5 s before each.
+- **Species** by `attraction × rarity weight` (common 1, uncommon 0.45, rare 0.2, epic 0.05, legendary 0.008). Seeds shift the odds and never gate: every species keeps 0.08 attraction to any seed, and 0.3 of its pull toward a hand holding a seed it doesn't care for (a rare bird can land without the best seed). The table of twelve species is in `src/birds/species.ts`.
+- **Stages:** far perches (tree, fence, hedge, items) → near (the near branch, the ground) → flying at the hand → on the hand. A perched bird decides every 2 to 4.5 s: come a stage closer with chance `1.6 × boldness × lure × calm × phone` (a raised phone puts it off), hop, stay, or leave. It leaves after 4 to 7 decisions; rarer birds linger longer (+1 uncommon, +6 rare, +7 epic, +8 legendary decisions) so you get time to read them, and a bird waiting for your hand to be free uses its decisions at half the rate.
+- **Tolerance:** speed `0.8 + 2.6 × boldness` cm/s and jerkiness `6 + 22 × boldness` cm/s², × the stage (tree 4.5, fence and hedge 5, items 4, near 2, ground 2.6, flying in 0.85, on the hand 1). Trust adds up to 0.35 to boldness. Stress = the larger share of either; alarm rises 2.2/s per unit over 1, falls 0.45/s; at 1 it flies.
+- **The phone:** a raise faster than `0.55 + boldness` raises/s alarms at 4/s per unit over; the shutter's click adds 0.3 alarm to a bird on the hand and 0.1 near (none with the silent shutter).
+- **On the hand** a bird stays `stay × (0.7 + 0.6 × steadiness) × (1 + 0.5 × trust)`. A feeding counts once it has eaten and stayed 2 s; a paid seed's feeding eats one portion.
+- **Seen** counts only while you watch the yard: a bird that comes while you read your phone isn't seen.
 
-### Species (12) and seeds (5)
+### Birds you know
 
-| # | Species | Size | Rarity | Value | Bold | Stay | Millet | Sunflower | Nyjer | Mealworms | Golden |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | House Sparrow | 16 cm | common | 1 | 0.60 | 6 s | 1.0 | 0.4 | 0.1 | 0.1 | 0.2 |
-| 2 | Dark-eyed Junco | 15 | common | 1.2 | 0.45 | 5 | 0.9 | 0.5 | 0.3 | 0.1 | 0.2 |
-| 3 | House Finch | 14 | common | 1.3 | 0.50 | 5 | 0.8 | 0.6 | 0.5 | 0 | 0.2 |
-| 4 | Black-capped Chickadee | 13 | common | 1.5 | 0.85 | 4 | 0.4 | 1.0 | 0.2 | 0.4 | 0.3 |
-| 5 | Tufted Titmouse | 15 | uncommon | 2.5 | 0.65 | 4 | 0.1 | 0.8 | 0.1 | 0.3 | 0.3 |
-| 6 | White-breasted Nuthatch | 14 | uncommon | 3 | 0.55 | 3 | 0 | 0.7 | 0 | 0.5 | 0.3 |
-| 7 | American Goldfinch | 12 | uncommon | 3.5 | 0.50 | 6 | 0.05 | 0.2 | 1.0 | 0 | 0.3 |
-| 8 | Northern Cardinal | 22 | rare | 6 | 0.25 | 5 | 0.05 | 0.6 | 0 | 0.1 | 0.4 |
-| 9 | Eastern Bluebird | 18 | rare | 7 | 0.40 | 5 | 0 | 0 | 0 | 1.0 | 0.3 |
-| 10 | Yellow Warbler | 12 | rare | 8 | 0.35 | 3 | 0 | 0 | 0 | 0.6 | 0.3 |
-| 11 | Painted Bunting | 13 | epic | 20 | 0.30 | 4 | 0 | 0 | 0 | 0 | 0.6 |
-| 12 | Great Tit (a vagrant from Europe) | 14 | legendary | 50 | 0.60 | 5 | 0 | 0 | 0 | 0 | 0.25 |
+- Each species has a few individuals (common 5, uncommon 3, rare 2, epic 2, legendary 1), each with its own temperament, favourite seed, hour and quirk. Common birds are also a quarter passers-by.
+- **Familiar** at its 2nd feeding; **naming** is offered after 4 feedings over at least 3 days.
+- **Trust** per feeding: 0.22 common, 0.16 uncommon, 0.1 rare, 0.07 epic, 0.05 legendary, × (1 − 0.6 × trust), × 1.8 while rebuilding to its old best. A calm visit +0.012. Spooking it −0.05 (named −0.035), a jerk that flushes it −0.08, a sponsored post featuring it −0.05.
+- **Fading:** none for a day unseen, then 0.025 × days past that, at most 0.08 a day. A named bird never drops below 0.15. Migrants are away 4 days in 12, which pauses fading.
+- **What you learn** fills in by being there: its seed after 2 feedings on it, its hour after 2 feedings in it, its quirk by 4.
 
-Seeds: **Millet mix** (free, never runs out), **Sunflower hearts**, **Nyjer**, **Mealworms**, **Golden blend** (fruit, nuts and white millet). A paid seed is unlocked once, then bought by the bag (25 portions).
+### Wellbeing
+
+Mood moves 0.35 of the way to its target each night: `0.14 + 0.78 × (1 − e^(−R/6))`, where R sums each known bird's weight (familiar 0.12, named 0.45, plus 0.12 for each thing you've learned it likes) × (0.4 + 0.6 × trust) × 0.8 per day unseen. A day you fed a bird adds 0.04; a day without −0.06, and −0.04 more if it went to the phone and sponsors. A feeding lifts it a little at once (0.004, up to 0.05 over target). Low mood tires the arm sooner.
 
 ### The phone
 
-- Raising takes 0.35 s, then the picture shakes and settles (amplitude 1 → 0 over 0.5 s; the stabilizer halves both).
-- Zoom 1× (50° field of view) to 2×; the clip-on lens reaches 5×. Past 2× without the lens the picture softens.
-- Shutter cooldown 0.4 s; burst (owned) shoots 6 a second while held, up to 8.
+- Raising: `0.55 × (1 + 2.2 × seconds held)` raises/s, up to 4; lowering 2.5/s; bringing it close to read 3.5/s.
+- After the raise the picture shakes (0.8, × raise speed) and settles over 0.6 s; the stabilizer halves both. The shutter's jolt adds 0.35 shake; the exposure is 0.1 s and blur comes from your real mouse during it.
+- Zoom 1× (50°) to 2×, 5× with the lens (past 2× without it, × 0.8). Cooldown 0.4 s; burst 6 a second, up to 8. The motion camera photographs a bird at a feeder about every 25 s.
 
 ### Photos
 
-Each photo is scored when taken, from where the birds are in the frame and what they are doing:
-
-- **Framing:** the main bird's share of the frame (best 6% to 35%; nothing below 1%); a bird cut by the edge loses 1.5× the share cut; off-centre loses a little.
-- **Sharpness:** 1 − phone turn speed / 40° per s − shake × 0.6 − (bird in flight, without fast shutter) 0.5; past 2× zoom without the lens, × 0.8.
-- **Moment:** × 1.15 head up, × 1.1 eye toward you, × 1.5 wings open, × 1.25 on your hand, × 1.3 in flight (fast shutter), × 1.2 two birds in frame.
-- **Quality** q = framing × sharpness × moment / 1.6, capped at 1. Stars = 1 to 5 (q × 5, rounded up). No bird in the frame is a photo of leaves.
+- **Framing:** the main bird's share of the frame (best 6% to 35%; nothing below 1%); cut by the edge loses 1.5× the share cut; off-centre up to 0.25.
+- **Sharpness:** motion during the exposure (7 cm/s blurs to nothing), turn speed (40°/s), shake × 0.6, tremor × 1.4, in flight without the fast shutter −0.5.
+- **Moment:** × 1.15 head up, × 1.1 eye toward you, × 1.5 wings open, × 1.25 on your hand, × 1.3 in flight, × 1.2 two birds. q = framing × sharpness × moment / 1.6, capped at 1; stars = ⌈5q⌉.
 
 ### Avian
 
-- **A post's value** V = species value × (0.3 + 2.7 q²) × novelty, novelty = 3 for a lifer (first post of a species), otherwise 1 / (1 + 0.35 n) for n posts of that species among your last 10. Posting within 20 s of your last post halves it.
-- **Followers from a post** = V × 10 × (1 + F/150)^0.62, and likes = new followers × 6 + 0.04 F × (0.3 + q). Both arrive along `1 − e^(−t/40 s)`.
-- **Brand deals** arrive about every 2 minutes (at most 3 open) from 25 followers on. Each asks for one post within 4 to 9 minutes: any 3★ photo, a hand-fed photo, a named species, a photo taken with the brand's seed in hand, or a wings-open photo. Pay = round(difficulty × 3 × F^0.72), difficulty 0.8 to 1.6. Missing a deal costs nothing but the deal.
-- **Creator fund:** $1 per 1,000 likes.
+- **A post's value** V = species value × (0.3 + 2.7 q²) × novelty: 3 for a lifer; otherwise 1 / (1 + n) for n posts of that species among your last 10. A named bird is worth 1.35× and its repeats fade at half the rate. Past 4 posts a day, each further post that day is worth 1 / (1 + 0.6 × posts over).
+- **Followers** = V × 6 × (1 + F/120)^0.72 and likes = followers × 5 + 0.05 F × (0.3 + q). Through the day 10% of the followers and 35% of the likes trickle in (along 1 − e^(−t/70 s)); the rest come overnight. Creator fund $4 per 1,000 likes.
+- **Sponsored fatigue:** each sponsored post adds 0.25, fading 0.15 a night; it takes up to half a post's value, and past 0.5 a night's sponsored posts cost a few followers.
+
+### Brand deals
+
+- From 120 followers, sponsors write overnight (the first one always, then 75% a night), at most 2 offers waiting and 2 deals running. An offer you don't answer lapses the next night and that sponsor comes back later.
+- A deal asks for posts of a kind (any 3★, hand-fed, a species, its seed in hand, wings open, a named bird) within 1 to 3 days, with handicaps: a watch that sags the arm, an energy drink that adds tremor, the sponsor's seed (lure 0.75, arrivals 0.85), one species only (others worth 0.6), a mandated filter (−10%).
+- Pay = round(difficulty × 5 × F^0.55 × round), rounds paying 1, 1.35, 1.7, 2.1; a named bird in the shot × 1.6. A missed deal costs the deal.
 
 ### Shop
 
 | Item | Price | Does |
 |---|---|---|
-| Sunflower hearts | $35 unlock, $12 a bag | rate 1.15; chickadees, titmice, nuthatches, cardinals |
-| Nyjer | $220, $35 a bag | rate 1.3; goldfinches |
-| Mealworms | $1,100, $140 a bag | rate 1.45; bluebirds, warblers |
-| Golden blend | $5,500, $550 a bag | rate 1.6; painted bunting, great tit |
+| Sunflower hearts | $35 unlock, $12 a bag (25 portions) | rate 1.15; chickadees, titmice, nuthatches, cardinals |
 | Fingerless gloves | $60 | drift −20% |
 | Phone grip stabilizer | $140 | shake and settle halved |
-| Silent shutter | $180 | the shutter doesn't startle |
-| Tube feeder | $260 | +25% arrivals, a perch, favours finches |
-| Wrist brace | $450 | drift −20%, fatigue 30% slower |
-| Burst mode | $600 | hold the shutter: 6 a second |
+| Silent shutter | $180 | the click doesn't startle |
+| Tube feeder | $260 | +25% arrivals, a perch, finches |
+| Nyjer | $300, $35 a bag | rate 1.3; goldfinches |
+| Wrist brace | $450 | drift −20% more, fatigue 30% slower |
+| Burst mode | $600 | six frames a second |
 | Clip-on zoom lens | $900 | zoom to 5×, sharp |
-| Pinecone feeder | $1,000 | +25% arrivals, favours chickadees, titmice, nuthatches |
-| Bird bath | $1,600 | +15% arrivals, favours bluebirds and warblers |
-| Motion capture camera | $2,500 | photographs visits at the feeders while you're away (and while you're here) |
-| Platform bird house | $3,500 | +25% arrivals, a big perch, favours rarer birds a little (+20% to rare and up) |
-| Fast shutter | $4,000 | birds in flight come out sharp |
+| Pinecone feeder | $1,000 | +25%, chickadees, titmice, nuthatches |
+| Mealworms | $1,100, $140 a bag | rate 1.45; bluebirds, warblers |
+| Bird bath | $1,600 | +15%, bluebirds and warblers |
+| Motion capture camera | $3,000 | photographs birds at your feeders (needs one) |
+| Platform bird house | $5,000 | +25%, a big perch, +20% to rare and up |
+| Fast shutter | $6,000 | birds in flight come out sharp |
+| Golden blend | $8,000, $700 a bag | rate 1.6; painted buntings and the vagrant |
 
 ### Away
 
-Birds visit at `0.04/s × yard rate` while you're away, for up to 12 hours. With no motion capture camera you come back to "N visits while you were away". With it, each visit to a feeder or the bird house is photographed with quality 0.25 to 0.7 (best 12 kept in your roll, marked MOTION CAM). Posts keep earning; deals keep counting down.
+Birds visit at 0.04/s × yard rate while you're away. With no motion capture camera you come back to "N visits while you were away"; with it, visits to the feeders are photographed (best 12 kept, marked MOTION CAM). The known birds who came go in the next morning's notes.
+
+### Pacing (balance runs, PROVISIONAL)
+
+`node --experimental-strip-types --no-warnings scripts/birds-balance.ts` plays four simulated players through real days (steady, average, poor, and a drifter who is average until day 12 and then spends the yard on the phone) over 4 seeds, and checks `balance/birds-targets.json`. Medians from 30-day runs (2026-12-07):
+
+| | steady | average | poor | drifter |
+|---|---|---|---|---|
+| First bird on the hand | 19 s of yard | 19 s | 51 s | 19 s |
+| First feeding | 23 s | 23 s | 8.5 min | 23 s |
+| First familiar bird | day 1 | day 1 | day 4 | day 1 |
+| First named bird | day 3 | day 3 | day 5.5 | day 3 |
+| First sponsor | day 2 | day 3 | day 8.5 | day 3 |
+| First rare bird fed | day 3.5 | day 17 to 20 | not by day 30 | not by day 30 |
+| 1,000 / 10,000 followers | day 7.5 / 18 | day 12.5 / 25.5 | day 19.5 / — | day 12.5 / — |
+| Golden blend bought | day 18 | day 23.5 | — | — |
+| Shop bought out | day 19.5 | day 25 | — | — |
+| Mood on day 28 | 0.96 | 0.96 | 0.81 | 0.08 |
+
+A day of yard is ten minutes, so an average player buys everything after about four hours of yard. The poor player's hand is over a bird's limit 21% of the time and its first feeding takes eight minutes: the first day is hard for a shaky hand. Rare birds are the hard part for an average hand (about 1 in 20 rare visits ends in a feeding); the steady hand feeds its first within days.
 
 ## Look: a colored sketchbook
 

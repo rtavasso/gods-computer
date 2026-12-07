@@ -229,9 +229,14 @@ export function fromEye(yawRight: number, pitch: number, dist: number): THREE.Ve
   return e.addScaledVector(d, dist);
 }
 
-/** How far in front of the eye the raised phone's screen is held, metres. */
+/**
+ * How far in front of the eye the raised phone's screen is held, metres, by
+ * default; the scene fits it to the window (PhoneHand.fit) so the eye never
+ * zooms: the phone moves instead.
+ */
 export const RAISED_DIST = 0.3;
-export const READING_AT = { yaw: 0.14, pitch: -0.5, dist: 0.28 } as const;
+/** The reading pose: low and to the right of the eye, brought close. */
+export const READING_AT = { yaw: 0.2, pitch: -0.56, dist: 0.27 } as const;
 
 export class PhoneHand {
   /** The phone's top node (moved every frame). */
@@ -240,6 +245,9 @@ export class PhoneHand {
   readonly frame: ScreenFrame | null;
   private low: PhonePose;
   private reading: PhonePose | null = null;
+  /** Metres from the eye: the raised screen, and the reading pose (set by fit()). */
+  raisedDist = RAISED_DIST;
+  readingDist: number = READING_AT.dist;
   private eye = new THREE.Vector3(EYE[0], EYE[1], EYE[2]);
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
@@ -254,7 +262,7 @@ export class PhoneHand {
     this.low = { pos: this.root.position.clone(), quat: this.root.quaternion.clone() };
     this.frame = this.screen ? screenFrame(this.screen, this.root) : null;
     if (this.frame) {
-      this.reading = poseFacing(this.frame, fromEye(READING_AT.yaw, READING_AT.pitch, READING_AT.dist), this.eye, 0.04, 0.12);
+      this.reading = poseFacing(this.frame, fromEye(READING_AT.yaw, READING_AT.pitch, this.readingDist), this.eye, 0.05, 0.1);
     }
     phone.traverse((o) => {
       o.frustumCulled = false;
@@ -263,7 +271,15 @@ export class PhoneHand {
 
   /** The reading pose's screen centre (world). */
   readingCenter(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(fromEye(READING_AT.yaw, READING_AT.pitch, READING_AT.dist));
+    return out.copy(fromEye(READING_AT.yaw, READING_AT.pitch, this.readingDist));
+  }
+
+  /** Hold the phone at these distances from the eye (metres): raised, and brought close to read. */
+  fit(raisedDist: number, readingDist: number): void {
+    this.raisedDist = raisedDist;
+    if (Math.abs(readingDist - this.readingDist) < 1e-4 && this.reading) return;
+    this.readingDist = readingDist;
+    if (this.frame) this.reading = poseFacing(this.frame, fromEye(READING_AT.yaw, READING_AT.pitch, readingDist), this.eye, 0.05, 0.1);
   }
 
   /** The screen centre in the world now. */
@@ -304,7 +320,7 @@ export class PhoneHand {
       q.slerp(this.reading.quat, kl);
     }
     if (this.frame && kr > 0) {
-      this.at.copy(this.eye).addScaledVector(aim, RAISED_DIST);
+      this.at.copy(this.eye).addScaledVector(aim, this.raisedDist);
       const up = poseFacing(this.frame, this.at, this.eye, -0.015, 0.02);
       pos.lerp(up.pos, kr);
       q.slerp(up.quat, kr);

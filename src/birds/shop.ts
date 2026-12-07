@@ -31,9 +31,9 @@ export const ITEMS: readonly Item[] = [
   { id: 'lens', name: 'Clip-on zoom lens', blurb: 'Zoom to 5× and stay sharp.', kind: 'camera', price: 900 },
   { id: 'pinecone', name: 'Pinecone feeder', blurb: 'Peanut butter and seed (+25%). Chickadees, titmice, nuthatches.', kind: 'yard', price: 1000, arrivals: 0.25, favours: ['chickadee', 'titmouse', 'nuthatch'], favourBonus: 0.2 },
   { id: 'bath', name: 'Bird bath', blurb: 'Water brings birds that never eat seed (+15%). Bluebirds, warblers.', kind: 'yard', price: 1600, arrivals: 0.15, favours: ['bluebird', 'yellow-warbler'], favourBonus: 0.12 },
-  { id: 'motioncam', name: 'Motion capture camera', blurb: 'Photographs birds at your feeders while you’re away, and while you’re here.', kind: 'camera', price: 2500, needsAny: ['tube', 'pinecone', 'house'], needsText: 'Needs a feeder or the bird house to watch' },
-  { id: 'house', name: 'Platform bird house', blurb: 'A big perch with a seed tray (+25%). Rarer birds linger: +20% to rare and up.', kind: 'yard', price: 3500, arrivals: 0.25 },
-  { id: 'fastshutter', name: 'Fast shutter', blurb: 'Birds in flight come out sharp.', kind: 'camera', price: 4000 },
+  { id: 'motioncam', name: 'Motion capture camera', blurb: 'Photographs birds at your feeders while you’re away, and while you’re here.', kind: 'camera', price: 3000, needsAny: ['tube', 'pinecone', 'house'], needsText: 'Needs a feeder or the bird house to watch' },
+  { id: 'house', name: 'Platform bird house', blurb: 'A big perch with a seed tray (+25%). Rarer birds linger: +20% to rare and up.', kind: 'yard', price: 5000, arrivals: 0.25 },
+  { id: 'fastshutter', name: 'Fast shutter', blurb: 'Birds in flight come out sharp.', kind: 'camera', price: 6000 },
 ];
 
 export function itemById(id: string): Item | undefined {

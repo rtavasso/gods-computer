@@ -95,6 +95,8 @@ CMC = {
 THUMB_CMC = (-2.15, 1.55, 0.75)
 THUMB_LEN = (4.5, 3.3, 2.9)
 THUMB_RAD = (1.0, 1.08, 1.02, 0.9)
+# the thumb's sections are scaled by this (the right hand that holds the phone, seen close, sets it a little lower)
+THUMB_SCALE = 1.0
 
 
 @dataclass
@@ -250,7 +252,8 @@ class Hand:
         L = THUMB_LEN
         T1, T2, T3 = b1.frame, b2.frame, b3.frame
         # (half width, half thickness): the thumb is broad and a little flat
-        s_mp, s_mid, s_ip, s_tip = (1.14, 1.0), (1.08, 0.92), (1.14, 0.92), (1.02, 0.78)
+        k = THUMB_SCALE
+        s_mp, s_mid, s_ip, s_tip = ((w * k, t * k) for w, t in ((1.14, 1.0), (1.08, 0.92), (1.14, 0.92), (1.02, 0.78)))
         tipc = b3.tail - T3[:, 1] * s_tip[1] * 0.95
         w2 = b2.head + T2[:, 1] * L[1] * 0.5
         core = S.union(

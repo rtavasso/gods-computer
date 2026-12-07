@@ -130,15 +130,35 @@ export function eveningLines(s: BirdsState): string[] {
 
 // ------------------------------------------------------------ hints
 
-/** Control hints while they're still news ([Key] draws as a key cap). */
+/**
+ * Control hints while they're still news ([Key] draws as a key cap). They
+ * follow what's happening now as well as what you've done: nothing about
+ * holding the hand out while it's out, the raise once a bird is on it, the
+ * shutter once the phone is up, putting the phone away while you read.
+ */
 export function hints(s: BirdsState): string[] {
   if (s.day.phase !== 'yard') return [];
   const L = s.learned;
+  const h = s.hand;
+  const p = s.phone;
+  const early = s.day.n <= DAY.hintDays + 1;
+  const onHand = s.birds.some((b) => b.phase === 'onHand');
   const out: string[] = [];
-  if (L.out === 0) out.push('Press Space to hold your seed hand out');
-  else if (L.steer < 40) out.push('Move the mouse gently against the drift. Birds hate sudden corrections');
-  if (L.out > 0 && L.raise === 0 && (s.stats.landings > 0 || s.day.t > 90)) out.push('Hold [W] to raise the phone, slowly. A fast raise scares them');
-  if (L.raise > 0 && L.shot === 0) out.push('[Click] to take the photo. Hold Shift first to steady your breath');
-  if (L.shot > 0 && L.look === 0 && s.day.n <= DAY.hintDays + 1) out.push('Press Tab to bring the phone close and post on Avian');
+  if (p.look > 0.5) {
+    if (early && L.look <= 2) out.push('Press [Tab] again to put the phone down. Your seed hand drifts while you read');
+    return out;
+  }
+  if (!h.out) {
+    if (L.out === 0 || (early && onHand)) out.push('Press [Space] to hold your seed hand out');
+    return out;
+  }
+  if (L.steer < 40) out.push('Move the mouse gently against the drift. Birds hate sudden corrections');
+  const up = p.raise >= 0.9;
+  if (!up && L.shot === 0 && (onHand || (L.raise === 0 && (s.stats.landings > 0 || s.day.t > 90)))) {
+    out.push('Hold [W] to raise the phone, slowly. A fast raise scares them');
+  }
+  if (up && L.shot === 0) out.push('[Click] to take the photo. Hold [Shift] first to steady your breath');
+  if (up && L.shot > 0 && L.breath === 0 && early) out.push('Hold [Shift] to hold your breath: steadier for a few seconds, shakier after');
+  if (!up && p.raise < 0.1 && L.shot > 0 && L.look === 0 && early) out.push('Press [Tab] to bring the phone close and post on Avian');
   return out.slice(0, 2);
 }

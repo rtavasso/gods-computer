@@ -7,7 +7,10 @@
 // the same as Avian), and mapped onto the projected screen by an affine
 // transform from three of its corners, so it sits on the phone wherever the
 // hand holds it.
-import { C, H as SCREEN_H, W as SCREEN_W, tf } from '../avian/theme.ts';
+import { C, H as SCREEN_H, W as SCREEN_W, df, mf, tf } from '../avian/theme.ts';
+import { SEED_TINT, icon, seedPile, type IconName } from '../avian/icons.ts';
+import { seedById } from '../seeds.ts';
+import type { SeedId } from '../species.ts';
 import type { Bond } from '../contract.ts';
 import type { TouchKey } from '../input.ts';
 import { GRAPHITE, handFont, pencilEllipse, pencilLine, prng } from './pencil.ts';
@@ -69,6 +72,10 @@ export interface CameraInfo {
   burst: boolean;
   /** The raise's shake, 0 … 1. */
   shake: number;
+  /** How blurred a shot would come out now (0 sharp, 1 and up smeared), for the steadiness gauge. */
+  blur: number;
+  /** The seed in your other hand. */
+  seed?: SeedId;
   /** Seconds since the last shot (999 before the first). */
   sinceShot: number;
   shot: ShotNote | null;
@@ -96,8 +103,8 @@ export function zoomStops(max: number): number[] {
 export const CAMERA_KEYS = {
   shutter: { x: SCREEN_W / 2, y: 764, r: 37 },
   done: { x: 34, y: 76, r: 22 },
-  zoomY: FRAME.y + FRAME.h - 30,
-  zoomGap: 46,
+  zoomY: FRAME.y + FRAME.h - 38,
+  zoomGap: 58,
 } as const;
 
 function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
@@ -110,6 +117,11 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.closePath();
 }
 
+function seedName(id: SeedId): string {
+  const n = seedById(id)?.name ?? id;
+  return n.length > 11 ? n.split(' ')[0]! : n;
+}
+
 function star(g: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   g.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -120,11 +132,41 @@ function star(g: CanvasRenderingContext2D, cx: number, cy: number, r: number): v
   g.closePath();
 }
 
+/** How the live picture would come out if you shot now, in words and colour, from the estimate 0 sharp … 1+ smeared. */
+export function steadiness(blur: number): { word: string; color: string; f: number } {
+  const f = Math.max(0, Math.min(1, blur));
+  if (f < 0.22) return { word: 'Steady', color: C.moss, f };
+  if (f < 0.5) return { word: 'A little shaky', color: C.gold, f };
+  return { word: 'Blurry', color: C.ember, f };
+}
+
+function chipWidth(g: CanvasRenderingContext2D, label: string): number {
+  g.font = tf(700, 16);
+  return g.measureText(label).width + 50;
+}
+
+function chipAt(g: CanvasRenderingContext2D, right: number, y: number, label: string, ic: IconName, bg: string, fg: string): number {
+  g.font = tf(700, 16);
+  const w = chipWidth(g, label);
+  roundRect(g, right - w, y, w, 36, 18);
+  g.fillStyle = bg;
+  g.fill();
+  icon(g, ic, right - w + 11, y + 8, 20, fg);
+  g.fillStyle = fg;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(label, right - w + 37, y + 18.5);
+  return w;
+}
+
 /**
- * Draw the camera app in logical screen px (the caller sets the transform).
- * The live picture itself is the 3D screen underneath; this lays the chrome
- * over it: dimmed bands outside the photo's frame, the top bar, the frame's
- * corner marks and focus box, zoom pills, the shutter and the thumbnail.
+ * Draw Avian's camera in logical screen px (the caller sets the transform).
+ * The live picture is the 3D screen underneath; this lays Avian's own chrome
+ * over it, in the app's cream, moss and ember: the top bar (lower, the
+ * wordmark, a mandated filter or product), a steadiness gauge that reads the
+ * blur the shot would have now, the frame's corners and focus marks, zoom
+ * stops, the shutter (an ember seed in a moss ring), your last photo, and the
+ * seed in your other hand.
  */
 export function drawCameraApp(g: CanvasRenderingContext2D, info: CameraInfo): void {
   const a = Math.max(0, Math.min(1, (info.raise - 0.82) / 0.18));
@@ -135,82 +177,111 @@ export function drawCameraApp(g: CanvasRenderingContext2D, info: CameraInfo): vo
   const Hh = SCREEN_H;
   const F = FRAME;
 
-  // outside the frame: the app's black bands (the top one a little see-through, like a real one)
-  g.fillStyle = 'rgba(8,8,10,0.86)';
+  // the app's paper above and below the photo's frame
+  g.fillStyle = C.bg;
   g.fillRect(0, 0, W, F.y);
-  g.fillStyle = 'rgba(8,8,10,0.95)';
   g.fillRect(0, F.y + F.h, W, Hh - F.y - F.h);
+  g.fillStyle = C.line;
+  g.fillRect(0, F.y - 1, W, 1);
+  g.fillRect(0, F.y + F.h, W, 1);
 
-  // status-bar time and the top controls
-  g.fillStyle = '#f5f3ee';
-  g.font = tf(600, 15);
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  // done (lower), as a chevron in a circle
+  // lower: a chevron in a soft disc
   const dn = CAMERA_KEYS.done;
-  g.strokeStyle = 'rgba(245,243,238,0.9)';
+  g.beginPath();
+  g.arc(dn.x, dn.y, dn.r - 3, 0, Math.PI * 2);
+  g.fillStyle = C.card;
+  g.fill();
+  g.strokeStyle = C.line;
+  g.lineWidth = 1;
+  g.stroke();
+  g.strokeStyle = C.ink;
   g.lineWidth = 2.2;
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  g.beginPath();
-  g.arc(dn.x, dn.y, dn.r - 4, 0, Math.PI * 2);
-  g.globalAlpha = a * 0.35;
-  g.fillStyle = '#000';
-  g.fill();
-  g.globalAlpha = a;
   g.beginPath();
   g.moveTo(dn.x - 7, dn.y - 3);
   g.lineTo(dn.x, dn.y + 4);
   g.lineTo(dn.x + 7, dn.y - 3);
   g.stroke();
-  // mode label
-  g.fillStyle = '#f5d46a';
-  g.font = tf(700, 13);
-  g.textAlign = 'center';
-  g.fillText('PHOTO', W / 2, F.y + F.h + 30);
-  g.fillStyle = 'rgba(245,243,238,0.55)';
-  g.font = tf(600, 13);
-  g.fillText(info.burst ? 'BURST' : 'PORTRAIT', W / 2 + 86, F.y + F.h + 30);
-  g.fillText('VIDEO', W / 2 - 80, F.y + F.h + 30);
-  // filter and product badges, top right
-  let bx = W - 16;
-  g.textAlign = 'right';
-  const badge = (text: string, color: string): void => {
-    g.font = tf(700, 12);
-    const tw = g.measureText(text).width + 18;
-    roundRect(g, bx - tw, 62, tw, 26, 13);
-    g.fillStyle = color;
-    g.fill();
-    g.fillStyle = '#1a1916';
-    g.textAlign = 'center';
-    g.fillText(text, bx - tw / 2, 75.5);
-    bx -= tw + 8;
-  };
-  if (info.filter) badge(info.filter, '#f5d46a');
-  if (info.product) badge(info.productIn ? `${info.product} in frame` : `${info.product} not in shot`, info.productIn ? '#9fdc8c' : '#ffb38a');
-  if (!info.filter && !info.product) {
-    // a quiet flash-off glyph
-    g.strokeStyle = 'rgba(245,243,238,0.85)';
-    g.lineWidth = 2;
-    const fx = W - 36;
-    const fy = 76;
-    g.beginPath();
-    g.moveTo(fx + 3, fy - 10);
-    g.lineTo(fx - 5, fy + 1);
-    g.lineTo(fx + 1, fy + 1);
-    g.lineTo(fx - 3, fy + 11);
-    g.lineTo(fx + 6, fy - 2);
-    g.lineTo(fx, fy - 2);
-    g.closePath();
-    g.stroke();
-    g.beginPath();
-    g.moveTo(fx - 10, fy - 10);
-    g.lineTo(fx + 10, fy + 10);
-    g.stroke();
+
+  // the wordmark and what this screen is
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  g.font = mf(32);
+  const mw = g.measureText('avian').width;
+  g.font = tf(600, 17);
+  const cw0 = g.measureText('camera').width;
+  const mx = W / 2 - (mw + 8 + cw0) / 2;
+  g.font = mf(32);
+  g.fillStyle = C.ink;
+  g.fillText('avian', mx, 86);
+  g.save();
+  g.translate(mx + mw * 0.47, 86 - 32 * 0.66);
+  g.rotate(0.55);
+  g.fillStyle = C.ember;
+  g.beginPath();
+  g.ellipse(0, 0, 3.2, 4.4, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  g.font = tf(600, 17);
+  g.fillStyle = C.ink3;
+  g.fillText('camera', mx + mw + 8, 85);
+
+  // a deal's demands, in the band under the frame: the filter it mandates, the product it wants in frame
+  const chips: Array<[string, IconName, string, string]> = [];
+  if (info.filter) chips.push([info.filter, 'filter', C.goldSoft, '#8a5f05']);
+  if (info.product) chips.push([info.productIn ? `${info.product} in frame` : `${info.product} not in shot`, 'can', info.productIn ? C.mossSoft : C.emberSoft, info.productIn ? C.mossDeep : C.emberDeep]);
+  if (chips.length) {
+    const ws = chips.map(([l]) => chipWidth(g, l));
+    const total = ws.reduce((x, y) => x + y, 0) + 8 * (chips.length - 1);
+    const k = Math.min(1, (W - 24) / total);
+    g.save();
+    g.translate(W / 2, F.y + F.h + 30);
+    g.scale(k, k);
+    let right = -total / 2;
+    chips.forEach(([l, ic, bg, fg], i) => {
+      right += ws[i]!;
+      chipAt(g, right, -18, l, ic, bg, fg);
+      right += 8;
+    });
+    g.restore();
   }
 
-  // the frame's corner marks (thin) and the rule-of-thirds grid (very faint)
-  g.strokeStyle = 'rgba(255,255,255,0.16)';
+  // the steadiness gauge: where the blur of a shot now would land
+  const st = steadiness(info.blur);
+  const gy = 127;
+  const tw = 128;
+  g.font = tf(700, 17);
+  const lw = g.measureText('A little shaky').width;
+  const tx = W / 2 - (lw + 14 + tw) / 2 + lw + 14;
+  g.fillStyle = st.color;
+  g.textAlign = 'right';
+  g.textBaseline = 'middle';
+  g.fillText(st.word, tx - 14, gy);
+  const grad = g.createLinearGradient(tx, 0, tx + tw, 0);
+  grad.addColorStop(0, C.moss);
+  grad.addColorStop(0.32, C.moss);
+  grad.addColorStop(0.5, C.gold);
+  grad.addColorStop(1, C.ember);
+  roundRect(g, tx, gy - 4, tw, 8, 4);
+  g.globalAlpha = a * 0.28;
+  g.fillStyle = grad;
+  g.fill();
+  g.globalAlpha = a;
+  roundRect(g, tx, gy - 4, Math.max(8, tw * st.f), 8, 4);
+  g.fillStyle = grad;
+  g.fill();
+  const kx = tx + tw * st.f;
+  g.beginPath();
+  g.arc(kx, gy, 10, 0, Math.PI * 2);
+  g.fillStyle = C.card;
+  g.fill();
+  g.lineWidth = 3.5;
+  g.strokeStyle = st.color;
+  g.stroke();
+
+  // the frame: thirds very faint, corner marks, the focus marks settling in
+  g.strokeStyle = 'rgba(255,252,246,0.22)';
   g.lineWidth = 1;
   for (let i = 1; i < 3; i++) {
     g.beginPath();
@@ -220,161 +291,188 @@ export function drawCameraApp(g: CanvasRenderingContext2D, info: CameraInfo): vo
     g.lineTo(F.x + F.w, F.y + (F.h * i) / 3);
     g.stroke();
   }
-
-  // focus box: settles in after the raise; jitters with the shake
+  g.strokeStyle = 'rgba(255,252,246,0.9)';
+  g.lineWidth = 2.5;
+  const arm = 22;
+  const inset = 12;
+  for (const [x, y, sx, sy] of [[F.x + inset, F.y + inset, 1, 1], [F.x + F.w - inset, F.y + inset, -1, 1], [F.x + F.w - inset, F.y + F.h - inset, -1, -1], [F.x + inset, F.y + F.h - inset, 1, -1]] as const) {
+    g.beginPath();
+    g.moveTo(x, y + sy * arm);
+    g.lineTo(x, y);
+    g.lineTo(x + sx * arm, y);
+    g.stroke();
+  }
   const fp = info.focus ?? { x: 0.5, y: 0.5 };
   const settle = Math.min(1, info.time / 0.45);
-  const size = 84 * (1.35 - 0.35 * settle);
+  const size = 78 * (1.35 - 0.35 * settle);
   const jx = info.shake * 6 * Math.sin(info.time * 31);
   const jy = info.shake * 6 * Math.cos(info.time * 27);
-  const cx = F.x + F.w * fp.x + jx;
-  const cy = F.y + F.h * fp.y + jy;
-  g.strokeStyle = info.shake > 0.12 ? 'rgba(255,255,255,0.75)' : '#f5d46a';
-  g.lineWidth = 1.6;
+  const fx = F.x + F.w * fp.x + jx;
+  const fy = F.y + F.h * fp.y + jy;
   const s2 = size / 2;
-  const tick = 8;
-  g.beginPath();
-  g.rect(cx - s2, cy - s2, size, size);
-  g.moveTo(cx, cy - s2);
-  g.lineTo(cx, cy - s2 + tick);
-  g.moveTo(cx, cy + s2);
-  g.lineTo(cx, cy + s2 - tick);
-  g.moveTo(cx - s2, cy);
-  g.lineTo(cx - s2 + tick, cy);
-  g.moveTo(cx + s2, cy);
-  g.lineTo(cx + s2 - tick, cy);
-  g.stroke();
-
-  // steadying hint, in the frame's top edge
-  if (info.shake > 0.12) {
-    g.globalAlpha = a * Math.min(1, info.shake * 2);
-    g.fillStyle = 'rgba(0,0,0,0.45)';
-    roundRect(g, W / 2 - 54, F.y + 14, 108, 26, 13);
-    g.fill();
-    g.fillStyle = '#fff';
-    g.font = tf(600, 13);
-    g.textAlign = 'center';
-    g.fillText('steadying…', W / 2, F.y + 27.5);
-    g.globalAlpha = a;
+  const t = 12;
+  g.strokeStyle = st.f < 0.22 ? C.gold : 'rgba(255,252,246,0.85)';
+  g.lineWidth = 2;
+  for (const [x, y, sx, sy] of [[fx - s2, fy - s2, 1, 1], [fx + s2, fy - s2, -1, 1], [fx + s2, fy + s2, -1, -1], [fx - s2, fy + s2, 1, -1]] as const) {
+    g.beginPath();
+    g.moveTo(x, y + sy * t);
+    g.lineTo(x, y);
+    g.lineTo(x + sx * t, y);
+    g.stroke();
   }
 
-  // zoom pills, in a dark capsule at the frame's foot
+  // zoom stops, in a cream capsule at the frame's foot
   const stops = zoomStops(info.zoomMax);
   const zw = stops.length * CAMERA_KEYS.zoomGap;
   const zx = W / 2 - zw / 2;
   const zy = CAMERA_KEYS.zoomY;
-  roundRect(g, zx - 4, zy - 20, zw + 8, 40, 20);
-  g.fillStyle = 'rgba(0,0,0,0.38)';
+  roundRect(g, zx - 6, zy - 24, zw + 12, 48, 24);
+  g.fillStyle = 'rgba(255,252,246,0.86)';
   g.fill();
   let near = stops[0] ?? 1;
   for (const z of stops) if (Math.abs(z - info.zoom) < Math.abs(near - info.zoom)) near = z;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
   stops.forEach((z, i) => {
     const px = zx + CAMERA_KEYS.zoomGap * (i + 0.5);
     const on = z === near;
-    g.beginPath();
-    g.arc(px, zy, on ? 17 : 13, 0, Math.PI * 2);
-    g.fillStyle = on ? 'rgba(20,20,20,0.85)' : 'rgba(30,30,30,0.6)';
-    g.fill();
-    g.fillStyle = on ? '#f5d46a' : '#f5f3ee';
-    g.font = tf(700, on ? 13 : 11);
-    g.textAlign = 'center';
-    const label = on ? `${info.zoom < 9.95 ? info.zoom.toFixed(1).replace(/\.0$/, '') : Math.round(info.zoom)}×` : `${z}`;
+    if (on) {
+      g.beginPath();
+      g.arc(px, zy, 20, 0, Math.PI * 2);
+      g.fillStyle = C.moss;
+      g.fill();
+    }
+    g.fillStyle = on ? C.card : C.ink2;
+    g.font = tf(700, on ? 18 : 16);
+    const label = on ? `${info.zoom < 9.95 ? info.zoom.toFixed(1).replace(/\.0$/, '') : Math.round(info.zoom)}×` : `${z}×`;
     g.fillText(label, px, zy + 0.5);
   });
 
-  // the shutter
+  // the shutter: an ember seed in a moss ring
   const sh = CAMERA_KEYS.shutter;
   const press = info.sinceShot < 0.18 ? 1 - info.sinceShot / 0.18 : 0;
   g.beginPath();
-  g.arc(sh.x, sh.y, sh.r, 0, Math.PI * 2);
-  g.strokeStyle = '#f5f3ee';
-  g.lineWidth = 4;
-  g.stroke();
-  g.beginPath();
-  g.arc(sh.x, sh.y, sh.r - 7 - press * 4, 0, Math.PI * 2);
-  g.fillStyle = '#f5f3ee';
+  g.arc(sh.x, sh.y + 3, sh.r, 0, Math.PI * 2);
+  g.fillStyle = C.shadow;
   g.fill();
+  g.beginPath();
+  g.arc(sh.x, sh.y, sh.r, 0, Math.PI * 2);
+  g.fillStyle = C.card;
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = C.moss;
+  g.stroke();
+  g.save();
+  g.translate(sh.x, sh.y);
+  g.rotate(0.5);
+  const sk = 1 - press * 0.14;
+  g.scale(sk, sk);
+  g.beginPath();
+  g.moveTo(0, -21);
+  g.bezierCurveTo(15, -12, 14, 11, 0, 18);
+  g.bezierCurveTo(-14, 11, -15, -12, 0, -21);
+  g.fillStyle = press > 0 ? C.emberDeep : C.ember;
+  g.fill();
+  g.beginPath();
+  g.ellipse(-4, -6, 3, 6, 0.2, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fill();
+  g.restore();
+  if (info.burst) {
+    g.font = tf(700, 13);
+    g.fillStyle = C.mossDeep;
+    g.textAlign = 'center';
+    g.fillText('BURST', sh.x, sh.y + sh.r + 18);
+  }
 
-  // the thumbnail: your last photo, popping in after a shot
-  const tx = 52;
+  // your last photo, popping in after a shot
+  const tx2 = 58;
   const ty = sh.y;
   const pop = info.sinceShot < 0.45 ? 1 + 0.25 * Math.sin((info.sinceShot / 0.45) * Math.PI) : 1;
-  const tw = 46 * pop;
-  const th = 46 * pop;
-  roundRect(g, tx - tw / 2, ty - th / 2, tw, th, 9);
+  const tw2 = 60 * pop;
+  roundRect(g, tx2 - tw2 / 2, ty - tw2 / 2 + 2, tw2, tw2, 12);
+  g.fillStyle = C.shadow;
+  g.fill();
+  roundRect(g, tx2 - tw2 / 2, ty - tw2 / 2, tw2, tw2, 12);
   g.save();
   g.clip();
   if (info.thumb) {
     const im = info.thumb as HTMLCanvasElement;
     const iw = im.width || 4;
     const ih = im.height || 5;
-    const k = Math.max(tw / iw, th / ih);
-    g.drawImage(info.thumb, tx - (iw * k) / 2, ty - (ih * k) / 2, iw * k, ih * k);
+    const k = Math.max(tw2 / iw, tw2 / ih);
+    g.drawImage(info.thumb, tx2 - (iw * k) / 2, ty - (ih * k) / 2, iw * k, ih * k);
   } else {
-    g.fillStyle = '#2b2a27';
-    g.fillRect(tx - tw / 2, ty - th / 2, tw, th);
+    g.fillStyle = C.bgDeep;
+    g.fillRect(tx2 - tw2 / 2, ty - tw2 / 2, tw2, tw2);
+    icon(g, 'photo', tx2 - 14, ty - 14, 28, C.ink3);
   }
   g.restore();
-  roundRect(g, tx - tw / 2, ty - th / 2, tw, th, 9);
-  g.strokeStyle = 'rgba(245,243,238,0.85)';
-  g.lineWidth = 1.5;
-  g.stroke();
-  // flip-camera glyph, right
-  const rx = W - 52;
-  g.beginPath();
-  g.arc(rx, ty, 22, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(255,255,255,0.14)';
-  g.fill();
-  g.strokeStyle = '#f5f3ee';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.arc(rx, ty, 9, 0.4, Math.PI * 1.6);
-  g.stroke();
-  g.beginPath();
-  g.moveTo(rx + 5, ty - 10);
-  g.lineTo(rx + 9, ty - 6);
-  g.lineTo(rx + 4, ty - 3);
+  roundRect(g, tx2 - tw2 / 2, ty - tw2 / 2, tw2, tw2, 12);
+  g.strokeStyle = C.card;
+  g.lineWidth = 2.5;
   g.stroke();
 
-  // the shot's verdict: a card dropping into the top of the frame
+  // the seed in your other hand
+  if (info.seed) {
+    const rx = W - 58;
+    g.beginPath();
+    g.arc(rx, ty, 30, 0, Math.PI * 2);
+    g.fillStyle = SEED_TINT[info.seed].bg;
+    g.fill();
+    g.strokeStyle = C.line;
+    g.lineWidth = 1;
+    g.stroke();
+    seedPile(g, info.seed, rx - 21, ty - 23, 42);
+    g.font = tf(700, 14);
+    g.fillStyle = C.ink2;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(seedName(info.seed), rx, ty + 46);
+  }
+
+  // the shot's verdict: a cream card dropping into the top of the frame
   if (info.shot && info.shot.age < 2.6) {
-    const t = info.shot.age;
-    const k = Math.min(1, t / 0.22) * Math.min(1, (2.6 - t) / 0.4);
-    const y = F.y + 12 + (1 - Math.min(1, t / 0.22)) * -16;
+    const ta = info.shot.age;
+    const k = Math.min(1, ta / 0.22) * Math.min(1, (2.6 - ta) / 0.4);
+    const y = F.y + 14 + (1 - Math.min(1, ta / 0.22)) * -16;
     g.globalAlpha = a * k;
-    g.font = tf(700, 15);
     const title = info.shot.title;
     const tagText = info.shot.tags.slice(0, 3).join(' · ');
-    g.font = tf(700, 15);
+    g.font = df(700, 22);
     const w1 = g.measureText(title).width;
-    g.font = tf(500, 12);
+    g.font = tf(600, 15);
     const w2 = g.measureText(tagText).width;
-    const cw = Math.max(150, Math.min(W - 40, Math.max(w1, w2, 5 * 18) + 32));
-    const chh = tagText ? 74 : 56;
-    roundRect(g, W / 2 - cw / 2, y, cw, chh, 14);
-    g.fillStyle = 'rgba(16,16,18,0.78)';
+    const cw = Math.max(190, Math.min(W - 32, Math.max(w1, w2, 5 * 24) + 40));
+    const chh = tagText ? 98 : 74;
+    roundRect(g, W / 2 - cw / 2, y + 3, cw, chh, 16);
+    g.fillStyle = C.shadowDeep;
+    g.fill();
+    roundRect(g, W / 2 - cw / 2, y, cw, chh, 16);
+    g.fillStyle = C.card;
     g.fill();
     for (let i = 0; i < 5; i++) {
-      star(g, W / 2 - 36 + i * 18, y + 18, 7);
-      g.fillStyle = i < info.shot.stars ? C.gold : 'rgba(255,255,255,0.25)';
+      star(g, W / 2 - 48 + i * 24, y + 23, 9.5);
+      g.fillStyle = i < info.shot.stars ? C.gold : C.line;
       g.fill();
     }
-    g.fillStyle = '#fff';
+    g.fillStyle = C.ink;
     g.textAlign = 'center';
-    g.font = tf(700, 15);
-    g.fillText(title, W / 2, y + 40);
+    g.textBaseline = 'alphabetic';
+    g.font = df(700, 22);
+    g.fillText(title, W / 2, y + 57);
     if (tagText) {
-      g.fillStyle = 'rgba(255,255,255,0.72)';
-      g.font = tf(500, 12);
-      g.fillText(tagText, W / 2, y + 59);
+      g.fillStyle = C.moss;
+      g.font = tf(600, 15);
+      g.fillText(tagText, W / 2, y + 82);
     }
     g.globalAlpha = a;
   }
 
-  // the shutter's blink across the whole screen
+  // the shutter's flash: the screen goes to paper for a blink
   if (info.sinceShot < 0.16) {
-    g.globalAlpha = a * (1 - info.sinceShot / 0.16) * 0.9;
-    g.fillStyle = '#000';
+    g.globalAlpha = a * (1 - info.sinceShot / 0.16) * 0.85;
+    g.fillStyle = C.card;
     g.fillRect(0, 0, W, Hh);
   }
   g.restore();
@@ -390,7 +488,7 @@ export function cameraTargets(zoomMax: number): Array<{ action: 'shutter' | 'low
   const stops = zoomStops(zoomMax);
   const zw = stops.length * CAMERA_KEYS.zoomGap;
   const zx = SCREEN_W / 2 - zw / 2;
-  stops.forEach((z, i) => out.push({ action: 'zoom', zoom: z, x: zx + CAMERA_KEYS.zoomGap * i, y: CAMERA_KEYS.zoomY - 22, w: CAMERA_KEYS.zoomGap, h: 44 }));
+  stops.forEach((z, i) => out.push({ action: 'zoom', zoom: z, x: zx + CAMERA_KEYS.zoomGap * i, y: CAMERA_KEYS.zoomY - 26, w: CAMERA_KEYS.zoomGap, h: 52 }));
   return out;
 }
 

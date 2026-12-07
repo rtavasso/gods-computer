@@ -198,16 +198,17 @@ class Grip:
     The phone's back faces the palm; its left edge lies across the fingers, which wrap it; its long axis runs
     across the hand, tilted `theta` from the thumb's direction toward the fingertips."""
 
-    def __init__(self, theta: float = 24.0, centre=(4.4, 11.5, 2.92), tilt: float = 8.0) -> None:
+    def __init__(self, theta: float = 24.0, centre=(4.4, 11.5, 2.92), tilt: float = 8.0, pivot: float = 0.0) -> None:
         th, tl = D(theta), D(tilt)
         Xp = np.array([math.sin(th), -math.cos(th), 0.0])
         Yp = np.array([math.cos(th), math.sin(th), 0.0])
         Zp = np.array([0.0, 0.0, 1.0])
-        # tilt about the phone's long axis: its left edge (toward the fingertips) a little lower
+        # tilt about the phone's long axis: its left edge (toward the fingertips) lower, toward the palm; about the
+        # middle of the phone (pivot 0) or about its right edge (pivot 1), which then stays by the thumb
         c, s = math.cos(tl), math.sin(tl)
-        Xp, Zp = c * Xp + s * Zp, -s * Xp + c * Zp
-        self.M = np.stack([Xp, Yp, Zp])          # rows: phone axes in Hr
-        self.o = np.array(centre, np.float64)
+        Xt, Zp = c * Xp + s * Zp, -s * Xp + c * Zp
+        self.M = np.stack([Xt, Yp, Zp])          # rows: phone axes in Hr
+        self.o = np.array(centre, np.float64) + pivot * (W / 2) * (Xp - Xt)
 
     def to_phone(self, p_hr: np.ndarray) -> np.ndarray:
         return (np.asarray(p_hr, np.float64) - self.o) @ self.M.T
@@ -226,6 +227,10 @@ def _rx(a):
     c, s = np.cos(a), np.sin(a)
     z, o = np.zeros_like(a), np.ones_like(a)
     return np.stack([np.stack([o, z, z], -1), np.stack([z, c, -s], -1), np.stack([z, s, c], -1)], -2)
+
+
+# how hard the fingertips are kept off the screen (they curl round the left edge onto the frame, not the glass)
+FINGER_OVER_W = 20.0
 
 
 def solve_finger(hand: A.Hand, fn: str, grip: Grip) -> tuple[float, float, float]:
@@ -272,25 +277,35 @@ def solve_finger(hand: A.Hand, fn: str, grip: Grip) -> tuple[float, float, float
         out += np.maximum(0, -q[:, 0] - (W / 2 + 1.1)) ** 2 + np.maximum(0, q[:, 2] - (T / 2 + 0.7)) ** 2
     # the DIP follows the PIP (one tendon bends both): about two thirds as much
     coupled = np.where((G3 >= 0.5 * G2 - D(10)) & (G3 <= 0.8 * G2 + D(6)), 0.0, 50.0)
-    cost = 40 * pen + gap + 4 * over + 6 * out + coupled
+    cost = 40 * pen + gap + FINGER_OVER_W * over + 6 * out + coupled
     k = int(np.argmin(cost))
     return float(np.degrees(G1[k])), float(np.degrees(G2[k])), float(np.degrees(G3[k]))
 
 
+# the thumb lies along the phone's right edge: its last two phalanges against the side, the pad a little toward
+# the front, the tip about this far up the phone (cm, phone y), the joint at its base close to the edge too
+THUMB_TIP_Y = -1.5
+THUMB_FLEX = (10.0, 20.0)         # the least MP and IP flexion (degrees): a thumb at rest is never quite straight
+THUMB_W = dict(pen=40.0, gap=4.0, edge=1.0, base=0.5, over=20.0, tip=0.25, align=3.0, flat=6.0)
+
+
 def solve_thumb(hand: A.Hand, grip: Grip) -> dict:
-    """Thumb angles that lay it along the phone's right edge, its pad against the side, low down and off the
-    screen."""
-    P = hand.pose
+    """Thumb angles that lay it along the phone's right edge, its pad against the side, off the screen."""
     c = np.array(A.THUMB_CMC, np.float64)
     L = A.THUMB_LEN
+    Wt = THUMB_W
     best = None
-    for roll in (40.0, 55.0, 70.0, 85.0):
-        rad = np.radians(np.arange(10, 71, 4.0))
-        pal = np.radians(np.arange(-20, 51, 5.0))
-        mp = np.radians(np.arange(0, 46, 5.0))
-        ip = np.radians(np.arange(0, 46, 5.0))
-        Rr, Pp, M1, M2 = (g.ravel() for g in np.meshgrid(rad, pal, mp, ip, indexing="ij"))
-        RP = [(a, b) for a in rad for b in pal]
+    rad = np.radians(np.arange(0, 81, 4.0))
+    pal = np.radians(np.arange(-30, 61, 5.0))
+    mp = np.radians(np.arange(THUMB_FLEX[0], 61, 5.0))
+    ip = np.radians(np.arange(THUMB_FLEX[1], 61, 5.0))
+    RP = [(a, b) for a in rad for b in pal]
+    Rr, Pp, M1, M2 = (g.ravel() for g in np.meshgrid(rad, pal, mp, ip, indexing="ij"))
+
+    def ph(q):
+        return grip.to_phone(np.c_[-q[:, 0], q[:, 1], q[:, 2]])
+
+    for roll in (30.0, 50.0, 70.0, 90.0):
         T0u = []
         for a, b in RP:
             x = np.array([-math.sin(a), math.cos(a), 0.0]) * math.cos(b) + np.array([0, 0, 1.0]) * math.sin(b)
@@ -302,30 +317,33 @@ def solve_thumb(hand: A.Hand, grip: Grip) -> dict:
         j2 = j1 + T1[:, :, 1] * L[1]
         T2 = T1 @ _rx(M2)
         j3 = j2 + T2[:, :, 1] * L[2]
-        pen = np.zeros(len(Rr))
-        gap = np.zeros(len(Rr))
-        over = np.zeros(len(Rr))
-        beside = np.zeros(len(Rr))
-        for a, b, Fm, r, ss, pad in ((c, j1, T0, 1.0, (0.6, 0.9), False), (j1, j2, T1, 0.95, (0.3, 0.7), False),
-                                     (j2, j3, T2, 0.85, (0.35, 0.65, 0.9), True)):
+        n = len(Rr)
+        pen, gap, over, edge = (np.zeros(n) for _ in range(4))
+        for a, b, Fm, r, ss, w_edge in ((c, j1, T0, 1.0, (0.6, 0.9), 0.0), (j1, j2, T1, 0.95, (0.2, 0.5, 0.8), 0.5),
+                                        (j2, j3, T2, 0.85, (0.3, 0.6, 0.85), 1.0)):
             for s in ss:
                 q = (a + (b - a) * s) if np.ndim(a) == 2 else a[None] + (b - a[None]) * s
                 q = q + Fm[:, :, 2] * r * 0.1
                 dd = grip.sdf_left(q)
                 pen += np.maximum(0, r - dd) ** 2
-                if a is not c:
-                    qp = grip.to_phone(np.c_[-q[:, 0], q[:, 1], q[:, 2]])
-                    # in front of the glass, near the screen: that would cover it
-                    over += np.maximum(0, qp[:, 2] + r * 0.6 - (T / 2 + 0.05)) * np.maximum(0, (W / 2 + 0.75) - qp[:, 0])
-                if pad:
-                    # the pad of the thumb's last joint rests on the right edge, a little toward the front
-                    qp = grip.to_phone(np.c_[-q[:, 0], q[:, 1], q[:, 2]])
-                    gap += np.maximum(0, dd - r - 0.04) ** 2
-                    beside += (qp[:, 0] - (W / 2 + r * 0.85)) ** 2 + 0.5 * (qp[:, 2] - 0.1) ** 2
-        tip = grip.to_phone(np.c_[-j3[:, 0], j3[:, 1], j3[:, 2]])
-        # low on the right edge
-        low = (tip[:, 1] + 2.0) ** 2 * 0.3
-        cost = 40 * pen + 4 * gap + low + 20 * over + 1.0 * beside
+                if w_edge:
+                    qp = ph(q)
+                    # in front of the glass and in over the screen: that would cover it
+                    over += np.maximum(0, qp[:, 2] + r * 0.6 - (T / 2 + 0.05)) * np.maximum(0, (W / 2 + 0.6) - qp[:, 0])
+                    # beside the right edge, a little toward the front
+                    edge += w_edge * ((qp[:, 0] - (W / 2 + r * 0.8)) ** 2 + 0.5 * (qp[:, 2] - 0.2) ** 2)
+                    if w_edge == 1.0:
+                        gap += np.maximum(0, dd - r - 0.04) ** 2
+        b1 = ph(j1)
+        base = (b1[:, 0] - (W / 2 + 1.0)) ** 2 + 0.5 * np.maximum(0, b1[:, 2] - T / 2) ** 2
+        tip = ph(j3)
+        d3 = ph(j3) - ph(j2)
+        d3 /= np.linalg.norm(d3, axis=1, keepdims=True)
+        d2 = ph(j2) - b1
+        d2 /= np.linalg.norm(d2, axis=1, keepdims=True)
+        cost = (Wt["pen"] * pen + Wt["gap"] * gap + Wt["over"] * over + Wt["edge"] * edge + Wt["base"] * base
+                + Wt["tip"] * (tip[:, 1] - THUMB_TIP_Y) ** 2 + Wt["align"] * (1 - d3[:, 1])
+                + Wt["flat"] * (d3[:, 2] ** 2 + 0.5 * d2[:, 2] ** 2))
         k = int(np.argmin(cost))
         if best is None or cost[k] < best[0]:
             best = (float(cost[k]), dict(t_radial=float(np.degrees(Rr[k])), t_palmar=float(np.degrees(Pp[k])),
@@ -333,7 +351,7 @@ def solve_thumb(hand: A.Hand, grip: Grip) -> dict:
     return best[1]
 
 
-GRIP_POSE = dict(spread=(-1.0, 0.0, 1.0, 2.0), roll=(-4.0, 0.0, 4.0, 8.0), cup=9.0, wrist_ext=18.0, wrist_dev=0.0)
+GRIP_POSE = dict(spread=(-1.0, 0.0, 1.0, 2.0), roll=(-4.0, 0.0, 4.0, 8.0), cup=9.0, wrist_ext=8.0, wrist_dev=0.0)
 
 
 def posed_hand(grip: Grip, rounds: int = 3) -> A.Hand:
@@ -397,10 +415,33 @@ def to_blender(v_gltf: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------- the build
 
 
+# where the phone sits in the right hand (see Grip)
+# the lower half of the phone in the hand, its back across the fingers and the palm behind it, the fingertips round
+# the left edge and the thumb up the right one; the phone turned 16 degrees on its long axis against the palm (its
+# left edge down toward the fingers), as a hand holds it up to the eyes, so more of the palm stays behind it. (More
+# turn hides more palm but sends the thumb, whose root is then far behind the phone, out toward the eye.)
+GRIP = dict(theta=34.0, centre=(3.6, 10.6, 3.3), tilt=16.0)
+# the right hand seen this close: slimmer fingers than the shared tables give the left hand (which holds the seed
+# and reads from further off), the joints a little wider than the shafts between them, so the fingers read jointed
+SEC_SCALE = (0.9, 0.84, 0.9, 0.8, 0.85, 0.84)
+SEC_THICK = 0.93
+THUMB_SCALE = 0.92
+
+
 def build(out_path: str, tmp: str | None = None, quick: bool = False) -> dict:
+    saved = A.SEC, A.THUMB_SCALE
+    A.SEC = {k: tuple((w * f, t * SEC_THICK) for f, (w, t) in zip(SEC_SCALE, v)) for k, v in A._SEC.items()}
+    A.THUMB_SCALE = THUMB_SCALE
+    try:
+        return _build(out_path, tmp, quick)
+    finally:
+        A.SEC, A.THUMB_SCALE = saved
+
+
+def _build(out_path: str, tmp: str | None, quick: bool) -> dict:
     tmp = tmp or tempfile.mkdtemp(prefix="phone-")
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    grip = Grip()
+    grip = Grip(**GRIP)
     hand = posed_hand(grip)
     lift = contact(hand, grip)
     if lift > 0.06:
@@ -483,7 +524,7 @@ def build(out_path: str, tmp: str | None = None, quick: bool = False) -> dict:
     lens.location = Vector(to_blender(np.array([lx, ly, -T / 2 - ISLAND_H - 0.07]) * 0.01))
     lens.rotation_euler = (0, 0, 0)
 
-    m_skin = HL.material("skin_right", a_path, n_path, 0.55)
+    m_skin = HL.material("skin_right", a_path, n_path, 0.64)
     HL.mesh_object("HandRight", to_blender(hv), htri, uv, [m_skin], parent=root)
     m_rib = HL.material("knit_rib_right", paths["rib_albedo"], paths["rib_normal"], 0.95)
     m_knit = HL.material("knit_right", paths["knit_albedo"], paths["knit_normal"], 0.95)

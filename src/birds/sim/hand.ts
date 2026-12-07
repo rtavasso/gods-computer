@@ -170,6 +170,8 @@ export function stepHand(s: BirdsState, inp: StepInput, dt: number): HandEvents 
     const a = rand(s.rng) * Math.PI * 2;
     h.fx += Math.cos(a) * HAND.twitchKick;
     h.fy += Math.sin(a) * HAND.twitchKick;
+    h.dx += Math.cos(a) * HAND.twitchSurge;
+    h.dy += Math.sin(a) * HAND.twitchSurge;
     h.twitchAt = s.t + range(s.rng, HAND.twitchMin, HAND.twitchMax);
     ev.twitched = true;
   }

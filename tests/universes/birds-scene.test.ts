@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BAND_COLORS, markLook } from '../../src/birds/scene/birdView.ts';
 import { fromEye, poseFacing, screenFrame, screenUv, uvFlip } from '../../src/birds/scene/hands.ts';
-import { FRAME, SCREEN_H, SCREEN_W, cameraTargets, mapPoint, screenTransform, viewfinderLens, zoomStops } from '../../src/birds/scene/cameraUi.ts';
+import { CAMERA_KEYS, FRAME, SCREEN_H, SCREEN_W, cameraTargets, drawCameraApp, mapPoint, screenTransform, steadiness, viewfinderLens, zoomStops } from '../../src/birds/scene/cameraUi.ts';
 import { ClueLayer } from '../../src/birds/scene/clues.ts';
 import { SCENE_SAMPLES, applySceneSample, isSceneSample } from '../../src/birds/scene/samples.ts';
 import { EYE } from '../../src/birds/numbers.ts';
@@ -171,6 +171,37 @@ describe('the viewfinder', () => {
       expect(k.x + k.w).toBeLessThanOrEqual(SCREEN_W);
       expect(k.y + k.h).toBeLessThanOrEqual(SCREEN_H);
     }
+  });
+
+  it('zoom stops sit at the foot of the frame, clear of the shutter', () => {
+    const t = cameraTargets(5);
+    const sh = CAMERA_KEYS.shutter;
+    for (const k of t.filter((k) => k.action === 'zoom')) {
+      expect(k.y).toBeGreaterThan(FRAME.y + FRAME.h / 2);
+      expect(k.y + k.h).toBeLessThanOrEqual(FRAME.y + FRAME.h);
+      expect(k.y + k.h).toBeLessThan(sh.y - sh.r);
+    }
+  });
+
+  it('the steadiness gauge reads the blur a shot would have now', () => {
+    expect(steadiness(0).word).toBe('Steady');
+    expect(steadiness(0.3).word).toBe('A little shaky');
+    expect(steadiness(0.8).word).toBe('Blurry');
+    expect(steadiness(5).f).toBe(1);
+    expect(steadiness(-1).f).toBe(0);
+  });
+
+  it('draws Avian’s camera with every part showing (a deal’s filter and product, the seed, a verdict, the flash)', () => {
+    const g = stubContext();
+    const grad = (): CanvasGradient => ({ addColorStop: () => undefined }) as unknown as CanvasGradient;
+    Object.assign(g, { createLinearGradient: grad, createRadialGradient: grad });
+    const info = {
+      raise: 1, zoom: 1.8, zoomMax: 5, burst: true, shake: 0.4, blur: 0.35, seed: 'millet' as const, sinceShot: 0.05,
+      shot: { title: 'Pip', stars: 4, tags: ['on hand', 'head up'], age: 0.5 }, thumb: null,
+      filter: 'Golden Hour Pro', product: 'Zing', productIn: false, time: 1, focus: null, touch: true,
+    };
+    expect(() => drawCameraApp(g, info as Parameters<typeof drawCameraApp>[1])).not.toThrow();
+    expect(() => drawCameraApp(g, { ...info, raise: 0.5 } as Parameters<typeof drawCameraApp>[1])).not.toThrow();
   });
 });
 

@@ -90,6 +90,7 @@ uniform vec3 uSkFlowV;
 uniform float uSkSeed;
 uniform float uSkFamB;
 uniform float uSkFoliage;
+uniform float uSkSkin;
 uniform vec3 uSkD1;
 uniform vec3 uSkD2;
 uniform vec3 uSkD1t;
@@ -146,6 +147,15 @@ const FRAG_DRAW = /* glsl */ `
   float dist = length( vViewPosition );
   float kind = uSkKind;
   float subj = kind < 1.5 ? 1.0 : 0.0;
+  // the form turning away from you: an artist shades it (the core of a
+  // finger, the round of a breast) even in flat light, so a subject never
+  // reads as a cut-out; strongest on skin
+  {
+    float ndv = clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+    float turn = smoothstep( 0.62, 0.06, ndv ) * subj * mix( 0.26, 0.5, uSkSkin );
+    light *= 1.0 - turn;
+    shade = max( shade, turn * 1.2 );
+  }
   // detail: 1 for subjects, looser through the yard, least in the far distance
   float detail = kind < 1.5 ? 1.0 : ( kind < 2.5 ? clamp( 0.8 - ( dist - 1.5 ) / 12.0, 0.1, 0.72 ) : 0.1 );
   float fine = smoothstep( 0.76, 1.0, detail );
@@ -158,7 +168,7 @@ const FRAG_DRAW = /* glsl */ `
   light = mix( light, ( dirW + indL ) / max( skDirMax * 0.94 + skIndRef * 0.8, 1e-4 ), keyB );
   shade = mix( shade, skDirMax > 0.0 ? clamp( 1.0 - dirW / ( skDirMax * 0.94 ), 0.0, 1.0 ) : shade, keyB );
   // stroke spacing, device px: fine and close on a subject, open in the yard
-  float P = mix( 6.6, 3.4, pow( detail, 1.5 ) ) * uSkPx;
+  float P = mix( 6.6, 3.4, pow( detail, 1.5 ) ) * uSkPx * mix( 1.0, 1.3, uSkSkin );
   float tLen = kind < 1.5 ? 0.014 : ( kind < 2.5 ? 0.42 : 1.4 );
   skJit = mix( 0.15, 0.2, loose );
   skTilt = mix( 0.16, 0.22, loose );
@@ -240,6 +250,9 @@ const FRAG_DRAW = /* glsl */ `
   // the background in a lighter hand: the distance is only suggested
   A = mix( vec3( 1.0 ), A, kind < 2.5 ? mix( 0.16, 1.0, detail * detail ) : 0.14 );
   A = mix( A, vec3( 1.0 ), clamp( hl * 0.95 + over * mix( 0.5, 0.4, fine ), 0.0, 1.0 ) );
+  // skin in coloured pencil: a light, warm hand, the paper's tooth showing
+  // through the lit side; the form is built in the shade, not filled in
+  A = mix( A, 1.0 - ( 1.0 - A * vec3( 1.0, 1.05, 0.9 ) ) * mix( 0.8, 0.6, over ), uSkSkin );
   float kL0 = clamp( ( 1.0 - skMin3( A ) ) * kGain, 0.0, 1.0 );
   vec3 CL = clamp( ( A - 1.0 + kL0 ) / max( kL0, 1e-3 ), 0.0, 1.0 );
   CL = clamp( mix( vec3( skLum( CL ) ), CL, 1.0 + 0.3 * loose ), 0.0, 1.0 );
@@ -294,7 +307,7 @@ const FRAG_DRAW = /* glsl */ `
   // a subject is drawn in layers until it is smooth: the strokes show in the
   // light and middle tones, the darks are burnished (the tooth fills in)
   float toothCov = smoothstep( 1.0 - kL - 0.16, 1.0 - kL + 0.16, tooth * 0.85 + 0.15 * cA );
-  float burnL = subj * mix( 0.12, 0.6, smoothstep( 0.25, 0.95, kL ) );
+  float burnL = subj * mix( 0.12, 0.6, smoothstep( 0.25, 0.95, kL ) ) * mix( 1.0, 0.6, uSkSkin );
   covL = mix( covL, mix( toothCov * kL * 1.35, kL, smoothstep( 0.35, 0.85, kL ) ), burnL );
   vec3 TL = mix( vec3( 1.0 ), CL, clamp( covL, 0.0, 1.0 ) );
 
@@ -302,6 +315,17 @@ const FRAG_DRAW = /* glsl */ `
   vec3 skyT = skSkyC / max( skLum( skSkyC ), 1e-4 );
   vec3 refT = vec3( 0.74, 0.8, 0.95 ) / 0.7951;
   vec3 inkS = clamp( uSkInkShadow * pow( max( skyT / refT, vec3( 1e-3 ) ), vec3( 0.7 ) ), 0.02, 1.0 );
+  if ( subj > 0.5 ) {
+    // a subject's shade is graphite with a little of the sky's cool, and it
+    // keeps the thing's own colour: a white breast greys (never lilac), a
+    // hand's shade is warm, a cardinal's a deeper red
+    vec3 cool = mix( vec3( 0.6, 0.6, 0.615 ), inkS, mix( 0.26, 0.1, uSkSkin ) );
+    float aSat = ( A0max - skMin3( A0 ) ) / max( A0max, 1e-3 );
+    vec3 hue = mix( vec3( 1.0 ), A0 / max( A0max, 1e-3 ), clamp( aSat * 1.25, 0.0, 1.0 ) * mix( 0.5, 0.62, uSkSkin ) );
+    vec3 ink2 = cool * hue;
+    ink2 *= skLum( inkS ) / max( skLum( ink2 ), 1e-3 );
+    inkS = clamp( ink2, 0.02, 0.97 );
+  }
   // the lit side keeps its local colour; shading starts where the form turns from the sun
   float Ls = 1.0 - smoothstep( mix( 0.62, 0.8, fine ), 0.1, light ) * 0.86;
   vec3 S = pow( inkS, vec3( log( Ls ) / log( skLum( inkS ) ) ) );
@@ -364,7 +388,7 @@ const FRAG_DRAW = /* glsl */ `
   // ---- the deepest darks, burnished violet-umber; a glaze of the sun's colour where it falls
   float darkness = 1.0 - skLum( A ) * Ls;
   float deep = smoothstep( 0.6, 0.97, darkness ) * fine * pres;
-  vec3 TD = mix( vec3( 1.0 ), uSkInkDeep, deep * 0.62 );
+  vec3 TD = mix( vec3( 1.0 ), mix( uSkInkDeep, vec3( 0.46, 0.3, 0.25 ), uSkSkin ), deep * 0.62 );
   vec3 sunG = skSunC / max( max( skSunC.r, skSunC.g ), max( skSunC.b, 1e-4 ) );
   sunG = mix( sunG, uSkInkWarm, 0.25 );
   vec3 TW = mix( vec3( 1.0 ), sunG, ( 1.0 - shade ) * mix( 0.24, 0.29, fine ) * mix( 0.4, 1.0, detail ) * pres * smoothstep( 0.4, 0.9, light ) * ( 1.0 - hl ) );
@@ -504,6 +528,13 @@ function along(d: THREE.Vector3): THREE.Vector3 {
 
 let seedCounter = 0;
 
+/** Skin gets its own hand (lighter, warm shade, open strokes): a material named skin*, or userData.sketchSkin. */
+export function isSkin(src: THREE.Material): boolean {
+  const u = src.userData as { sketchSkin?: boolean };
+  if (typeof u.sketchSkin === 'boolean') return u.sketchSkin;
+  return /(^|[^a-z])skin/i.test(src.name);
+}
+
 /**
  * A pencil material made from any mesh material (glTF's MeshStandardMaterial,
  * or anything with a color/map). `flow`: the axis its strokes follow, or null
@@ -533,6 +564,7 @@ export function makePencilMaterial(src: THREE.Material, kind: SketchKind, shared
     uSkFlowV: { value: fr.v },
     uSkFamB: { value: fr.famB },
     uSkFoliage: { value: foliage ? 1 : 0 },
+    uSkSkin: { value: isSkin(src) ? 1 : 0 },
     uSkD1: { value: fr.d1 },
     uSkD2: { value: fr.d2 },
     uSkD1t: { value: fr.d1t },
@@ -549,7 +581,7 @@ export function makePencilMaterial(src: THREE.Material, kind: SketchKind, shared
       .replace('#include <lights_physical_fragment>', FRAG_WHITE)
       .replace('#include <opaque_fragment>', FRAG_DRAW);
   };
-  m.customProgramCacheKey = () => 'sketch-pencil-9';
+  m.customProgramCacheKey = () => 'sketch-pencil-10';
   const data: SketchMaterialData = { sketch: true, kind, source: src };
   m.userData = { ...m.userData, ...data };
   m.needsUpdate = true;

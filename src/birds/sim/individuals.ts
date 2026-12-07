@@ -226,7 +226,7 @@ function gainFor(sp: Species, ind: Individual, tie: Tie): number {
   return g * (1 - 0.6 * ind.trust);
 }
 
-/** It came to the yard while you were out with the seed. */
+/** It came to the yard while you were watching (not reading your phone). */
 export function onSeen(s: BirdsState, indiv: string | null): void {
   if (!indiv) return;
   const ind = s.individuals[indiv];

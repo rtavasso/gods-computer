@@ -368,7 +368,8 @@ function land(s: BirdsState, inc: Incoming, env: StepEnvPerches, ev: BirdEvents)
   const life = s.life[b.species];
   if (life && !life.seen) life.seen = true;
   if (!s.today.seen.includes(b.species)) s.today.seen.push(b.species);
-  onSeen(s, b.indiv);
+  // you only see it if you're watching the yard, not reading your phone
+  if (s.phone.look < 0.5) onSeen(s, b.indiv);
   s.rev++;
   ev.arrived.push(b.id);
 }

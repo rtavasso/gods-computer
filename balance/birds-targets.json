@@ -1,1 +1,19 @@
-{"targets": []}
+{
+  "targets": [
+    { "key": "landing", "unit": "yardMin", "label": "first bird on the hand", "skill": "average", "lo": 0, "hi": 1 },
+    { "key": "fed", "unit": "yardMin", "label": "first feeding", "skill": "average", "lo": 0, "hi": 2 },
+    { "key": "fed", "unit": "yardMin", "label": "first feeding (a shaky hand)", "skill": "poor", "lo": 0, "hi": 15 },
+    { "key": "familiar", "unit": "day", "label": "first familiar bird", "skill": "average", "lo": 1, "hi": 2 },
+    { "key": "named", "unit": "day", "label": "first named bird", "skill": "average", "lo": 3, "hi": 6 },
+    { "key": "named", "unit": "day", "label": "first named bird (a shaky hand)", "skill": "poor", "lo": 3, "hi": 12 },
+    { "key": "offer", "unit": "day", "label": "first sponsor writes", "skill": "average", "lo": 2, "hi": 6 },
+    { "key": "rareFed", "unit": "day", "label": "first rare bird fed", "skill": "steady", "lo": 2, "hi": 12 },
+    { "key": "rareFed", "unit": "day", "label": "first rare bird fed, not too soon", "skill": "average", "lo": 5, "hi": null },
+    { "key": "buy:sunflower", "unit": "day", "label": "first seed bought", "skill": "average", "lo": 1, "hi": 5 },
+    { "key": "buy:golden", "unit": "day", "label": "golden blend, not too soon", "skill": "average", "lo": 18, "hi": null },
+    { "key": "boughtOut", "unit": "day", "label": "shop bought out, not too soon", "skill": "steady", "lo": 17, "hi": null },
+    { "key": "boughtOut", "unit": "day", "label": "shop bought out, not too soon", "skill": "average", "lo": 22, "hi": null },
+    { "key": "mood", "unit": "value", "field": "mood", "day": 24, "label": "mood on day 24, feeding every day", "skill": "average", "lo": 0.8, "hi": 1 },
+    { "key": "mood", "unit": "value", "field": "mood", "day": 24, "label": "mood on day 24, on the phone since day 12", "skill": "drifter", "lo": 0, "hi": 0.3 }
+  ]
+}

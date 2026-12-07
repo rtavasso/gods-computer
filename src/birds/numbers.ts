@@ -17,11 +17,13 @@ export const HAND = {
   fatigueGain: 1.6,
   /** A tired arm sinks: up to sagMax cm/s downward at full fatigue (× fatigue^1.5). */
   sagMax: 1.3,
-  /** Twitches every twitchMin..twitchMax s, a visible shake twitchWarn s before, then a kick (cm/s). */
+  /** Twitches every twitchMin..twitchMax s, a visible shake twitchWarn s before, then a kick to the drift's force (cm/s). */
   twitchMin: 16,
   twitchMax: 40,
   twitchWarn: 0.6,
   twitchKick: 3.2,
+  /** …and the twitch itself: a sudden surge of the hand's drift (cm/s), the jolt a bird sees unless you answer it. */
+  twitchSurge: 6,
   /** Your steering reaches the hand through the arm's own lag, s. */
   steerTau: 0.07,
   /** Touch: cm of hand per px of thumb. */
@@ -119,7 +121,7 @@ export const BIRDS = {
   /** A bird leaves after this many decisions anyway; rarer birds linger and watch a few more (you get time to read them). */
   decisionsMin: 4,
   decisionsMax: 7,
-  linger: { common: 0, uncommon: 1, rare: 3, epic: 4, legendary: 5 },
+  linger: { common: 0, uncommon: 1, rare: 6, epic: 7, legendary: 8 },
   /** When a bird doesn't come closer: share that hops to another perch at its stage (the rest stay, and a few leave). */
   hopShare: 0.35,
   leaveShare: 0.12,
@@ -141,7 +143,7 @@ export const BIRDS = {
   alarmRate: 2.2,
   alarmDecay: 0.45,
   /** A raise faster than tolerated alarms at this rate (per unit over, as a share of tolerance). */
-  raiseAlarm: 2.4,
+  raiseAlarm: 4,
   /** A camera-shy bird: alarm per second while the phone is up near it. */
   shyAlarm: 0.16,
   /** The shutter's click: alarm to a bird on or coming to the hand, and to the near stages (the silent shutter takes it away). */

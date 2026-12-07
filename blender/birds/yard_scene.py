@@ -128,7 +128,6 @@ class Mats:
         self.hedge = L.pbr("hedge", tex=hedge_img, rough=0.85)
         self.shrub = L.pbr("shrub", color=(1.12, 1.1, 0.86), tex=hedge_img, rough=0.85)
         self.shrub_dark = L.pbr("shrub_dark", color=(0.82, 0.9, 0.86), tex=hedge_img, rough=0.85)
-        self.box = L.pbr("box_ball", color=(0.95, 1.0, 0.9), tex=hedge_img, rough=0.85)
         self.siding = L.pbr("shed_siding", tex=L.texture("siding", T.siding(256), 70), rough=0.9)
         self.shingle = L.pbr("roof_shingles", tex=L.texture("shingles", T.shingles(256), 70), rough=0.95)
         self.house = L.pbr("house_wall", color=(0.58, 0.55, 0.48), rough=0.9)
@@ -573,10 +572,13 @@ def shrubs(M: Mats, cards: list) -> None:
     # free-growing shrubs between the fence and the hedge, some above it
     specs = [((-4.7, 4.95), (0.95, 0.7, 1.05), M.shrub, 1), ((3.3, 4.9), (0.85, 0.62, 0.95), M.shrub, 2),
              ((-7.4, 5.0), (1.05, 0.72, 1.25), M.shrub_dark, 3), ((7.0, 5.05), (1.0, 0.62, 1.1), M.shrub_dark, 4),
-             ((-0.2, 5.0), (0.75, 0.55, 0.82), M.shrub, 5)]
+             ((-0.2, 5.0), (0.75, 0.55, 0.82), None, 5)]
     for (x, y), s, mat, sd in specs:
         c = Vector((x, y, s[2] * 0.95))
-        mb.add(lumpy(c, s, sd * 31, 18, 11, 0.16, 2.0, flat_bottom=0.0, tile=1 / 1.0), mat)
+        # (the middle one is gone: square behind the fence it read in the sketch as an unexplained boulder; its
+        # random draws are still taken so the rest of the bed stays where it was)
+        if mat is not None:
+            mb.add(lumpy(c, s, sd * 31, 18, 11, 0.16, 2.0, flat_bottom=0.0, tile=1 / 1.0), mat)
         for k in range(34):
             a = r.uniform(0, 2 * math.pi)
             e = r.uniform(-0.1, 1.0)
@@ -584,12 +586,10 @@ def shrubs(M: Mats, cards: list) -> None:
             p = Vector((c.x + d.x * s[0] * 0.92, c.y + d.y * s[1] * 0.92, c.z + d.z * s[2] * 0.92))
             if p.z < 0.15:
                 continue
-            cards.append((p, d, r.uniform(0.24, 0.34), "privet"))
-    # two clipped box balls at the front of the bed
-    for k, (x, rad) in enumerate(((-3.55, 0.3), (1.25, 0.26))):
-        y = bed_front(x) + rad + 0.08
-        mb.add(lumpy(Vector((x, y, rad * 0.85)), (rad, rad * 0.95, rad * 0.88), 300 + k, 14, 9, 0.06, 3.0,
-                     flat_bottom=0.02, tile=1 / 0.5), M.box)
+            size = r.uniform(0.24, 0.34)
+            if mat is not None:
+                cards.append((p, d, size, "privet"))
+    # (no clipped box balls at the front of the bed: smooth and round, they read in the sketch as rocks)
     mb.build("Shrubs")
 
     # long grass along the fence line, thicker at the posts

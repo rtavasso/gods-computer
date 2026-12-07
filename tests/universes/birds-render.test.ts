@@ -12,7 +12,7 @@ import {
   cappedDpr, devicePixels, evictOldest, isPhoneSized, paperTexelPixels, sizeKey, strokePixelScale,
 } from '../../src/birds/render/sizing.ts';
 import {
-  KIND_CODE, createShared, flowAxisFor, frameAround, isSketchMaterial, makePencilMaterial, makeScreenMaterial, strokeFrame,
+  KIND_CODE, createShared, flowAxisFor, frameAround, isSketchMaterial, isSkin, makePencilMaterial, makeScreenMaterial, strokeFrame,
 } from '../../src/birds/render/material.ts';
 import { POST_FRAG, createPostMaterial } from '../../src/birds/render/post.ts';
 import {
@@ -190,6 +190,24 @@ describe('shaders', () => {
     expect(sh.uniforms.tSkPaper).toBe(shared.tSkPaper);
     const bg = compiled(makePencilMaterial(src, 'yard', shared, null, true), physical);
     expect(bg.uniforms.uSkFoliage!.value).toBe(1);
+  });
+
+  it('skin is drawn in its own hand: materials named skin*, or flagged', () => {
+    const named = (name: string, flag?: boolean) => {
+      const m = new THREE.MeshStandardMaterial();
+      m.name = name;
+      if (flag !== undefined) m.userData.sketchSkin = flag;
+      return m;
+    };
+    expect(['skin', 'skin_right', 'Skin.001', 'hand_skin'].map((n) => isSkin(named(n)))).toEqual([true, true, true, true]);
+    expect(['plumage', 'knit_rib', 'eye', 'buckskin'].map((n) => isSkin(named(n)))).toEqual([false, false, false, false]);
+    expect(isSkin(named('plumage', true))).toBe(true);
+    expect(isSkin(named('skin', false))).toBe(false);
+    const shared = createShared();
+    const skin = compiled(makePencilMaterial(named('skin'), 'subject', shared, null), physical);
+    const bird = compiled(makePencilMaterial(named('plumage'), 'subject', shared, null), physical);
+    expect([skin.uniforms.uSkSkin!.value, bird.uniforms.uSkSkin!.value]).toEqual([1, 0]);
+    expect(skin.fragmentShader).toContain('uSkSkin');
   });
 
   it('no GLSL ES 3.0 reserved word is used as a name', () => {

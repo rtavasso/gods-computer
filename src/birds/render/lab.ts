@@ -11,6 +11,7 @@
 //   viewfinder=1 the phone's screen shows the scene through a second camera
 //                (exercises render({ target }))
 //   photo=1      take a photo with renderPhoto and show it in a corner
+//   bird=<id>    (scene=models) that species stands on the hand
 //   colour=<0..1> the character's mood (0 grey graphite, 1 coloured pencil)
 //   filter=<0..3> a sponsor's influencer filter on the viewfinder and photo
 //                (pagefilter=1 puts it on the page too)
@@ -257,8 +258,11 @@ export function mountLab(root: HTMLElement): void {
         scene.add(phone);
         lab.loaded.push('phone.glb');
       }
-      const birds = await Promise.all(BIRD_IDS.map((id) => glb(loader, `${base}bird-${id}.glb`)));
-      const found = birds.map((b, i) => [b, BIRD_IDS[i]!] as const).filter(([b]) => b);
+      // bird=<id> puts that species on the hand
+      const first = q.get('bird');
+      const ids = first && BIRD_IDS.includes(first) ? [first, ...BIRD_IDS.filter((x) => x !== first)] : BIRD_IDS;
+      const birds = await Promise.all(ids.map((id) => glb(loader, `${base}bird-${id}.glb`)));
+      const found = birds.map((b, i) => [b, ids[i]!] as const).filter(([b]) => b);
       // the first real bird stands on the hand (Perch_0: +Y up, +Z the way it faces), the rest replace stand-ins
       found.forEach(([b, id], i) => {
         const bird = b!;

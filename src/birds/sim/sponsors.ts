@@ -227,8 +227,9 @@ export function makeOffer(s: BirdsState, sp: Sponsor): Deal {
     count: o.count,
     got: 0,
     indiv: o.indiv ?? null,
-    offeredDay: s.day.n + 1,
-    endDay: s.day.n + 1,
+    // offers are written after the night turns over, so this is the morning they arrive
+    offeredDay: s.day.n,
+    endDay: s.day.n,
     caption: o.caption ?? null,
   };
   s.sponsorRounds[sp.id] = round;

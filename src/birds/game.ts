@@ -13,7 +13,7 @@
 // held still), &still=1 (freeze idle motion for screenshots), ?perf=1 (log
 // frame times). window.__birds holds hooks for the e2e tests.
 import * as THREE from 'three';
-import { EYE, PHONE_EYE } from './numbers.ts';
+import { EYE, PHONE_EYE, PHOTO } from './numbers.ts';
 import { speciesById } from './species.ts';
 import { seedById } from './seeds.ts';
 import { GameLoop } from './loop.ts';
@@ -31,7 +31,7 @@ import { loadAssets, type Assets, type BirdAsset } from './scene/assets.ts';
 import { createLoadingPage } from './scene/loading.ts';
 import { loadSceneFonts, handFont, GRAPHITE } from './scene/pencil.ts';
 import { BirdView } from './scene/birdView.ts';
-import { PhoneHand, SeedHand, RAISED_DIST, screenUv, uvFlip } from './scene/hands.ts';
+import { PhoneHand, SeedHand, screenUv, uvFlip } from './scene/hands.ts';
 import { PRODUCT_AT, Yard } from './scene/world.ts';
 import { PhotoStore, compositeImages } from './scene/photos.ts';
 import { ClueLayer, type Projected } from './scene/clues.ts';
@@ -49,9 +49,23 @@ const REST_PITCH = -0.27;
 /** Vertical field of view at rest (landscape); portrait windows widen it to keep this much across. */
 const REST_VFOV = 58;
 const MIN_HFOV = 60;
-/** How much of the window the raised phone's screen fills, and the phone brought close to read. */
-const RAISED_FILL = 0.9;
-const READING_FILL = 0.6;
+/**
+ * How much of the window the raised phone's screen fills (of its height, and
+ * at most of its width), and the phone brought close to read. The eye's field
+ * of view stays put; the phone is held nearer or farther to fit, within an
+ * arm's reach (RAISED_NEAR … RAISED_FAR). Only a narrow portrait window, where
+ * even the nearest hold would leave the viewfinder too small, narrows the eye.
+ */
+const RAISED_FILL = 0.62;
+const RAISED_FILL_W = 0.8;
+const READING_FILL = 0.58;
+const RAISED_NEAR = 0.2;
+const RAISED_FAR = 0.36;
+const READING_NEAR = 0.19;
+const READING_FAR = 0.34;
+/** A portrait window's viewfinder fills at least this much of its width, and the phone brought close to read this much. */
+const PORTRAIT_FILL_W = 0.74;
+const PORTRAIT_READ_W = 0.72;
 /** Raise past which the screen shows the viewfinder instead of Avian. */
 const VIEWFINDER_AT = 0.3;
 
@@ -100,13 +114,6 @@ const rad = (d: number): number => (d * Math.PI) / 180;
 const vFromH = (h: number, aspect: number): number => deg(2 * Math.atan(Math.tan(rad(h) / 2) / aspect));
 const hFromV = (v: number, aspect: number): number => deg(2 * Math.atan(Math.tan(rad(v) / 2) * aspect));
 
-/** The vertical fov (deg) that fits a thing `angH` tall and `angW` wide (radians, as seen) at `fill` of the window. */
-function fitFov(angH: number, angW: number, fill: number, aspect: number): number {
-  const v1 = deg(2 * Math.atan(Math.tan(angH / 2) / fill));
-  const hNeed = deg(2 * Math.atan(Math.tan(angW / 2) / fill));
-  return Math.max(v1, vFromH(hNeed, aspect));
-}
-
 export function mountGame(root: HTMLElement): void {
   void start(root);
 }
@@ -132,6 +139,11 @@ async function start(root: HTMLElement): Promise<void> {
   hud.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;';
   root.appendChild(hud);
   const g = hud.getContext('2d')!;
+  // the light at the day's ends, washed over the page (the phone's glass keeps its own light)
+  const wash = document.createElement('div');
+  wash.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1;mix-blend-mode:multiply;opacity:0;';
+  root.insertBefore(wash, hud);
+  let washLook = '';
 
   const loading = createLoadingPage(root);
   let loadF = 0;
@@ -354,33 +366,109 @@ async function start(root: HTMLElement): Promise<void> {
     return out.setFromRotationMatrix(mLook);
   }
 
-  /** Place the eye camera: at rest, reading the phone, or behind the raised phone. Returns the phone's raise (eased). */
+  /** The eye's fov with the phone fully raised (see fitPhone; set every frame). */
+  let raisedFov = REST_VFOV;
+  /** The eye's fov with the phone brought close to read (the rest fov but on narrow portrait windows). */
+  let readingFov = REST_VFOV;
+
+  /** The distance (m) at which a screen w × h metres fills `fillH` of the window's height and at most `fillW` of its width, at this fov. */
+  function fitDist(w: number, h: number, fillH: number, fillW: number, vfov: number): number {
+    const tv = Math.tan(rad(vfov) / 2);
+    const th = tv * (W / H);
+    return Math.max(h / 2 / (fillH * tv), w / 2 / (fillW * th));
+  }
+
+  /** Fit the phone's holds to the window, and the fovs a raised or read phone needs (the rest fov but on narrow portrait windows). */
+  function fitPhone(): void {
+    const f = phoneHand?.frame;
+    const rest = restFov();
+    raisedFov = readingFov = rest;
+    if (!phoneHand || !f) return;
+    const raised = THREE.MathUtils.clamp(fitDist(f.width, f.height, RAISED_FILL, RAISED_FILL_W, rest), RAISED_NEAR, RAISED_FAR);
+    const reading = THREE.MathUtils.clamp(fitDist(f.width, f.height, READING_FILL, 0.7, rest), READING_NEAR, READING_FAR);
+    phoneHand.fit(raised, reading);
+    if (W >= H) return;
+    // portrait: even the nearest hold leaves the screen too small to read, so the eye narrows just enough
+    const hRest = Math.tan(rad(hFromV(rest, W / H)) / 2);
+    const narrow = (dist: number, fill: number): number =>
+      f.width / 2 / (dist * hRest) < fill ? Math.min(rest, vFromH(deg(2 * Math.atan(f.width / 2 / (fill * dist))), W / H)) : rest;
+    raisedFov = narrow(raised, PORTRAIT_FILL_W);
+    readingFov = narrow(reading, PORTRAIT_READ_W);
+  }
+
+  /** How much of the window's height the raised screen covers now. */
+  function raisedFill(): number {
+    const f = phoneHand?.frame;
+    if (!phoneHand || !f) return RAISED_FILL;
+    return Math.min(1, f.height / 2 / (phoneHand.raisedDist * Math.tan(rad(eyeCam.fov) / 2)));
+  }
+
+  /**
+   * The evening (and, softer, the dawn) over the page: a multiply wash, violet
+   * above and warm low down, greyer as the mood drains the colour. The phone's
+   * screen is cut out of it.
+   */
+  function updateWash(daylight: number, colour: number): void {
+    const dusk = smooth((daylight - 0.72) / 0.28);
+    const dawn = smooth((0.12 - daylight) / 0.12);
+    const k = dusk * 0.6 + dawn * 0.28;
+    if (k < 0.01) {
+      if (washLook) {
+        wash.style.opacity = '0';
+        washLook = '';
+      }
+      return;
+    }
+    const c = Math.max(0.25, Math.min(1, colour));
+    const tint = (r: number, gg: number, b: number): string => {
+      const y = 0.3 * r + 0.55 * gg + 0.15 * b;
+      return `rgb(${Math.round(y + (r - y) * c)},${Math.round(y + (gg - y) * c)},${Math.round(y + (b - y) * c)})`;
+    };
+    const top = dusk >= dawn ? tint(112, 100, 168) : tint(196, 188, 226);
+    const mid = dusk >= dawn ? tint(184, 160, 178) : tint(226, 218, 232);
+    const low = dusk >= dawn ? tint(244, 182, 128) : tint(246, 214, 196);
+    let clip = 'none';
+    const f = phoneHand?.frame;
+    if (f && phoneHand) {
+      phoneHand.screenCorners(corners);
+      const p = [0, 1, 2, 3].map((i) => project(corners[i]!));
+      if (p.every((q) => q.front)) clip = `path(evenodd, 'M-10 -10 H${W + 10} V${H + 10} H-10 Z M${p.map((q) => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' L')} Z')`;
+    }
+    const look = `${k.toFixed(3)}|${top}|${low}|${clip}`;
+    if (look === washLook) return;
+    washLook = look;
+    wash.style.opacity = k.toFixed(3);
+    wash.style.background = `linear-gradient(to bottom, ${top} 0%, ${mid} 48%, ${low} 100%)`;
+    wash.style.clipPath = clip;
+  }
+
+  /** Place the eye camera: at rest, reading the phone, or behind the raised phone (the eye turns to it; the phone moves, the eye doesn't zoom). */
   function placeEye(s: BirdsState, time: number): void {
     const kr = smooth(s.phone.raise);
     const kl = smooth(s.phone.look ?? 0) * (1 - kr);
     const sway = still ? 0 : 1;
     euler.set(REST_PITCH + sway * 0.004 * Math.sin(time * 0.71), REST_YAW + sway * 0.003 * Math.sin(time * 0.53 + 1), 0);
     qRest.setFromEuler(euler);
-    let fov = restFov();
+    const rest = restFov();
+    let fov = rest;
     eyeCam.position.copy(eyePos);
     eyeCam.quaternion.copy(qRest);
     const f = phoneHand?.frame;
     if (phoneHand && f && kl > 0) {
       phoneHand.readingCenter(vB);
-      // look most of the way to the phone, keeping the hand in the corner of your eye
-      vB.y += 0.035;
+      // look most of the way to the phone, keeping the yard in the top of your eye
+      // (a narrow portrait window, its eye narrowed, looks nearly straight at it)
+      const portrait = W < H;
+      vB.y += portrait ? 0.012 : 0.028;
       lookQuat(eyePos, vB, qLook);
-      eyeCam.quaternion.slerp(qLook, kl * 0.8);
-      const dist = eyePos.distanceTo(vB);
-      const readFov = fitFov(2 * Math.atan(f.height / 2 / dist), 2 * Math.atan(f.width / 2 / dist), READING_FILL, W / H);
-      fov = THREE.MathUtils.lerp(fov, readFov, kl);
+      eyeCam.quaternion.slerp(qLook, kl * (portrait ? 1 : 0.72));
+      fov = THREE.MathUtils.lerp(rest, readingFov, kl * kl);
     }
     if (phoneHand && f && kr > 0) {
       phoneHand.screenCenter(vB);
       lookQuat(eyePos, vB, qLook);
       qTmp.copy(eyeCam.quaternion).slerp(qLook, kr);
       eyeCam.quaternion.copy(qTmp);
-      const raisedFov = fitFov(2 * Math.atan(f.height / 2 / RAISED_DIST), 2 * Math.atan(f.width / 2 / RAISED_DIST), RAISED_FILL, W / H);
       fov = THREE.MathUtils.lerp(fov, raisedFov, kr * kr);
     }
     eyeCam.fov = fov;
@@ -531,7 +619,14 @@ async function start(root: HTMLElement): Promise<void> {
       keys = [];
       return;
     }
-    const out: TouchKey[] = [raiseKey];
+    let rk = raiseKey;
+    if (W < H && (s.phone.look ?? 0) > 0.5 && phoneHand?.frame) {
+      // reading on a portrait window: the phone fills the middle, so the key waits in the yard above it
+      phoneHand.screenCorners(corners);
+      const top = Math.min(project(corners[0]!).y, project(corners[1]!).y);
+      rk = { ...raiseKey, x: W / 2 - raiseKey.w / 2, y: Math.max(8, top - raiseKey.h - 12) };
+    }
+    const out: TouchKey[] = [rk];
     if (screenM && s.phone.raise > 0.5) {
       for (const t of cameraTargets(zoomMax(s))) {
         const a = mapPoint(screenM, t.x, t.y);
@@ -614,6 +709,8 @@ async function start(root: HTMLElement): Promise<void> {
           zoomMax: zoomMax(s),
           burst: !!s.owned.burst,
           shake: Math.min(1, s.phone.shake),
+          blur: s.hand.motion / PHOTO.blurSpeed + s.phone.turnSpeed / PHOTO.turnBlur + (s.phone.shake + s.phone.jolt) * PHOTO.shakeBlur,
+          seed: s.seedInHand,
           sinceShot: s.phone.sinceShot,
           shot: shotNote,
           thumb: latest ? photos.get(latest.id) : null,
@@ -633,7 +730,7 @@ async function start(root: HTMLElement): Promise<void> {
     }
 
     // touch keys (the camera app draws its own while raised)
-    if (touchUi && raise < 0.5) drawTouchKey(g, raiseKey, 41, scale);
+    if (touchUi && raise < 0.5) drawTouchKey(g, keys[0] ?? raiseKey, 41, scale);
 
     // back after a while away
     if (s.away && !awayNote) {
@@ -763,6 +860,7 @@ async function start(root: HTMLElement): Promise<void> {
     if (Math.abs(lights.daylight - daylight) > 1e-4) lights.setDaylight(daylight);
 
     // the phone in your hand, and your eyes
+    fitPhone();
     if (phoneHand) {
       if (raise > 0) aimDir.copy(aimTarget(s, vB).sub(eyePos).normalize());
       phoneHand.update(raise, s.phone.look ?? 0, aimDir, s.phone.shakeYaw, s.phone.shakePitch, time);
@@ -772,7 +870,7 @@ async function start(root: HTMLElement): Promise<void> {
     // the viewfinder, into the phone's screen
     const filter = filterOf(s);
     if (phoneHand && raise >= VIEWFINDER_AT) {
-      const want = Math.min(1500, Math.max(480, Math.round(H * RAISED_FILL * sk.dpr)));
+      const want = Math.min(1500, Math.max(480, Math.round(H * raisedFill() * sk.dpr)));
       if (!vfTarget || Math.abs(vfH - want) > 64) {
         vfTarget?.dispose();
         vfH = want;
@@ -799,6 +897,7 @@ async function start(root: HTMLElement): Promise<void> {
     // the page
     const colour = Math.max(0, Math.min(1, 0.18 + s.mood.level * 0.95));
     sk.render(scene, eyeCam, { colour });
+    updateWash(lights.daylight, colour);
     if (probes.length) readBack();
 
     updateKeys(s);

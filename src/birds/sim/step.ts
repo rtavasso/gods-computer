@@ -119,10 +119,15 @@ export function step(s: BirdsState, inp: StepInput, env: StepEnv = DEFAULT_ENV, 
   return ev;
 }
 
-/** What the hints depend on, as bits (a change bumps rev so the pages redraw them). */
+/** What the hints depend on, as bits (a change bumps rev so the pages redraw them): what you've learned, and the moment (hand out, a bird on it, phone up, reading). */
 function learnedBits(s: BirdsState): number {
   const L = s.learned;
-  return (L.out > 0 ? 1 : 0) | (L.steer >= 40 ? 2 : 0) | (L.raise > 0 ? 4 : 0) | (L.shot > 0 ? 8 : 0) | (L.look > 0 ? 16 : 0) | (s.stats.landings > 0 || s.day.t > 90 ? 32 : 0);
+  return (
+    (L.out > 0 ? 1 : 0) | (L.steer >= 40 ? 2 : 0) | (L.raise > 0 ? 4 : 0) | (L.shot > 0 ? 8 : 0) | (L.look > 0 ? 16 : 0) |
+    (s.stats.landings > 0 || s.day.t > 90 ? 32 : 0) | (L.look > 2 ? 64 : 0) | (L.breath > 0 ? 128 : 0) |
+    (s.hand.out ? 256 : 0) | (s.phone.raise >= 0.9 ? 512 : 0) | (s.phone.raise < 0.1 ? 1024 : 0) | (s.phone.look > 0.5 ? 2048 : 0) |
+    (s.birds.some((b) => b.phase === 'onHand') ? 4096 : 0)
+  );
 }
 
 function motionCam(s: BirdsState, dt: number, env: StepEnv, ev: StepEvents): void {

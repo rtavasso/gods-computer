@@ -24,3 +24,4 @@ export function startGame(seed: number): BirdsState {
   seedFeed(s);
   return s;
 }
+export { buildPaperModel, applyPaperAction, activeMods } from './paper.ts';

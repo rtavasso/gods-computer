@@ -51,7 +51,7 @@ function run(s: BirdsState, seconds: number, inp: Partial<StepInput> = {}): void
 
 function birdOnHand(s: BirdsState, species: string): Bird {
   const b: Bird = {
-    id: s.nextBirdId++, species, phase: 'onHand', t: 0, place: 'hand:0', flight: null, decisionsLeft: 3, nextDecision: 3,
+    id: s.nextBirdId++, species, indiv: null, phase: 'onHand', t: 0, place: 'hand:0', flight: null, decisionsLeft: 3, nextDecision: 3,
     alarm: 0, fled: false, onHandTime: 0, calmTime: 0, ate: false, act: 'idle', actT: 0, actDur: 0.5,
     facing: 0, lookYaw: 0, lookPitch: 0, wings: 0, sinceBalance: 0,
   };

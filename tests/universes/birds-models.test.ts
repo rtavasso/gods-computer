@@ -57,7 +57,7 @@ function triangles(g: Gltf): number {
   for (const m of g.meshes) {
     for (const p of m.primitives) {
       expect(p.mode ?? 4, 'triangle lists only').toBe(4);
-      const count = p.indices !== undefined ? g.accessors[p.indices].count : g.accessors[p.attributes.POSITION].count;
+      const count = p.indices !== undefined ? g.accessors[p.indices]!.count : g.accessors[p.attributes.POSITION!]!.count;
       n += count / 3;
     }
   }
@@ -97,14 +97,14 @@ describe('bird models', () => {
 
         // the bones are joints of the bird's one skin
         expect(json.skins?.length).toBe(1);
-        const joints = new Set(json.skins![0].joints);
+        const joints = new Set(json.skins![0]!.joints);
         for (const b of BONES) expect(joints.has(names.get(b)!), `${b} is a joint`).toBe(true);
         const skinned = json.nodes.filter((n) => n.mesh !== undefined);
         expect(skinned.length).toBeGreaterThan(0);
         for (const n of skinned) expect(n.skin).toBe(0);
 
         // the eyes hang off the head
-        const head = json.nodes[names.get('head')!];
+        const head = json.nodes[names.get('head')!]!;
         for (const e of EYES) expect(head.children ?? []).toContain(names.get(e));
 
         const clips = new Map((json.animations ?? []).map((a) => [a.name, a]));
@@ -113,7 +113,7 @@ describe('bird models', () => {
           expect(clips.get(c)!.channels.length).toBeGreaterThan(0);
         }
         // spread and flap move the wings; grip closes the toes and nothing else
-        const targets = (c: string) => clips.get(c)!.channels.map((ch) => json.nodes[ch.target.node].name ?? '');
+        const targets = (c: string) => clips.get(c)!.channels.map((ch) => json.nodes[ch.target.node]!.name ?? '');
         for (const c of ['spread', 'flap']) {
           expect(targets(c).some((n) => n.startsWith('wing_L'))).toBe(true);
           expect(targets(c).some((n) => n.startsWith('wing_R'))).toBe(true);
@@ -124,7 +124,7 @@ describe('bird models', () => {
 
       it('says which bird it is', () => {
         const { json } = readGlb(file);
-        const top = json.scenes[json.scene ?? 0].nodes.map((i) => json.nodes[i]);
+        const top = json.scenes[json.scene ?? 0]!.nodes.map((i) => json.nodes[i]!);
         const tagged = top.find((n) => n.extras?.species !== undefined);
         expect(tagged?.extras?.species).toBe(sp.id);
         expect(tagged?.extras?.lengthCm).toBe(sp.lengthCm);

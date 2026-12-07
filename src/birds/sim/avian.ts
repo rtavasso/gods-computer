@@ -175,6 +175,7 @@ function makeDeal(s: BirdsState): Deal | null {
     state: 'offer',
     timeLeft: DEALS.offerLife,
     window,
+    mods: [],
   };
 }
 

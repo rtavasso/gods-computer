@@ -2,6 +2,16 @@
 
 The game for God's next universe size (Riley, 2026-12-07). Built on its own first: "build this game independent of gods computer or currency outside of the game for now". Page: `birds.html`, code in `src/birds/`, assets built by `blender/birds/` into `public/birds/`. The name is Riley's call; "Birds" is PROVISIONAL.
 
+## Riley's design doc wins (2026-12-07)
+
+Riley wrote a full design doc: `docs/universes/birds-riley-design.md` (verbatim). Where it differs from anything below, the doc wins. Its **Decided** items are Riley's calls; its **Proposed** items are defaults we use until Riley says otherwise; its open questions stay open, and any default picked for one is listed under "Picks for Riley's open questions" with PROVISIONAL. It sets the build order: (1) the landing and the shot, (2) the approach and prep, (3) individual birds, (4) Avian with overnight followers and the first deals, (5) wellbeing, (6) buildings, TAM and betting last. This beta covers 1 to 5; 6 waits.
+
+Phase 2 works to one contract, `src/birds/contract.ts` (days, marks and individuals, clues, wellbeing, deals as handicaps, the paper pages' model), and `src/birds/yard-perches.ts` (perches by approach stage, generated from the yard model). Who owns what in phase 2: rules and controls `src/birds/sim/`, `input.ts`, `loop.ts`, `numbers.ts`, `seeds.ts`, `shop.ts`, `scripts/birds-balance.ts`; the 3D scene `src/birds/game.ts`, `src/birds/scene/`, `tests/e2e/birds*.spec.ts`; the paper pages `src/birds/ui/`; Avian `src/birds/avian/`; the look `src/birds/render/`; models `blender/birds/` and `public/birds/`.
+
+### Picks for Riley's open questions (PROVISIONAL)
+
+Filled in as phase 2 lands; each is a default Riley can overrule.
+
 ## Riley's words (2026-12-07)
 
 > "a bird feeding game, where you get birds to land on your hand with different seeds and by waiting, and then taking pictures of them, earning followers on avian, a social media app for posting birds. the more followers you get, the more brand deals will pay, and the better seeds you can buy, attracting rarer birds that get you more followers. this will by a hyperrealism sketch style."

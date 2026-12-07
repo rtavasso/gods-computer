@@ -20,6 +20,9 @@ export interface PhotoView {
   /** Seed in hand when taken. */
   seed: SeedId;
   posted: boolean;
+  /** Phase 2: the individual in the frame and its name (or description), if it's one you know. */
+  indivId?: string;
+  birdLabel?: string;
 }
 
 export interface CommentView {
@@ -47,6 +50,10 @@ export interface PostView {
   followersGained?: number;
   comments: CommentView[];
   tags: string[];
+  /** Phase 2: a named bird in the photo ('Pip'). */
+  birdName?: string;
+  /** Phase 2: a sponsored post (shows 'Paid partnership'). */
+  sponsored?: string;
 }
 
 export type DealKind = 'stars3' | 'handfed' | 'species' | 'seed' | 'wings';
@@ -69,6 +76,11 @@ export interface DealView {
   timeLeft: number;
   /** Optional (added by Avian): sim seconds this state runs in total, for the countdown bar. Without it the app uses the longest timeLeft it has seen. */
   duration?: number;
+  /** Phase 2: what accepting it makes you live with, one line each ('Wear the WristPal Pro while you feed'). */
+  mods?: Array<{ kind: string; text: string }>;
+  /** Phase 2: the sponsor's id and how many deals you've done with them (they come back, asking more). */
+  sponsorId?: string;
+  sponsorRound?: number;
 }
 
 export interface ShopItemView {
@@ -128,6 +140,11 @@ export interface AvianModel {
   timeOfDay?: number;
   /** Optional (added by Avian): followers needed before brand deals arrive, for the Deals empty state (default 25). */
   dealsFrom?: number;
+  /** Phase 2: the in-game day, and what last night brought (followers land overnight). */
+  day?: number;
+  overnight?: { day: number; followers: number; likes: number; posts: number } | null;
+  /** Phase 2: 0 … 1, how tired your audience is of sponsored posts (shown as a soft warning). */
+  adFatigue?: number;
 }
 
 /** What a tap in Avian asks the game to do. */

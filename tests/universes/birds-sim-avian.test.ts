@@ -377,7 +377,7 @@ describe('time away', () => {
   it('posts keep earning, deals keep counting down', () => {
     const s = played(54);
     const post = postPhoto(s, shoot(s, 'cardinal', 0.9).id, '')!;
-    s.deals.push({ id: 'dx', brand: 'B', tagline: '', kind: 'stars3', species: null, seed: null, ask: '', pay: 10, state: 'active', timeLeft: 100, window: 300 });
+    s.deals.push({ id: 'dx', brand: 'B', tagline: '', kind: 'stars3', species: null, seed: null, ask: '', pay: 10, state: 'active', timeLeft: 100, window: 300 , mods: []});
     s.nextDealAt = 1e11;
     const r = catchUp(s, 600);
     expect(post.creditedF).toBe(post.followers);
@@ -480,7 +480,7 @@ describe('the app’s model', () => {
 
   it('shows deals active first, then offers, then history', () => {
     const s = startGame(71);
-    const d = (id: string, state: Deal['state'], timeLeft: number): Deal => ({ id, brand: id, tagline: '', kind: 'stars3', species: null, seed: null, ask: '', pay: 1, state, timeLeft, window: 300 });
+    const d = (id: string, state: Deal['state'], timeLeft: number): Deal => ({ id, brand: id, tagline: '', kind: 'stars3', species: null, seed: null, ask: '', pay: 1, state, timeLeft, window: 300 , mods: []});
     s.deals = [d('done1', 'done', 0), d('offer1', 'offer', 50), d('act2', 'active', 200), d('missed1', 'missed', 0), d('act1', 'active', 100)];
     expect(buildAvianModel(s).deals.map((x) => x.id)).toEqual(['act1', 'act2', 'offer1', 'done1', 'missed1']);
   });

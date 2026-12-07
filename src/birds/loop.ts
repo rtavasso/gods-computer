@@ -8,12 +8,13 @@
 // catch up on return).
 import { DT } from './numbers.ts';
 import {
-  AWAY_MIN_SECONDS, DEFAULT_ENV, SAVE_KEY, applyAction, catchUp, createAvianModelBuilder, dismissAway, emptyEvents,
+  AWAY_MIN_SECONDS, DEFAULT_ENV, SAVE_KEY, applyAction, applyPaperAction, buildPaperModel, catchUp, createAvianModelBuilder, dismissAway, emptyEvents,
   emptyInput, parse, serialize, startGame, step,
   type ActionResult, type AvianModelBuilder, type AwayReport, type BirdsState, type StepEnv, type StepEvents,
 } from './sim/index.ts';
 import type { AvianAction, AvianModel } from './avian/model.ts';
 import type { InputMapper } from './input.ts';
+import type { PaperAction, PaperModel } from './contract.ts';
 
 export interface SaveStore {
   getItem(key: string): string | null;
@@ -136,6 +137,16 @@ export class GameLoop {
     const d = new Date(this.now());
     m.timeOfDay = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
     return m;
+  }
+
+  /** What the paper pages draw (contract.ts). */
+  paper(): PaperModel {
+    return buildPaperModel(this.state);
+  }
+
+  /** Do what a tap on a paper page asked. */
+  paperAct(a: PaperAction): void {
+    applyPaperAction(this.state, a);
   }
 
   /** The away report, until the view has shown it. */

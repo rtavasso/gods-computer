@@ -3,6 +3,7 @@ import { SEED_IDS, SPECIES, type SeedId } from '../species.ts';
 import { BIRDS } from '../numbers.ts';
 import { createRng, type Rng } from './rng.ts';
 import type { Stars, DealKind } from '../avian/model.ts';
+import type { DayState, Individual, MoodState, DealMod } from '../contract.ts';
 
 /**
  * Where a bird is or is going: 'perch:<id>' (a perch in the yard, see
@@ -28,6 +29,8 @@ export type BirdAct = 'idle' | 'look' | 'peck' | 'headUp' | 'turn' | 'balance' |
 export interface Bird {
   id: number;
   species: string;
+  /** The individual this visit is (see Individual in contract.ts), or null for an unremarkable common bird. */
+  indiv: string | null;
   phase: BirdPhase;
   /** Seconds in this phase. */
   t: number;
@@ -87,6 +90,8 @@ export interface HandState {
   tremor: number;
   /** Seconds since the last jerk back to rest (large = none recently). */
   sinceJerk: number;
+  /** Held breath (Riley's doc): > 0 while held (tremor damped), < 0 the rebound after (worse), 0 normal. −1 … 1. */
+  breath: number;
 }
 
 export interface PhoneState {
@@ -112,6 +117,8 @@ export interface PhoneState {
   shutterHeld: boolean;
   /** Seconds since the last shot. */
   sinceShot: number;
+  /** 0 … 1: the phone brought close to read Avian (attention off the seed hand). */
+  look: number;
 }
 
 export interface Photo {
@@ -162,6 +169,8 @@ export interface Deal {
   timeLeft: number;
   /** Seconds to fulfil once accepted. */
   window: number;
+  /** What accepting it makes you live with (contract.ts). */
+  mods: DealMod[];
 }
 
 /** Someone else's post in the home feed. */
@@ -238,6 +247,11 @@ export interface BirdsState {
   /** Seconds of golden blend held out (the vagrant's clock). */
   goldenTime: number;
   stats: { landings: number; flushed: number; shots: number; jerks: number; visits: number };
+  /** Phase 2 (contract.ts): the day, the birds you know, how you are. */
+  day: DayState;
+  individuals: Record<string, Individual>;
+  nextIndiv: number;
+  mood: MoodState;
 }
 
 /** A time that never comes (JSON-safe, unlike Infinity). */
@@ -247,7 +261,7 @@ export function newHand(): HandState {
   return {
     out: false, open: 0, changing: 0, pendingSeed: null,
     x: 0, y: 0, dx: 0, dy: 0, ux: 0, uy: 0, vx: 0, vy: 0,
-    motion: 0, fatigue: 0, strained: false, twitchAt: 14, tremor: 0, sinceJerk: 999,
+    motion: 0, fatigue: 0, strained: false, twitchAt: 14, tremor: 0, sinceJerk: 999, breath: 0,
   };
 }
 
@@ -255,7 +269,7 @@ export function newPhone(): PhoneState {
   return {
     raised: false, raise: 0, shake: 0, sinceRaised: 0,
     yaw: 0, pitch: 0, shakeYaw: 0, shakePitch: 0, zoom: 1, turnSpeed: 0,
-    cooldown: 0, burstLeft: 0, shutterHeld: false, sinceShot: 999,
+    cooldown: 0, burstLeft: 0, shutterHeld: false, sinceShot: 999, look: 0,
   };
 }
 
@@ -306,5 +320,9 @@ export function newGame(seed: number): BirdsState {
     motionCamClock: 0,
     goldenTime: 0,
     stats: { landings: 0, flushed: 0, shots: 0, jerks: 0, visits: 0 },
+    day: { n: 1, phase: 'morning', t: 0 },
+    individuals: {},
+    nextIndiv: 1,
+    mood: { level: 0.25 },
   };
 }

@@ -103,6 +103,7 @@ function spawn(s: BirdsState, env: StepEnvPerches, ev: BirdEvents): void {
   const b: Bird = {
     id: s.nextBirdId++,
     species: sp.id,
+    indiv: null,
     phase: 'arriving',
     t: 0,
     place: `perch:${perch.id}`,

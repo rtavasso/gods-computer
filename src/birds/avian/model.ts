@@ -1,0 +1,144 @@
+// What the Avian app is given to draw, and what it sends back. The sim builds
+// an AvianModel each frame (cheaply: arrays are reused between frames when
+// nothing changed, and `rev` bumps when anything did). The app owns only its
+// own UI state (tab, scroll, open sheet); every game fact comes from here.
+
+import type { SeedId } from '../species.ts';
+
+export type Stars = 0 | 1 | 2 | 3 | 4 | 5;
+
+/** A photo in the player's camera roll. */
+export interface PhotoView {
+  id: string;
+  /** Sim seconds when it was taken. */
+  takenAt: number;
+  /** Main bird in the frame, or null for a photo of leaves. */
+  speciesId: string | null;
+  stars: Stars;
+  /** Tags the player sees: 'HAND-FED', 'WINGS OPEN', 'LIFER', 'MOTION CAM', 'IN FLIGHT', 'DUO'. */
+  tags: string[];
+  /** Seed in hand when taken. */
+  seed: SeedId;
+  posted: boolean;
+}
+
+export interface CommentView {
+  handle: string;
+  text: string;
+}
+
+/** A post on Avian (the player's or someone else's). */
+export interface PostView {
+  id: string;
+  /** '@handle' of the author. */
+  handle: string;
+  /** Display name. */
+  name: string;
+  mine: boolean;
+  /** The photo: for the player's posts its PhotoView id; for others, a seed for a generated drawing. */
+  photoId?: string;
+  imageSeed?: number;
+  speciesId: string | null;
+  caption: string;
+  /** Sim seconds. */
+  postedAt: number;
+  likes: number;
+  /** Followers this post brought (the player's posts only). */
+  followersGained?: number;
+  comments: CommentView[];
+  tags: string[];
+}
+
+export type DealKind = 'stars3' | 'handfed' | 'species' | 'seed' | 'wings';
+
+export interface DealView {
+  id: string;
+  brand: string;
+  /** Short brand line, e.g. 'Optics for the backyard'. */
+  tagline: string;
+  kind: DealKind;
+  /** For 'species' and 'seed' deals. */
+  speciesId?: string;
+  seed?: SeedId;
+  /** Human-readable ask, e.g. 'Post a hand-fed photo'. */
+  ask: string;
+  pay: number;
+  /** 'offer' waits for accept/decline; 'active' counts down; 'done' / 'missed' are history. */
+  state: 'offer' | 'active' | 'done' | 'missed';
+  /** Sim seconds left (offer: until it lapses; active: to fulfil). */
+  timeLeft: number;
+}
+
+export interface ShopItemView {
+  id: string;
+  name: string;
+  blurb: string;
+  /** 'seed' items show bags owned and a bag price once unlocked. */
+  kind: 'seed' | 'gear' | 'yard' | 'camera';
+  price: number;
+  owned: boolean;
+  /** Seeds only. */
+  bagPrice?: number;
+  bags?: number;
+  portions?: number;
+  /** Can't buy yet (e.g. needs another item first): why. */
+  lockedReason?: string;
+  affordable: boolean;
+}
+
+export interface LifeEntry {
+  speciesId: string;
+  seen: boolean;
+  photographed: boolean;
+  posted: boolean;
+  bestStars: Stars;
+  bestPhotoId?: string;
+}
+
+export interface NoteView {
+  id: string;
+  at: number;
+  kind: 'likes' | 'followers' | 'deal' | 'comment' | 'away' | 'paid';
+  text: string;
+}
+
+export interface AvianModel {
+  /** Bumps whenever anything below changes. */
+  rev: number;
+  now: number;
+  handle: string;
+  displayName: string;
+  followers: number;
+  /** Followers gained in the last minute, for a rising counter. */
+  followersRecent: number;
+  money: number;
+  seedInHand: SeedId;
+  posts: PostView[];
+  feed: PostView[];
+  roll: PhotoView[];
+  lifelist: LifeEntry[];
+  deals: DealView[];
+  shop: ShopItemView[];
+  notes: NoteView[];
+  /** Unread counts for tab badges. */
+  unread: { home: number; deals: number; profile: number };
+}
+
+/** What a tap in Avian asks the game to do. */
+export type AvianAction =
+  | { kind: 'post'; photoId: string; caption: string }
+  | { kind: 'deletePhotoFromRoll'; photoId: string }
+  | { kind: 'deal'; dealId: string; accept: boolean }
+  | { kind: 'buy'; itemId: string }
+  | { kind: 'buyBag'; seed: SeedId }
+  | { kind: 'equipSeed'; seed: SeedId }
+  | { kind: 'markRead'; tab: 'home' | 'deals' | 'profile' };
+
+/** Draws photos for the app. Returns null while a drawing isn't ready (the app shows a soft placeholder and asks again next frame). */
+export interface ImageSource {
+  photo(photoId: string): CanvasImageSource | null;
+  /** A drawing of someone else's post: same seed, same picture. */
+  generated(seed: number, speciesId: string | null): CanvasImageSource | null;
+  /** A small drawing of a species for the lifelist (seen or not). */
+  species(speciesId: string): CanvasImageSource | null;
+}

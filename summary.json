@@ -1,0 +1,29 @@
+{
+  "build": "ac1c858",
+  "generatedAt": "2026-12-08T21:44:44.323Z",
+  "unit": {
+    "total": 1531,
+    "passed": 1531,
+    "failed": 0,
+    "failures": []
+  },
+  "e2e": {
+    "startTime": "2026-12-08T21:27:08.690Z",
+    "duration": 902933.24,
+    "expected": 96,
+    "skipped": 15,
+    "unexpected": 1,
+    "flaky": 0,
+    "failures": [
+      "desktop: birds.spec.ts › birds: hand out, raise the phone, shutter, and the photo lands in the roll: Test timeout of 360000ms exceeded."
+    ]
+  },
+  "balance": {
+    "ok": true,
+    "failed": []
+  },
+  "screenshots": {
+    "count": 516,
+    "problems": []
+  }
+}

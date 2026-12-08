@@ -1103,8 +1103,11 @@ async function start(root: HTMLElement): Promise<void> {
     clues.clear();
     for (const c of extras.clues) clues.add(c, placePos(loop.state, c.place, loop.env), 0.35);
     seedHand?.snap(loop.state);
+    // the pages read this sample's state before one opens over it (the sanctuary spread opens only once there is a sanctuary)
+    paper.update();
     if (extras.journal) paper.openJournal();
-    else paper.closeJournal();
+    // from the journal the sanctuary is the next section of the same open book
+    else if (!extras.sanctuaryOpen) paper.closeJournal();
     if (extras.sanctuaryOpen) paper.openSanctuary?.();
     else paper.closeSanctuary?.();
     phone.show(extras.phoneApp);

@@ -34,6 +34,7 @@ export default defineConfig({
         field: resolve(import.meta.dirname, 'field.html'),
         opening: resolve(import.meta.dirname, 'opening.html'),
         room: resolve(import.meta.dirname, 'room.html'),
+        birds: resolve(import.meta.dirname, 'birds.html'),
       },
     },
   },

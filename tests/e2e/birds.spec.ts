@@ -72,8 +72,14 @@ async function probeAndFreeze(page: Page): Promise<{ mean: number; std: number }
   });
 }
 
-/** Draw a frame, hold it still while the screenshot is taken, and say how bright it was. */
+/**
+ * Draw a frame, hold it still while the screenshot is taken, and say how bright
+ * it was. The flows run the game's clock on in steps, faster than a software
+ * renderer draws, so the drawn hand is put where the state says first: the
+ * picture a player sees once the hand has finished moving.
+ */
 async function shoot(page: Page, name: string, info: TestInfo): Promise<{ mean: number; std: number }> {
+  await page.evaluate(() => (window as any).__birds.settle());
   const p = await probeAndFreeze(page);
   await page.screenshot({ path: `${OUT}/birds-${name}-${info.project.name}.png`, timeout: 60_000 });
   await page.evaluate(() => (window as any).__birds.thaw());

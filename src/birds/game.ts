@@ -119,6 +119,8 @@ type Hooks = {
   /** Stop drawing after the next frame (the last one stays on screen) so a screenshot is steady; thaw() goes on. */
   freeze(): Promise<void>;
   thaw(): void;
+  /** Put the drawn seed hand where the state says, with no easing (a test that ran the game's clock on faster than it drew frames, which play never does). */
+  settle(): void;
   stop(): void;
   /**
    * Show another sample in place, resolving once it has drawn. One page load
@@ -1080,6 +1082,7 @@ async function start(root: HTMLElement): Promise<void> {
       onFrozen.push(res);
       if (!raf) raf = requestAnimationFrame(tick);
     });
+  hooks.settle = () => seedHand?.snap(loop.state);
   hooks.thaw = () => {
     frozen = false;
     last = performance.now();

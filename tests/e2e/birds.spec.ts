@@ -1,11 +1,12 @@
 // The bird game in the browser (birds.html, src/birds/game.ts): every sample
 // state draws a real picture with no console errors, at desktop and phone
-// sizes, step 6's habitats once their own models are up; a photo goes from the
-// raised phone into the roll, by mouse and by touch; and a play-through of
-// step 6 breaks ground on the feeder cam from the book, sleeps on it, goes out
-// to the meadow the next morning and places a bet on a cam by tapping the phone.
+// sizes, step 6's habitats once their own models are up; a browser with no
+// WebGL is told so; a photo goes from the raised phone into the roll, by mouse
+// and by touch; and a play-through of step 6 breaks ground on the feeder cam
+// from the book, sleeps on it, goes out to the meadow the next morning and
+// places a bet on a cam by tapping the phone.
 // Screenshots: reports/out/screenshots/birds-<sample>-<project>.png, birds-play-*,
-// birds-touch-* and birds-step6-*.png.
+// birds-touch-*, birds-step6-* and birds-nowebgl-*.png.
 //
 // A software-rendered frame of this scene costs a CI machine seconds, and a
 // page load most of a minute, so each project loads the page once and shows
@@ -194,6 +195,28 @@ async function tapPhone(page: Page, match: string): Promise<string> {
   }, t);
   return t.id;
 }
+
+// A browser that won't give the page WebGL (switched off, blocked, no graphics
+// it will use) is told so on the loading page, which would otherwise wait there
+// for ever. Draws nothing in 3D, so it costs the suite a page load.
+test('birds: with no WebGL the loading page says so instead of waiting', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return /webgl/i.test(type) ? null : (get as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof get;
+  });
+  await page.goto('/birds.html');
+  await page.waitForFunction(() => (window as any).__birds?.failed === 'webgl', null, { timeout: LOAD });
+  const sheet = page.getByTestId('birds-loading');
+  await expect(sheet).toHaveAttribute('aria-label', /WebGL is switched off/);
+  await expect(sheet).toBeVisible();
+  // the page stays: the game never lifts it
+  await page.waitForTimeout(1500);
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__birds?.ready)).toBe(false);
+  await page.screenshot({ path: `${OUT}/birds-nowebgl-${info.project.name}.png` });
+});
 
 test('birds: hand out, raise the phone, shutter, and the photo lands in the roll', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'mouse and keys; the phone project taps below');

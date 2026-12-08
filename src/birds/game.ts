@@ -35,10 +35,10 @@ import {
 import type { Clue, Nameplate, PaperModel, PaperUi, PhoneAppId } from './contract.ts';
 import type { AvianApp } from './avian/app.ts';
 import { createFakeImages } from './avian/fakeImages.ts';
-import { createSketchLights, createSketchRenderer } from './render/index.ts';
+import { createSketchLights, createSketchRenderer, type SketchRenderer } from './render/index.ts';
 import { mountPaper } from './ui/index.ts';
 import { loadAssets, type Assets, type BirdAsset } from './scene/assets.ts';
-import { createLoadingPage } from './scene/loading.ts';
+import { createLoadingPage, type LoadingPage } from './scene/loading.ts';
 import { loadSceneFonts, handFont, GRAPHITE } from './scene/pencil.ts';
 import { BirdView } from './scene/birdView.ts';
 import { PhoneHand, SeedHand, screenUv, uvFlip } from './scene/hands.ts';
@@ -90,6 +90,8 @@ type Hooks = {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   ready: boolean;
+  /** Set when the game couldn't start: 'webgl' when the browser can't draw in 3D, 'error' for anything else. The loading page says so. */
+  failed: 'webgl' | 'error';
   frames: number;
   fps: number;
   frameMs: number;
@@ -145,11 +147,23 @@ const rad = (d: number): number => (d * Math.PI) / 180;
 const vFromH = (h: number, aspect: number): number => deg(2 * Math.atan(Math.tan(rad(h) / 2) / aspect));
 const hFromV = (v: number, aspect: number): number => deg(2 * Math.atan(Math.tan(rad(v) / 2) * aspect));
 
+/** What the loading page says when the browser can't draw in 3D. */
+export const NO_WEBGL_WORDS = "This browser can't draw the yard: WebGL is switched off. Turning on hardware acceleration, or opening another browser, should let the birds in.";
+/** What it says when anything else stops the game starting. */
+export const START_FAILED_WORDS = 'Something went wrong setting out the yard. Reloading the page should help.';
+
 export function mountGame(root: HTMLElement): void {
-  void start(root);
+  // a game that can't start says so on its loading page rather than waiting there for ever
+  const started: { loading?: LoadingPage } = {};
+  start(root, started).catch((e: unknown) => {
+    console.error('[birds] the game could not start', e);
+    const hooks = window.__birds;
+    if (hooks && !hooks.failed) hooks.failed = 'error';
+    started.loading?.fail(START_FAILED_WORDS);
+  });
 }
 
-async function start(root: HTMLElement): Promise<void> {
+async function start(root: HTMLElement, started: { loading?: LoadingPage }): Promise<void> {
   const q = new URLSearchParams(location.search);
   const sampleId = q.get('sample');
   const sample = isSceneSample(sampleId) ? sampleId : null;
@@ -178,6 +192,7 @@ async function start(root: HTMLElement): Promise<void> {
   let washLook = '';
 
   const loading = createLoadingPage(root);
+  started.loading = loading;
   let loadF = 0;
   const assetsP = loadAssets((f) => {
     loadF = f;
@@ -186,7 +201,16 @@ async function start(root: HTMLElement): Promise<void> {
   const fontsP = loadSceneFonts().catch(() => undefined);
 
   const dprQ = Number(q.get('dpr'));
-  const sk = createSketchRenderer(glCanvas, dprQ > 0 ? { maxDpr: dprQ, maxDprPhone: dprQ } : {});
+  let sk: SketchRenderer;
+  try {
+    sk = createSketchRenderer(glCanvas, dprQ > 0 ? { maxDpr: dprQ, maxDprPhone: dprQ } : {});
+  } catch (e) {
+    // no WebGL (switched off, blocked, or no graphics the browser will use): nothing here can draw
+    console.error('[birds] no WebGL', e);
+    hooks.failed = 'webgl';
+    loading.fail(NO_WEBGL_WORDS);
+    return;
+  }
   const renderer = sk.renderer;
   const scene = new THREE.Scene();
   const lights = createSketchLights(scene, { shadowSize: Math.min(window.innerWidth, window.innerHeight) < 700 ? 1024 : 2048 });

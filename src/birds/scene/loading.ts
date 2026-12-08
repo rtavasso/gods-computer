@@ -8,6 +8,8 @@ export interface LoadingPage {
   set(f: number): void;
   /** Fade away; resolves when gone. */
   finish(): Promise<void>;
+  /** The game can't start: the bird finishes and these words replace the caption, and the page stays. */
+  fail(words: string): void;
   readonly element: HTMLCanvasElement;
 }
 
@@ -42,6 +44,8 @@ export function createLoadingPage(root: HTMLElement): LoadingPage {
   const c = document.createElement('canvas');
   c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .7s ease, transform .9s ease;z-index:40;';
   c.dataset.testid = 'birds-loading';
+  c.setAttribute('role', 'img');
+  c.setAttribute('aria-label', 'Birds is loading');
   root.appendChild(c);
   const g = c.getContext('2d')!;
   let f = 0;
@@ -49,6 +53,8 @@ export function createLoadingPage(root: HTMLElement): LoadingPage {
   let raf = 0;
   const t0 = performance.now();
   let fontsOk = false;
+  /** Set when the game can't start: what the page says instead of its caption. */
+  let failed: string | null = null;
   void loadSceneFonts().then(() => {
     fontsOk = true;
   });
@@ -105,17 +111,23 @@ export function createLoadingPage(root: HTMLElement): LoadingPage {
       g.restore();
     }
     g.restore();
-    // title and caption
-    if (fontsOk) {
+    // title and caption (a failure is written whether or not the page's fonts came)
+    if (fontsOk || failed) {
       g.fillStyle = GRAPHITE;
       g.textAlign = 'center';
       g.globalAlpha = 0.88;
       g.font = displayFont(Math.round(40 * Math.min(s, 1.2)), 600);
       g.fillText('Birds', cx, cy - 150 * s);
-      g.globalAlpha = 0.6;
-      g.font = handFont(Math.round(18 * Math.min(s, 1.2)));
-      const line = LINES[Math.floor((performance.now() - t0) / 1800) % LINES.length]!;
-      g.fillText(line, cx, cy + 92 * s);
+      const size = Math.round(18 * Math.min(s, 1.2));
+      g.font = handFont(size);
+      if (failed) {
+        g.globalAlpha = 0.82;
+        const lines = wrap(g, failed, Math.min(w * 0.86, 480));
+        lines.forEach((l, i) => g.fillText(l, cx, cy + 92 * s + i * size * 1.45));
+      } else {
+        g.globalAlpha = 0.6;
+        g.fillText(LINES[Math.floor((performance.now() - t0) / 1800) % LINES.length]!, cx, cy + 92 * s);
+      }
       g.globalAlpha = 1;
     }
     raf = requestAnimationFrame(draw);
@@ -126,6 +138,11 @@ export function createLoadingPage(root: HTMLElement): LoadingPage {
     element: c,
     set(v: number) {
       f = Math.max(f, Math.min(1, v));
+    },
+    fail(words: string) {
+      f = 1;
+      failed = words;
+      c.setAttribute('aria-label', words);
     },
     finish() {
       f = 1;
@@ -144,4 +161,19 @@ export function createLoadingPage(root: HTMLElement): LoadingPage {
       });
     },
   };
+}
+
+/** Words broken into lines no wider than `max` in the context's font. */
+function wrap(g: CanvasRenderingContext2D, words: string, max: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && g.measureText(next).width > max) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
 }

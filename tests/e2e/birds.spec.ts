@@ -99,7 +99,7 @@ const raise = (page: Page): Promise<number> => page.evaluate(() => (window as an
 const rollSize = (page: Page): Promise<number> => page.evaluate(() => (window as any).__birds.loop.state.roll.length as number);
 
 // The play flows check the rules and the controls, not the drawing (the
-// samples above are the pictures to judge), so they draw at half the pixels
+// samples at the end are the pictures to judge), so they draw at half the pixels
 // (&dpr=0.5): three times the frames on a software renderer.
 
 /**
@@ -194,40 +194,6 @@ async function tapPhone(page: Page, match: string): Promise<string> {
   }, t);
   return t.id;
 }
-
-test('birds scene: every sample draws', async ({ page }, info) => {
-  const list = SAMPLES[info.project.name] ?? SAMPLES.desktop!;
-  test.setTimeout(LOAD + list.length * 45_000 + 3 * PLACE);
-  const errors = watchErrors(page);
-  await page.goto(`./birds.html?sample=${list[0]}&still=1&draw=lazy${SAMPLE_DPR}`);
-  await ready(page);
-  expect(await page.evaluate(() => (window as any).__birds.assets.missing)).toEqual([]);
-  // the loading page is gone once the yard is up
-  await expect(page.getByTestId('birds-loading')).toHaveCount(0, { timeout: 10_000 });
-  expect(await handFontLoaded(page), 'the hints are in the handwriting face').toBe(true);
-
-  let prev = '';
-  for (const id of list) {
-    if (id !== list[0]) expect(await page.evaluate((i) => (window as any).__birds.showSample(i), id)).toBe(true);
-    expect(await page.evaluate(() => (window as any).__birds.sample)).toBe(id);
-    const where = await page.evaluate(() => ((window as any).__birds.loop.state.day.where as string | undefined) ?? 'yard');
-    if (where !== 'yard') {
-      // the habitat's own model is up, not the yard standing in for it
-      await page.waitForFunction((w) => (window as any).__birds.places.showing() === w, where, { timeout: PLACE });
-      expect(await page.evaluate(() => (window as any).__birds.places.failed())).toEqual([]);
-    }
-    // a paper page opening or closing turns over a moment
-    if (PAGES.has(id) || PAGES.has(prev)) await page.waitForTimeout(1500);
-    // read back and hold the same frame: one draw for both, asked for together
-    const p = await shoot(page, id, info);
-    expect(p.std, `${id}: the canvas has a picture on it`).toBeGreaterThan(8);
-    expect(p.mean, id).toBeGreaterThan(20);
-    expect(p.mean, id).toBeLessThan(250);
-    if (id === 'onhand') await perf(page, info, `${id} ${info.project.name}`);
-    prev = id;
-  }
-  expect(errors).toEqual([]);
-});
 
 test('birds: hand out, raise the phone, shutter, and the photo lands in the roll', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'mouse and keys; the phone project taps below');
@@ -474,5 +440,41 @@ test('birds step 6: break ground on the feeder cam, out to the meadow, a bet on 
   expect(bet.money).toBe(money0 - 25);
   await shoot(page, 'step6-bet', info);
 
+  expect(errors).toEqual([]);
+});
+
+// Last in the file: the samples draw the most, and the suite's other CI worker
+// times frames in its first minutes, so the lighter play flows go first.
+test('birds scene: every sample draws', async ({ page }, info) => {
+  const list = SAMPLES[info.project.name] ?? SAMPLES.desktop!;
+  test.setTimeout(LOAD + list.length * 45_000 + 3 * PLACE);
+  const errors = watchErrors(page);
+  await page.goto(`./birds.html?sample=${list[0]}&still=1&draw=lazy${SAMPLE_DPR}`);
+  await ready(page);
+  expect(await page.evaluate(() => (window as any).__birds.assets.missing)).toEqual([]);
+  // the loading page is gone once the yard is up
+  await expect(page.getByTestId('birds-loading')).toHaveCount(0, { timeout: 10_000 });
+  expect(await handFontLoaded(page), 'the hints are in the handwriting face').toBe(true);
+
+  let prev = '';
+  for (const id of list) {
+    if (id !== list[0]) expect(await page.evaluate((i) => (window as any).__birds.showSample(i), id)).toBe(true);
+    expect(await page.evaluate(() => (window as any).__birds.sample)).toBe(id);
+    const where = await page.evaluate(() => ((window as any).__birds.loop.state.day.where as string | undefined) ?? 'yard');
+    if (where !== 'yard') {
+      // the habitat's own model is up, not the yard standing in for it
+      await page.waitForFunction((w) => (window as any).__birds.places.showing() === w, where, { timeout: PLACE });
+      expect(await page.evaluate(() => (window as any).__birds.places.failed())).toEqual([]);
+    }
+    // a paper page opening or closing turns over a moment
+    if (PAGES.has(id) || PAGES.has(prev)) await page.waitForTimeout(1500);
+    // read back and hold the same frame: one draw for both, asked for together
+    const p = await shoot(page, id, info);
+    expect(p.std, `${id}: the canvas has a picture on it`).toBeGreaterThan(8);
+    expect(p.mean, id).toBeGreaterThan(20);
+    expect(p.mean, id).toBeLessThan(250);
+    if (id === 'onhand') await perf(page, info, `${id} ${info.project.name}`);
+    prev = id;
+  }
   expect(errors).toEqual([]);
 });

@@ -18,8 +18,10 @@
 // Dev and test: birds.html?seed=<n>&save=0, ?sample=<id> (scene/samples.ts,
 // held still; &light=, &mood= 0…1 override its hour and mood), &still=1 (freeze idle motion for screenshots), ?perf=1 (log
 // frame times), &dpr=0.5 (draw at half the pixels: a quick, rough frame for the play
-// tests on a software renderer), &phone=home|avian|perchance (the phone open at
-// that screen). window.__birds holds hooks for the e2e tests.
+// tests on a software renderer), &draw=lazy (tests only: the 3D page is drawn when
+// a test reads or holds a frame, and every 20th frame otherwise; the game, the
+// paper and the phone run every frame as usual), &phone=home|avian|perchance (the
+// phone open at that screen). window.__birds holds hooks for the e2e tests.
 import * as THREE from 'three';
 import { EYE, PHONE_EYE, PHOTO } from './numbers.ts';
 import { speciesById } from './species.ts';
@@ -109,7 +111,7 @@ type Hooks = {
   paperAct(a: Parameters<GameLoop['paperAct']>[0]): void;
   photoReady(id: string): boolean;
   photoSize(id: string): { w: number; h: number } | null;
-  stats(): { sceneCalls: number; triangles: number; dpr: number; birds: number };
+  stats(): { sceneCalls: number; triangles: number; dpr: number; birds: number; programs: number };
   /** Read the next drawn frame back: mean and spread of its brightness (a blank page has none). */
   probe(): Promise<{ mean: number; std: number; w: number; h: number }>;
   /** The touch keys showing now (viewport px). */
@@ -150,6 +152,7 @@ async function start(root: HTMLElement): Promise<void> {
   const sampleId = q.get('sample');
   const sample = isSceneSample(sampleId) ? sampleId : null;
   const still = q.get('still') === '1';
+  const lazyDraw = q.get('draw') === 'lazy';
   const perf = q.get('perf') === '1';
   document.documentElement.style.cssText = `height:100%;background:${PAPER_BG};`;
   document.body.style.cssText = `margin:0;height:100%;overflow:hidden;background:${PAPER_BG};user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;`;
@@ -993,9 +996,14 @@ async function start(root: HTMLElement): Promise<void> {
     }
     placeEye(s, time);
 
+    // the 3D page; with &draw=lazy, only when a test reads or holds this frame (or every 20th)
+    const drawWorld = !lazyDraw || !hooks.ready || probes.length > 0 || frozen || (hooks.frames ?? 0) % 20 === 0;
+
     // the viewfinder, into the phone's screen
     const filter = filterOf(s);
-    if (phoneHand && raise >= VIEWFINDER_AT) {
+    if (!drawWorld) {
+      // the canvas keeps the last picture drawn
+    } else if (phoneHand && raise >= VIEWFINDER_AT) {
       const want = Math.min(1500, Math.max(480, Math.round(H * raisedFill() * sk.dpr)));
       if (!vfTarget || Math.abs(vfH - want) > 64) {
         vfTarget?.dispose();
@@ -1022,7 +1030,7 @@ async function start(root: HTMLElement): Promise<void> {
 
     // the page
     const colour = Math.max(0, Math.min(1, 0.18 + s.mood.level * 0.95));
-    sk.render(scene, eyeCam, { colour });
+    if (drawWorld) sk.render(scene, eyeCam, { colour });
     updateWash(lights.daylight, colour);
     if (probes.length) readBack();
 
@@ -1112,7 +1120,7 @@ async function start(root: HTMLElement): Promise<void> {
         }),
     );
   };
-  hooks.stats = () => ({ sceneCalls: sk.stats.sceneCalls, triangles: sk.stats.triangles, dpr: sk.dpr, birds: views.size });
+  hooks.stats = () => ({ sceneCalls: sk.stats.sceneCalls, triangles: sk.stats.triangles, dpr: sk.dpr, birds: views.size, programs: sk.renderer.info.programs?.length ?? 0 });
   hooks.stop = () => {
     cancelAnimationFrame(raf);
     unbind();

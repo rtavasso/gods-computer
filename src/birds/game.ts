@@ -996,8 +996,8 @@ async function start(root: HTMLElement): Promise<void> {
     }
     placeEye(s, time);
 
-    // the 3D page; with &draw=lazy, only when a test reads or holds this frame (or every 20th)
-    const drawWorld = !lazyDraw || !hooks.ready || probes.length > 0 || frozen || (hooks.frames ?? 0) % 20 === 0;
+    // the 3D page; with &draw=lazy, only when a test reads or holds this frame, a loading page is about to lift off it, or every 20th
+    const drawWorld = !lazyDraw || !hooks.ready || probes.length > 0 || frozen || placePages.length > 0 || (hooks.frames ?? 0) % 20 === 0;
 
     // the viewfinder, into the phone's screen
     const filter = filterOf(s);

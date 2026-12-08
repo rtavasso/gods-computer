@@ -436,6 +436,8 @@ test('birds step 6: break ground on the feeder cam, out to the meadow, a bet on 
   expect(await page.evaluate(() => (window as any).__birds.loop.state.day.where)).toBe('meadow');
   await page.waitForFunction(() => (window as any).__birds.places.showing() === 'meadow', null, { timeout: PLACE });
   await page.waitForFunction(() => !(window as any).__birds.paper.blocking(), null, { timeout: STEP });
+  // its loading page has lifted off the meadow
+  await expect(page.getByTestId('birds-loading')).toHaveCount(0, { timeout: STEP });
   const meadow = await shoot(page, 'step6-meadow', info);
   expect(meadow.std, 'the meadow is drawn').toBeGreaterThan(6);
 

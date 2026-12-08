@@ -72,7 +72,7 @@ export class ClueLayer {
       g.globalAlpha = fade;
       switch (c.clue.kind) {
         case 'call':
-          this.call(g, c, x, y, f, scale, edge);
+          this.call(g, c, x, y, f, scale, edge, w);
           break;
         case 'rustle':
           if (!edge) this.rustle(g, c, x, y, f, scale);
@@ -88,17 +88,20 @@ export class ClueLayer {
     }
   }
 
-  private call(g: CanvasRenderingContext2D, c: Live, x: number, y: number, f: number, s: number, edge: number): void {
+  private call(g: CanvasRenderingContext2D, c: Live, x: number, y: number, f: number, s: number, edge: number, w: number): void {
     const r = prng(c.seed);
     const text = c.clue.text || '…';
     const rise = f * 46 * s;
     const sway = Math.sin(f * 5 + c.seed) * 6 * s;
     const size = Math.round((edge ? 19 : 21) * s);
-    g.translate(x + sway + (r() - 0.5) * 20 * s, y - 28 * s - rise);
-    g.rotate((r() - 0.5) * 0.16);
     g.font = handFont(size);
     g.textAlign = 'center';
     const tw = g.measureText(text).width;
+    let tx = x + sway + (r() - 0.5) * 20 * s;
+    // a call heard from off to one side stays whole on the page, notes and all
+    if (edge) tx = Math.max(tw / 2 + 14 * s, Math.min(w - tw / 2 - 44 * s, tx));
+    g.translate(tx, y - 28 * s - rise);
+    g.rotate((r() - 0.5) * 0.16);
     // a faint paper wash behind the words so they read on foliage
     g.fillStyle = 'rgba(243,236,223,0.55)';
     g.beginPath();

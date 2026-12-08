@@ -1,0 +1,576 @@
+{
+  "config": {
+    "argv": [
+      "/opt/hostedtoolcache/node/22.23.5/x64/bin/node",
+      "/home/runner/work/gods-computer/gods-computer/node_modules/.bin/playwright",
+      "test",
+      "--grep",
+      "CPU slowed|CPU throttle",
+      "--workers=1"
+    ],
+    "configFile": "/home/runner/work/gods-computer/gods-computer/playwright.config.ts",
+    "rootDir": "/home/runner/work/gods-computer/gods-computer/tests/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "ci": {
+        "commitHref": "https://github.com/rtavasso/gods-computer/commit/1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+        "commitHash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+        "buildHref": "https://github.com/rtavasso/gods-computer/actions/runs/48075978941"
+      },
+      "gitCommit": {
+        "shortHash": "1eaeaae",
+        "hash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+        "subject": "Birds: the sample pictures run after the play flows in the browser tests",
+        "body": "Birds: the sample pictures run after the play flows in the browser tests\n\nThe samples draw the most, and the suite's other CI worker times frames in\nits first minutes; a slow runner pushed that check under its bar while the\nbird pictures drew beside it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n",
+        "author": {
+          "name": "Claude",
+          "email": "noreply@anthropic.com",
+          "time": 1796738299000
+        },
+        "committer": {
+          "name": "Claude",
+          "email": "noreply@anthropic.com",
+          "time": 1796738299000
+        },
+        "branch": "claude/project-thread-c4ofqh"
+      },
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/runner/work/gods-computer/gods-computer/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/rtavasso/gods-computer/commit/1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "commitHash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "buildHref": "https://github.com/rtavasso/gods-computer/actions/runs/48075978941"
+          },
+          "gitCommit": {
+            "shortHash": "1eaeaae",
+            "hash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "subject": "Birds: the sample pictures run after the play flows in the browser tests",
+            "body": "Birds: the sample pictures run after the play flows in the browser tests\n\nThe samples draw the most, and the suite's other CI worker times frames in\nits first minutes; a slow runner pushed that check under its bar while the\nbird pictures drew beside it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n",
+            "author": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "committer": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "branch": "claude/project-thread-c4ofqh"
+          },
+          "actualWorkers": 1
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/home/runner/work/gods-computer/gods-computer/tests/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      },
+      {
+        "outputDir": "/home/runner/work/gods-computer/gods-computer/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/rtavasso/gods-computer/commit/1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "commitHash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "buildHref": "https://github.com/rtavasso/gods-computer/actions/runs/48075978941"
+          },
+          "gitCommit": {
+            "shortHash": "1eaeaae",
+            "hash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "subject": "Birds: the sample pictures run after the play flows in the browser tests",
+            "body": "Birds: the sample pictures run after the play flows in the browser tests\n\nThe samples draw the most, and the suite's other CI worker times frames in\nits first minutes; a slow runner pushed that check under its bar while the\nbird pictures drew beside it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n",
+            "author": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "committer": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "branch": "claude/project-thread-c4ofqh"
+          },
+          "actualWorkers": 1
+        },
+        "id": "phone",
+        "name": "phone",
+        "testDir": "/home/runner/work/gods-computer/gods-computer/tests/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/gods-computer/gods-computer/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/rtavasso/gods-computer/commit/1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "commitHash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "buildHref": "https://github.com/rtavasso/gods-computer/actions/runs/48075978941"
+          },
+          "gitCommit": {
+            "shortHash": "1eaeaae",
+            "hash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "subject": "Birds: the sample pictures run after the play flows in the browser tests",
+            "body": "Birds: the sample pictures run after the play flows in the browser tests\n\nThe samples draw the most, and the suite's other CI worker times frames in\nits first minutes; a slow runner pushed that check under its bar while the\nbird pictures drew beside it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n",
+            "author": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "committer": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "branch": "claude/project-thread-c4ofqh"
+          },
+          "actualWorkers": 1
+        },
+        "name": "desktop",
+        "testDir": "/home/runner/work/gods-computer/gods-computer/tests/e2e",
+        "snapshotDir": "/home/runner/work/gods-computer/gods-computer/tests/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "baseURL": "http://127.0.0.1:4173/",
+          "trace": "off",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "desktop"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/gods-computer/gods-computer/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/rtavasso/gods-computer/commit/1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "commitHash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "buildHref": "https://github.com/rtavasso/gods-computer/actions/runs/48075978941"
+          },
+          "gitCommit": {
+            "shortHash": "1eaeaae",
+            "hash": "1eaeaae4d43980bfc1b6e8ef0ab0d3e17a0ac2d6",
+            "subject": "Birds: the sample pictures run after the play flows in the browser tests",
+            "body": "Birds: the sample pictures run after the play flows in the browser tests\n\nThe samples draw the most, and the suite's other CI worker times frames in\nits first minutes; a slow runner pushed that check under its bar while the\nbird pictures drew beside it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n",
+            "author": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "committer": {
+              "name": "Claude",
+              "email": "noreply@anthropic.com",
+              "time": 1796738299000
+            },
+            "branch": "claude/project-thread-c4ofqh"
+          },
+          "actualWorkers": 1
+        },
+        "name": "phone",
+        "testDir": "/home/runner/work/gods-computer/gods-computer/tests/e2e",
+        "snapshotDir": "/home/runner/work/gods-computer/gods-computer/tests/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "baseURL": "http://127.0.0.1:4173/",
+          "trace": "off",
+          "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36",
+          "viewport": {
+            "width": 412,
+            "height": 839
+          },
+          "screen": {
+            "width": 412,
+            "height": 915
+          },
+          "deviceScaleFactor": 2.625,
+          "isMobile": true,
+          "hasTouch": true,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "phone"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "reports/out/e2e-timed.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": {
+      "command": "npx vite preview --port 4173 --host 127.0.0.1 --strictPort",
+      "url": "http://127.0.0.1:4173/",
+      "reuseExistingServer": true,
+      "timeout": 60000
+    }
+  },
+  "suites": [
+    {
+      "title": "momentum.spec.ts",
+      "file": "momentum.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "frame rate with the CPU slowed 4×",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "skip",
+                  "description": "measured at phone size",
+                  "location": {
+                    "file": "/home/runner/work/gods-computer/gods-computer/tests/e2e/momentum.spec.ts",
+                    "line": 65,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 73,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T14:19:36.785Z",
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "measured at phone size",
+                      "location": {
+                        "file": "/home/runner/work/gods-computer/gods-computer/tests/e2e/momentum.spec.ts",
+                        "line": 65,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            },
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "momentum-fps",
+                  "description": "median 16.7 ms (60 fps), p95 33.4 ms, 4× CPU throttle"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "phone",
+              "projectName": "phone",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7114,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "momentum fps at 4x throttle: median 16.7 ms, p95 33.4 ms\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T14:19:42.751Z",
+                  "annotations": [
+                    {
+                      "type": "momentum-fps",
+                      "description": "median 16.7 ms (60 fps), p95 33.4 ms, 4× CPU throttle"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "c3d5b908e430994946e9-b8c991f02753ba75b6c6",
+          "file": "momentum.spec.ts",
+          "line": 64,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "number-line.spec.ts",
+      "file": "number-line.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "the densest track holds 60 fps on a phone under a 4× CPU throttle",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [
+                {
+                  "type": "skip",
+                  "description": "phone viewport only",
+                  "location": {
+                    "file": "/home/runner/work/gods-computer/gods-computer/tests/e2e/number-line.spec.ts",
+                    "line": 69,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "skipped",
+                  "duration": 48,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T14:19:37.110Z",
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "phone viewport only",
+                      "location": {
+                        "file": "/home/runner/work/gods-computer/gods-computer/tests/e2e/number-line.spec.ts",
+                        "line": 69,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            },
+            {
+              "timeout": 150000,
+              "annotations": [
+                {
+                  "type": "fps",
+                  "description": "3601 frames, mean 16.67 ms, p99 16.8 ms, worst 16.8 ms, 0 dropped; song 2.0→62.0 s, 453 notes judged"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "phone",
+              "projectName": "phone",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 64349,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "number-line fps: 3601 frames, mean 16.67 ms, p99 16.8 ms, worst 16.8 ms, 0 dropped; song 2.0→62.0 s, 453 notes judged\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T14:19:50.067Z",
+                  "annotations": [
+                    {
+                      "type": "fps",
+                      "description": "3601 frames, mean 16.67 ms, p99 16.8 ms, worst 16.8 ms, 0 dropped; song 2.0→62.0 s, 453 notes judged"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4d3e834d6998b8cacce1-10f0405b663e617719e3",
+          "file": "number-line.spec.ts",
+          "line": 68,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "strata.spec.ts",
+      "file": "strata.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "draws smoothly on a CPU slowed four times, while walking and digging",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [
+                {
+                  "type": "perf",
+                  "description": "{\"project\":\"desktop\",\"frames\":118,\"p50\":33.3,\"p95\":50,\"worst\":50.1,\"fps\":30}"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "desktop",
+              "projectName": "desktop",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5114,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "strata at 4x CPU throttle: {\"project\":\"desktop\",\"frames\":118,\"p50\":33.3,\"p95\":50,\"worst\":50.1,\"fps\":30}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T14:19:37.189Z",
+                  "annotations": [
+                    {
+                      "type": "perf",
+                      "description": "{\"project\":\"desktop\",\"frames\":118,\"p50\":33.3,\"p95\":50,\"worst\":50.1,\"fps\":30}"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 60000,
+              "annotations": [
+                {
+                  "type": "perf",
+                  "description": "{\"project\":\"phone\",\"frames\":114,\"p50\":33.4,\"p95\":50,\"worst\":50.1,\"fps\":30}"
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "phone",
+              "projectName": "phone",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5185,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "strata at 4x CPU throttle: {\"project\":\"phone\",\"frames\":114,\"p50\":33.4,\"p95\":50,\"worst\":50.1,\"fps\":30}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-08T14:20:54.440Z",
+                  "annotations": [
+                    {
+                      "type": "perf",
+                      "description": "{\"project\":\"phone\",\"frames\":114,\"p50\":33.4,\"p95\":50,\"worst\":50.1,\"fps\":30}"
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "31f37ac2a500edf35c6b-316d6d98810db995ed50",
+          "file": "strata.spec.ts",
+          "line": 186,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-08T14:19:35.293Z",
+    "duration": 84401.071,
+    "expected": 4,
+    "skipped": 2,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

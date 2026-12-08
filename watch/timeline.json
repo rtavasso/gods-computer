@@ -1,0 +1,93 @@
+{
+  "seconds": 425,
+  "timeline": [
+    {
+      "t": 0,
+      "mode": "noise",
+      "stage": "room"
+    },
+    {
+      "t": 128,
+      "mode": "noise",
+      "stage": "field"
+    },
+    {
+      "t": 128,
+      "mode": "field",
+      "stage": "field"
+    },
+    {
+      "t": 171,
+      "mode": "inside",
+      "stage": "universe"
+    },
+    {
+      "t": 178,
+      "mode": "inside",
+      "stage": "away"
+    },
+    {
+      "t": 411,
+      "mode": "inside",
+      "stage": "garden"
+    },
+    {
+      "t": 416,
+      "mode": "field",
+      "stage": "free"
+    }
+  ],
+  "shots": [
+    "000-0s-noise-room.png",
+    "001-8s-noise-room.png",
+    "002-15s-noise-room.png",
+    "003-23s-noise-room.png",
+    "004-33s-noise-room.png",
+    "005-41s-noise-room.png",
+    "006-50s-noise-room.png",
+    "007-59s-noise-room.png",
+    "008-67s-noise-room.png",
+    "009-75s-noise-room.png",
+    "010-83s-noise-room.png",
+    "011-92s-noise-room.png",
+    "012-101s-noise-room.png",
+    "013-111s-noise-room.png",
+    "014-121s-noise-room.png",
+    "015-130s-field-field.png",
+    "016-138s-field-field.png",
+    "017-145s-field-field.png",
+    "018-152s-field-field.png",
+    "019-159s-field-field.png",
+    "020-166s-field-field.png",
+    "021-173s-inside-universe.png",
+    "022-182s-inside-away.png",
+    "023-190s-inside-away.png",
+    "024-198s-inside-away.png",
+    "025-207s-inside-away.png",
+    "026-216s-inside-away.png",
+    "027-225s-inside-away.png",
+    "028-234s-inside-away.png",
+    "029-243s-inside-away.png",
+    "030-254s-inside-away.png",
+    "031-263s-inside-away.png",
+    "032-272s-inside-away.png",
+    "033-282s-inside-away.png",
+    "034-290s-inside-away.png",
+    "035-299s-inside-away.png",
+    "036-308s-inside-away.png",
+    "037-317s-inside-away.png",
+    "038-327s-inside-away.png",
+    "039-336s-inside-away.png",
+    "040-345s-inside-away.png",
+    "041-353s-inside-away.png",
+    "042-362s-inside-away.png",
+    "043-370s-inside-away.png",
+    "044-380s-inside-away.png",
+    "045-389s-inside-away.png",
+    "046-397s-inside-away.png",
+    "047-406s-inside-away.png",
+    "048-414s-inside-garden.png",
+    "049-421s-field-free.png"
+  ],
+  "errors": []
+}

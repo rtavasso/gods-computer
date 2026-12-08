@@ -4,7 +4,7 @@ The game for God's next universe size (Riley, 2026-12-07). Built on its own firs
 
 ## Riley's design doc wins (2026-12-07)
 
-Riley wrote a full design doc: `docs/universes/birds-riley-design.md` (verbatim). Where it differs from anything below, the doc wins. Its **Decided** items are Riley's calls; its **Proposed** items are defaults we use until Riley says otherwise; its open questions stay open, and any default picked for one is listed under "Picks for Riley's open questions" with PROVISIONAL. It sets the build order: (1) the landing and the shot, (2) the approach and prep, (3) individual birds, (4) Avian with overnight followers and the first deals, (5) wellbeing, (6) buildings, TAM and betting last. The beta covered 1 to 5; step 6 (buildings, TAM and betting) is under way since Riley's "Have it cover all the steps of the design doc" (2026-12-07); see "Step 6" below.
+Riley wrote a full design doc: `docs/universes/birds-riley-design.md` (verbatim). Where it differs from anything below, the doc wins. Its **Decided** items are Riley's calls; its **Proposed** items are defaults we use until Riley says otherwise; its open questions stay open, and any default picked for one is listed under "Picks for Riley's open questions" with PROVISIONAL. It sets the build order: (1) the landing and the shot, (2) the approach and prep, (3) individual birds, (4) Avian with overnight followers and the first deals, (5) wellbeing, (6) buildings, TAM and betting last. The beta covered 1 to 5; step 6 (buildings, TAM and betting) followed Riley's "Have it cover all the steps of the design doc" (2026-12-07) and is built, every number PROVISIONAL; see "Step 6" below.
 
 Phase 2 works to one contract, `src/birds/contract.ts` (days, marks and individuals, clues, wellbeing, deals as handicaps, the paper pages' model), and `src/birds/yard-perches.ts` (perches by approach stage, generated from the yard model). Who owns what in phase 2: rules and controls `src/birds/sim/`, `input.ts`, `loop.ts`, `numbers.ts`, `seeds.ts`, `shop.ts`, `scripts/birds-balance.ts`; the 3D scene `src/birds/game.ts`, `src/birds/scene/`, `tests/e2e/birds*.spec.ts`; the paper pages `src/birds/ui/`; Avian `src/birds/avian/`; the look `src/birds/render/`; models `blender/birds/` and `public/birds/`.
 
@@ -21,7 +21,7 @@ Filled in as phase 2 lands; each is a default Riley can overrule.
 - **Can you walk away from Avian and keep playing?** Yes: millet is free forever, and mood and trust come only from the birds.
 - **Away:** under 4 h moves the daylight on; 4 h or more lets one night pass (never more), and nobody's trust fades while you're away.
 - **Seen while on the phone:** a bird that comes while you read Avian isn't seen, so a yard spent on the phone lets the birds you know fade.
-- **Can you lose badly enough at betting to be forced into a humiliating deal?** Offered, never forced: when Perchance leaves you nearly broke, Perchance itself writes that night with an advance in exchange for wearing its cap in every photo and its caption on every post. You can decline it.
+- **Can you lose badly enough at betting to be forced into a humiliating deal?** Offered, never forced: when Perchance leaves you nearly broke, Perchance itself writes that night with an advance in exchange for keeping its cap in every photo (set down on the grass by your hand) and its caption on every post. You can decline it.
 - **Do known birds move into the habitats you build?** Some do: when a habitat opens, each bird you know whose kind lives there may move in (about a third), and you find it there from then on. The morning page says who lives where.
 - **Thirty hours in, hand or facilities?** Both, in turns: habitats are new places to hold out a hand, buildings go faster and earn more on office days, and a run of office days lets the birds fade and the mood fall.
 - **The ending and the name** stay open: not built. The name stays "Birds".
@@ -246,7 +246,7 @@ When it opens, every bird you know gets a leg band (a colour band and a number, 
 - **Times** (yard seconds): markets open at dawn; First visitor closes at 60, and the first bird comes between 60 and 260; Will-it-show closes at 300 and settles as soon as the bird shows (yes) or at dusk (no).
 - **Stakes:** 10, 25, 100, 500 dollars, or all you have. No debt. Winnings land at once.
 - It costs attention: reading it is reading the phone, exactly like Avian.
-- **The humiliating deal:** when you're down to under 20 dollars after losing at least 200 on Perchance in the last three days, Perchance writes that night with an advance (a deal paid up front: 150 + 4 × followers^0.55 dollars) for wearing its cap in every shot and putting its line on every post for three days. It asks no posts, so it ends done. Decline it if you like. At most once a week.
+- **The humiliating deal:** when you're down to under 20 dollars after losing at least 200 on Perchance in the last three days, Perchance writes that night with an advance (a deal paid up front: 150 + 4 × followers^0.55 dollars) for keeping its cap in every shot and putting its line on every post for three days. The cap (a black six-panel cap with a lime button and stitching, `sponsor-props.glb`'s `Cap`) stands where a can would, at the place's `Slot_product`, its label lettered PERCHANCE. It asks no posts, so it ends done. Decline it if you like. At most once a week.
 
 ### Balance targets (step 6)
 
@@ -277,12 +277,19 @@ Riley asked for "hyperrealism sketch" and a "colored sketchbook", completely unl
 | Avian | `src/birds/avian/` | draws to a canvas used as the phone screen's texture; `model.ts` is its input |
 | Renderer | `src/birds/render/` | the sketchbook look (three.js) |
 | Scene | `src/birds/scene/` | loads the models, places them, animates birds and hands from the sim |
-| Assets | `blender/birds/*.py` → `public/birds/models/*.glb` | `python3 blender/birds/build.py` |
+| Buildings, cams | `src/birds/buildings.ts`, `cams.ts`; `src/birds/sim/sanctuary.ts`, `reach.ts`, `perchance.ts` | step 6 tables and rules |
+| Phone | `src/birds/phone/` | the home screen around Avian and Perchance (one canvas, one texture) |
+| Perchance | `src/birds/perchance/` | the betting app; `perchance/fonts/` has its typeface and licence |
+| Habitats | `src/birds/scene/place.ts`, `src/birds/place-perches.ts` | each place's model, its perches and the spots for a deal's props |
+| Sanctuary drawings | `src/birds/scene/sanctuary.ts`, `src/birds/ui/sanctuary.ts` | `sanctuary.glb` drawn with the game's own pencil for the book's spread |
+| Assets | `blender/birds/*.py` → `public/birds/models/*.glb` | `python3 blender/birds/build.py`; habitats `build_places.py`, the lot `build_sanctuary.py` |
 
 ### Testing and screenshots
 
 - `npm run check` runs the bird unit, property and component tests (`tests/universes/birds*.test.ts`) and the balance targets (`balance/birds-targets.json`).
 - `tests/e2e/birds.spec.ts` (CI; locally it uses `/tmp/chromium` when that file exists): per screen size, one page load shows every sample in place (`__birds.showSample`) and checks each draws a real picture, the handwriting face has loaded, and no console errors; then a play flow by mouse and keys (desktop) and by touch keys (phone) takes a photo into Avian's roll. The flows run the game's own clock (`loop.advance`) between the frames they draw, and draw at half the pixels (`&dpr=0.5`, three times the frames): a software-rendered frame costs a CI machine seconds. The samples are the pictures to judge; the flows check rules and controls.
+- `tests/e2e/birds-step6.spec.ts` (beside the first, so the two run side by side in CI): the step 6 samples (`meadow`, `pond`, `woods`, `perchance`, `cap` (Perchance's deal running, its cap beside Pip in the viewfinder), `sanctuary`; the phone size shows `pond`, `perchance` and `sanctuary`) each draw a real picture once the place's own model is up, with no console errors; and a desktop play-through breaks ground on the feeder cam from the book (its buttons), sleeps, finds the cam open and Perchance installed the next morning, goes out to the meadow from the morning page and places a 25 dollar bet by tapping the phone's own targets (a cam, the favourite in one of its markets still open, the stake, Place bet).
+- The pencil tones water: a material named `water*` (or `userData.sketchWater`) keeps more of its colour at a distance and isn't lifted to paper where the sun hits it, so a pond reads as water and not as snow.
 - Dev URLs: `birds.html?sample=<id>&still=1` (samples in `src/birds/scene/samples.ts`), `&light=` and `&mood=` (0…1) to see a sample at another hour or mood, `?seed=<n>&save=0` for a fresh game, `&dpr=0.5` for a rough, quick draw.
 
 ### Private preview
@@ -298,4 +305,6 @@ A private claude.ai page plays the built game. That page can't serve `.glb` file
 - **Seeds:** `seeds.glb` with one pile per seed: `Seeds_millet`, `Seeds_sunflower`, `Seeds_nyjer`, `Seeds_mealworm`, `Seeds_golden`.
 - **Yard:** `yard.glb` (ground, fence, hedges, a small tree with branches, distant trees) with empties `Perch_*` and `Slot_tube`, `Slot_pinecone`, `Slot_house`, `Slot_bath`, `Slot_cam`. Each bought item is its own file (`feeder-tube.glb`, `feeder-pinecone.glb`, `birdhouse.glb`, `birdbath.glb`, `trailcam.glb`) with its own `Perch_*` empties, origin where it stands.
 - The camera (your eyes) is at (0, 1.6, 0) looking toward −Z. The seed hand's palm rests about (−0.13, 1.28, −0.42); the phone in reading pose about (0.17, 1.30, −0.33). The tree's branches are 2 to 3 m away, the fence about 4 m.
+- **Habitats:** `place-meadow.glb`, `place-pond.glb`, `place-woods.glb`, each a whole place around the same eye, with `Perch_<stage>_<n>` empties (as the yard's) and `Slot_product`, `Slot_bag` for a deal's props; `build_places.py` writes them and regenerates `src/birds/place-perches.ts`.
+- **Sanctuary:** `sanctuary.glb`, the lot beside the house with, per building, `Bldg_<id>` (built), `Scaffold_<id>` (going up) and `Plan_<id>` (the pencil outline), and cameras `Cam_map` and `Cam_<id>` for the book's drawings.
 - Budgets: a bird ≤ 300 KB, hands ≤ 600 KB, phone ≤ 200 KB, seeds ≤ 150 KB, yard ≤ 1.5 MB, each bought item ≤ 300 KB.

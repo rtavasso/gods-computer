@@ -291,13 +291,16 @@ export function photoMeets(s: BirdsState, d: Deal, photo: Photo): boolean {
 
 // ------------------------------------------------------------ step 6: Perchance's deal
 
+/** Perchance's brand: its deal's 'product' mod puts its cap (not a can) in the shot. */
+export const PERCHANCE_BRAND = 'Perchance';
+
 /** The line Perchance puts on every post while its deal runs. */
 export const PERCHANCE_CAPTION = 'Feeling lucky? I bet on birds with Perchance. #ad';
 
 /**
  * The humiliating deal (step 6, docs/universes/birds.md): when you're down to
  * almost nothing after losing at Perchance, it writes that night with an
- * advance, paid the moment you accept, for wearing its cap in every shot and
+ * advance, paid the moment you accept, for keeping its cap in every shot and
  * putting its line on every post for a few days. It asks no posts (it ends
  * done, not missed). Decline it if you like. At most once in a while.
  */
@@ -319,7 +322,7 @@ export function makePerchanceDeal(s: BirdsState): Deal {
   const round = (s.sponsorRounds.perchance ?? 0) + 1;
   s.sponsorRounds.perchance = round;
   p.offeredDay = s.day.n;
-  const brand = 'Perchance';
+  const brand = PERCHANCE_BRAND;
   return {
     id: `d${s.ids.deal++}`,
     brand,
@@ -327,13 +330,13 @@ export function makePerchanceDeal(s: BirdsState): Deal {
     kind: 'stars3',
     species: null,
     seed: null,
-    ask: 'Wear the cap, post the line. We pay up front.',
+    ask: 'Show the cap, post the line. We pay up front.',
     pay: Math.round(PERCHANCE.advanceBase + PERCHANCE.advanceGain * Math.pow(Math.max(1, s.followers), 0.55)),
     state: 'offer',
     timeLeft: 0,
     window: PERCHANCE.dealDays,
     mods: [
-      { kind: 'product', v: 1, text: 'Wear the Perchance cap in every shot (its brim is in frame)', brand },
+      { kind: 'product', v: 1, text: 'Keep the Perchance cap in every shot (it’s on the grass by your hand)', brand },
       { kind: 'caption', v: 1, text: `Caption every post: “${PERCHANCE_CAPTION}”`, brand },
     ],
     sponsor: 'perchance',

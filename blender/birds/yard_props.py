@@ -1,6 +1,6 @@
 """The sponsor props (Birds universe): sponsor-props.glb.
 
-Three objects a deal can put in the scene, each with a mesh named `Label`
+Four objects a deal can put in the scene, each with a mesh named `Label`
 (UV 0..1, the whole image) that the game letters with the sponsor's brand on
 a 512 x 256 canvas (scene/world.ts), and its origin where it rests:
 
@@ -13,6 +13,15 @@ a 512 x 256 canvas (scene/world.ts), and its origin where it rests:
   bottom centre, its label facing +Z.
 - `SeedBag`: a small kraft-paper stand-up bag (14 x 8 x 20 cm) with a folded
   top and a tin tie, origin at the bottom centre, its label facing +Z.
+- `Cap`: Perchance's structured six-panel baseball cap (57 cm round: a
+  19.5 x 16 cm head opening, crown 11.7 cm high, a 7 cm brim 18.5 cm across
+  curving down at its sides), near-black twill with a lime button and lime
+  stitching along the brim's edge, an eyelet on each panel and a strap across
+  the back opening. Set down crown up, as on a post top: the back, the sides
+  and the brim's corners rest on the surface, the crown's front riding up on
+  the brim. Origin at the bottom centre of the head opening, the brim toward
+  +Z; its label is the logo embroidered across the two front panels
+  (10 x 5 cm), facing +Z.
 
 Each label's image reads upright to a viewer facing it (for the watch: the
 player, looking down the forearm at the palm side), u to the right and v
@@ -95,6 +104,14 @@ def label_placeholder(kind: str) -> np.ndarray:
         s = np.abs((xx - 128) * 0.5 + (yy - 52) * 0.9) < 3.5
         s &= np.abs(yy - 52) < 22
         img[s] = rgb("#c8f03a")
+    elif kind == "cap":
+        # the crown's near-black twill, with lime embroidery where the name would be: a bar and a rule under it
+        n = value_noise(47, (h, w), (8, 16))
+        twill = np.sin((xx + yy) * TAU / 3.0)
+        img = rgb("#1d1d24")[None, None, :] * (0.96 + 0.08 * n[..., None] + 0.05 * twill[..., None])
+        bar = ((np.maximum(np.abs(xx - 128) - 80, 0) ** 2 + (yy - 58) ** 2) < 14 ** 2)
+        img[bar] = rgb("#c8f03a")
+        img[(yy >= 86) & (yy < 91) & (xx >= 64) & (xx < 192)] = rgb("#c8f03a")
     else:
         n = value_noise(41 if kind == "watch" else 43, (h, w), (8, 16))
         img = rgb("#f3ecdc")[None, None, :] * (0.96 + 0.06 * n[..., None])
@@ -615,6 +632,345 @@ def build_bag() -> tuple[L.MeshBuilder, L.Part]:
     return mb, label
 
 
+# ---------------------------------------------------------------- the cap
+# Built in glTF axes (Y up, the brim toward +Z) and turned into Blender's at the end. phi runs round the head
+# opening from the front (0) toward +X; t runs up a meridian of the crown from its edge (0) to the button (1).
+
+CAP_AX, CAP_AZ = 0.08, 0.0975          # the head opening's half axes, across and front to back (57 cm round)
+CAP_APEX = (0.0, 0.112, -0.008)        # the crown's top, under the button, a little behind the opening's centre
+CAP_LIFT = 0.012                       # set down, the crown's front edge rides up on the brim, which rests on its corners
+CAP_BRIM_IN = math.radians(82)         # the brim is sewn to the crown's edge between -82 and 82 degrees
+CAP_BRIM_OUT = math.radians(74)        # and its outer edge comes back to the crown at +-74 degrees
+CAP_BRIM = (0.0915, 0.07, 0.003)       # the brim's half width, its depth at the centre and its thickness
+CAP_BRIM_TILT = math.radians(16.2)     # it rises toward its tip
+CAP_BRIM_CURL = 4.2                    # and curls down at its sides, just to the surface it rests on
+CAP_SEAMS = (0.105, 0.198)             # the side seams' arc lengths round the edge from the front centre seam
+CAP_PILLOW = (0.0006, 0.0015, 0.0015)  # how far the front (stiffened), side and back panels bulge between seams
+CAP_GROOVE = (0.0013, 0.06)            # the seams' depth and half width (radians round the crown)
+CAP_ARCH = (0.035, 0.05)               # the back opening's half width at the edge and its height
+CAP_STRAP = (0.002, 0.021)             # the strap across it, bottom and top heights
+CAP_ROWS = 11                          # rings up the crown below the button
+CAP_LABEL = (0.1, 0.05, 0.045)         # width, height (2:1), the centre's arc length up the front from the crown's edge
+CAP_STITCH = (0.95, 0.89, 0.83, 0.77)  # rows of lime stitching along the brim's edge (fraction of the way out)
+
+_PHI_FINE = np.linspace(0.0, math.pi, 2001)
+
+
+def cap_edge_y(phi: float) -> float:
+    """The crown's edge's height: 0 at the back and sides, lifted along the brim."""
+    c0, c = math.cos(CAP_BRIM_IN), math.cos(phi)
+    return CAP_LIFT * ((c - c0) / (1 - c0)) ** 1.5 if c > c0 else 0.0
+
+
+def cap_ctrl(phi: float) -> tuple[Vector, Vector, Vector, Vector]:
+    """The Bezier control points of the crown's meridian at phi: steep and tall at the front, leaning in at the back."""
+    ex, ez = CAP_AX * math.sin(phi), CAP_AZ * math.cos(phi)
+    ey = cap_edge_y(phi)
+    bx, by, bz = CAP_APEX
+    f = (1 + math.cos(phi)) / 2  # 1 at the front, 0 at the back
+    side = math.sin(phi) ** 2     # 1 at the sides
+    lean = 0.13 + (0.05 - 0.13) * f - 0.02 * side
+    rise = (0.05 + (0.076 - 0.05) * f + 0.006 * side) * (1 - ey / by)
+    k = 0.62 + (0.8 - 0.62) * f + 0.08 * side
+    return (Vector((ex, ey, ez)),
+            Vector((ex + (bx - ex) * lean, ey + rise, ez + (bz - ez) * lean)),
+            Vector((bx + (ex - bx) * k, by - 0.012 * (1 - f) ** 1.5, bz + (ez - bz) * k)),
+            Vector(CAP_APEX))
+
+
+def cap_surf(phi: float, t: float) -> Vector:
+    """The crown's smooth surface (no panels or seams)."""
+    p0, p1, p2, p3 = cap_ctrl(phi)
+    u = 1 - t
+    return p0 * u ** 3 + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * t ** 3
+
+
+def cap_normal(phi: float, t: float) -> Vector:
+    e = 1e-4
+    dp = cap_surf(phi + e, t) - cap_surf(phi - e, t)
+    dt = cap_surf(phi, min(t + e, 1.0)) - cap_surf(phi, max(t - e, 0.0))
+    return dp.cross(dt).normalized()
+
+
+def cap_t_at(phi: float, y: float) -> float:
+    """The parameter up the meridian at phi where the crown reaches height y (heights rise all the way up)."""
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if cap_surf(phi, mid).y < y:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def cap_seams() -> list[float]:
+    """The six seams' angles (front centre, two each side, back centre) and 2 pi, by arc length round the edge."""
+    p = np.stack([CAP_AX * np.sin(_PHI_FINE), CAP_AZ * np.cos(_PHI_FINE)], 1)
+    s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    a, b = (float(np.interp(x, s, _PHI_FINE)) for x in CAP_SEAMS)
+    return [0.0, a, b, math.pi, TAU - b, TAU - a, TAU]
+
+
+SEAMS = cap_seams()
+
+
+def cap_disp(phi: float, t: float, groove: bool = True) -> float:
+    """How far the panels bulge out between the seams, less the seams' grooves; both fade out under the button."""
+    p = phi % TAU
+    k = max(i for i in range(6) if SEAMS[i] <= p)
+    a, b = SEAMS[k], SEAMS[k + 1]
+    x = (p - a) / (b - a)
+    d = CAP_PILLOW[(0, 1, 2, 2, 1, 0)[k]] * abs(math.sin(math.pi * x)) ** 0.8 * (1 - float(smoothstep(0.75, 1.0, t)))
+    if groove:
+        dist = min(p - a, b - p)
+        front = (p - a < b - p and k == 0) or (b - p <= p - a and k == 5)
+        g = max(0.0, 1 - dist / CAP_GROOVE[1])
+        d -= CAP_GROOVE[0] * (0.6 if front else 1.0) * g * (1 - float(smoothstep(0.8, 1.0, t)))
+    return d
+
+
+def cap_point(phi: float, t: float, off: float = 0.0, groove: bool = True) -> Vector:
+    return cap_surf(phi, t) + cap_normal(phi, t) * (cap_disp(phi, t, groove) + off)
+
+
+def cap_t0(phi: float) -> float:
+    """Where the crown starts up the meridian: its edge, or the back opening's arch."""
+    half = CAP_ARCH[0] / CAP_AX
+    d = abs(phi % TAU - math.pi)
+    if d >= half:
+        return 0.0
+    return cap_t_at(phi, CAP_ARCH[1] * (1 - (d / half) ** 2.5) ** 0.4)
+
+
+def cap_columns() -> list[float]:
+    """The crown's meridians, from the back centre (pi) round to it again (3 pi): one on each seam with one close
+    either side (the groove), more round the back opening's arch, and no gap wider than 0.2 radians."""
+    w = CAP_GROOVE[1]
+    half = CAP_ARCH[0] / CAP_AX
+    must = [s + o for s in SEAMS[:6] for o in (0.0, w, -w)]
+    must += [math.pi + sg * half * k for sg in (-1, 1) for k in (1.0, 0.93, 0.8, 0.55)]
+    ms = sorted({round((m - math.pi) % TAU + math.pi, 9) for m in must}) + [3 * math.pi]
+    cols: list[float] = []
+    for a, b in zip(ms, ms[1:]):
+        n = max(1, math.ceil((b - a) / 0.2 - 1e-9))
+        cols += [a + (b - a) * k / n for k in range(n)]
+    return cols + [3 * math.pi]
+
+
+def cap_t(phi: float, j: int) -> float:
+    t0 = cap_t0(phi)
+    return t0 + (1 - t0) * 0.95 * j / (CAP_ROWS - 1)
+
+
+def _brim_outline() -> tuple[float, float, float]:
+    """The brim's outer edge is an arc of an ellipse (half axes a and bz round (0, zc)) from the crown at -74 degrees
+    out round the tip and back to the crown at 74; returns (its half angle, bz, zc)."""
+    x_end, z_end = CAP_AX * math.sin(CAP_BRIM_OUT), CAP_AZ * math.cos(CAP_BRIM_OUT)
+    tip = CAP_AZ + CAP_BRIM[1]
+    th = math.pi - math.asin(x_end / CAP_BRIM[0])
+    bz = (tip - z_end) / (1 - math.cos(th))
+    return th, bz, tip - bz
+
+
+BRIM_TH, BRIM_BZ, BRIM_ZC = _brim_outline()
+
+
+def brim_plan(psi: float) -> tuple[float, float, float, float, float]:
+    """Across the brim (psi -1 .. 1, +X at 1): its inner edge's angle on the crown and the inner and outer points."""
+    phi = psi * CAP_BRIM_IN
+    ex, ez = CAP_AX * math.sin(phi), CAP_AZ * math.cos(phi)
+    nx, nz = math.sin(phi) / CAP_AX, math.cos(phi) / CAP_AZ
+    nn = math.hypot(nx, nz)
+    ix, iz = ex - nx / nn * 0.002, ez - nz / nn * 0.002  # tucked 2 mm inside the crown
+    th = psi * BRIM_TH
+    return phi, ix, iz, CAP_BRIM[0] * math.sin(th), BRIM_ZC + BRIM_BZ * math.cos(th)
+
+
+def brim_mid(psi: float, r: float) -> Vector:
+    """The brim's mid-surface, r from the crown (0) to the outer edge (1): rising toward the tip, curling down at the
+    sides the further it is from the crown."""
+    phi, ix, iz, ox, oz = brim_plan(psi)
+    px, pz = ix + (ox - ix) * r, iz + (oz - iz) * r
+    s = r * math.hypot(ox - ix, oz - iz)
+    y = (cap_edge_y(phi) + CAP_BRIM[2] / 2 + s * math.tan(CAP_BRIM_TILT)
+         - CAP_BRIM_CURL * px * px * (max(s, 0.0) / CAP_BRIM[1]) ** 1.5)
+    return Vector((px, y, pz))
+
+
+def brim_normal(psi: float, r: float) -> Vector:
+    e = 1e-4
+    dr = brim_mid(psi, r + e) - brim_mid(psi, r - e)
+    dp = brim_mid(psi + e, r) - brim_mid(psi - e, r)
+    return dr.cross(dp).normalized()
+
+
+def brim_loop(psi: float) -> list[Vector]:
+    """The brim's section at psi: along the underside from the crown to the edge, round the bound edge, back over
+    the top."""
+    h = CAP_BRIM[2] / 2
+    pts = [brim_mid(psi, r) - brim_normal(psi, r) * h for r in (0.0, 0.3, 0.65, 1.0)]
+    m, n = brim_mid(psi, 1.0), brim_normal(psi, 1.0)
+    out = m - brim_mid(psi, 0.999)
+    out = (out - n * out.dot(n)).normalized()
+    for a in (2 * math.pi / 3, math.pi / 3):
+        pts.append(m + n * (h * math.cos(a)) + out * (h * 1.15 * math.sin(a)))
+    pts += [brim_mid(psi, r) + brim_normal(psi, r) * h for r in (1.0, 0.92, 0.86, 0.8, 0.7, 0.45, 0.2, 0.0)]
+    return pts
+
+
+def _fan(points: list[Vector], outward: Vector) -> L.Part:
+    """Close a small loop with a fan from its centroid, facing `outward`."""
+    c = sum(points, Vector()) / len(points)
+    n = len(points)
+    nrm = Vector()
+    for k in range(n):
+        nrm += (points[k] - c).cross(points[(k + 1) % n] - c)
+    f = [(n, k, (k + 1) % n) for k in range(n)]
+    if nrm.dot(outward) < 0:
+        f = [tuple(reversed(x)) for x in f]
+    return list(points) + [c], f, None
+
+
+def _strap_part(phis: list[float], heights: tuple[float, float], offs: tuple[float, float]) -> L.Part:
+    """A band on the crown's (bulged) surface between two heights and two offsets out from it, closed at its ends."""
+    (y0, y1), (o0, o1) = heights, offs
+
+    def section(phi: float) -> list[Vector]:
+        t0, t1 = cap_t_at(phi, y0), cap_t_at(phi, y1)
+        return [cap_point(phi, t0, o1, False), cap_point(phi, t1, o1, False),
+                cap_point(phi, t1, o0, False), cap_point(phi, t0, o0, False)]
+
+    secs = [section(p) for p in phis]
+    v = [p for s in secs for p in s]
+    f = []
+    for i in range(len(phis) - 1):
+        for k in range(4):
+            k1 = (k + 1) % 4
+            f.append((4 * i + k, 4 * (i + 1) + k, 4 * (i + 1) + k1, 4 * i + k1))
+    e = 4 * (len(phis) - 1)
+    f.append((3, 2, 1, 0))
+    f.append((e, e + 1, e + 2, e + 3))
+    return v, f, None
+
+
+def build_cap() -> tuple[L.MeshBuilder, L.Part]:
+    srgb = lambda hexs: tuple(rgb(hexs) / 255.0)  # noqa: E731 (L.pbr takes sRGB and makes it linear)
+    twill = L.pbr("cap_twill", color=srgb("#1d1d24"), rough=0.93, double=True)
+    lime = L.pbr("cap_lime", color=srgb("#c8f03a"), rough=0.75)
+    metal = L.pbr("cap_slide", color=(0.3, 0.3, 0.32), rough=0.35, metal=0.7)
+    mb = L.MeshBuilder()
+
+    # the crown: six panels bulging between grooved seams, open over the strap at the back, fanned shut under the
+    # button. Double sided, so its dark inside shows through the back opening.
+    cols = cap_columns()
+    nc = len(cols) - 1
+    v, f, _ = L.grid(nc, CAP_ROWS - 1, lambda i, j: cap_point(cols[i], cap_t(cols[i], j)))
+    top = (CAP_ROWS - 1) * (nc + 1)
+    ap = len(v)
+    v = v + [Vector(CAP_APEX)]
+    f = f + [(top + i, top + i + 1, ap) for i in range(nc)]
+    mb.add(g2b_part((v, f, None)), twill)
+
+    # the edge's binding: a little way up the outside, round the edge and up the inside (the sweatband's edge)
+    def edge_loop(phi: float) -> list[Vector]:
+        t0 = cap_t0(phi)
+        c, n = cap_point(phi, t0), cap_normal(phi, t0)
+        up = (cap_surf(phi, t0 + 1e-3) - cap_surf(phi, t0)).normalized()
+        return [c - n * 0.0011 + up * 0.006, c - n * 0.0002, c + n * 0.0008 + up * 0.0025]
+
+    loops = [edge_loop(p) for p in cols]
+    mb.add(g2b_part(L.grid(nc, 2, lambda i, j: loops[i][j])), twill)
+
+    # the brim, its bound edge and its ends tucked against the crown
+    psis = [-1.0 + 2.0 * k / 24 for k in range(25)]
+    bl = [brim_loop(p) for p in psis]
+    mb.add(g2b_part(L.grid(len(psis) - 1, len(bl[0]) - 1, lambda i, j: bl[i][j])), twill)
+    for psi, lp in ((-1.0, bl[0]), (1.0, bl[-1])):
+        side = brim_mid(psi + 1e-3, 0.5) - brim_mid(psi - 1e-3, 0.5)
+        mb.add(g2b_part(_fan(lp, side * psi)), twill)
+    # rows of lime stitching following its edge, raised a hair off the top
+    sp = [p for p in psis if abs(p) <= 0.9 + 1e-9]
+    w = 0.0006
+    for r in CAP_STITCH:
+        def st(i: int, j: int, r=r) -> Vector:
+            psi = sp[i]
+            _, ix, iz, ox, oz = brim_plan(psi)
+            rr = r + (w / 2 if j == 0 else -w / 2) / math.hypot(ox - ix, oz - iz)
+            return brim_mid(psi, rr) + brim_normal(psi, rr) * (CAP_BRIM[2] / 2 + 0.0003)
+        mb.add(g2b_part(L.grid(len(sp) - 1, 1, st)), lime)
+
+    # the covered button, lime, square to the crown's top
+    ring = [v[top + i] for i in range(nc)]
+    c = sum(ring, Vector()) / nc
+    n_ap = Vector()
+    for k in range(nc):
+        n_ap += (ring[k] - c).cross(ring[(k + 1) % nc] - c)
+    n_ap.normalize()
+    btn = L.lathe([(0.0082, -0.0008), (0.0082, 0.001), (0.0077, 0.0026), (0.0062, 0.004), (0.0038, 0.005),
+                   (0.0, 0.0054)], 16)
+    mb.add(g2b_part(L.xmat(btn, L.frame(Vector(CAP_APEX), n_ap, (0, 0, 1)))), lime)
+
+    # an embroidered eyelet on each panel, higher on the front two, above the logo
+    eyelet = [(0.0011, -0.0004), (0.0016, 0.0009), (0.003, 0.0006), (0.0035, -0.0005)]
+    for k in range(6):
+        phi = (SEAMS[k] + SEAMS[k + 1]) / 2
+        te = 0.74 if k in (0, 5) else 0.68
+        p, n = cap_point(phi, te), cap_normal(phi, te)
+        mb.add(g2b_part(L.xmat(L.lathe(eyelet, 8), L.frame(p, n, (0, 1, 0)))), twill)
+
+    # the back strap across the opening, over the panels' ends, and its slide
+    half = CAP_ARCH[0] / CAP_AX
+    phis = [math.pi - half - 0.22 + (2 * half + 0.44) * k / 18 for k in range(19)]
+    mb.add(g2b_part(_strap_part(phis, CAP_STRAP, (0.0004, 0.0016))), twill)
+    ps = math.pi + 0.5 * half
+    ym = (CAP_STRAP[0] + CAP_STRAP[1]) / 2
+    tm = cap_t_at(ps, ym)
+    o = cap_point(ps, tm, 0.0029, False)
+    along = (cap_surf(ps + 1e-3, tm) - cap_surf(ps - 1e-3, tm)).normalized()
+    upw = cap_normal(ps, tm).cross(along).normalized()
+    if upw.y < 0:
+        upw = -upw
+    hw, hh, rc = 0.0055, (CAP_STRAP[1] - CAP_STRAP[0]) / 2 + 0.0016, 0.0018
+    path = []
+    for cx, cy, a0 in ((hw - rc, hh - rc, 0), (-hw + rc, hh - rc, 90),
+                       (-hw + rc, -hh + rc, 180), (hw - rc, -hh + rc, 270)):
+        for k in range(4):
+            a = math.radians(a0 + 90 * k / 3)
+            path.append(o + along * (cx + rc * math.cos(a)) + upw * (cy + rc * math.sin(a)))
+    path.append(path[0])
+    mb.add(g2b_part(L.tube(path, 0.0007, n=5, caps=False)), metal)
+
+    # the logo's label on the two front panels: rows at even arc lengths up the front, each spaced evenly along
+    # its own curve round the crown; u to a viewer's right (+X), image top up. It sits 0.5 mm proud of the
+    # crown's facets as built (bridging the centre seam's groove), so the gap is the same between the facets'
+    # corners and across their middles.
+    smooth = L.grid(nc, CAP_ROWS - 1, lambda i, j: cap_point(cols[i], cap_t(cols[i], j), 0.0, False))
+    facets = BVHTree.FromPolygons([tuple(x) for x in smooth[0]], smooth[1])
+    lw, lh, lc = CAP_LABEL
+    nlx, nly = 16, 8
+    ts = np.linspace(0.0, 0.9, 901)
+    mer = np.array([cap_surf(0.0, float(t))[:] for t in ts])
+    marc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(mer, axis=0), axis=1))])
+    rows_t = [float(np.interp(lc - lh / 2 + lh * j / nly, marc, ts)) for j in range(nly + 1)]
+    fph = np.linspace(-1.2, 1.2, 1201)
+    rows_phi = []
+    for t in rows_t:
+        pts = np.array([cap_point(float(p), t, 0.0, False)[:] for p in fph])
+        s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+        s -= np.interp(0.0, fph, s)
+        rows_phi.append([float(np.interp(-lw / 2 + lw * i / nlx, s, fph)) for i in range(nlx + 1)])
+
+    def lab(i: int, j: int) -> Vector:
+        phi, t = rows_phi[j][i], rows_t[j]
+        n = cap_normal(phi, t)
+        hit = facets.ray_cast(cap_point(phi, t, 0.0, False) + n * 0.01, -n, 0.03)[0]
+        return hit + n * 0.0005
+
+    label = g2b_part(L.grid(nlx, nly, lab, lambda i, j: gl_uv(i / nlx, 1.0 - j / nly)))
+    return mb, label
+
+
 # ---------------------------------------------------------------- the file
 
 
@@ -623,16 +979,17 @@ def build() -> dict:
     L.reset()
     L.PACK_KEEP.append("Label")
     out = {}
-    spots = {"Watch": (0.0, 0.0, 0.0), "Can": (0.15, 0.0, 0.0), "SeedBag": (0.32, 0.0, 0.0)}
-    makers = {"Watch": lambda: build_watch(sec), "Can": build_can, "SeedBag": build_bag}
-    names = {"Watch": "WatchBody", "Can": "CanBody", "SeedBag": "BagBody"}
-    looks = {"Watch": "watch", "Can": "can", "SeedBag": "bag"}
+    spots = {"Watch": (0.0, 0.0, 0.0), "Can": (0.15, 0.0, 0.0), "SeedBag": (0.32, 0.0, 0.0), "Cap": (0.5, 0.0, 0.0)}
+    makers = {"Watch": lambda: build_watch(sec), "Can": build_can, "SeedBag": build_bag, "Cap": build_cap}
+    names = {"Watch": "WatchBody", "Can": "CanBody", "SeedBag": "BagBody", "Cap": "CapBody"}
+    looks = {"Watch": "watch", "Can": "can", "SeedBag": "bag", "Cap": "cap"}
+    rough = {"Watch": 0.22, "Cap": 0.93}  # a glassy screen, embroidery as matte as the cap's twill; printed labels 0.4
     for name, make in makers.items():
         root = L.empty(name, L.g2b(spots[name]))
         mb, label = make()
         mb.build(names[name], parent=root)
         tex = L.texture(f"label_{looks[name]}", label_placeholder(looks[name]), 82)
-        lm = L.pbr(f"label_{looks[name]}", tex=tex, rough=0.22 if name == "Watch" else 0.4)
+        lm = L.pbr(f"label_{looks[name]}", tex=tex, rough=rough.get(name, 0.4))
         lb = L.MeshBuilder().add(label, lm)
         lb.build("Label", parent=root)
         out[name] = mb.tris() + lb.tris()

@@ -148,9 +148,10 @@ export function birdYaw(s: BirdsState, b: Bird, envIn: StepEnvPerches): number {
 
 /**
  * Where a sponsor's product stands while a 'product' deal runs (Riley's doc:
- * the product must be in frame): on the grass just past your hand and a
- * little left, so a hand-fed shot at 1× to about 1.5× catches it at the
- * frame's edge (zoom in and it's out). The scene puts the can here (its base);
+ * the product must be in frame): on the grass below and right of your hand as
+ * the phone sees it, so a hand-fed shot at 1× to about 1.5× catches it toward
+ * the frame's corner (zoom in to 2× and it's out). Not past the hand: from
+ * the phone, your own hand would hide it. The scene puts the can here (its base);
  * the photo checks it's in the shot. In a habitat, its own Slot_product.
  */
 export function productSpot(s?: BirdsState): Vec3 {

@@ -13,7 +13,7 @@ import {
 } from '../contract.ts';
 
 export const SCENE_SAMPLES = [
-  'morning', 'yard', 'onhand', 'raised', 'reading', 'evening', 'journal', 'items', 'deal', 'dusk', 'meadow', 'sanctuary', 'pond', 'woods', 'perchance',
+  'morning', 'yard', 'onhand', 'raised', 'reading', 'evening', 'journal', 'items', 'deal', 'dusk', 'meadow', 'sanctuary', 'pond', 'woods', 'perchance', 'cap',
 ] as const;
 export type SceneSampleId = (typeof SCENE_SAMPLES)[number];
 
@@ -223,6 +223,7 @@ export function applySceneSample(s: BirdsState, id: SceneSampleId): SampleExtras
     case 'raised':
     case 'reading':
     case 'deal':
+    case 'cap':
     case 'dusk': {
       setDay(s, 4, 'yard', 140);
       handOut(s, 'sunflower');
@@ -230,11 +231,19 @@ export function applySceneSample(s: BirdsState, id: SceneSampleId): SampleExtras
       newBird(s, 'titmouse', 'perch:near-2', { act: 'look', lookYaw: 0.6 });
       x.nameplate = { indivId: 'i1', speciesId: 'chickadee', label: 'Pip', bond: 'named' };
       x.daylight = id === 'dusk' ? 0.93 : 0.3;
-      if (id === 'raised' || id === 'deal') {
+      if (id === 'raised' || id === 'deal' || id === 'cap') {
         addPhoto(s, 'chickadee', 4, ['HAND-FED']);
-        aimAtHand(s, id === 'deal' ? 1 : 1.8);
-        // the deal's shot: pulled back and turned toward the sponsor's can, Pip and the can both in frame
-        if (id === 'deal') aimBetween(s);
+        aimAtHand(s, id === 'raised' ? 1.8 : 1);
+        // the deal's shot: pulled back and turned toward the sponsor's can (or cap), Pip and the prop both in frame
+        if (id !== 'raised') aimBetween(s);
+      }
+      if (id === 'cap') {
+        // step 6: Perchance's humiliating deal running, its cap on the grass by your hand, its line on every post
+        const d = simAll.makePerchanceDeal(s);
+        d.state = 'active';
+        d.endDay = s.day.n + d.window - 1;
+        s.deals.push(d);
+        s.money = 9;
       }
       if (id === 'reading') s.phone.look = 1;
       if (id === 'dusk') s.mood.level = 0.08;

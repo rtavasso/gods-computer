@@ -8,7 +8,7 @@
 // building, drawn again only when the states change), the phone's taps
 // routed per app, and the band on the tag.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BAND_COLORS, markLook } from '../../src/birds/scene/birdView.ts';
 import { fromEye, poseFacing, screenFrame, screenUv, uvFlip } from '../../src/birds/scene/hands.ts';
 import { CAMERA_KEYS, FRAME, SCREEN_H, SCREEN_W, bandParts, cameraTargets, drawCameraApp, drawNameplate, mapPoint, screenTransform, steadiness, viewfinderLens, zoomStops } from '../../src/birds/scene/cameraUi.ts';
@@ -17,6 +17,7 @@ import { modelUrl } from '../../src/birds/scene/assets.ts';
 import { SCENE_SAMPLES, applySceneSample, isSceneSample, sampleSanctuary } from '../../src/birds/scene/samples.ts';
 import { EYE } from '../../src/birds/numbers.ts';
 import { birdOnHand, newGame } from '../../src/birds/sim/index.ts';
+import { makePerchanceDeal } from '../../src/birds/sim/sponsors.ts';
 import { PlaceModels, markPlace, placeFile, placeToShow, slotPos, type HabitatId, type PlaceLoad } from '../../src/birds/scene/place.ts';
 import { World, propSpots } from '../../src/birds/scene/world.ts';
 import type { Assets } from '../../src/birds/scene/assets.ts';
@@ -447,6 +448,31 @@ describe('places: the world', () => {
     w.setPlace('meadow', fallback);
     expect(can.parent).toBe(w.group);
     expect(can.position.toArray()).toEqual([-0.5, 0, -1]);
+  });
+
+  it('Perchance\'s deal puts its cap where the can would stand; any other brand\'s, the can', () => {
+    // labels are lettered on a canvas: a context where every call answers with another that takes any call
+    const anything = (): unknown => new Proxy(() => anything(), { get: (_, k) => (k === 'measureText' ? () => ({ width: 40 }) : anything()), set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => anything() }) });
+    try {
+      const w = new World(assets(), null);
+      const can = w.group.getObjectByName('Can')!;
+      const cap = w.group.getObjectByName('Cap')!;
+      expect(cap.parent).toBe(w.group);
+      w.setPlace('yard', fallback);
+      const perchance = makePerchanceDeal(newGame(3)).mods;
+      w.sync({}, perchance);
+      expect(cap.visible).toBe(true);
+      expect(can.visible).toBe(false);
+      expect(cap.position.toArray()).toEqual(w.productAt.toArray());
+      w.sync({}, [{ kind: 'product', v: 1, text: 'A can of Zing in the shot', brand: 'Zing' }]);
+      expect(can.visible).toBe(true);
+      expect(cap.visible).toBe(false);
+      w.sync({}, []);
+      expect(can.visible || cap.visible).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

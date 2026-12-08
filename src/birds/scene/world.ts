@@ -2,7 +2,7 @@
 // you've bought at their slots), or a habitat you built (step 6: its own
 // place model, the yard's items left at home), and whatever your sponsors
 // make you live with wherever you are (a watch on your wrist, a can in the
-// shot, a bag of their seed in plain view). The hands, the phone and the
+// shot, or Perchance's cap, a bag of their seed in plain view). The hands, the phone and the
 // birds are drawn by game.ts the same everywhere.
 import * as THREE from 'three';
 import type { Assets } from './assets.ts';
@@ -10,6 +10,7 @@ import { ITEM_FILES } from './assets.ts';
 import type { DealMod, PlaceId } from '../contract.ts';
 import { GRAPHITE, displayFont, fillPaper, loadSceneFonts, textFont } from './pencil.ts';
 import { YARD_BAG, productSpot } from '../sim/places.ts';
+import { PERCHANCE_BRAND } from '../sim/sponsors.ts';
 import { EYE, PHONE_EYE } from '../numbers.ts';
 import { slotPos, type HabitatId } from './place.ts';
 
@@ -42,6 +43,8 @@ export class World {
   private items = new Map<string, THREE.Object3D>();
   private watch: THREE.Object3D | null = null;
   private can: THREE.Object3D | null = null;
+  /** Perchance's cap: stands where the can would, while its deal runs. */
+  private cap: THREE.Object3D | null = null;
   private bag: THREE.Object3D | null = null;
   private labels = new Map<THREE.Object3D, { brand: string; tex: THREE.CanvasTexture | null }>();
   private wrist: THREE.Object3D | null;
@@ -87,8 +90,9 @@ export class World {
     const pick = (n: string) => props.getObjectByName(n) ?? null;
     this.watch = pick('Watch');
     this.can = pick('Can');
+    this.cap = pick('Cap');
     this.bag = pick('SeedBag');
-    for (const o of [this.watch, this.can, this.bag]) {
+    for (const o of [this.watch, this.can, this.cap, this.bag]) {
       if (!o) continue;
       o.removeFromParent();
       o.userData.sketchKind = 'subject';
@@ -96,6 +100,7 @@ export class World {
       this.labels.set(o, { brand: '', tex: null });
     }
     if (this.can) this.group.add(this.can);
+    if (this.cap) this.group.add(this.cap);
     if (this.bag) this.group.add(this.bag);
     this.placeProps();
     if (this.watch) {
@@ -184,15 +189,24 @@ export class World {
     for (const [id, o] of this.items) o.visible = !!owned[id];
     const brandOf = (k: DealMod['kind']) => mods.find((m) => m.kind === k)?.brand ?? null;
     this.show(this.watch, brandOf('watch'));
-    this.show(this.can, brandOf('product'));
+    // Perchance's product is its cap (the can stands in if the cap's model is missing)
+    const product = brandOf('product');
+    const cap = product === PERCHANCE_BRAND && this.cap !== null;
+    this.show(this.can, cap ? null : product);
+    this.show(this.cap, cap ? product : null);
     this.show(this.bag, brandOf('sponsor-seed'));
   }
 
-  /** The can and the bag at today's spots, labels toward you (+Z is a prop's front). */
+  /** The can (or the cap) and the bag at today's spots, labels toward you (+Z is a prop's front). */
   private placeProps(): void {
     if (this.can) {
       this.can.position.copy(this.productAt);
       this.can.rotation.set(0, facing(this.productAt, PHONE_EYE) - 0.25, 0);
+    }
+    if (this.cap) {
+      // set down crown up, its brim (and the label above it) turned three-quarters toward you
+      this.cap.position.copy(this.productAt);
+      this.cap.rotation.set(0, facing(this.productAt, PHONE_EYE) - 0.45, 0);
     }
     if (this.bag) {
       this.bag.position.copy(this.bagAt);
@@ -239,7 +253,7 @@ function gltfUv(geo: THREE.BufferGeometry): THREE.BufferGeometry {
 
 /**
  * Code-made sponsor props, used until the art pass's sponsor-props.glb lands:
- * a 330 ml can, a paper seed bag and a fitness watch, each with a Label mesh
+ * a 330 ml can, a paper seed bag, a fitness watch and a cap, each with a Label mesh
  * (UV 0 … 1, front +Z) that gets the brand lettered on.
  */
 export function standInProps(): THREE.Group {
@@ -285,7 +299,22 @@ export function standInProps(): THREE.Group {
   screen.position.set(0, 0, -0.0312);
   watch.add(strap, face, screen);
 
-  root.add(can, bag, watch);
+  // Perchance's cap, set down crown up with its brim toward +Z
+  const cap = new THREE.Group();
+  cap.name = 'Cap';
+  const twill = new THREE.MeshStandardMaterial({ color: 0x1d1d24, roughness: 0.93 });
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.09, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), twill);
+  crown.scale.set(1, 1.3, 0.88);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.004, 24, 1, false, -Math.PI / 2, Math.PI), twill);
+  brim.scale.set(1.2, 1, 1);
+  brim.position.set(0, 0.006, 0.07);
+  const patch = new THREE.Mesh(gltfUv(new THREE.PlaneGeometry(0.092, 0.046)), label());
+  patch.name = 'Label';
+  patch.position.set(0, 0.054, 0.072);
+  patch.rotation.x = -0.45;
+  cap.add(crown, brim, patch);
+
+  root.add(can, bag, watch, cap);
   return root;
 }
 
@@ -296,7 +325,16 @@ export function labelTexture(brand: string, kind: string): THREE.CanvasTexture {
   c.height = 256;
   const g = c.getContext('2d')!;
   const loud = kind === 'Can';
-  if (loud) {
+  if (kind === 'Cap') {
+    // stitched on the crown: the twill's own dark, lime lettering
+    g.fillStyle = '#1d1d24';
+    g.fillRect(0, 0, 512, 256);
+    g.fillStyle = '#c8f03a';
+    g.font = displayFont(88, 800);
+    g.textAlign = 'center';
+    g.fillText(brand.toUpperCase(), 256, 146, 470);
+    g.fillRect(70, 176, 372, 9);
+  } else if (loud) {
     // an energy drink: loud
     const grad = g.createLinearGradient(0, 0, 512, 256);
     grad.addColorStop(0, '#1d1d24');

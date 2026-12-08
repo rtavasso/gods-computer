@@ -528,8 +528,8 @@ export const HAND_PERCHES: readonly { off: readonly [number, number, number]; ya
   { off: [0.0, 0.02, 0.035], yaw: 0.2 },
 ];
 
-/** Where a 'product' deal's can stands (its base), metres: see productSpot() in sim/places.ts. */
-export const PRODUCT = [-1.3, 0, -1.1] as const;
+/** Where a 'product' deal's can stands (its base, on yard.glb's Lawn, 2.2 cm up there), metres: see productSpot() in sim/places.ts. */
+export const PRODUCT = [-0.45, 0.022, -1.15] as const;
 
 /** The phone's camera when raised, metres. */
 export const PHONE_EYE: readonly [number, number, number] = [0.04, 1.5, -0.26];

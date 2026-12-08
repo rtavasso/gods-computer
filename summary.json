@@ -1,0 +1,29 @@
+{
+  "build": "e733e97",
+  "generatedAt": "2026-12-08T22:00:17.737Z",
+  "unit": {
+    "total": 1531,
+    "passed": 1531,
+    "failed": 0,
+    "failures": []
+  },
+  "e2e": {
+    "startTime": "2026-12-08T21:40:23.927Z",
+    "duration": 1008891.996,
+    "expected": 96,
+    "skipped": 15,
+    "unexpected": 1,
+    "flaky": 0,
+    "failures": [
+      "desktop: cooldown.spec.ts › cooldown: a match on the single-universe page, with keyboard and mouse: Error: expect(received).toBeGreaterThan(expected)\n\nExpected: > 50\nReceived:   24.91243648561996"
+    ]
+  },
+  "balance": {
+    "ok": true,
+    "failed": []
+  },
+  "screenshots": {
+    "count": 516,
+    "problems": []
+  }
+}

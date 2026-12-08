@@ -1,0 +1,80 @@
+{
+  "seconds": 290,
+  "timeline": [
+    {
+      "t": 0,
+      "mode": "noise",
+      "stage": "room"
+    },
+    {
+      "t": 81,
+      "mode": "noise",
+      "stage": "field"
+    },
+    {
+      "t": 81,
+      "mode": "field",
+      "stage": "field"
+    },
+    {
+      "t": 122,
+      "mode": "inside",
+      "stage": "universe"
+    },
+    {
+      "t": 129,
+      "mode": "inside",
+      "stage": "away"
+    },
+    {
+      "t": 278,
+      "mode": "inside",
+      "stage": "garden"
+    },
+    {
+      "t": 283,
+      "mode": "field",
+      "stage": "free"
+    }
+  ],
+  "shots": [
+    "000-0s-noise-room.png",
+    "001-7s-noise-room.png",
+    "002-15s-noise-room.png",
+    "003-23s-noise-room.png",
+    "004-31s-noise-room.png",
+    "005-40s-noise-room.png",
+    "006-47s-noise-room.png",
+    "007-55s-noise-room.png",
+    "008-63s-noise-room.png",
+    "009-71s-noise-room.png",
+    "010-79s-noise-room.png",
+    "011-87s-field-field.png",
+    "012-94s-field-field.png",
+    "013-101s-field-field.png",
+    "014-108s-field-field.png",
+    "015-115s-field-field.png",
+    "016-122s-field-field.png",
+    "017-129s-inside-universe.png",
+    "018-136s-inside-away.png",
+    "019-144s-inside-away.png",
+    "020-152s-inside-away.png",
+    "021-161s-inside-away.png",
+    "022-169s-inside-away.png",
+    "023-177s-inside-away.png",
+    "024-186s-inside-away.png",
+    "025-194s-inside-away.png",
+    "026-202s-inside-away.png",
+    "027-211s-inside-away.png",
+    "028-220s-inside-away.png",
+    "029-229s-inside-away.png",
+    "030-237s-inside-away.png",
+    "031-246s-inside-away.png",
+    "032-255s-inside-away.png",
+    "033-264s-inside-away.png",
+    "034-272s-inside-away.png",
+    "035-280s-inside-garden.png",
+    "036-287s-field-free.png"
+  ],
+  "errors": []
+}

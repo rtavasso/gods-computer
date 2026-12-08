@@ -55,6 +55,8 @@ export class Book {
   private shown: HTMLElement[] = [];
   private anim: Animation[] = [];
   private finishing: (() => void) | null = null;
+  /** The close in flight (the book sliding away), until it finishes or a page comes back first. */
+  private closing: { anim: Animation; done: Promise<void>; res: () => void } | null = null;
   isOpen = false;
 
   constructor(host: HTMLElement, vw: number, vh: number) {
@@ -268,6 +270,16 @@ export class Book {
   /** Show these page elements (one or two) now, with a turn, an opening, a fade, or nothing. */
   show(next: HTMLElement[], how: Turn): void {
     this.settle();
+    // a page wanted while the book is still sliding shut: call the close off, or its end would empty these pages
+    const c = this.closing;
+    if (c) {
+      this.closing = null;
+      c.anim.onfinish = null;
+      c.anim.cancel();
+      this.isOpen = false;
+      this.shown = [];
+      c.res();
+    }
     const old = this.shown;
     const wide = this.layout.wide;
     next.forEach((p, i) => {
@@ -378,6 +390,7 @@ export class Book {
   /** Close the book (it slides away); resolves when it's gone. */
   close(): Promise<void> {
     this.settle();
+    if (this.closing) return this.closing.done;
     if (!this.isOpen) return Promise.resolve();
     if (!canAnimate(this.book)) {
       this.setOpen(false);
@@ -393,15 +406,18 @@ export class Book {
       { duration: 420, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' },
     );
     this.stage.classList.remove('is-open');
-    return new Promise((res) => {
-      a.onfinish = () => {
-        a.cancel();
-        this.setOpen(false);
-        this.spread.replaceChildren();
-        this.shown = [];
-        res();
-      };
-    });
+    let res!: () => void;
+    const done = new Promise<void>((r) => (res = r));
+    this.closing = { anim: a, done, res };
+    a.onfinish = () => {
+      this.closing = null;
+      a.cancel();
+      this.setOpen(false);
+      this.spread.replaceChildren();
+      this.shown = [];
+      res();
+    };
+    return done;
   }
 
   get pagesShown(): HTMLElement[] {

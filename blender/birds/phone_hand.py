@@ -36,7 +36,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import hand_anatomy as A
-import hand_left as HL
+import hand_common as HL
 import hand_mesh as HM
 import hand_pack
 import hand_sdf as S

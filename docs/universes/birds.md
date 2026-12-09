@@ -94,15 +94,17 @@ The sim steps at a fixed 1/30 s with a seeded RNG in the state, no DOM and no cl
 
 ### The seed hand
 
+Eased on 2026-12-08 after Riley found it very hard to hold steady: a quarter less drift, twitches rarer and shown 0.9 s ahead (was 0.6 s) with a smaller kick, and softer gusts. Birds' tolerance is unchanged, so an unanswered twitch still sends a shy bird off. In the balance runs the average player's hand now spends 2.6% of a bird's time on it over the bird's limit (was 4.8%), and a shaky player's first feeding comes after about 2 minutes (was 8.5).
+
 Hand offset `h` (cm, screen plane) and velocity `v = drift + your steering`:
 
-- **Drift** is a smooth random push: a random force (time constant 1.4 s) eased into velocity (0.45 s), spread `1.7 cm/s × (1 + 1.6 · fatigue²)`; gloves take 20% off and the brace 20% more. A tired arm sinks, up to 1.3 cm/s at full fatigue.
-- **Twitch:** every 16 to 40 s, 0.6 s of visible shaking, then a kick of 3.2 cm/s to the drift's force and a 6 cm/s surge of the hand. Answer it at once and a bird stays; ignore it and a shy bird flies.
+- **Drift** is a smooth random push: a random force (time constant 1.4 s) eased into velocity (0.45 s), spread `1.25 cm/s × (1 + 1.6 · fatigue²)`; gloves take 20% off and the brace 20% more. A tired arm sinks, up to 1.3 cm/s at full fatigue.
+- **Twitch:** every 22 to 50 s, 0.9 s of visible shaking, then a kick of 2.4 cm/s to the drift's force and a 6 cm/s surge of the hand. Answer it at once and a bird stays; ignore it and a shy bird flies.
 - **Your steering** reaches the hand through the arm's lag (0.07 s). The arm pulls back toward rest at 0.22 /s. Past 4 cm it strains (fatigue 3× faster); past 9 cm it jerks back to rest and flushes every bird within 2.2 m.
 - **What birds watch:** speed smoothed over 0.25 s and jerkiness (acceleration smoothed over 0.25 s).
 - **Fatigue** rises 1/95 per s while out, × (1.2 − 0.4 × mood); falls 1/10 per s at rest. The brace slows it 30%.
 - **Tremor** 0.09 cm at about 9 Hz, × (1 + 2.5 · fatigue²). **Holding your breath** eases in over 0.25 s and damps tremor to 25% for at most 4 s; then a rebound of up to 3.5 s (× the share held) multiplies it by 1.6.
-- **Wind:** a gust every 22 to 65 s, 1.4 to 3.6 cm/s for 1.5 to 3.5 s. A landing bird pushes the hand down (2.4 cm/s × its length / 14 cm).
+- **Wind:** a gust every 22 to 65 s, 1.1 to 2.8 cm/s for 1.5 to 3.5 s. A landing bird pushes the hand down (2.4 cm/s × its length / 14 cm).
 
 ### Birds
 
@@ -305,7 +307,9 @@ A private claude.ai page plays the built game. That page can't serve `.glb` file
 - Metres, glTF Y up. Real sizes: a bird's beak-to-tail length matches the table above.
 - Textures embedded as WebP. Materials are plain glTF PBR (`baseColorTexture`, optional `normalTexture`, `roughness`); the renderer turns them into pencil.
 - **Birds** (`public/birds/models/bird-<id>.glb`): the bird faces +Z, up +Y, origin between the feet where they touch the perch. One skeleton for every species with these bone names: `root`, `body`, `neck`, `head`, `jaw`, `tail`, `wing_L1`, `wing_L2`, `wing_L3`, `wing_R1`, `wing_R2`, `wing_R3`, `leg_L`, `foot_L`, `leg_R`, `foot_R` (more bones allowed under these, e.g. tail feathers or toes). Animation clips: `spread` (one pose: wings and tail fully open, as on landing), `flap` (one flight wingbeat, looping), `grip` (toes closed around a 1.5 cm perch). The resting mesh is the folded, perched bird. A node `eye_L` / `eye_R` at each eye.
-- **Hands:** `hand-left.glb`, the left hand palm up with forearm and sleeve, empties `Seeds` (where the pile sits) and `Perch_0`… `Perch_3` (where a bird can stand: +Y up, +Z the way it faces), and clip `close` (the hand closing). `phone.glb`: the right hand holding a phone, with a mesh named `Screen` (UV 0..1, portrait) and an empty `Lens` at the rear camera.
+- **Hands:** `hand-left.glb`, the left hand palm up with forearm and sleeve, empties `Seeds` (where the pile sits), `Perch_0`… `Perch_3` (where a bird can stand: +Y up, +Z the way it faces) and `Wrist` (where a sponsor's watch goes), and clip `close` (the hand closing to a loose fist). `phone.glb`: the right hand holding a phone, with a mesh named `Screen` (UV 0..1, portrait) and an empty `Lens` at the rear camera.
+  - The seed hand's skin is MakeHuman's base mesh (hm08) cut to the left hand and forearm, with its default skeleton's weights: **CC0 1.0**, cleared for commercial use (source, licence text and the targets used in `blender/birds/third_party/makehuman/README.md`; the cut-out is `third_party/makehuman/hand_left.obj`). Built by `hand_left.py` (`python3 blender/birds/build_hands.py --only=hand`) from `hand_mh.py` (shaping, offering pose, fist), `hand_mh_skin.py` (creases, nails, skin colour) and `hand_common.py` (helpers shared with `phone_hand.py`).
+  - Measured against references (photos used for analysis only, never shipped): hand 18.7 cm wrist crease to middle fingertip, palm about 8.3 cm across the knuckles; the middle finger longest, the little finger's tip at the ring finger's last crease; fingers loosely together and gently curled, the palm slightly cupped; the thumb low on the side, turned about 90° with its pad toward the fingers; heart, head and life creases and the finger creases baked into the albedo and normal map; the palm lighter and pinker than the back. The fist (`close`'s last frame) bends the fingers about 85-90° at the knuckles, 100-105° and 65-70° at the finger joints, with the thumb laid over the index finger.
 - **Seeds:** `seeds.glb` with one pile per seed: `Seeds_millet`, `Seeds_sunflower`, `Seeds_nyjer`, `Seeds_mealworm`, `Seeds_golden`.
 - **Yard:** `yard.glb` (ground, fence, hedges, a small tree with branches, distant trees) with empties `Perch_*` and `Slot_tube`, `Slot_pinecone`, `Slot_house`, `Slot_bath`, `Slot_cam`. Each bought item is its own file (`feeder-tube.glb`, `feeder-pinecone.glb`, `birdhouse.glb`, `birdbath.glb`, `trailcam.glb`) with its own `Perch_*` empties, origin where it stands.
 - The camera (your eyes) is at (0, 1.6, 0) looking toward −Z. The seed hand's palm rests about (−0.13, 1.28, −0.42); the phone in reading pose about (0.17, 1.30, −0.33). The tree's branches are 2 to 3 m away, the fence about 4 m.

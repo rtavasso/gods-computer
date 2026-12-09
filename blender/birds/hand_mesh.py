@@ -261,6 +261,7 @@ class Bake:
         b = bar[idx]
         tv = t[ti]
         vn = vertex_normals(v, t)
+        self.tv, self.bar = tv, b
         self.p = (v[tv] * b[:, :, None]).sum(1).astype(F32)
         n = (vn[tv] * b[:, :, None]).sum(1)
         self.n = (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)).astype(F32)
@@ -276,6 +277,12 @@ class Bake:
         gv = (d1[:, 1:] * np.cross(e2, fn) + d2[:, 1:] * np.cross(fn, e1)) / area2
         self.gu = gu[ti].astype(F32)
         self.gv = gv[ti].astype(F32)
+
+    def interp(self, values: np.ndarray) -> np.ndarray:
+        """Per-vertex values (N, ...) at every texel, interpolated across its triangle."""
+        vals = np.asarray(values)
+        b = self.bar.reshape(self.bar.shape + (1,) * (vals.ndim - 1))
+        return (vals[self.tv] * b).sum(1)
 
     def encode_normals(self, nh: np.ndarray) -> np.ndarray:
         """World normals at the texels -> tangent-space normal map values in 0..1 (RGB)."""

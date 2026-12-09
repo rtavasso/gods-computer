@@ -13,15 +13,15 @@ export const HAND = {
   driftForceTau: 1.4,
   driftVelTau: 0.45,
   /** Drift spread, cm/s, before fatigue and gear; grows by (1 + fatigueGain · fatigue²). */
-  driftSigma: 1.7,
+  driftSigma: 1.25,
   fatigueGain: 1.6,
   /** A tired arm sinks: up to sagMax cm/s downward at full fatigue (× fatigue^1.5). */
   sagMax: 1.3,
   /** Twitches every twitchMin..twitchMax s, a visible shake twitchWarn s before, then a kick to the drift's force (cm/s). */
-  twitchMin: 16,
-  twitchMax: 40,
-  twitchWarn: 0.6,
-  twitchKick: 3.2,
+  twitchMin: 22,
+  twitchMax: 50,
+  twitchWarn: 0.9,
+  twitchKick: 2.4,
   /** …and the twitch itself: a sudden surge of the hand's drift (cm/s), the jolt a bird sees unless you answer it. */
   twitchSurge: 6,
   /** Your steering reaches the hand through the arm's own lag, s. */
@@ -66,8 +66,8 @@ export const HAND = {
   gustRamp: 0.9,
   gustHoldMin: 1.5,
   gustHoldMax: 3.5,
-  gustMinStrength: 1.4,
-  gustMaxStrength: 3.6,
+  gustMinStrength: 1.1,
+  gustMaxStrength: 2.8,
   /** A bird's weight: landing pushes the hand down (cm/s × length/14 cm); shifting about nudges it. */
   landKick: 2.4,
   shiftKick: 0.7,

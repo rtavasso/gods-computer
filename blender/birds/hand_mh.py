@@ -72,6 +72,9 @@ class Pose:
     converge: tuple = (2.5, 0.0, -2.0, -5.0)
     # no finger comes closer than this to its neighbour (cm, on the cage): where it would, it opens out
     gap: float = 0.05
+    # or each finger's turn about the palm's normal at its knuckle, given outright (degrees, + toward the
+    # little finger; None: found from middle_dir and converge)
+    splay: tuple | None = None
     # the metacarpals turned about the hand's long axis (+ lifts the outer edge: the palm's cup)
     cup: tuple = (-3.0, 0.0, 4.0, 9.0)
     # the thumb, beside the index finger: where its MP joint and its tip go, which way its pad faces, and
@@ -81,8 +84,10 @@ class Pose:
     t_pad: tuple = (1.0, 0.0, 0.5)
     t_mp: float = 6.0
     t_ip: float = 10.0
-    # the wrist: + bends the back of the hand toward the forearm (the source is about straight)
+    # the wrist: + bends the back of the hand toward the forearm (the source is about straight); and its turn
+    # in the palm's plane (+ toward the little finger: the hand turned that way off the forearm's line)
     wrist_ext: float = 18.0
+    wrist_dev: float = 0.0
 
 
 @dataclass
@@ -125,24 +130,29 @@ class Bone:
 # ---------------------------------------------------------------- the source
 
 
-def load_source():
-    """The cut-out hand: vertices (cm), quads, MakeHuman's joints {bone: (head, tail)} and weights {bone: (N,)}."""
+def load_source(side: str = "left"):
+    """The cut-out hand: vertices (cm), quads, MakeHuman's joints {bone: (head, tail)} and weights {bone: (N,)}.
+    side "right" reads MakeHuman's right hand, which extract.py wrote in the same (mirrored) frame; its bones
+    are read under the left hand's names, so everything after this treats both hands alike."""
     v, q = [], []
-    with open(os.path.join(SRC, "hand_left.obj"), encoding="utf-8") as f:
+    with open(os.path.join(SRC, f"hand_{side}.obj"), encoding="utf-8") as f:
         for line in f:
             if line.startswith("v "):
                 v.append([float(x) for x in line.split()[1:4]])
             elif line.startswith("f "):
                 q.append([int(x) - 1 for x in line.split()[1:]])
     v = np.array(v)
-    rig = json.load(open(os.path.join(SRC, "hand_left_rig.json"), encoding="utf-8"))
-    joints = {b: (np.array(j["head"]), np.array(j["tail"])) for b, j in rig["joints"].items()}
+    rig = json.load(open(os.path.join(SRC, f"hand_{side}_rig.json"), encoding="utf-8"))
+
+    def name(b: str) -> str:
+        return b[:-2] + ".L" if b.endswith(".R") else b
+    joints = {name(b): (np.array(j["head"]), np.array(j["tail"])) for b, j in rig["joints"].items()}
     weights = {}
     for b, pairs in rig["weights"].items():
         w = np.zeros(len(v))
         for i, x in pairs:
             w[i] = x
-        weights[b] = w
+        weights[name(b)] = w
     return v, np.array(q), joints, weights
 
 
@@ -161,8 +171,8 @@ class Source:
     tips: dict
 
 
-def reshape() -> Source:
-    v, quads, J, W = load_source()
+def reshape(side: str = "left") -> Source:
+    v, quads, J, W = load_source(side)
     tip = v[:, 1].max()
     s = HAND_LENGTH / tip
     v = v * s
@@ -347,11 +357,11 @@ class Posed:
 
 
 def pose_hand(pose: Pose | None = None, subdivide: int = 1, smooth_weights: int = 2,
-              fist: Fist | None = None) -> Posed:
+              fist: Fist | None = None, side: str = "left") -> Posed:
     """Weight the source by bone heat, pose it, subdivide it. Leaves nothing in the scene."""
     pose = pose or Pose()
     fist = fist or Fist()
-    src = reshape()
+    src = reshape(side)
     bones = rest_bones(src)
     names = list(bones)
     mesh_ob = _mesh("mh_hand", src.v, src.quads)
@@ -428,6 +438,10 @@ def pose_hand(pose: Pose | None = None, subdivide: int = 1, smooth_weights: int 
         return np.array(Matrix.Rotation(D(deg), 3, Vector(axis)))
 
     turn("forearm", Quaternion((1, 0, 0), D(pose.wrist_ext)))
+    if pose.wrist_dev:
+        # the forearm turns about the palm's normal, its far end toward the little finger's side, so the hand
+        # turns toward the little finger off the forearm's line (ulnar deviation)
+        turn("forearm", rot("forearm", [0, 0, 1], pose.wrist_dev))
     for i, fn in enumerate(FINGERS):
         turn(f"mc_{fn}", rot(f"mc_{fn}", [0, 1, 0], -pose.cup[i]))
 
@@ -450,9 +464,13 @@ def pose_hand(pose: Pose | None = None, subdivide: int = 1, smooth_weights: int 
 
     target = [pose.middle_dir + c for c in pose.converge]
     for i in (1, 0, 2, 3):
-        for _ in range(5):
-            set_finger(i)
-            splay[i] += target[i] - palm_dir(FINGERS[i])
+        if pose.splay is not None:
+            # given outright (a hand curled round something, where the fingers' overall direction says little)
+            splay[i] = pose.splay[i]
+        else:
+            for _ in range(5):
+                set_finger(i)
+                splay[i] += target[i] - palm_dir(FINGERS[i])
         set_finger(i)
 
     # where two fingers would press into each other, the outer one opens out until they clear by pose.gap,

@@ -6,10 +6,16 @@ The phone is a modern slab with no marks: 68.6 x 143.5 x 8.0 mm, flat aluminium 
 edges, a glass front with a thin black border round a 64.0 x 138.5 mm screen (exactly 390:844), a frosted
 glass back with a raised camera island (two lenses on a diagonal, a flash), side buttons and a speaker slit.
 
-The right hand is the same anatomy as the left (hand_anatomy.py), mirrored, posed by a small solver so that
-it really holds the phone: the phone's back rests on the fingers and the heel of the thumb, each finger curls
-just far enough to hug the back and wrap the left edge, and the thumb lies along the right edge, low down,
-off the screen. A knit sleeve like the left one covers the forearm.
+The hand is MakeHuman's right hand and forearm (CC0 1.0; blender/birds/third_party/makehuman), the seed
+hand's twin: the same shape targets, the same adult size (18.7 cm from the wrist to the middle fingertip),
+the same rig and the same baked skin (hand_mh.py, hand_mh_skin.py), so the two hands match. It holds the
+phone as people hold one up to read it: the phone's back rests on the fingers and the heel of the hand, the
+four fingers wrap its left edge loosely together, so only their tips show past the glass, the little finger
+curled under the bottom corner, and the thumb lies along the right edge, low, its pad on the frame and off
+the screen. A small solver (Rig, Grip, solve_finger) curls each finger just as far as it takes to lie on the
+phone without going into it; where flesh still meets the phone it gives a little (press). The posed skin is
+cut, reduced, unwrapped and baked as the seed hand's is, then mirrored into the phone's axes. A knit sleeve
+like the left one covers the forearm.
 
 Nodes (glTF axes, metres):
   PhoneHand  the root, at the phone's centre (0.17, 1.30, -0.33) in the game's world, rotated into the reading
@@ -22,7 +28,7 @@ Nodes (glTF axes, metres):
              target with three's defaults shows upright.
   Lens       an empty at the main rear lens; its local -Z points out of the phone's back (the way the camera
              looks) and +Y up the phone, like a three.js camera.
-  HandRight  the hand's skin.  SleeveRight  the sleeve.
+  HandRight  the hand's skin (unrigged: it never lets go of the phone).  SleeveRight  the sleeve.
 """
 
 from __future__ import annotations
@@ -30,16 +36,18 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+from dataclasses import replace
 
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-import hand_anatomy as A
 import hand_common as HL
+import hand_left as LH
 import hand_mesh as HM
+import hand_mh as MH
+import hand_mh_skin as MS
 import hand_pack
-import hand_sdf as S
 import hand_sleeve as SL
 
 F32 = np.float32
@@ -61,8 +69,9 @@ PHONE_GAME = (0.17, 1.30, -0.33)
 EYE = np.array([0.0, 1.6, 0.0])
 ROLL = 6.0                           # degrees: the phone's top turned toward the middle of the view
 
-SKIN_TRIS = 3600
-TEX = 512
+SKIN_TRIS = 5000          # the hand's skin, reduced (triangles)
+TEX = 768                 # its albedo and normal map (texels a side)
+SLEEVE_PER = 4            # the sleeve's vertices round per rib (hand_sleeve.tube; the left sleeve has 8)
 
 
 def rounded_rect(hw: float, hh: float, r: float, n: int = 8) -> np.ndarray:
@@ -191,194 +200,271 @@ def screen_mesh() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 # ---------------------------------------------------------------- the grip
 
-class Grip:
-    """Where the phone sits in the right hand's frame Hr (the left hand's frame mirrored: +x toward the thumb,
-    +y along the fingers, +z out of the palm), and the hand's pose that holds it.
-
-    The phone's back faces the palm; its left edge lies across the fingers, which wrap it; its long axis runs
-    across the hand, tilted `theta` from the thumb's direction toward the fingertips."""
-
-    def __init__(self, theta: float = 24.0, centre=(4.4, 11.5, 2.92), tilt: float = 8.0, pivot: float = 0.0) -> None:
-        th, tl = D(theta), D(tilt)
-        Xp = np.array([math.sin(th), -math.cos(th), 0.0])
-        Yp = np.array([math.cos(th), math.sin(th), 0.0])
-        Zp = np.array([0.0, 0.0, 1.0])
-        # tilt about the phone's long axis: its left edge (toward the fingertips) lower, toward the palm; about the
-        # middle of the phone (pivot 0) or about its right edge (pivot 1), which then stays by the thumb
-        c, s = math.cos(tl), math.sin(tl)
-        Xt, Zp = c * Xp + s * Zp, -s * Xp + c * Zp
-        self.M = np.stack([Xt, Yp, Zp])          # rows: phone axes in Hr
-        self.o = np.array(centre, np.float64) + pivot * (W / 2) * (Xp - Xt)
-
-    def to_phone(self, p_hr: np.ndarray) -> np.ndarray:
-        return (np.asarray(p_hr, np.float64) - self.o) @ self.M.T
-
-    def to_hr(self, p_ph: np.ndarray) -> np.ndarray:
-        return np.asarray(p_ph, np.float64) @ self.M + self.o
-
-    def sdf_left(self, p_left: np.ndarray) -> np.ndarray:
-        """The phone's distance field read at points of the LEFT hand's frame (mirrored into Hr)."""
-        q = np.array(p_left, np.float64, copy=True)
-        q[:, 0] = -q[:, 0]
-        return phone_sdf(self.to_phone(q))
+# MakeHuman's right hand is read in its mirror image, in the left hand's frame (extract.py, hand_mh.load_source):
+# cm, origin at the wrist joint, +y toward the middle finger's knuckle, +z out of the palm, +x toward the
+# little finger. A point crosses into the right hand's true frame (+x toward the thumb) with its x negated.
+MIRROR = np.array([-1.0, 1.0, 1.0])
 
 
-def _rx(a):
+def _mat4(R: np.ndarray, t) -> np.ndarray:
+    M = np.eye(4)
+    M[:3, :3] = R
+    M[:3, 3] = t
+    return M
+
+
+def _rot(axis, a) -> np.ndarray:
+    """Rotations by angles `a` (radians, any shape) about one axis: shape a.shape + (3, 3)."""
+    x, y, z = np.asarray(axis, np.float64) / np.linalg.norm(axis)
+    a = np.asarray(a, np.float64)
     c, s = np.cos(a), np.sin(a)
-    z, o = np.zeros_like(a), np.ones_like(a)
-    return np.stack([np.stack([o, z, z], -1), np.stack([z, c, -s], -1), np.stack([z, s, c], -1)], -2)
+    k = 1 - c
+    R = np.empty(a.shape + (3, 3))
+    R[..., 0, 0], R[..., 0, 1], R[..., 0, 2] = c + x * x * k, x * y * k - z * s, x * z * k + y * s
+    R[..., 1, 0], R[..., 1, 1], R[..., 1, 2] = y * x * k + z * s, c + y * y * k, y * z * k - x * s
+    R[..., 2, 0], R[..., 2, 1], R[..., 2, 2] = z * x * k - y * s, z * y * k + x * s, c + z * z * k
+    return R
 
 
-# how hard the fingertips are kept off the screen (they curl round the left edge onto the frame, not the glass)
-FINGER_OVER_W = 20.0
+class Grip:
+    """Where the phone sits against the hand.
+
+    theta: the phone's long axis turned from straight across the hand toward the fingertips (degrees);
+    tilt: the phone turned about its long axis (negative: its left edge, in the fingers, toward the palm, so
+    its back lies on the fingers and the heel of the hand with the hollow of the palm clear of it);
+    pitch: turned about its short axis; mcp_at: where the middle finger's knuckle joint is (phone axes, cm).
+    Points come and go in the hand's (mirrored) frame."""
+
+    def __init__(self, src: MH.Source, theta: float, tilt: float, pitch: float, mcp_at) -> None:
+        th = D(theta)
+        # rows: the phone's axes in the right hand's true frame (+x toward the thumb, +y along the fingers)
+        R = np.array([[math.sin(th), -math.cos(th), 0.0], [math.cos(th), math.sin(th), 0.0], [0.0, 0.0, 1.0]])
+        self.M = _rot([0, 1, 0], D(tilt)) @ _rot([1, 0, 0], D(pitch)) @ R
+        self.o = np.asarray(src.mcp["middle"], np.float64) * MIRROR - np.asarray(mcp_at, np.float64) @ self.M
+
+    def to_phone(self, p) -> np.ndarray:
+        return (np.asarray(p, np.float64) * MIRROR - self.o) @ self.M.T
+
+    def dir_to_phone(self, d) -> np.ndarray:
+        return (np.asarray(d, np.float64) * MIRROR) @ self.M.T
+
+    def from_phone(self, p) -> np.ndarray:
+        return (np.asarray(p, np.float64) @ self.M + self.o) * MIRROR
+
+    def dir_from_phone(self, d) -> np.ndarray:
+        return (np.asarray(d, np.float64) @ self.M) * MIRROR
+
+    def sdf(self, p) -> np.ndarray:
+        return phone_sdf(self.to_phone(np.atleast_2d(p)))
 
 
-def solve_finger(hand: A.Hand, fn: str, grip: Grip) -> tuple[float, float, float]:
-    """MCP, PIP and DIP flexion that wrap one finger round the phone: as close as can be along its whole length
-    without going into it, the fingertip pad on the phone's edge."""
-    i = A.FINGERS.index(fn)
-    P = hand.pose
-    flat = np.array(A.MCP[fn], np.float64)
-    j0 = hand.bend.fwd(flat)[0]
-    base = hand.bend.frame(flat[0]) @ S.rz(D(hand.spread[i])) @ S.ry(D(P.roll[i]))
-    L = A.LEN[fn]
-    a1 = np.radians(np.arange(0, 91, 3.0))
-    a2 = np.radians(np.arange(0, 111, 3.0))
-    a3 = np.radians(np.arange(0, 81, 4.0))
-    G1, G2, G3 = np.meshgrid(a1, a2, a3, indexing="ij")
-    G1, G2, G3 = G1.ravel(), G2.ravel(), G3.ravel()
-    F1 = base[None] @ _rx(G1)
-    F2 = F1 @ _rx(G2)
-    F3 = F2 @ _rx(G3)
-    j1 = j0 + F1[:, :, 1] * L[0]
-    j2 = j1 + F2[:, :, 1] * L[1]
-    j3 = j2 + F3[:, :, 1] * L[2]
-    th = A.SEC[fn]
-    segs = ((j0, j1, F1, th[1][1] * 0.95, (0.35, 0.6, 0.85)), (j1, j2, F2, th[3][1], (0.2, 0.5, 0.8)),
-            (j2, j3, F3, th[5][1] * 1.1, (0.25, 0.55, 0.8)))
-    pen = np.zeros(len(G1))
-    gap = np.zeros(len(G1))
-    for a, b, F, r, ss in segs:
-        for s in ss:
-            c = a + (b - a) * s if a.ndim == 2 else a[None] + (b - a[None]) * s
-            # the pad sits on the palmar side of the bone
-            pad = c + F[:, :, 2] * r * 0.15
-            d = grip.sdf_left(pad)
+class Rig:
+    """The right hand at rest, read for the solver: each finger's joints and bone axes as hand_mh.pose_hand
+    poses them, for many angles at once, and each phalanx's flesh as a run of balls along it (SAMPLES of its
+    length), each centred on the palm's side of the bone and sized to the skin's thickness there."""
+
+    SAMPLES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
+
+    def __init__(self) -> None:
+        self.src = MH.reshape("right")
+        self.bones = MH.rest_bones(self.src)
+        self.M = {n: _mat4(b.frame, b.head) for n, b in self.bones.items()}
+        P = MH.pose_hand(MH.Pose(), side="right")
+        self.caps = {}
+        for d in MH.FINGERS:
+            for k in (1, 2, 3):
+                n = f"{d}_{k}"
+                b = self.bones[n]
+                ln = np.linalg.norm(b.tail - b.head)
+                q = (P.rest - b.head) @ b.frame
+                w = P.W[:, P.names.index(n)]
+                caps = []
+                for s in self.SAMPLES:
+                    # the skin in a strip down the middle of the finger's palm and back, at this point of the bone
+                    m = (np.abs(q[:, 1] - s * ln) < 0.12 * ln) & (np.abs(q[:, 0]) < 0.5) & (np.abs(q[:, 2]) < 2.2) & (w > 0.2)
+                    pal, dor = np.percentile(q[m, 2], 98), -np.percentile(q[m, 2], 2)
+                    caps.append((0.5 * (pal - dor), 0.5 * (pal + dor)))      # (offset toward the palm, radius)
+                self.caps[n] = dict(zip(self.SAMPLES, caps))
+
+    def finger(self, fn: str, cup: float, splay: float, roll: float, mcp, pip, dip):
+        """The finger's joints (MCP, PIP, DIP, tip) and its phalanges' axes (columns x, y, z), for arrays of
+        MCP, PIP and DIP flexion added to the rest pose (degrees); the metacarpal's cup, the finger's splay
+        and its roll as hand_mh.Pose gives them."""
+        Mmc = self.M[f"mc_{fn}"]
+        M1, M2, M3 = (self.M[f"{fn}_{k}"] for k in (1, 2, 3))
+        mcp, pip, dip = (np.atleast_1d(np.asarray(a, np.float64)) for a in (mcp, pip, dip))
+        base = Mmc @ _mat4(_rot(Mmc[:3, :3].T @ [0, 1, 0], D(-cup)), 0) @ np.linalg.inv(Mmc) @ M1
+        pre = _rot(M1[:3, :3].T @ [0, 0, 1], D(-splay))
+        R1 = base[:3, :3] @ pre @ _rot([1, 0, 0], np.radians(mcp)) @ _rot([0, 1, 0], D(roll))
+        rel2, rel3 = np.linalg.inv(M1) @ M2, np.linalg.inv(M2) @ M3
+        tail3 = (np.linalg.inv(M3) @ np.r_[self.bones[f"{fn}_3"].tail, 1.0])[:3]
+        h1 = np.broadcast_to(base[:3, 3], (len(mcp), 3))
+        h2 = h1 + R1 @ rel2[:3, 3]
+        R2 = R1 @ rel2[:3, :3] @ _rot([1, 0, 0], np.radians(pip))
+        h3 = h2 + R2 @ rel3[:3, 3]
+        R3 = R2 @ rel3[:3, :3] @ _rot([1, 0, 0], np.radians(dip))
+        return (h1, h2, h3, h3 + R3 @ tail3), (R1, R2, R3)
+
+
+# a relaxed finger's flexion at MCP, PIP and DIP (degrees), which the solver leans toward
+RELAXED = (35.0, 70.0, 40.0)
+# the little finger under the phone's bottom edge: only a little curled, the edge resting on its side
+SHELF = (30.0, 35.0, 15.0)
+# how far a finger's joints may stand out past the phone's left edge and in front of the glass (cm)
+OUT_X, OUT_Z = 1.2, 1.2
+
+
+def solve_finger(rig: Rig, fn: str, grip: Grip, splay: float, roll: float, cup: float,
+                 shelf: bool = False) -> tuple[tuple, float]:
+    """MCP, PIP and DIP flexion that lay one finger on the phone: its flesh out of the phone, the proximal
+    phalanx against the back, the fingertip's pad hooked on the frame, not over the glass, and no joint
+    standing far out past the edge; the DIP following the PIP (one tendon bends both), the curl near a relaxed
+    one. With `shelf`, the finger lies under the bottom edge instead, the phone resting on its side, its pad
+    on nothing. Returns the angles and their cost."""
+    a1, a2, a3 = np.arange(0, 81, 2.5), np.arange(10, 106, 2.5), np.arange(0, 76, 3.0)
+    G1, G2, G3 = (g.ravel() for g in np.meshgrid(a1, a2, a3, indexing="ij"))
+    (j0, j1, j2, j3), (F1, F2, F3) = rig.finger(fn, cup, splay, roll, G1, G2, G3)
+    n = len(G1)
+    pen, back, pad = np.zeros(n), np.zeros(n), np.full(n, 1e9)
+    for k, (a, b, F) in enumerate(((j0, j1, F1), (j1, j2, F2), (j2, j3, F3)), 1):
+        for s in Rig.SAMPLES if k > 1 else Rig.SAMPLES[2:]:
+            off, r = rig.caps[f"{fn}_{k}"][s]
+            c = a + (b - a) * s + F[:, :, 2] * off
+            d = grip.sdf(c)
             pen += np.maximum(0, r - d) ** 2
-            gap += np.maximum(0, d - r - 0.05) ** 2
-    # don't reach over the screen: the tip stays within ~6 mm of the front glass's edge
-    tip = grip.to_phone(np.c_[-j3[:, 0], j3[:, 1], j3[:, 2]])
-    # the tip above the front glass and in from the left edge would cover the screen
-    over = np.maximum(0, tip[:, 2] - (T / 2 - 0.25)) * np.maximum(0, tip[:, 0] + W / 2 - 0.1) * 5
-    # the finger hugs the phone: no knuckle far out past the left edge or in front of the glass
-    out = np.zeros(len(G1))
+            if k == 1 and s >= 0.6:
+                back += np.maximum(0, d - r - 0.03) ** 2
+            if k == 3 and 0.4 <= s <= 0.8:
+                # the pad against the phone's left side or its front edge, not round behind its back
+                x = grip.to_phone(c)[:, 0]
+                pad = np.minimum(pad, np.maximum(0, d - r - 0.02) + np.maximum(0, x + W / 2 + 0.2))
+    over = np.zeros(n)           # the fingertip in front of the glass and in over the screen
+    for s in (0.3, 0.6, 0.85, 1.0):
+        q = grip.to_phone(j2 + (j3 - j2) * s)
+        over += np.maximum(0, q[:, 2] - (T / 2 - 0.2)) * np.maximum(0, q[:, 0] + SCREEN_W / 2 + 0.1)
+    out = np.zeros(n)            # a joint far out past the left edge or in front of the glass
     for jj in (j1, j2, j3):
-        q = grip.to_phone(np.c_[-jj[:, 0], jj[:, 1], jj[:, 2]])
-        out += np.maximum(0, -q[:, 0] - (W / 2 + 1.1)) ** 2 + np.maximum(0, q[:, 2] - (T / 2 + 0.7)) ** 2
-    # the DIP follows the PIP (one tendon bends both): about two thirds as much
-    coupled = np.where((G3 >= 0.5 * G2 - D(10)) & (G3 <= 0.8 * G2 + D(6)), 0.0, 50.0)
-    cost = 40 * pen + gap + FINGER_OVER_W * over + 6 * out + coupled
+        q = grip.to_phone(jj)
+        out += np.maximum(0, -q[:, 0] - (W / 2 + OUT_X)) ** 2 + np.maximum(0, q[:, 2] - (T / 2 + OUT_Z)) ** 2
+    coupled = np.where((G3 >= 0.45 * G2 - 10) & (G3 <= 0.85 * G2 + 8), 0.0, 50.0)
+    rx = SHELF if shelf else RELAXED
+    natural = ((G1 - rx[0]) ** 2 + (G2 - rx[1]) ** 2 + (G3 - rx[2]) ** 2) / 900.0
+    if shelf:
+        cost = 40 * pen + 30 * over + 6 * out + coupled + 2.0 * natural
+    else:
+        cost = 40 * pen + 2 * back + 20 * pad ** 2 + 30 * over + 6 * out + coupled + 0.3 * natural
     k = int(np.argmin(cost))
-    return float(np.degrees(G1[k])), float(np.degrees(G2[k])), float(np.degrees(G3[k]))
+    return (float(G1[k]), float(G2[k]), float(G3[k])), float(cost[k])
 
 
-# the thumb lies along the phone's right edge: its last two phalanges against the side, the pad a little toward
-# the front, the tip about this far up the phone (cm, phone y), the joint at its base close to the edge too
-THUMB_TIP_Y = -1.5
-THUMB_FLEX = (10.0, 20.0)         # the least MP and IP flexion (degrees): a thumb at rest is never quite straight
-THUMB_W = dict(pen=40.0, gap=4.0, edge=1.0, base=0.5, over=20.0, tip=0.25, align=3.0, flat=6.0)
+def thumb_targets(grip: Grip, mp_at, tip_at, pad, t_mp: float, t_ip: float) -> dict:
+    """hand_mh.Pose's thumb fields from places on the phone (phone axes, cm)."""
+    return dict(t_mp_at=tuple(grip.from_phone(mp_at)), t_tip_at=tuple(grip.from_phone(tip_at)),
+                t_pad=tuple(grip.dir_from_phone(pad)), t_mp=t_mp, t_ip=t_ip)
 
 
-def solve_thumb(hand: A.Hand, grip: Grip) -> dict:
-    """Thumb angles that lay it along the phone's right edge, its pad against the side, off the screen."""
-    c = np.array(A.THUMB_CMC, np.float64)
-    L = A.THUMB_LEN
-    Wt = THUMB_W
-    best = None
-    rad = np.radians(np.arange(0, 81, 4.0))
-    pal = np.radians(np.arange(-30, 61, 5.0))
-    mp = np.radians(np.arange(THUMB_FLEX[0], 61, 5.0))
-    ip = np.radians(np.arange(THUMB_FLEX[1], 61, 5.0))
-    RP = [(a, b) for a in rad for b in pal]
-    Rr, Pp, M1, M2 = (g.ravel() for g in np.meshgrid(rad, pal, mp, ip, indexing="ij"))
-
-    def ph(q):
-        return grip.to_phone(np.c_[-q[:, 0], q[:, 1], q[:, 2]])
-
-    for roll in (30.0, 50.0, 70.0, 90.0):
-        T0u = []
-        for a, b in RP:
-            x = np.array([-math.sin(a), math.cos(a), 0.0]) * math.cos(b) + np.array([0, 0, 1.0]) * math.sin(b)
-            T0u.append(S.basis(x, np.array([0.0, 0.0, 1.0])) @ S.ry(D(roll)))
-        T0u = np.array(T0u)
-        T0 = T0u[np.repeat(np.arange(len(RP)), len(mp) * len(ip))]
-        j1 = c + T0[:, :, 1] * L[0]
-        T1 = T0 @ _rx(M1)
-        j2 = j1 + T1[:, :, 1] * L[1]
-        T2 = T1 @ _rx(M2)
-        j3 = j2 + T2[:, :, 1] * L[2]
-        n = len(Rr)
-        pen, gap, over, edge = (np.zeros(n) for _ in range(4))
-        for a, b, Fm, r, ss, w_edge in ((c, j1, T0, 1.0, (0.6, 0.9), 0.0), (j1, j2, T1, 0.95, (0.2, 0.5, 0.8), 0.5),
-                                        (j2, j3, T2, 0.85, (0.3, 0.6, 0.85), 1.0)):
-            for s in ss:
-                q = (a + (b - a) * s) if np.ndim(a) == 2 else a[None] + (b - a[None]) * s
-                q = q + Fm[:, :, 2] * r * 0.1
-                dd = grip.sdf_left(q)
-                pen += np.maximum(0, r - dd) ** 2
-                if w_edge:
-                    qp = ph(q)
-                    # in front of the glass and in over the screen: that would cover it
-                    over += np.maximum(0, qp[:, 2] + r * 0.6 - (T / 2 + 0.05)) * np.maximum(0, (W / 2 + 0.6) - qp[:, 0])
-                    # beside the right edge, a little toward the front
-                    edge += w_edge * ((qp[:, 0] - (W / 2 + r * 0.8)) ** 2 + 0.5 * (qp[:, 2] - 0.2) ** 2)
-                    if w_edge == 1.0:
-                        gap += np.maximum(0, dd - r - 0.04) ** 2
-        b1 = ph(j1)
-        base = (b1[:, 0] - (W / 2 + 1.0)) ** 2 + 0.5 * np.maximum(0, b1[:, 2] - T / 2) ** 2
-        tip = ph(j3)
-        d3 = ph(j3) - ph(j2)
-        d3 /= np.linalg.norm(d3, axis=1, keepdims=True)
-        d2 = ph(j2) - b1
-        d2 /= np.linalg.norm(d2, axis=1, keepdims=True)
-        cost = (Wt["pen"] * pen + Wt["gap"] * gap + Wt["over"] * over + Wt["edge"] * edge + Wt["base"] * base
-                + Wt["tip"] * (tip[:, 1] - THUMB_TIP_Y) ** 2 + Wt["align"] * (1 - d3[:, 1])
-                + Wt["flat"] * (d3[:, 2] ** 2 + 0.5 * d2[:, 2] ** 2))
-        k = int(np.argmin(cost))
-        if best is None or cost[k] < best[0]:
-            best = (float(cost[k]), dict(t_radial=float(np.degrees(Rr[k])), t_palmar=float(np.degrees(Pp[k])),
-                                         t_roll=roll, t_mp=float(np.degrees(M1[k])), t_ip=float(np.degrees(M2[k]))))
-    return best[1]
+# how the phone sits in the hand (Grip): its long axis turned 35 degrees from straight across the hand toward
+# the fingertips and 30 degrees about that axis, its left edge down in the fingers; the middle finger's knuckle
+# behind the middle of the phone's back (0.4 cm right of its centre line, 4.4 cm below its middle, 2.6 cm behind
+# its centre plane), so the fingers' first phalanges lie across the back and the rest wrap the left edge
+GRIP = dict(theta=35.0, tilt=-30.0, pitch=0.0, mcp_at=(0.4, -4.4, -2.6))
+# the hand round it (hand_mh.Pose): the palm cupped toward the little finger, the fingers fanned a little
+# along the phone's edge (the little finger out, to curl under the bottom corner), the wrist bent back a
+# little and turned toward the little finger, as a hand holding a phone up to the eyes is
+HAND = dict(cup=(-4.0, 0.0, 6.0, 12.0), roll=(-3.0, 0.0, 2.0, 4.0), splay=(8.0, 0.0, -8.0, 12.0),
+            wrist_ext=10.0, wrist_dev=22.0)
+# the thumb along the right edge (phone axes, cm): its MP joint low beside the edge and behind the glass, its
+# tip 2.5 cm below the phone's middle, its pad turned in against the frame, the joints a little bent
+THUMB = dict(mp_at=(4.4, -6.0, -0.9), tip_at=(4.2, -2.5, 0.0), pad=(-1.0, 0.0, 0.3), t_mp=8.0, t_ip=15.0)
 
 
-GRIP_POSE = dict(spread=(-1.0, 0.0, 1.0, 2.0), roll=(-4.0, 0.0, 4.0, 8.0), cup=9.0, wrist_ext=8.0, wrist_dev=0.0)
+def posed_hand(rig: Rig, grip: Grip, rounds: int = 3) -> tuple[MH.Posed, MH.Pose]:
+    """Pose the hand round the phone: solve each finger, re-pose (a curled finger moves its neighbours'
+    knuckles a little through the palm), a few rounds."""
+    flex = [[20.0, 40.0, 20.0] for _ in MH.FINGERS]
+    thumb = thumb_targets(grip, **THUMB)
+    for r in range(rounds + 1):
+        pose = MH.Pose(mcp=tuple(f[0] for f in flex), pip=tuple(f[1] for f in flex), dip=tuple(f[2] for f in flex),
+                       **HAND, **thumb)
+        P = MH.pose_hand(pose, side="right")
+        if r == rounds:
+            break
+        flex = [list(solve_finger(rig, fn, grip, P.splay[i], pose.roll[i], pose.cup[i], shelf=fn == "pinky")[0])
+                for i, fn in enumerate(MH.FINGERS)]
+    return P, pose
 
 
-def posed_hand(grip: Grip, rounds: int = 3) -> A.Hand:
-    """Solve the fingers and the thumb against the phone (a few rounds, since moving the fingers changes how
-    they are spread apart), then lift the phone off the palm if the palm runs into it."""
-    pose = A.Pose(**GRIP_POSE)
-    hand = A.Hand(pose)
-    for _ in range(rounds):
-        ang = {fn: solve_finger(hand, fn, grip) for fn in A.FINGERS}
-        th = solve_thumb(hand, grip)
-        pose = A.Pose(mcp=tuple(ang[f][0] for f in A.FINGERS), pip=tuple(ang[f][1] for f in A.FINGERS),
-                      dip=tuple(ang[f][2] for f in A.FINGERS), **th, **GRIP_POSE)
-        hand = A.Hand(pose)
-    return hand
+def press(P: MH.Posed, grip: Grip, give: float = 0.02, rounds: int = 6, ease: int = 4) -> tuple[MH.Posed, float]:
+    """Flesh gives where it meets the phone: skin the pose leaves inside the phone is pushed back out to its
+    surface (plus `give`), and the push eased into the skin round it, so a pad on the frame flattens a little
+    instead of passing through. Returns the pressed hand and the deepest push (cm)."""
+    v = P.v.astype(np.float64)
+    e = np.concatenate([P.quads[:, [0, 1]], P.quads[:, [1, 2]], P.quads[:, [2, 3]], P.quads[:, [3, 0]]])
+    e = np.unique(np.sort(e, 1), axis=0)
+    deg = np.maximum(np.bincount(e.ravel(), minlength=len(v)), 1).astype(np.float64)[:, None]
+    h = 1e-3
+
+    def outward(p):
+        q = grip.to_phone(p)
+        g = np.stack([(phone_sdf(q + h * ax) - phone_sdf(q - h * ax)) / (2 * h) for ax in np.eye(3)], 1)
+        g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+        return grip.dir_from_phone(g)
+
+    deepest = float(max(0.0, -grip.sdf(v).min()))
+    disp = np.zeros_like(v)
+    for r in range(rounds + 1):
+        p = v + disp
+        need = np.maximum(0.0, give - grip.sdf(p))
+        disp += outward(p) * need[:, None]
+        if r == rounds:
+            break
+        for _ in range(ease):
+            s = np.zeros_like(disp)
+            np.add.at(s, e[:, 0], disp[e[:, 1]])
+            np.add.at(s, e[:, 1], disp[e[:, 0]])
+            disp = 0.5 * disp + 0.5 * s / deg
+    return replace(P, v=(v + disp).astype(P.v.dtype)), deepest
 
 
-def contact(hand: A.Hand, grip: Grip, body_only: bool = True) -> float:
-    """The deepest the palm (or, with body_only False, any of the skin) goes into the phone (cm, positive =
-    inside), sampled over the phone. A finger pad pressed a millimetre or two into an edge is flesh giving way;
-    the palm in the phone's back is not."""
-    rng = np.random.default_rng(1)
-    p = rng.uniform([-W / 2, -H / 2, -T / 2], [W / 2, H / 2, T / 2], (40000, 3))
-    p = p[phone_sdf(p) < 0]
-    q = grip.to_hr(p)
-    q[:, 0] = -q[:, 0]
-    d = (hand.f_palm if body_only else hand.f_skin)(q.astype(F32))
-    return float(max(0.0, -d.min()))
+def occlusion(v: np.ndarray, t: np.ndarray, others: list, rays: int = 48, reach: float = 2.5) -> np.ndarray:
+    """Ambient occlusion at each vertex of the skin (v, t), as hand_left.occlusion finds it, with other meshes
+    in the way too (here the phone): the cosine-weighted share of rays over the vertex's hemisphere that
+    leave within `reach` cm."""
+    allv, allt, off = [v], [t], len(v)
+    for ov, ot in others:
+        allv.append(ov)
+        allt.append(ot + off)
+        off += len(ov)
+    tree = LH._bvh(np.vstack(allv), np.vstack(allt))
+    n = HM.vertex_normals(v, t).astype(np.float64)
+    rng = np.random.default_rng(5)
+    u = rng.uniform(0, 1, (rays, 2))
+    r, ph = np.sqrt(u[:, 0]), 2 * math.pi * u[:, 1]
+    local = np.stack([r * np.cos(ph), r * np.sin(ph), np.sqrt(1 - u[:, 0])], 1)
+    out = np.zeros(len(v))
+    for i, (p, nn) in enumerate(zip(v, n)):
+        a = np.array([1.0, 0, 0]) if abs(nn[0]) < 0.9 else np.array([0, 1.0, 0])
+        tx = np.cross(nn, a)
+        tx /= np.linalg.norm(tx)
+        dirs = local @ np.stack([tx, np.cross(nn, tx), nn])
+        o = Vector(p + nn * 0.02)
+        out[i] = sum(tree.ray_cast(o, Vector(d), reach)[0] is None for d in dirs) / rays
+    return out
+
+
+def bake(P: MH.Posed, v: np.ndarray, rest: np.ndarray, tri: np.ndarray, W: np.ndarray, src: np.ndarray,
+         uv: np.ndarray, tri_s: np.ndarray, size: int, ao: np.ndarray):
+    """The skin's albedo and normal map, as the seed hand's are baked (hand_left.bake: on the rest mesh, the
+    same procedural creases, nails and colours), with the occlusion `ao` given per vertex of v (here with the
+    phone's shade on the fingers under it)."""
+    B = HM.Bake(rest[src], tri_s, uv, size)
+    n_t = B.interp(HM.vertex_normals(rest, tri).astype(np.float64)[src])
+    B.n = (n_t / np.linalg.norm(n_t, axis=1, keepdims=True)).astype(F32)
+    mem_t = B.interp(LH.member(W, P.names)[src])
+    ao_t = B.interp(ao[src])
+    lm = MS.landmarks(P.src, MH.rest_bones(P.src), P.rest, LH.member(P.W, P.names))
+    col, nh, _ = MS.maps(lm, B.p.astype(np.float64), B.n.astype(np.float64), B.gu.astype(np.float64), mem_t, ao_t)
+    return B.image(col), B.image(B.encode_normals(nh))
 
 
 # ---------------------------------------------------------------- the reading pose
@@ -415,64 +501,36 @@ def to_blender(v_gltf: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------- the build
 
 
-# where the phone sits in the right hand (see Grip)
-# the lower half of the phone in the hand, its back across the fingers and the palm behind it, the fingertips round
-# the left edge and the thumb up the right one; the phone turned 16 degrees on its long axis against the palm (its
-# left edge down toward the fingers), as a hand holds it up to the eyes, so more of the palm stays behind it. (More
-# turn hides more palm but sends the thumb, whose root is then far behind the phone, out toward the eye.)
-GRIP = dict(theta=34.0, centre=(3.6, 10.6, 3.3), tilt=16.0)
-# the right hand seen this close: slimmer fingers than the shared tables give the left hand (which holds the seed
-# and reads from further off), the joints a little wider than the shafts between them, so the fingers read jointed
-SEC_SCALE = (0.9, 0.84, 0.9, 0.8, 0.85, 0.84)
-SEC_THICK = 0.93
-THUMB_SCALE = 0.92
-
-
 def build(out_path: str, tmp: str | None = None, quick: bool = False) -> dict:
-    saved = A.SEC, A.THUMB_SCALE
-    A.SEC = {k: tuple((w * f, t * SEC_THICK) for f, (w, t) in zip(SEC_SCALE, v)) for k, v in A._SEC.items()}
-    A.THUMB_SCALE = THUMB_SCALE
-    try:
-        return _build(out_path, tmp, quick)
-    finally:
-        A.SEC, A.THUMB_SCALE = saved
-
-
-def _build(out_path: str, tmp: str | None, quick: bool) -> dict:
     tmp = tmp or tempfile.mkdtemp(prefix="phone-")
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    grip = Grip(**GRIP)
-    hand = posed_hand(grip)
-    lift = contact(hand, grip)
-    if lift > 0.06:
-        # the phone sits a little further out of the palm
-        grip.o = grip.o + np.array([0, 0, 1.0]) * (lift + 0.02)
-        hand = posed_hand(grip, 2)
+    rig = Rig()
+    grip = Grip(rig.src, **GRIP)
+    P, pose = posed_hand(rig, grip)
+    P, deepest = press(P, grip)
 
-    # ---- the skin, in the left hand's frame (the bake reads that frame), mirrored afterwards
-    f, vd, td = HL.skin_surface(hand, SKIN_TRIS if not quick else 2500, 0.09 if not quick else 0.13)
-    cuv = HM.unwrap(vd, td)
-    src, uv, tri = HM.split_by_uv(vd, td, cuv)
-    albedo, nmap = HL.bake_skin(hand, f, vd[src], tri, uv, TEX if not quick else 256, seed=11)
+    # ---- the skin, in the hand's (mirrored) frame, where the bake reads it; mirrored into the phone's axes last
+    v, rest, tri, Wp = LH.reduce(P, SKIN_TRIS if not quick else 3000, LH.CUT)
+    cuv = HM.unwrap(v, tri)
+    src, uv, tri_s = HM.split_by_uv(v, tri, cuv)
+    # occlusion with the phone in place: the fingers under its back and its edge are shaded where they touch it
+    ao = occlusion(v, tri, [(grip.from_phone(pv_), pt_) for pv_, pt_, _ in phone_parts().values()])
+    size = TEX if not quick else 256
+    albedo, nmap = bake(P, v, rest, tri, Wp, src, uv, tri_s, size, ao)
     a_path = HL._webp(albedo, os.path.join(tmp, "hand_r_albedo.webp"), 80)
-    n_path = HL._webp(nmap, os.path.join(tmp, "hand_r_normal.webp"), 78)
+    n_path = HL._webp(nmap, os.path.join(tmp, "hand_r_normal.webp"), 72)
+    hv = grip.to_phone(v[src]) * 0.01
+    hn = grip.dir_to_phone(HM.vertex_normals(v, tri).astype(np.float64)[src])
+    htri = tri_s[:, [0, 2, 1]]           # mirrored, so the winding turns
 
-    def hr_to_phone_m(p_left):
-        q = np.array(p_left, np.float64, copy=True)
-        q[..., 0] = -q[..., 0]
-        return grip.to_phone(q) * 0.01
-
-    hv = hr_to_phone_m(vd[src])
-    htri = tri[:, [0, 2, 1]]           # mirrored, so the winding flips
-
-    # ---- the sleeve (mirrored the same way)
-    sv, sq, scuv, sm = HL.sleeve_parts(hand, per=4)
-    tri_s, uv_s, mat_s = [], [], []
+    # ---- the sleeve, like the left one, mirrored the same way
+    sv, sq, scuv, sm = LH.sleeve_parts(P, per=SLEEVE_PER)
+    tri_q, uv_q, mat_q = [], [], []
     for q, cc, m in zip(sq, scuv, sm):
-        tri_s += [(q[0], q[2], q[1]), (q[0], q[3], q[2])]
-        uv_s += [(cc[0], cc[2], cc[1]), (cc[0], cc[3], cc[2])]
-        mat_s += [m, m]
-    ssrc, suv, stri = HM.split_by_uv(sv, np.array(tri_s), np.array(uv_s, F32))
+        tri_q += [(q[0], q[2], q[1]), (q[0], q[3], q[2])]
+        uv_q += [(cc[0], cc[2], cc[1]), (cc[0], cc[3], cc[2])]
+        mat_q += [m, m]
+    ssrc, suv, stri = HM.split_by_uv(sv, np.array(tri_q), np.array(uv_q, F32))
     rib_h, stock_h = SL.knit_tiles(256)
     rib_a, rib_n = SL.tile_maps(rib_h, SL.colour_srgb())
     st_a, st_n = SL.tile_maps(stock_h, SL.colour_srgb(), seed=11)
@@ -503,15 +561,13 @@ def _build(out_path: str, tmp: str | None, quick: bool) -> dict:
     order = list(mats)
     V, Tt, Mi = [], [], []
     off = 0
-    for name, (v, t, mat) in parts.items():
-        V.append(v)
-        Tt.append(t + off)
-        Mi += [order.index(mat)] * len(t)
-        off += len(v)
-    pv = np.concatenate(V) * 0.01
-    pt = np.concatenate(Tt)
-    phone_ob = HL.mesh_object("Phone", to_blender(pv), pt, None, [mats[k] for k in order], Mi, parent=root,
-                              smooth=True)
+    for name, (pv_, pt_, mat) in parts.items():
+        V.append(pv_)
+        Tt.append(pt_ + off)
+        Mi += [order.index(mat)] * len(pt_)
+        off += len(pv_)
+    phone_ob = HL.mesh_object("Phone", to_blender(np.concatenate(V) * 0.01), np.concatenate(Tt), None,
+                              [mats[k] for k in order], Mi, parent=root, smooth=True)
     _sharpen(phone_ob)
 
     scv, sct, scuv2 = screen_mesh()
@@ -525,18 +581,19 @@ def _build(out_path: str, tmp: str | None, quick: bool) -> dict:
     lens.rotation_euler = (0, 0, 0)
 
     m_skin = HL.material("skin_right", a_path, n_path, 0.64)
-    HL.mesh_object("HandRight", to_blender(hv), htri, uv, [m_skin], parent=root)
+    hand_ob = HL.mesh_object("HandRight", to_blender(hv), htri, uv, [m_skin], parent=root)
+    # the unsplit mesh's normals, so the shading is smooth across the UV seams
+    hand_ob.data.normals_split_custom_set_from_vertices([tuple(n) for n in to_blender(hn)])
     m_rib = HL.material("knit_rib_right", paths["rib_albedo"], paths["rib_normal"], 0.95)
     m_knit = HL.material("knit_right", paths["knit_albedo"], paths["knit_normal"], 0.95)
-    HL.mesh_object("SleeveRight", to_blender(hr_to_phone_m(sv[ssrc])), stri, suv, [m_rib, m_knit], mat_s,
+    HL.mesh_object("SleeveRight", to_blender(grip.to_phone(sv[ssrc]) * 0.01), stri, suv, [m_rib, m_knit], mat_q,
                    parent=root)
 
     HL.export(out_path)
-    before, after = hand_pack.pack(out_path)
-    return {"bytes": after, "hand_verts": len(src), "lift": round(lift, 3),
-            "finger_contact": round(contact(hand, grip, False), 3),
-            "pose": {k: [round(x, 1) for x in v] if isinstance(v, tuple) else round(v, 1)
-                     for k, v in vars(hand.pose).items()}, "spread": [round(x, 1) for x in hand.spread]}
+    _, after = hand_pack.pack(out_path)
+    return {"bytes": after, "hand_verts": len(src), "hand_tris": len(tri_s), "press_cm": round(deepest, 2),
+            "flex": {fn: [round(a, 1) for a in (pose.mcp[i], pose.pip[i], pose.dip[i])]
+                     for i, fn in enumerate(MH.FINGERS)}}
 
 
 def _sharpen(ob: bpy.types.Object) -> None:
